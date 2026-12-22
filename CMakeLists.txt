@@ -27,7 +27,7 @@ target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulator
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-z80 PRIVATE miniz arqulators-archive arqulators-common
 	arqulators-opm arqulators-msm6295 arqulators-qsound)
-target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function)
+target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi)
 
 # arcrun runs a set without a frontend.
 add_executable(arcrun tools/arcrun.c)

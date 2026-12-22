@@ -69,11 +69,31 @@ static inline uint64_t pens(const uint8_t* data) {
 	return spread(data[0]) | spread(data[1]) << 1 | spread(data[2]) << 2 | spread(data[3]) << 3;
 }
 
-static inline void eight(Dot* out, const uint8_t* data, unsigned color, bool flip) {
-	uint64_t p = pens(data);
-	for (unsigned i = 0; i < 8; ++i, p >>= 8) {
-		out[flip ? 7 - i : i] = (Dot) (color | (p & 15));
-	}
+// Eight dots at once, in a vector that compilers make NEON's or SSE's
+typedef Dot Dots __attribute__((vector_size(16)));
+
+static inline Dots load(const Dot* at) {
+	Dots d;
+	memcpy(&d, at, sizeof(d));
+	return d;
+}
+
+static inline void store(Dot* at, Dots d) {
+	memcpy(at, &d, sizeof(d));
+}
+
+// The dots of over where they aren't clear, and of under where they are
+static inline Dots merge(Dots under, Dots over) {
+	Dots const clear = (Dots) ((over & 15) == CLEAR);
+	return (under & clear) | (over & ~clear);
+}
+
+static inline Dots eight(const uint8_t* data, unsigned color, bool flip) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	uint64_t const p = flip ? __builtin_bswap64(pens(data)) : pens(data);
+	Bytes bytes;
+	memcpy(&bytes, &p, 8);
+	return __builtin_convertvector(bytes, Dots) | (Dot) color;
 }
 
 // One line of a tile layer. scale: tiles are 8 << scale dots.
@@ -118,13 +138,7 @@ static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const
 		if (scale == 2) {
 			data = fetch(&v->config, use, address | part >> 1, rom, size);
 		}
-		if (data) {
-			eight(to, data + half * 4, color, flip);
-		} else {
-			for (unsigned k = 0; k < 8; ++k) {
-				to[k] = (Dot) (color | CLEAR);
-			}
-		}
+		store(to, data ? eight(data + half * 4, color, flip) : (Dots) { 0 } + (Dot) (color | CLEAR));
 	}
 }
 
@@ -145,16 +159,10 @@ static void sprites(const struct CpsVideo* v, unsigned line, const uint8_t* rom,
 		if (!data) {
 			continue;
 		}
-		Dot dots[16];
 		bool const flip = b->flip & 1;
-		eight(dots, data + (flip ? 4 : 0), b->color << 4, flip);
-		eight(dots + 8, data + (flip ? 0 : 4), b->color << 4, flip);
 		Dot* to = out + PAD - 15 + x;
-		for (unsigned i = 0; i < 16; ++i) {
-			if ((to[i] & 15) == CLEAR) {
-				to[i] = dots[i];
-			}
-		}
+		store(to, merge(eight(data + (flip ? 4 : 0), b->color << 4, flip), load(to)));
+		store(to + 8, merge(eight(data + (flip ? 0 : 4), b->color << 4, flip), load(to + 8)));
 	}
 }
 
@@ -203,20 +211,25 @@ void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, 
 				continue;
 			}
 			tiles(v, line, layer - 1, ram, rom, romSize, dots);
-			for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
-				sum[i] = (dots[i] & 15) == CLEAR ? sum[i] : dots[i];
+			for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; i += 8) {
+				store(sum + i, merge(load(sum + i), load(dots + i)));
 			}
 			below = dots;
 			continue;
 		}
 		sprites(v, line, rom, romSize, dots);
 		uint16_t over[4];
+		unsigned any = 0;
 		for (unsigned i = 0; i < 4; ++i) {
 			over[i] = regB(v, v->config.priority[i]);
+			any |= over[i];
 		}
-		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
-			bool const hidden = below && over[below[i] >> DOT_GROUP] >> (below[i] & 15) & 1;
-			sum[i] = (dots[i] & 15) == CLEAR || hidden ? sum[i] : dots[i];
+		for (unsigned i = PAD; below && any && i < PAD + CPSVIDEO_WIDTH; ++i) {
+			// A dot of the layer below that is over the sprites
+			dots[i] = over[below[i] >> DOT_GROUP] >> (below[i] & 15) & 1 ? CLEAR : dots[i];
+		}
+		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; i += 8) {
+			store(sum + i, merge(load(sum + i), load(dots + i)));
 		}
 		below = NULL;
 	}
