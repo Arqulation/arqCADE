@@ -230,8 +230,10 @@ static void every(int part, int of) {
 			free(state);
 			ran++;
 		} else {
-			printf("%s: %s\n", arcSets[i].name, problem);
-			refused++;
+			// (one set's program isn't whole anywhere, and has to be refused with that)
+			bool const right = !strcmp(arcSets[i].name, "sf2stt") && strstr(problem, "never read out");
+			printf("%s: %s%s\n", arcSets[i].name, problem, right ? " (right)" : "");
+			refused += !right;
 		}
 		unlink(path);
 		arcUnload();

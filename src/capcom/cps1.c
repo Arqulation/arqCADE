@@ -23,6 +23,7 @@
 #include "msm6295.h"
 #include "opm.h"
 #include "qsound.h"
+#include "qsoundstand.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -771,10 +772,10 @@ static bool load(char* problem, size_t size) {
 	if (hw.qsound) {
 		uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x2000);
 		if (!dsp) {
-			snprintf(problem, size, "QSound's own program is missing: dl-1425.bin, from qsound.zip beside the set or in the system folder");
-			return false;
+			qsoundStandIn(samples.dsp);
+			snprintf(problem, size, "without QSound's wide sound: dl-1425.bin isn't there (qsound.zip, beside the set or in the system folder)");
 		}
-		for (unsigned i = 0; i < 0x1000; i++) {
+		for (unsigned i = 0; dsp && i < 0x1000; i++) {
 			samples.dsp[i] = (uint16_t) (dsp[2 * i] | dsp[2 * i + 1] << 8);
 		}
 		free(dsp);

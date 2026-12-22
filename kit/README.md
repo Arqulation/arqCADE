@@ -19,7 +19,7 @@ The first only says which folders of sets and which MAME that machine has. The s
 python3 realsets.py /path/to/sets --jobs 4
 ```
 
-It runs each set for 30 seconds of game time in arqCADE and in MAME, and once more in arqCADE with a coin and start pressed. The frames go through pipes, so it needs next to no disk. Without MAME it runs arqCADE only. Every set a merged file holds is run. `qsound.zip` has to be in one of the folders for the QSound games.
+It runs each set for 30 seconds of game time in arqCADE and in MAME, and once more in arqCADE with a coin and start pressed. The frames go through pipes, so it needs next to no disk. Without MAME it runs arqCADE only. Every set a merged file holds is run. Without `qsound.zip` in one of the folders, the QSound games run with tables of our own in place of the chip's, and MAME can't run them.
 
 It writes `report.md`, the same as `results.tsv`, a picture of each set, and `sheet-NN.png` with eight sets each. What the columns say:
 

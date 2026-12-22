@@ -32,6 +32,9 @@ def main():
 	text = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S).replace("__not_applicable__", "-1,-1,-1,-1,-1,-1,-1")
 	chips = {m.group(1): numbers(m.group(2)) for m in re.finditer(r"#define[ \t]+(\w*(?:CPS_B|HACK_B)\w*)[ \t]+([^\n]*)", text)}
 	banks = {m.group(1): numbers(m.group(2)) for m in re.finditer(r"#define[ \t]+(mapper_\w+)[ \t]*\{([^}]*)\}", text)}
+	# The bootleg of Pang! 3 has four pairs of 512 KB ROMs, two to a bank, and doesn't connect its A19 line to them (the
+	# comment on its PAL says so): a bank is $8000 tiles, not the $10000 that its board could hold
+	banks["mapper_CP1B1F_boot"] = [0x8000, 0x8000, 0, 0]
 	tables = {}
 	for m in re.finditer(r"gfx_range (mapper_\w+)_table\[\][^{]*\{(.*?)\};", text, re.S):
 		rows = []

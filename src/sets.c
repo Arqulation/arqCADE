@@ -178,6 +178,7 @@ static void spread(struct ArcMemory* to, const struct ArcRom* rom, const uint8_t
 struct Missing {
 	int count;
 	char list[200];
+	bool undumped;  // where the program starts was never dumped
 };
 
 static void miss(struct Missing* m, const struct ArcRom* rom) {
@@ -231,6 +232,8 @@ static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Mi
 			if (!file) {
 				if (!(rom->flags & ARC_ROM_NODUMP)) {
 					miss(missing, rom);
+				} else if (!strcmp(arcTags[region->tag], "maincpu") && rom->offset < 2) {
+					missing->undumped = true;
 				}
 				continue;
 			}
@@ -284,6 +287,9 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 		arcGame.memories++;
 	}
 	(void) extra;
+	if (missing.undumped) {
+		return fail(problem, size, "\"%s\" can't run anywhere yet: the start of its program was never read out of a board", set->title);
+	}
 	if (missing.count) {
 		return fail(problem, size, "%d of the files of \"%s\" %s missing (by checksum: %s)%s%s", missing.count, set->title,
 			missing.count == 1 ? "is" : "are", missing.list, parentThere ? "" : "; its parent's zip isn't beside it: ",
