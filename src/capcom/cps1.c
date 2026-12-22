@@ -770,7 +770,7 @@ static bool load(char* problem, size_t size) {
 	samples.rom = voices ? voices->data : NULL;
 	samples.size = voices ? voices->size : 0;
 	if (hw.qsound) {
-		uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x2000);
+		uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x6000);
 		if (!dsp) {
 			qsoundStandIn(samples.dsp);
 			snprintf(problem, size, "without QSound's wide sound: dl-1425.bin isn't there (qsound.zip, beside the set or in the system folder)");

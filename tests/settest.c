@@ -61,13 +61,13 @@ static void one(const char* path, const struct MadeFiles* f, const struct MadeFi
 // The chip of QSound's own that every set with it needs, as qsound.zip
 static void qsoundZip(const char* sub) {
 	struct MadeFiles f = { 0 };
-	uint8_t* const data = malloc(0x2000);
-	for (int i = 0; i < 0x2000; i++) {
+	uint8_t* const data = malloc(0x6000);
+	for (int i = 0; i < 0x6000; i++) {
 		data[i] = (uint8_t) (i * 7 + (i >> 5));
 	}
 	f.file = malloc(sizeof(*f.file));
-	f.file[f.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x2000, data, "dl-1425.bin" };
-	madeForge(data, 0x2000, 0xD6CF5EF5);
+	f.file[f.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x6000, data, "dl-1425.bin" };
+	madeForge(data, 0x6000, 0xD6CF5EF5);
 	one(at(sub, "qsound"), &f, NULL);
 	madeFree(&f);
 }

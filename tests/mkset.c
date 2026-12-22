@@ -81,11 +81,11 @@ int main(int argc, char** argv) {
 	madeSet(&files, set, image);
 	uint8_t* const chip = (uint8_t*) image("dl-1425", &size);
 	if (chip) {
-		uint8_t* const copy = malloc(size);
-		memcpy(copy, chip, size);
-		madeForge(copy, 0x2000, 0xD6CF5EF5);
+		uint8_t* const copy = calloc(1, 0x6000);  // (the DSP's 4,096 words, then what a reader makes of the rest)
+		memcpy(copy, chip, size < 0x2000 ? size : 0x2000);
+		madeForge(copy, 0x6000, 0xD6CF5EF5);
 		files.file = realloc(files.file, sizeof(*files.file) * (size_t) (files.count + 1));
-		files.file[files.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x2000, copy, "dl-1425.bin" };
+		files.file[files.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x6000, copy, "dl-1425.bin" };
 	}
 	if (!madeZipOpen(&zip, argv[2])) {
 		perror(argv[2]);
