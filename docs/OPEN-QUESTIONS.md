@@ -15,7 +15,7 @@ The code follows the document in each but the last. A real board, or a video of 
 9. **The star fields' height**: 512 lines in the study, the lower half from another place in the ROM; 256 lines, repeated, in MAME.
 10. **When an MSM6295 voice starts and stops**: OKI's 1994 data book, as another project quotes it, has a voice stop at the next sample, report itself busy 60 or 75 clocks after the command, and sound 192 or 240 clocks after it. Here, as in MAME, both happen at once. The code follows MAME in this one until the book itself has been read.
 
-`arcrun -mame` puts MAME's way in for 5 and 7, and takes out the CPS-A's hold on the bus, which MAME hasn't, so that the rest can be compared.
+`arcrun -mame` puts MAME's way in for 5 and 7, takes out the CPS-A's hold on the bus, which MAME hasn't, and draws all of a picture at its end as MAME does, not line by line, so that the rest can be compared.
 
 ## Not known
 

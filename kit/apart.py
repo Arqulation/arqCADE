@@ -1,0 +1,124 @@
+# Copyright (c) 2026 Magnominus
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Where a set parts from MAME, in words: both sides' pictures and memories, frame by frame (realsets.py uses it).
+The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
+import threading, os, zlib
+
+WIDTH, HEIGHT = 384, 224
+SIZE = WIDTH * HEIGHT * 4
+PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
+MEMORY = sum(size for _, _, size in PARTS)
+PAGE = 0x400
+SHIFTS = sorted(range(-4, 5), key=abs)
+
+
+class Stream(threading.Thread):
+    """A pipe's blocks, each packed, with a CRC for every page of it"""
+
+    def __init__(self, path, size, page=0, clear=False):
+        super().__init__(daemon=True)
+        self.path, self.size, self.page, self.clear, self.crcs, self.packed = path, size, page or size, clear, [], []
+        os.mkfifo(path)
+        self.start()
+
+    def run(self):
+        with open(self.path, "rb") as f:
+            while len(block := f.read(self.size)) == self.size:
+                if self.clear:
+                    block = bytearray(block)
+                    block[3::4] = bytes(self.size // 4)
+                self.crcs.append(tuple(zlib.crc32(block[at:at + self.page]) for at in range(0, self.size, self.page)))
+                self.packed.append(zlib.compress(bytes(block), 1))
+
+    def close(self):
+        try:  # (when nobody opened it, this end of the pipe still waits)
+            os.close(os.open(self.path, os.O_WRONLY | os.O_NONBLOCK))
+        except OSError:
+            pass
+        self.join(60)
+
+    def __getitem__(self, i):
+        return zlib.decompress(self.packed[i])
+
+
+def runs(frames):
+    """1, 2, 3, 7 as 1-3, 7"""
+    out = []
+    for f in frames:
+        if out and out[-1][1] == f - 1:
+            out[-1][1] = f
+        else:
+            out.append([f, f])
+    text = ", ".join("%d" % a if a == b else "%d-%d" % (a, b) for a, b in out[:12])
+    return text + (" and %d more spans" % (len(out) - 12) if len(out) > 12 else "")
+
+
+def words(a, b, start, size, most):
+    """The words of two blocks that differ, as address:ours/MAME's"""
+    at = [i for i in range(start, start + size, 2) if a[i:i + 2] != b[i:i + 2]]
+    return at, " ".join("+%x:%s/%s" % (i - start, a[i:i + 2].hex(), b[i:i + 2].hex()) for i in at[:most])
+
+
+def sprites(memory, start, registers, fixed):
+    """How many entries and 16x16 blocks a frame's sprite list has, and how many entries use the color table"""
+    word = lambda at: int.from_bytes(memory[start + at % 0x30000:start + at % 0x30000 + 2], "big")
+    base = 0x9100 if fixed else int.from_bytes(memory[registers:registers + 2], "big")
+    at, entries, blocks, table = (base & 0xFFC0) * 256 - 0x900000, 0, 0, 0
+    while entries < 256 and word(at + entries * 8 + 6) < 0xFF00:
+        attribute = word(at + entries * 8 + 6)
+        entries, blocks, table = entries + 1, blocks + ((attribute >> 8 & 15) + 1) * ((attribute >> 12) + 1), table + (attribute >> 7 & 1)
+    return "%d sprites of %d blocks, %d with the color table" % (entries, blocks, table)
+
+
+def compare(pictures, memories):
+    """pictures and memories are (ours, MAME's) streams"""
+    ours, theirs = memories
+    n = min(len(ours.crcs), len(theirs.crcs))
+    if n < 20:
+        return ["only %d frames came" % n]
+    good = lambda s: sum(sum(x == y for x, y in zip(ours.crcs[i], theirs.crcs[i + s])) for i in range(8, n - 8, 7))
+    shift = max(SHIFTS, key=good)
+    span = range(max(0, -shift), n - max(0, shift))
+    pages, starts = [], {}
+    for name, _, size in PARTS:
+        starts[name] = sum(s for _, _, s in PARTS[:len(starts)])
+    differs = {name: [] for name in starts}
+    for i in span:
+        x, y = ours.crcs[i], theirs.crcs[i + shift]
+        bad = [p for p in range(len(x)) if x[p] != y[p]]
+        for name, _, size in PARTS:
+            first, last = starts[name] // PAGE, (starts[name] + size - 1) // PAGE
+            if any(first <= p <= last for p in bad):
+                if size >= PAGE:
+                    differs[name].append(i)
+                else:  # (the two chips' registers share the last page)
+                    a, b = ours[i], theirs[i + shift]
+                    if a[starts[name]:starts[name] + size] != b[starts[name]:starts[name] + size]:
+                        differs[name].append(i)
+    same = [i for i in range(min(len(pictures[0].crcs), len(pictures[1].crcs))) if pictures[0].crcs[i] == pictures[1].crcs[i]]
+    out = ["%d frames compared, MAME's memory %d later; %d pictures are the same" % (len(span), shift, len(same))]
+    for name, address, size in PARTS:
+        if not differs[name]:
+            out.append("%s: always the same" % name)
+            continue
+        out.append("%s at %06x: differs in %d frames: %s" % (name, address, len(differs[name]), runs([i + 1 for i in differs[name]])))
+        shown = {differs[name][0], next((i for i in differs[name] if i + 3 in differs[name] and i + 9 in differs[name]), differs[name][-1]), differs[name][len(differs[name]) // 2]}
+        for i in sorted(shown):
+            at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
+            out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))
+    # Pictures that differ though all that they are drawn from was the same in that frame and the two before
+    known = set(same)
+    sources = set(differs["graphics RAM"]) | set(differs["CPS-A"]) | set(differs["CPS-B"])
+    drawn = [i for i in span if 3 < i < min(len(pictures[0].crcs), len(pictures[1].crcs)) and i not in known and not sources & {i, i - 1, i - 2, i - 3}]
+    out.append("pictures that differ though their registers and graphics RAM don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
+    for i in [drawn[0], drawn[len(drawn) // 2]] if drawn else []:
+        a, b = pictures[0][i], pictures[1][i]
+        dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
+        across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
+        out.append("  frame %d: %d dots, %d-%d across and %d-%d down" % (i + 1, len(dots), min(across), max(across), min(down), max(down)))
+        for back in 1, 2:
+            m = ours[i - back]
+            out.append("    registers %d before: A %s B %s" % (back, m[starts["CPS-A"]:starts["CPS-A"] + 0x24].hex(), m[starts["CPS-B"]:].hex()))
+            out.append("    the list at its register: %s; at 9100: %s" % tuple(sprites(m, starts["graphics RAM"], starts["CPS-A"], fixed) for fixed in (0, 1)))
+    return out

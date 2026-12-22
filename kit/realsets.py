@@ -6,6 +6,7 @@
 [--frames n] [--only a,b] [--out folder]. With no folder it looks for one. README.md says what the report means."""
 import argparse, glob, os, platform, shutil, struct, subprocess, sys, tempfile, threading, time, zlib
 from concurrent.futures import ThreadPoolExecutor
+import apart
 
 here = os.path.dirname(os.path.abspath(__file__))
 args = argparse.ArgumentParser()
@@ -86,6 +87,30 @@ def call(command, seconds, **more):
         return 127, "", str(e)
 
 
+def in_mame(name, folder, work, **more):
+    environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
+    return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
+                 "-skip_gameinfo", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
+                 "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
+
+
+def part(name, path, system):
+    """Both again, with their memories: where they part, as text"""
+    work = tempfile.mkdtemp(prefix="arqcade-")
+    try:
+        streams = [apart.Stream(work + "/" + n, size, page, page == 0) for n, size, page in
+                   (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
+        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", path], 600)
+        in_mame(name, os.path.dirname(path), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")
+        for stream in streams:
+            stream.close()
+        return apart.compare(streams[:2], streams[2:])
+    except Exception as e:
+        return ["the comparison failed: " + repr(e)[:300]]
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def one(job):
     name, path = job
     began, out = time.time(), dict.fromkeys(COLUMNS, "")
@@ -116,11 +141,7 @@ def one(job):
         theirs = None
         if mame:
             theirs = Watch(work + "/mame")
-            environment = dict(os.environ, ARC_FRAMES=work + "/mame", ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-            code, text, error = call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
-                                      "-skip_gameinfo", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
-                                      "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"],
-                                     900, env=environment, cwd=work)
+            code, text, error = in_mame(name, folder, work, ARC_FRAMES=work + "/mame")
             theirs.close()
         if theirs and theirs.crcs:
             when = {}
@@ -130,15 +151,18 @@ def one(job):
             share = 100 * sum(same) / len(same)
             out["same"] = "%.1f" % share
             out["first_apart"] = "" if all(same) else str(same.index(False) + 1)
-            apart = []
+            dots_apart = []
             for i in range(0, min(len(ours.crcs), len(theirs.crcs)), STEP):
                 a, b = ours.frame(i), theirs.frame(i)
                 dots = range(0, SIZE, 4 * 37)
-                apart.append(sum(a[k:k + 3] != b[k:k + 3] for k in dots) / len(dots))
-            out["apart"] = "%.1f" % (100 * sum(apart) / len(apart))
+                dots_apart.append(sum(a[k:k + 3] != b[k:k + 3] for k in dots) / len(dots))
+            out["apart"] = "%.1f" % (100 * sum(dots_apart) / len(dots_apart))
             out["mame"] = "%d pictures" % len(set(theirs.crcs))
             still = pictures <= 3
-            out["verdict"] = ("stands still" if len(set(theirs.crcs)) > 10 else "still in both") if still else "as MAME" if share >= 95 else "near MAME" if share >= 50 or sum(apart) / len(apart) < 0.05 else "differs"
+            out["verdict"] = ("stands still" if len(set(theirs.crcs)) > 10 else "still in both") if still else "as MAME" if share >= 95 else "near MAME" if share >= 50 or sum(dots_apart) / len(dots_apart) < 0.05 else "differs"
+            if share < 95 and not still:
+                with open("%s/%s.txt" % (args.out, name), "w") as f:
+                    f.write("%s: %s, %s%% as MAME\n%s\n" % (name, out["verdict"], out["same"], "\n".join(part(name, path, system))))
         else:
             out["mame"] = "not here" if not mame else "didn't run it: " + (error.strip().split("\n")[-1] or "no picture")[:200]
             out["verdict"] = "stands still" if pictures <= 3 else "runs"
@@ -179,7 +203,7 @@ os.makedirs(args.out, exist_ok=True)
 os.chmod(args.arcrun, 0o755) if not os.access(args.arcrun, os.X_OK) else None
 mame = next((p for p in map(shutil.which, [args.mame] if args.mame else MAMES) if p), "")
 version = call([mame, "-version"], 60)[1].strip() if mame else ""
-folders, found = (args.folder, {}) if args.folder else look()
+folders, found = ([os.path.abspath(p) for p in args.folder], {}) if args.folder else look()
 print("folders: %s" % (", ".join("%s (%d by name)" % (p, found[p]) if p in found else p for p in folders) or "none found, so name one"), flush=True)
 print("MAME: %s" % ("%s, %s" % (mame, version) if mame else "none on this machine, so only arqCADE runs"), flush=True)
 if not folders:
@@ -209,6 +233,9 @@ for i in range(0, len(strips), 8):
     sheets.append("sheet-%02d.png, top to bottom: %s" % (i // 8 + 1, ", ".join(n for n, _ in part)))
 with open(args.out + "/results.tsv", "w") as f:
     f.write("\n".join("\t".join(" ".join(row[c].split()) for c in COLUMNS) for row in [dict(zip(COLUMNS, COLUMNS))] + done) + "\n")
+texts = [open("%s/%s.txt" % (args.out, out["set"])).read() for out in done if os.path.exists("%s/%s.txt" % (args.out, out["set"]))]
+with open(args.out + "/apart.txt", "w") as f:
+    f.write("\n".join(texts))
 counts = {}
 for out in done:
     counts[out["verdict"]] = counts.get(out["verdict"], 0) + 1

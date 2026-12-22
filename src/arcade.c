@@ -17,6 +17,7 @@ struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];
 struct ArcKept arcKept;
 struct ArcWork arcWork;
+struct ArcWork arcWatched[4];
 int arcMode = ARC_MODE_FAST;
 bool arcThreads = true, arcMameLike;
 unsigned arcCpuPercent = 100;
@@ -89,6 +90,7 @@ void arcUnload(void) {
 	}
 	arcKept = (struct ArcKept) { NULL, 0 };
 	arcWork = (struct ArcWork) { NULL, 0, 0 };
+	memset(arcWatched, 0, sizeof(arcWatched));
 	partCount = 0;
 	arcGameUnload();
 }

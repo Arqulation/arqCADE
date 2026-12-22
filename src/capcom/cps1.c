@@ -344,6 +344,9 @@ static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
 			}
 		}
 	}
+	if (hw.pins && offset == 0x30) {
+		data = 0x3F, mask = 0xFFFF;
+	}
 	cpsVideoWriteB(&video, offset, data, mask);
 	if (hw.threaded) {
 		cpsThreadPut(CPSDRAW_B, offset, data, mask);
@@ -443,11 +446,19 @@ static void latchWrite(unsigned n, uint16_t data, uint16_t mask) {
 	board.latch[n] = (uint8_t) (mask & 0xFF ? data : data >> 8);
 }
 
+// What 3wondersb's board has wired, whatever its program writes: CPS-A registers and their values
+static const uint16_t pinsA[4][2] = { { 0x22, 0x3E }, { 0x04, 0x90C0 }, { 0x06, 0x9100 }, { 0x0A, 0x9140 } };
+
 static void writeA(unsigned offset, uint16_t data, uint16_t mask) {
 	if (hw.map == MAP_HACKV2 && offset < 0x0C && offset != 8) {
 		// (Its program writes other values, but its board has these places wired.)
 		static const uint16_t wired[] = { 0x9100, 0x90C0, 0x9040, 0x9080, 0, 0x9000 };
 		data = wired[offset >> 1], mask = 0xFFFF;
+	}
+	for (unsigned i = 0; hw.pins && i < 4; i++) {
+		if (offset == pinsA[i][0]) {
+			data = pinsA[i][1], mask = 0xFFFF;
+		}
 	}
 	cpsVideoWriteA(&video, offset, data, mask);
 	if (hw.threaded) {
@@ -821,6 +832,10 @@ static bool load(char* problem, size_t size) {
 	arcOutput.soundRate = hw.qsound ? (double) QSOUND_CLOCK / QSOUND_DIVIDER : YM_CLOCK / 64.0;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0xFF0000 };
+	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0xFF0000 };
+	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.gfxRam, sizeof(board.gfxRam), 0x900000 };
+	arcWatched[2] = (struct ArcWork) { (uint8_t*) video.a, sizeof(video.a), 0x800100 };
+	arcWatched[3] = (struct ArcWork) { (uint8_t*) video.b, sizeof(video.b), 0x800140 };
 	if (hw.eeprom) {
 		memset(eeprom.data, 0xFF, sizeof(eeprom.data));
 		arcKept = (struct ArcKept) { eeprom.data, sizeof(eeprom.data) };
@@ -924,9 +939,8 @@ static void frame(void) {
 			irqs();
 		}
 		if (hw.pins && line == CPSVIDEO_VBLANK) {
-			static const uint16_t wired[][2] = { { 0x22, 0x3E }, { 0x04, 0x90C0 }, { 0x06, 0x9100 }, { 0x0A, 0x9140 } };
 			for (unsigned k = 0; k < 4; k++) {
-				writeA(wired[k][0], wired[k][1], 0xFFFF);
+				writeA(pinsA[k][0], pinsA[k][1], 0xFFFF);
 			}
 			cpsBWrite(0x30, 0x3F, 0xFFFF);
 		}
@@ -945,7 +959,7 @@ static void frame(void) {
 				cpsThreadPut(CPSDRAW_LINE, line, 0, 0);
 			}
 			cpsThreadGo();
-		} else if (seen) {
+		} else if (seen && (!arcMameLike || hw.raster)) {
 			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
 		}
 		if (raster) {
@@ -958,6 +972,10 @@ static void frame(void) {
 	}
 
 	if (arcMameLike) {
+		// MAME draws all the lines at the end of the last, from what the registers and the RAM hold then
+		for (unsigned line = CPSVIDEO_FIRST; !hw.raster && line < CPSVIDEO_VBLANK; line++) {
+			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
+		}
 		// MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the colors of now
 		static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
 		for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {

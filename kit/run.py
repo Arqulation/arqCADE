@@ -38,7 +38,7 @@ def about(job):
 mark = "%s/.job-%s%s" % (here, host, "-look" if "LOOK" in env else "")
 job = open(mark).read().strip() if os.path.exists(mark) else ""
 if not about(job).get("state") if job else True:
-    parts = ["arcrun-x86_64", "arcrun-aarch64", "realsets.py", "mameframes.lua", "names.txt", "job.sh"]
+    parts = ["arcrun-x86_64", "arcrun-aarch64", "realsets.py", "apart.py", "mameframes.lua", "names.txt", "job.sh"]
     command = ["submit", "--host", host, "-n", "arqCADE, CPS1 sets", "-c", str(1 if "LOOK" in env else cores), "--mem", "%dG" % (1 + cores // 2), "-t", "3h",
                "--fetch", "report/*", "--env", "JOBS=%d" % cores]
     for part in parts:

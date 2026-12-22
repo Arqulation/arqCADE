@@ -160,6 +160,8 @@ int64_t arcTime(void);
 // What the board keeps without power, and its work RAM: set at load
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
+// 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
+extern struct ArcWork arcWatched[4];
 
 void arcWordsToHost(uint8_t* data, size_t size);  // big-endian words turned into the host's
 

@@ -30,6 +30,8 @@ It writes `report.md`, the same as `results.tsv`, a picture of each set, and `sh
 - **Pictures**: how many different ones it drew.
 - **State**: whether a saved state plays the same again in another mode.
 
+For each set below 95% it runs both once more with their memories written out, and `NAME.txt` says where they part: which of the RAMs and video registers differ, in which frames, and which pictures differ though nothing they are drawn from does. `apart.txt` has all of those together. It holds addresses and values from RAM, and no pictures and nothing out of a ROM.
+
 A set that shows its title in the pictures reaches it. No test can tell that by itself.
 
 ## 2. Speed on the RG353M and the Pi 5
@@ -44,4 +46,4 @@ It runs each for 3,000 frames in Exact, Balanced and Fast and prints how many ti
 
 ## What is in the kit
 
-`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `run.py` and `job.sh` are the arqlab job around `realsets.py`. `names.txt` has the names of the sets arqCADE knows. `speed.sh`, `mameframes.lua` and `framecmp.py` are the other scripts.
+`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `apart.py` writes `apart.txt`. `run.py` and `job.sh` are the arqlab job around `realsets.py`. `names.txt` has the names of the sets arqCADE knows. `speed.sh`, `mameframes.lua` and `framecmp.py` are the other scripts.
