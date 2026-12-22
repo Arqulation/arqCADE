@@ -14,6 +14,7 @@
 #define ARQCADE_BOARD_H
 
 #include "arcade.h"
+#define M68K_FAULTS  // address errors, in every file that sees the struct
 #include "m68k.h"
 #include "z80.h"
 

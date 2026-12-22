@@ -1,0 +1,2 @@
+// Made by build.py.
+enum { TILE_FONT = 0x4000, TILE_SCROLL2 = 0x2800, TILE_SCROLL3 = 0x400, TILE_SPRITES = 0x0, ENABLE_A = 0x0E };

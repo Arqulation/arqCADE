@@ -49,3 +49,12 @@ target_include_directories(cpsvideotest PRIVATE src/capcom)
 target_link_libraries(cpsvideotest PRIVATE arq_cade)
 target_compile_options(cpsvideotest PRIVATE -O2 -Wall -Wextra)
 add_test(NAME cpsvideo COMMAND cpsvideotest)
+
+# Made-up sets (tests/madeset.h): mkset packs a program of our own as one
+add_library(madeset STATIC tests/madeset.c)
+target_include_directories(madeset PUBLIC tests)
+target_link_libraries(madeset PUBLIC arq_cade)
+target_compile_options(madeset PRIVATE -O2 -Wall -Wextra)
+add_executable(mkset tests/mkset.c)
+target_link_libraries(mkset PRIVATE madeset)
+target_compile_options(mkset PRIVATE -O2 -Wall -Wextra)

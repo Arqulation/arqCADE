@@ -5,7 +5,6 @@
 // Every board's 68000s, on one compiled copy of Arqulators' (cpu/m68k). The one that runs is kept in `cpu`,
 // where the compiler can reach it directly; running another swaps the registers.
 
-#define M68K_FAULTS
 #include "board.h"
 
 #include <setjmp.h>
