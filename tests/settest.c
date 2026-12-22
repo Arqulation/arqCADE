@@ -183,6 +183,7 @@ static void byName(void) {
 		if (f.file[i].crc == 0x0aaa1a3a) {  // (the first of its program's)
 			f.file[i].name = "s92e_23b.8f";
 			f.file[i].crc = 0x12345678;
+			madeForge(f.file[i].data, f.file[i].size, 0x12345678);
 		}
 	}
 	one(at("full", "sf2ce"), &f, NULL);

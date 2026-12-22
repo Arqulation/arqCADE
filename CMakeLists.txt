@@ -29,6 +29,15 @@ target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulat
 	arqulators-opm arqulators-msm6295 arqulators-qsound)
 target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi)
 
+# ARQ_CADE_SANITIZE checks the memory and the arithmetic of all but the processors' generated code (memory only there, as
+# the other checks take the compiler many minutes).
+option(ARQ_CADE_SANITIZE "Build with the address and undefined behavior sanitizers" OFF)
+if(ARQ_CADE_SANITIZE)
+	target_compile_options(arq_cade PUBLIC -g -fsanitize=address,undefined)
+	target_link_options(arq_cade PUBLIC -fsanitize=address,undefined)
+	set_source_files_properties(src/cpu68k.c PROPERTIES COMPILE_OPTIONS "-O1;-fno-sanitize=undefined")
+endif()
+
 # arcrun runs a set without a frontend.
 add_executable(arcrun tools/arcrun.c)
 target_link_libraries(arcrun PRIVATE arq_cade)

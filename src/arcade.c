@@ -162,7 +162,9 @@ void arcStateSave(void* data) {
 	memcpy(to, &h, sizeof(h));
 	to += sizeof(h);
 	for (int i = 0; i < partCount; to += parts[i++].size) {
-		memcpy(to, parts[i].data, parts[i].size);
+		if (parts[i].size) {
+			memcpy(to, parts[i].data, parts[i].size);
+		}
 	}
 	if (arcKept.size) {
 		memcpy(to, arcKept.data, arcKept.size);
@@ -176,7 +178,9 @@ bool arcStateLoad(const void* data, size_t size) {
 	}
 	const uint8_t* from = (const uint8_t*) data + sizeof(h);
 	for (int i = 0; i < partCount; from += parts[i++].size) {
-		memcpy(parts[i].data, from, parts[i].size);
+		if (parts[i].size) {
+			memcpy(parts[i].data, from, parts[i].size);
+		}
 	}
 	if (arcKept.size) {
 		memcpy(arcKept.data, from, arcKept.size);
