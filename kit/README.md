@@ -1,27 +1,36 @@
 # arqCADE's checks on real sets
 
-For a computer with your own CPS1 sets and MAME, and for the handhelds. Nothing here downloads anything or sends anything anywhere: it reads a folder of sets and writes a report beside itself.
+For a computer with your own CPS1 sets and MAME, and for the handhelds. Nothing here downloads anything: it reads a folder of sets and writes a report beside itself.
 
 First, in the kit's folder: `chmod +x arcrun-*`
 
 ## 1. Which sets run, and how their pictures compare with MAME's
 
-On a computer with MAME and Python 3:
+On jake-ubuntu, through arqlab, on the machine that holds the sets:
 
 ```
-python3 realsets.py /path/to/sets --mame mame --jobs 4
+python3 run.py HOST LOOK=1
+python3 run.py HOST
 ```
 
-It looks at every set of arqCADE's list whose zip is in the folder, runs each for 30 seconds of game time in arqCADE and in MAME, and writes `report/report.md` with a line for each, and pictures of both side by side in `report/`. It needs about 700 MB of temporary space for each job. `--only name,name` picks sets, and `--frames n` runs longer or shorter. `qsound.zip` has to be in the folder for the QSound games.
+The first only says which folders of sets and which MAME that machine has. The second runs every set, four at a time, and brings the report back to `report-HOST/` beside it. `SETS=/path` and `MAME=/path` name them when they aren't found, and `CORES=n` takes another number of cores. Without arqlab, on the machine itself with Python 3:
 
-What the columns say:
+```
+python3 realsets.py /path/to/sets --jobs 4
+```
 
-- **Loads**: the set was found whole, or what was missing.
+It runs each set for 30 seconds of game time in arqCADE and in MAME, and once more in arqCADE with a coin and start pressed. The frames go through pipes, so it needs next to no disk. Without MAME it runs arqCADE only. Every set a merged file holds is run. `qsound.zip` has to be in one of the folders for the QSound games.
+
+It writes `report.md`, the same as `results.tsv`, a picture of each set, and `sheet-NN.png` with eight sets each. What the columns say:
+
+- **Verdict**: `as MAME` when at least 95% of the pictures are MAME's, `near MAME` from 50% or when hardly a dot differs, else `differs`. `stands still` when the picture hardly ever changes and MAME's does, `still in both`, `runs` when there is no MAME to compare with, and `doesn't load` with what is missing.
 - **As MAME**: how many of its pictures are MAME's to the dot, at the same moment or within two seconds.
-- **Moving**: how many different pictures it drew. A few mean that it hangs.
-- **State**: whether a saved state plays the same again, in another mode.
+- **First apart**: the first frame that isn't.
+- **Dots apart**: how many dots differ at the same moment, on average. A game that runs a frame ahead of MAME's has many, and is still right.
+- **Pictures**: how many different ones it drew.
+- **State**: whether a saved state plays the same again in another mode.
 
-A set that shows its title in the side by side pictures reaches it. No test can tell that by itself.
+A set that shows its title in the pictures reaches it. No test can tell that by itself.
 
 ## 2. Speed on the RG353M and the Pi 5
 
@@ -35,4 +44,4 @@ It runs each for 3,000 frames in Exact, Balanced and Fast and prints how many ti
 
 ## What is in the kit
 
-`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `realsets.py`, `speed.sh`, `mameframes.lua` and `framecmp.py` are the scripts.
+`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `run.py` and `job.sh` are the arqlab job around `realsets.py`. `names.txt` has the names of the sets arqCADE knows. `speed.sh`, `mameframes.lua` and `framecmp.py` are the other scripts.
