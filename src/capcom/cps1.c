@@ -16,6 +16,7 @@
 #include "cps1.h"
 #include "cpsvideo.h"
 #include "../eeprom.h"
+#include "../m48t35.h"
 #include "kabuki.h"
 
 #include "msm6295.h"
@@ -75,7 +76,7 @@ enum { TICKS_DOT = 30, TICKS_LINE = 512 * TICKS_DOT, TICKS_FRAME = CPSVIDEO_LINE
 #define QSOUND_CLOCK UINT64_C(60000000)
 
 // The variants of the memory map
-enum Map { MAP_CPS1, MAP_DIALS, MAP_QSOUND, MAP_HACK3, MAP_HACK10, MAP_HACKV2, MAP_HACKV3 };
+enum Map { MAP_CPS1, MAP_DIALS, MAP_QSOUND, MAP_HACK3, MAP_HACK10, MAP_HACKV2, MAP_HACKV3, MAP_CALENDAR };
 // Where a serial EEPROM is, if there is one
 enum { EEPROM_NONE, EEPROM_QSOUND, EEPROM_CPSB };
 
@@ -86,8 +87,11 @@ static struct {
 	uint32_t mainHertz;
 	int eeprom;
 	uint32_t cpsB[2];       // where the CPS-B's registers are, 0 for no second place
+	bool hunt;              // one more bootleg's reads
 	bool wideSwitches;      // the switches are on both halves of the bus
-	bool twoBytes;
+	uint8_t* clockRam;      // the M48T35's
+	uint16_t* scratch;      // RAM a bootleg has at 0xe00000
+	bool pins;              // it's wired as 3wondersb is: some of the CPS-A's registers are always the same
 	const uint32_t* in[4];  // IN0 to IN3
 	const uint32_t* dsw[3];
 	const uint32_t* dial[2];
@@ -105,7 +109,7 @@ static struct {
 	uint16_t ram[0x8000];
 	uint16_t gfxRam[CPSVIDEO_RAM / 2];
 	uint8_t shared[2][0x1000];   // QSound's; the first 2 KiB of [0] is the other board's Z80's RAM
-	uint8_t extra[0x100];        // a bootleg's stack
+	uint16_t extra[0x80];        // a bootleg's stack
 	uint8_t latch[2];
 	uint8_t bank;
 	uint8_t lines;               // the interrupts waiting: bit 0 IPL1, bit 1 IPL2
@@ -130,6 +134,7 @@ static struct Qsound qs;
 static struct Samples samples;
 static struct ArcStream streams[2];
 static struct Eeprom eeprom;
+static struct M48t35 calendar;
 
 // --- The sound side ---
 
@@ -306,7 +311,11 @@ static uint16_t cpsBRead(unsigned offset) {
 	if (hw.game->in3 && offset == hw.game->in3) {
 		return (uint16_t) (*hw.in[3] & 0xFF) * 0x0101;
 	}
-	if (hw.raster && (offset == 0x10 || offset == 0x12)) {
+	if (hw.raster && offset >= 0x0E && offset <= 0x12) {
+		if (offset == 0x0E) {
+			uint32_t const dots = (uint32_t) (arcTicks(&clocks.main, arc68kNow()) % TICKS_LINE / TICKS_DOT);
+			return (uint16_t) ((((board.rasterCount[2] - dots / 2) << 1) & 0x1FE) | (video.b[7] & 1));
+		}
 		return board.rasterCount[offset >> 1 & 1] & 0x1FF;
 	}
 	return v;
@@ -343,6 +352,10 @@ static uint16_t dialRead(unsigned n) {
 
 static uint16_t mainRead(uint32_t address, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
+	if (address >= 0xFF0000 && hw.clockRam) {
+		// The calendar's RAM is the lower half of the work RAM
+		return (uint16_t) ((board.ram[low >> 1] & 0xFF00) | m48t35Read(&calendar, hw.clockRam, (uint16_t) (low >> 1)));
+	}
 	if (hw.protection) {
 		uint16_t value;
 		if (hw.protection(address, &value)) {
@@ -387,6 +400,12 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 	if (address >> 16 == 0xF0 && hw.rawSound) {
 		return (uint16_t) (0xFF00 | hw.rawSound[low >> 1]);
 	}
+	if (hw.map == MAP_HACK10 && address >= 0xFEFF00 && address < 0xFF0000) {
+		return board.extra[(address & 0xFF) >> 1];
+	}
+	if (hw.hunt) {
+		return address >= 0xF18000 && address < 0xF1A000 ? 0xFFFF : address == 0xFC0000 ? (uint16_t) *hw.in[2] : 0;
+	}
 	if (address >> 16 == 0xF1) {
 		if (low == 0xC000) {
 			return hw.map == MAP_HACK10 ? (uint16_t) (*hw.in[2] & 0xFF) * 0x0101 : (uint16_t) (*hw.in[2] & 0xFF);
@@ -415,8 +434,32 @@ static void latchWrite(unsigned n, uint16_t data, uint16_t mask) {
 	board.latch[n] = (uint8_t) (mask & 0xFF ? data : data >> 8);
 }
 
+static void writeA(unsigned offset, uint16_t data, uint16_t mask) {
+	if (hw.map == MAP_HACKV2 && offset < 0x0C && offset != 8) {
+		// (Its program writes other values, but its board has these places wired.)
+		static const uint16_t wired[] = { 0x9100, 0x90C0, 0x9040, 0x9080, 0, 0x9000 };
+		data = wired[offset >> 1], mask = 0xFFFF;
+	}
+	cpsVideoWriteA(&video, offset, data, mask);
+	if (arcMameLike) {
+		cpsVideoAtOnce(&video, board.gfxRam);
+	}
+}
+
 static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
+	if (address >= 0xFF0000 && hw.clockRam) {
+		board.ram[low >> 1] = (uint16_t) ((board.ram[low >> 1] & ~mask) | (data & mask));
+		if (mask & 0xFF) {
+			m48t35Write(&calendar, hw.clockRam, (uint16_t) (low >> 1), (uint8_t) data);
+		}
+		return;
+	}
+	if (hw.map == MAP_HACK10 && address >= 0xFEFF00 && address < 0xFF0000) {
+		uint16_t* const at = &board.extra[(address & 0xFF) >> 1];
+		*at = (uint16_t) ((*at & ~mask) | (data & mask));
+		return;
+	}
 	if (address >= 0x900000 && address < 0x900000 + CPSVIDEO_RAM) {
 		uint16_t* const at = &board.gfxRam[(address - 0x900000) >> 1];
 		*at = (uint16_t) ((*at & ~mask) | (data & mask));
@@ -424,7 +467,7 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	}
 	if (address >> 16 == 0x80) {
 		if (low >= 0x100 && low < 0x140) {
-			cpsVideoWriteA(&video, low & 0x3F, data, mask);
+			writeA(low & 0x3F, data, mask);
 			return;
 		}
 		uint32_t const at = address & ~0x3Fu;
@@ -438,11 +481,11 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 			return;
 		}
 		if (hw.map == MAP_HACK3 && low >= 0x1A0 && low < 0x1C4) {
-			cpsVideoWriteA(&video, low - 0x1A0, data, mask);
+			writeA(low - 0x1A0, data, mask);
 		} else if (hw.map == MAP_HACK3 && low == 0x1C4) {
 			cpsBWrite(0x14, data, mask);
 		} else if (hw.map == MAP_HACK10 && low >= 0x1A2 && low < 0x1B4) {
-			cpsVideoWriteA(&video, low - 0x1A2, data, mask);
+			writeA(low - 0x1A2, data, mask);
 		} else if (hw.map == MAP_DIALS && (low == 0x40 || low == 0x48) && mask & 0xFF) {
 			unsigned const n = low == 0x48;
 			board.dialBase[n] = (uint16_t) *hw.dial[n];
@@ -509,6 +552,24 @@ static void swapEnds(uint8_t* data, uint32_t from, uint32_t to) {
 	}
 }
 
+// Byte n comes from where n's address bits, each moved to the line it's wired to, point.
+static bool shuffle(struct ArcMemory* m, const uint8_t lines[28]) {
+	uint8_t* const from = malloc(m->size);
+	if (!from) {
+		return false;
+	}
+	memcpy(from, m->data, m->size);
+	for (uint32_t i = 0; i < m->size; i++) {
+		uint32_t at = 0;
+		for (unsigned b = 0; b < 28; b++) {
+			at |= (i >> lines[b] & 1) << b;
+		}
+		m->data[i] = at < m->size ? from[at] : 0xFF;
+	}
+	free(from);
+	return true;
+}
+
 static const struct {
 	const char* init;
 	struct KabukiKey key;
@@ -563,6 +624,13 @@ static bool prepare(void) {
 		hw.eeprom = EEPROM_CPSB;
 	} else if (!strcmp(init, "ganbare") || !strcmp(init, "rasters")) {
 		hw.raster = true;
+	} else if (!strcmp(init, "dinohunt")) {
+		hw.hunt = true;
+	} else if (!strcmp(init, "cps1mult")) {
+		// Both ROMs' address lines are shuffled
+		static const uint8_t programLines[] = { 0, 4, 3, 2, 1, 11, 12, 10, 9, 14, 15, 13, 8, 7, 6, 5, 20, 22, 25, 19, 24, 21, 17, 16, 23, 18, 26, 27 };
+		static const uint8_t gfxLines[] = { 0, 6, 5, 4, 3, 13, 14, 12, 11, 16, 17, 15, 10, 9, 8, 7, 22, 24, 26, 2, 25, 23, 19, 18, 21, 20, 1, 27 };
+		return shuffle(program, programLines) && shuffle(gfx, gfxLines);
 	} else if (!strcmp(init, "sf2m8")) {
 		// Eight ROMs' bytes in turn, from where the set's list left them
 		struct ArcMemory* const from = arcMemory("user2");
@@ -598,6 +666,27 @@ static void configureVideo(void) {
 		v->range[i].uses = p->range[i].uses, v->range[i].bank = p->range[i].bank;
 		v->range[i].start = p->range[i].start, v->range[i].end = p->range[i].end;
 	}
+	// How far each hack moves the scrolls, from its program's own mistakes or its board's timing (MAME)
+	static const struct {
+		uint8_t quirk;
+		int16_t moved[3];
+		uint16_t objects;
+	} hacks[] = {
+		{ 1, { -12, -14, -16 }, 0x9100 }, { 2, { -16, -16, -16 }, 0x9100 }, { 3, { -8, -11, -12 }, 0 }, { 8, { 4, 6, 10 }, 0 },
+		{ 14, { -70, -64, -70 }, 0 }, { 15, { -64, -64, -64 }, 0 },
+	};
+	uint8_t const quirk = hw.game->quirk;
+	for (size_t i = 0; i < sizeof(hacks) / sizeof(hacks[0]); i++) {
+		if (hacks[i].quirk == (quirk & 15)) {
+			memcpy(v->moved, hacks[i].moved, sizeof(v->moved));
+			v->objects = hacks[i].objects;
+		}
+	}
+	v->endInY = (quirk & 15) == 3;
+	v->backToFront = quirk >> 6 & 1;
+	v->everyFrame = quirk >> 7;
+	hw.pins = quirk == 0x88;
+	v->likeMame = arcMameLike;
 }
 
 static void stateLoaded(void) {
@@ -648,7 +737,7 @@ static bool load(char* problem, size_t size) {
 		uint8_t map;
 		uint32_t hertz;
 	} machines[] = {
-		{ "cps1_10MHz", MAP_CPS1, 10000000 }, { "forgottn", MAP_DIALS, 10000000 }, { "ganbare", MAP_CPS1, 10000000 },
+		{ "cps1_10MHz", MAP_CPS1, 10000000 }, { "forgottn", MAP_DIALS, 10000000 }, { "ganbare", MAP_CALENDAR, 10000000 },
 		{ "sf2cems6", MAP_HACK3, 10000000 }, { "sf2m3", MAP_HACK3, 12000000 }, { "sf2m10", MAP_HACK10, 12000000 },
 		{ "varthb2", MAP_HACKV2, 12000000 }, { "varthb3", MAP_HACKV3, 12000000 }, { "qsound", MAP_QSOUND, 12000000 },
 	};
@@ -659,7 +748,7 @@ static bool load(char* problem, size_t size) {
 		}
 	}
 	hw.qsound = hw.map == MAP_QSOUND;
-	hw.wideSwitches = hw.map >= MAP_HACK3;
+	hw.wideSwitches = hw.map >= MAP_HACK3 && hw.map <= MAP_HACKV3;
 	hw.cpsB[0] = 0x800140;
 	hw.eeprom = hw.qsound ? EEPROM_QSOUND : EEPROM_NONE;
 	if (!prepare()) {
@@ -697,7 +786,9 @@ static bool load(char* problem, size_t size) {
 	mainBus.readOther = mainRead, mainBus.writeOther = mainWrite, mainBus.acknowledge = irqTaken;
 	arc68kMap(&mainBus, 0, (program->size < 0x400000 ? program->size : 0x400000) - 1, program->data, NULL);
 	arc68kMap(&mainBus, 0x900000, 0x900000 + CPSVIDEO_RAM - 1, board.gfxRam, board.gfxRam);
-	arc68kMap(&mainBus, 0xFF0000, 0xFFFFFF, board.ram, board.ram);
+	if (hw.map != MAP_CALENDAR) {
+		arc68kMap(&mainBus, 0xFF0000, 0xFFFFFF, board.ram, board.ram);
+	}
 	if (hw.protection == guardRb) {
 		arc68kMap(&mainBus, 0x200000, 0x2FFFFF, NULL, NULL);
 	} else if (hw.protection == guardDongb) {
@@ -730,6 +821,22 @@ static bool load(char* problem, size_t size) {
 		arcKept = (struct ArcKept) { eeprom.data, sizeof(eeprom.data) };
 	}
 
+	if (hw.map == MAP_CALENDAR) {
+		hw.clockRam = calloc(1, M48T35_SIZE);
+		if (!hw.clockRam) {
+			return false;
+		}
+		arcKept = (struct ArcKept) { hw.clockRam, M48T35_SIZE };
+		arcStatePart(&calendar, sizeof(calendar), NULL);
+	}
+	if (hw.map == MAP_HACK10) {
+		hw.scratch = calloc(1, 0x100000);
+		if (!hw.scratch) {
+			return false;
+		}
+		arc68kMap(&mainBus, 0xE00000, 0xEFFFFF, hw.scratch, hw.scratch);
+		arcStatePart(hw.scratch, 0x100000, NULL);
+	}
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
 	arcStatePart(&z80_, sizeof(z80_), NULL);
@@ -750,6 +857,8 @@ static bool load(char* problem, size_t size) {
 
 static void unload(void) {
 	free(hw.opcodes);
+	free(hw.clockRam);
+	free(hw.scratch);
 	memset(&hw, 0, sizeof(hw));
 }
 
@@ -760,7 +869,14 @@ static void power(void) {
 	arcClockSet(&clocks.z80, hw.qsound ? 8000000 : YM_CLOCK, TICKS_SECOND);
 	arcClockSet(&clocks.chip[0], hw.qsound ? QSOUND_CLOCK : YM_CLOCK, TICKS_SECOND);
 	arcClockSet(&clocks.chip[1], OKI_CLOCK, TICKS_SECOND);
+	hw.video.likeMame = arcMameLike;
 	cpsVideoReset(&video, &hw.video);
+	if (hw.clockRam) {
+		m48t35Set(&calendar, arcTime());
+	}
+	if (hw.scratch) {
+		memset(hw.scratch, 0, 0x100000);
+	}
 	eepromPower(&eeprom, hw.eeprom == EEPROM_CPSB);
 	cpsOpmPower(&opm);
 	cpsOpmReset(&opm);
@@ -778,14 +894,14 @@ static void power(void) {
 
 // The CPS-B-21's raster counters, which one board uses. (The study of the chip calls them not fully understood:
 // this is MAME's account.)
-static void rasterLine(unsigned line) {
+static bool rasterLine(unsigned line) {
+	bool due = false;
 	for (unsigned n = 0; n < 2; n++) {
 		board.rasterCount[n] = line ? (board.rasterCount[n] - 1) & 0x1FF : board.rasterReload[n];
-		if (!board.rasterCount[n]) {
-			board.lines |= 2;
-		}
+		due |= !board.rasterCount[n];
 	}
-	irqs();
+	board.rasterCount[2] = board.rasterReload[2];
+	return due;
 }
 
 static void frame(void) {
@@ -796,9 +912,14 @@ static void frame(void) {
 			board.lines |= 1;
 			irqs();
 		}
-		if (hw.raster) {
-			rasterLine(line);
+		if (hw.pins && line == CPSVIDEO_VBLANK) {
+			static const uint16_t wired[][2] = { { 0x22, 0x3E }, { 0x04, 0x90C0 }, { 0x06, 0x9100 }, { 0x0A, 0x9140 } };
+			for (unsigned k = 0; k < 4; k++) {
+				cpsVideoWriteA(&video, wired[k][0], wired[k][1], 0xFFFF);
+			}
+			cpsVideoWriteB(&video, 0x30, 0x3F, 0xFFFF);
 		}
+		bool const raster = hw.raster && rasterLine(line);
 		unsigned const taken = cpsVideoStep(&video, line, board.gfxRam);
 		if (!arcMameLike) {
 			// The CPS-A has the bus for some 4 MHz periods, and the 68000 waits
@@ -809,15 +930,29 @@ static void frame(void) {
 		if (line >= CPSVIDEO_FIRST && line < CPSVIDEO_VBLANK) {
 			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
 		}
+		if (raster) {
+			// Partway through the line, by the third counter (two dots each)
+			arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) i * TICKS_LINE + board.rasterCount[2] * 2 * TICKS_DOT));
+			board.lines |= 2;
+			irqs();
+		}
 		arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) (i + 1) * TICKS_LINE));
+	}
+
+	if (arcMameLike) {
+		// MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the colors of now
+		static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
+		for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {
+			uint32_t const color = arcPicture[i];
+			arcPicture[i] = video.color[drawn[i]];
+			drawn[i] = color;
+		}
 	}
 
 	// The sound side to the frame's end, and every part's time counted from the next one's start
 	arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, TICKS_FRAME));
 	int64_t const ends[2] = { arcCycles(&clocks.chip[0], TICKS_FRAME), arcCycles(&clocks.chip[1], TICKS_FRAME) };
 	static int32_t sums[2 * ARC_SOUND_MAX];
-	uint32_t const before = streams[0].count;
-	(void) before;
 	if (hw.qsound) {
 		qsTo(ends[0]);
 	} else {
@@ -831,6 +966,9 @@ static void frame(void) {
 		arcStreamMix(&streams[1], sums, n);
 	}
 	arcSoundFinish(sums, n);
+	if (hw.clockRam) {
+		m48t35Run(&calendar, TICKS_FRAME, (uint32_t) TICKS_SECOND);
+	}
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
 	arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
 	for (unsigned k = 0; k < 2; k++) {

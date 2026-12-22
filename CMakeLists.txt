@@ -21,7 +21,7 @@ set(ARQULATORS_TOOLS ON)
 add_subdirectory(arqulators)
 
 # What every board shares (src), and each family of boards in a folder of its own.
-add_library(arq_cade STATIC src/arcade.c src/archive.c src/sets.c src/ports.c src/sound.c src/cpu68k.c src/cpuz80.c src/eeprom.c
+add_library(arq_cade STATIC src/arcade.c src/archive.c src/sets.c src/ports.c src/sound.c src/cpu68k.c src/cpuz80.c src/eeprom.c src/m48t35.c
 	src/capcom/cps1.c src/capcom/cpsvideo.c src/capcom/kabuki.c)
 target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
 find_package(Threads REQUIRED)

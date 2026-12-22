@@ -119,6 +119,16 @@ void arcCpuSpeed(unsigned percent) {
 	arcCpuPercent = percent < 25 ? 25 : percent > 400 ? 400 : percent;
 }
 
+static int64_t startTime;
+
+void arcSetTime(int64_t seconds) {
+	startTime = seconds;
+}
+
+int64_t arcTime(void) {
+	return startTime;
+}
+
 void arcLikeMame(bool on) {
 	arcMameLike = on;
 }

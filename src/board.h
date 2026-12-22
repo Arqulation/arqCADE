@@ -156,6 +156,7 @@ extern const struct ArcBoard* const arcBoards[ARC_BOARDS];
 extern int arcMode;
 extern bool arcThreads, arcMameLike;
 extern unsigned arcCpuPercent;
+int64_t arcTime(void);
 // What the board keeps without power, and its work RAM: set at load
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;

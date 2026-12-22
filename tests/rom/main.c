@@ -162,8 +162,8 @@ void body(void) {
 		}
 		sprite(24, 80 + (f & 0xFF), 190, TILE_SPRITES, (u16) (0x3305 | (f & 0x40)));  // one of 4 by 4 blocks
 		OBJECTS[4 * 25 + 3] = 0xFF00;
-		A(0x0A) = 0x9140;  // (this is what asks for the palette to be copied)
 		COLORS[512 * 2 + 16 * 8 + 5] = (u16) (0xF000 | (f & 0xFFF));
+		A(0x0A) = 0x9140;  // (this is what asks for the palette to be copied)
 		hex(22, 10, f, 4, 1);
 #ifdef QSOUND
 		u16 const pressed = (u16) ~W(0x800000);

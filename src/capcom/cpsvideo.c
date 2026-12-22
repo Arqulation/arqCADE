@@ -80,7 +80,7 @@ static inline void eight(Dot* out, const uint8_t* data, unsigned color, bool fli
 static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const uint16_t* ram, const uint8_t* rom, size_t size, Dot* out) {
 	unsigned const use = CPSVIDEO_SCROLL1 << scale;
 	uint32_t const map = base(v->a[A_SCROLL1 + scale], 0xFFC0);
-	unsigned x = v->a[A_SCROLL1_X + scale * 2] + DOTS_LEFT;
+	unsigned x = v->a[A_SCROLL1_X + scale * 2] + (unsigned) v->config.moved[scale] + DOTS_LEFT;
 	unsigned const y = v->a[A_SCROLL1_Y + scale * 2] + line;
 	if (scale == 1 && v->a[A_CONTROL] & CONTROL_ROWS) {
 		unsigned const row = (v->a[A_ROWS_START] + line) & 0x3FF;
@@ -221,13 +221,18 @@ void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, 
 		below = NULL;
 	}
 	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
-		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->color[sum[PAD + i] & DOT_COLOR];
+		unsigned const color = sum[PAD + i] & DOT_COLOR;
+		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
 	}
 }
 
 // A color word: 4 bits each of brightness, red, green and blue. The DAC's level is about
 // c * (1 + 2.2 * brightness / 15), and is 48 at its highest.
-static uint32_t rgb(uint16_t w) {
+static uint32_t rgb(uint16_t w, bool likeMame) {
+	if (likeMame) {
+		unsigned const bright = 15 + 2 * (unsigned) (w >> 12);
+		return (w >> 8 & 15) * 17 * bright / 45 << 16 | (w >> 4 & 15) * 17 * bright / 45 << 8 | (w & 15) * 17 * bright / 45;
+	}
 	unsigned const gain = 150 + 22 * (unsigned) (w >> 12);
 	uint32_t result = 0;
 	for (unsigned shift = 12; shift;) {
@@ -251,23 +256,25 @@ static unsigned paletteCopy(struct CpsVideo* v, const uint16_t* ram) {
 			continue;
 		}
 		for (unsigned i = 0; i < 0x200; ++i) {
-			v->color[(first + k) * 0x200 + i] = rgb(word(ram, from + (k * 0x200 + i) * 2));
+			v->color[(first + k) * 0x200 + i] = rgb(word(ram, from + (k * 0x200 + i) * 2), v->config.likeMame);
 		}
 	}
 	return count * 0x400;
 }
 
 static void spriteList(struct CpsVideo* v, const uint16_t* ram) {
-	uint32_t const list = base(v->a[A_OBJ], 0xFFC0);
-	unsigned const step = v->a[A_OBJ] & 1 ? 64 : 8;
+	uint16_t const from = v->config.objects ? v->config.objects : v->a[A_OBJ];
+	uint32_t const list = base(from, 0xFFC0);
+	unsigned const step = from & 1 ? 64 : 8;
+	unsigned count = 0;
+	while (count < 256 && (v->config.endInY ? word(ram, list + count * step + 2) < 0x8000 : word(ram, list + count * step + 6) < 0xFF00)) {
+		++count;  // up to the end of the list
+	}
 	v->blocks = 0;
-	for (unsigned n = 0; n < 256; ++n) {
-		uint32_t const entry = list + n * step;
+	for (unsigned k = 0; k < count; ++k) {
+		uint32_t const entry = list + (v->config.backToFront ? count - 1 - k : k) * step;
 		unsigned const x = word(ram, entry), y = word(ram, entry + 2);
 		unsigned const tile = word(ram, entry + 4), attribute = word(ram, entry + 6);
-		if (attribute >= 0xFF00) {
-			break;  // the end of the list
-		}
 		unsigned const wide = (attribute >> 8 & 15) + 1, high = (attribute >> 12) + 1;
 		for (unsigned j = 0; j < high; ++j) {
 			for (unsigned i = 0; i < wide; ++i) {
@@ -305,6 +312,7 @@ unsigned cpsVideoStep(struct CpsVideo* v, unsigned line, const uint16_t* ram) {
 			v->star15 = v->star15 >= 14 ? 0 : v->star15 + 1;
 		}
 	}
+	v->copy |= v->config.everyFrame && line == CPSVIDEO_VBLANK;
 	if (v->copy && (line >= CPSVIDEO_VBLANK || line < CPSVIDEO_FIRST)) {
 		v->copy = 0;
 		taken += paletteCopy(v, ram);
@@ -332,6 +340,13 @@ void cpsVideoWriteA(struct CpsVideo* v, unsigned offset, uint16_t data, uint16_t
 	v->a[reg] = (uint16_t) ((v->a[reg] & ~mask) | (data & mask));
 	if (reg == A_PALETTE) {
 		v->copy = 1;
+	}
+}
+
+void cpsVideoAtOnce(struct CpsVideo* v, const uint16_t* ram) {
+	if (v->copy) {
+		v->copy = 0;
+		paletteCopy(v, ram);
 	}
 }
 

@@ -64,6 +64,8 @@ enum ArcMode { ARC_MODE_EXACT, ARC_MODE_BALANCED, ARC_MODE_FAST };
 void arcSetMode(int mode, bool threads);
 // The main processor's clock in percent of the board's own (100)
 void arcCpuSpeed(unsigned percent);
+// The time a board's calendar starts from at power on, in seconds since 2000 began (0 unless set)
+void arcSetTime(int64_t seconds);
 // For comparisons with MAME: the board leaves out what MAME's doesn't have (docs/SOURCES.md says what).
 void arcLikeMame(bool on);
 

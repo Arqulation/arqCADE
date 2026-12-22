@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static retro_environment_t environ_cb;
 static retro_video_refresh_t video_cb;
@@ -235,8 +236,19 @@ void retro_set_controller_port_device(unsigned port, unsigned device) {
 	(void) device;
 }
 
+// A board's calendar starts at the host's local time, as its battery would have kept it.
+static void setTime(void) {
+	time_t const now = time(NULL);
+	struct tm t;
+	if (localtime_r(&now, &t)) {
+		int const years = t.tm_year - 100;
+		arcSetTime(((int64_t) years * 365 + (years + 3) / 4 + t.tm_yday) * 86400 + t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec);
+	}
+}
+
 void retro_reset(void) {
 	if (loaded) {
+		setTime();
 		readOptions();
 		arcPower();
 	}
@@ -301,6 +313,7 @@ static bool start(const char* set) {
 		return false;
 	}
 	loaded = true;
+	setTime();
 	giveOptions();
 	readOptions();
 	showOptions();

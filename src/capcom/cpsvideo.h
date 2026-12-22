@@ -50,6 +50,14 @@ struct CpsVideoConfig {
 		uint32_t start, end;   // the last unit is part of it
 	} range[CPSVIDEO_RANGES];
 	uint32_t bank[4];          // each bank's size, a power of two, or 0; they follow each other in the ROM
+	// What boards that aren't Capcom's do otherwise
+	int16_t moved[3];          // added to scroll 1, 2 and 3's X
+	uint16_t objects;          // where the sprite list always is, as its register would say, or 0
+	uint8_t backToFront;       // the last sprite in the list is in front
+	uint8_t endInY;            // the list's end is a Y with its top bit set
+	uint8_t everyFrame;        // the palette is copied every frame, asked for or not
+	uint8_t likeMame;          // for comparing: a palette copy happens at once, and with MAME's brightness, and
+	                           // cpsVideoLine gives numbers of colors in place of colors
 };
 
 struct CpsVideo {
@@ -72,6 +80,8 @@ void cpsVideoLoaded(struct CpsVideo*, const struct CpsVideoConfig*);
 // The offsets are in bytes from the chip's first register, and the mask is of the bits written.
 void cpsVideoWriteA(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t mask);
 void cpsVideoWriteB(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t mask);
+// With likeMame, after a write to the CPS-A: the palette copied if that asked for it.
+void cpsVideoAtOnce(struct CpsVideo*, const uint16_t* ram);
 // (The C-board's extra inputs are the board's to answer before it asks here.)
 uint16_t cpsVideoReadB(const struct CpsVideo*, unsigned offset);
 

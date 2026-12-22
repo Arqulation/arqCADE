@@ -16,6 +16,7 @@
 //   -mame           leaves out what MAME's board hasn't (docs/SOURCES.md), to compare with it
 //   -time           prints how long the frames took
 //   -ppm prefix     writes the last frame to prefix.ppm, or with -shots a,b,c those frames to prefix-FRAME.ppm
+//   -raw file       writes every frame as MAME's script does (tools/mameframes.lua), 4 bytes a dot
 //   -wav file       writes the sound
 //   -hashes file    writes each frame's number and its picture's, its sound's and its work RAM's hashes
 //   -state n        saves a state after frame n and plays on; at the end loads it, checks that saving it again
@@ -197,7 +198,7 @@ static int usage(const char* what) {
 }
 
 int main(int argc, char** argv) {
-	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *hashes = NULL, *stateMode = NULL;
+	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *raw = NULL, *hashes = NULL, *stateMode = NULL;
 	const char* mode = "exact";
 	long frames = 0, stateAt = 0;
 	bool list = false, showInfo = false, timed = false;
@@ -221,12 +222,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw" };
 			int k = 0;
-			while (k < 12 && strcmp(a, names[k])) {
+			while (k < 13 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 12 || ++i >= argc) {
+			if (k == 13 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -241,6 +242,7 @@ int main(int argc, char** argv) {
 			case 8: hashes = next; break;
 			case 9: stateAt = atol(next); break;
 			case 10: stateMode = next; break;
+			case 12: raw = next; break;
 			case 11:
 				if (dipCount < 32) {
 					dips[dipCount++] = argv[i];
@@ -278,6 +280,7 @@ int main(int argc, char** argv) {
 	}
 	FILE* const wavFile = wav ? fopen(wav, "wb") : NULL;
 	FILE* const hashFile = hashes ? fopen(hashes, "w") : NULL;
+	FILE* const rawFile = raw ? fopen(raw, "wb") : NULL;
 	if (wavFile) {
 		wavHeader(wavFile, 0);
 	}
@@ -310,6 +313,9 @@ int main(int argc, char** argv) {
 			fprintf(hashFile, "%ld %016llx %016llx %016llx\n", f, (unsigned long long) kept[2 * f], (unsigned long long) kept[2 * f + 1],
 				(unsigned long long) hash(HASH_START, ram, size));
 		}
+		if (rawFile) {
+			fwrite(arcPicture, 4, (size_t) arcOutput.width * arcOutput.height, rawFile);
+		}
 		if (wavFile) {
 			fwrite(arcSound, 4, arcSoundCount, wavFile);
 		}
@@ -334,6 +340,9 @@ int main(int argc, char** argv) {
 	}
 	if (hashFile) {
 		fclose(hashFile);
+	}
+	if (rawFile) {
+		fclose(rawFile);
 	}
 	int result = 0;
 	if (stateAt && stateAt <= frames) {
