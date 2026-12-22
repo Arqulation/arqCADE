@@ -27,7 +27,7 @@
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   test, and turn=n for a dial, joined by +
 //
-// It prints a hash of the last picture and of all the sound, and exits with 1 when a set doesn't load and 2 when a
+// It prints hashes of the last picture, of all of them and of all the sound, and exits with 1 when a set doesn't load and 2 when a
 // state doesn't replay the same.
 
 #include "arcade.h"
@@ -291,7 +291,7 @@ int main(int argc, char** argv) {
 	if (!state || !again || !kept) {
 		return usage("out of memory");
 	}
-	uint64_t sound = HASH_START;
+	uint64_t sound = HASH_START, pictures = HASH_START;
 	uint32_t pairs = 0;
 	struct timespec from, to;
 	double seconds = 0;
@@ -300,6 +300,7 @@ int main(int argc, char** argv) {
 		play(f);
 		clock_gettime(CLOCK_MONOTONIC, &to);
 		seconds += (double) (to.tv_sec - from.tv_sec) + (double) (to.tv_nsec - from.tv_nsec) * 1e-9;
+		pictures = hash(pictures, arcPicture, (size_t) arcOutput.width * arcOutput.height * 4);
 		sound = hash(sound, arcSound, arcSoundCount * 4);
 		pairs += arcSoundCount;
 		if (stateAt || hashFile) {
@@ -329,7 +330,8 @@ int main(int argc, char** argv) {
 		}
 	}
 	if (frames) {
-		printf("%ld frames, picture %016llx, sound %016llx (%u pairs)\n", frames, (unsigned long long) pictureHash(), (unsigned long long) sound, pairs);
+		printf("%ld frames, the last %016llx, pictures %016llx, sound %016llx (%u pairs)\n", frames, (unsigned long long) pictureHash(),
+			(unsigned long long) pictures, (unsigned long long) sound, pairs);
 	}
 	if (timed && frames) {
 		printf("%.3f s, %.1f frames a second, %.1f times full speed\n", seconds, (double) frames / seconds, (double) frames / seconds / arcOutput.frameRate);

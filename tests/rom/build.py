@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Magnominus
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Builds the CPS1 test program: build.py folder [cps1|qsound]
+"""Builds the CPS1 test program: build.py folder [cps1|qsound|stars]
 
 Needs m68k-linux-gnu-gcc and sdcc. Writes maincpu.bin, audiocpu.bin, gfx.bin and oki.bin (or qsound.bin) to the folder, each
 as the board's memory holds it, for mkset to pack. The programs it compiles are kept in tests/rom/ready too, so that the tests
@@ -14,19 +14,24 @@ here = os.path.dirname(os.path.abspath(__file__))
 out, kind = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "cps1"
 ready = "--ready" in sys.argv
 os.makedirs(out, exist_ok=True)
-os.makedirs(here + "/ready", exist_ok=True)
+if not ready:
+    os.makedirs(here + "/ready", exist_ok=True)
 
 
 def run(*command):
     subprocess.run(command, check=True)
 
 
-# Where the PALs' equations let each layer read, in units of 64 bytes: the set sf2ce's S9263B, and dino's CD63B, which
-# lets each read anywhere (cps1-games.inc has both)
+# Where the PALs' equations let each layer read, in units of 64 bytes: the set sf2ce's S9263B, forgottn's LW621
+# (whose second bank has the stars, too) and dino's CD63B, which lets each read anywhere (cps1-games.inc has them)
 if kind == "cps1":
     unit = {"font": 0x14000, "scroll2": 0x15000, "scroll3": 0x12000, "sprites": 0x00000}
     tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
     gfx_size = 0x600000
+elif kind == "stars":
+    unit = {"font": 0x4000, "scroll2": 0xD000, "scroll3": 0xA000, "sprites": 0}
+    tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
+    gfx_size = 0x400000
 else:
     unit = {"font": 0x4000, "scroll2": 0x5000, "scroll3": 0x2000, "sprites": 0}
     tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
@@ -38,14 +43,14 @@ with open(here + "/tiles.h", "w") as f:
 
 names = {"main": here + "/ready/%s-main.bin" % kind, "sound": here + "/ready/%s-sound.bin" % kind}
 if not ready:
-    flags = ["-DQSOUND"] if kind == "qsound" else []
+    flags = {"qsound": ["-DQSOUND"], "stars": ["-DSTARS"]}.get(kind, [])
     # (No libgcc: the one that comes with it is for the 68020)
     run("m68k-linux-gnu-gcc", "-m68000", "-Os", "-ffreestanding", "-nostdlib", "-fno-builtin", "-fomit-frame-pointer", "-fno-pic", "-Wall", "-Wno-parentheses",
         *flags, "-T", here + "/cps1.ld", "-Wl,--build-id=none", here + "/main.c", "-o", out + "/main.elf")
     run("m68k-linux-gnu-objcopy", "-O", "binary", "-R", ".bss", out + "/main.elf", names["main"])
-    start, program = ("crt0.s", "sound.c") if kind == "cps1" else ("crt0q.s", "soundq.c")
+    start, program = ("crt0.s", "sound.c") if kind != "qsound" else ("crt0q.s", "soundq.c")
     run("sdasz80", "-o", out + "/crt0.rel", here + "/" + start)
-    run("sdcc", "-mz80", "--no-std-crt0", "--code-loc", "0x100" if kind == "cps1" else "0x8100", "--data-loc", "0xd000" if kind == "cps1" else "0xc000",
+    run("sdcc", "-mz80", "--no-std-crt0", "--code-loc", "0x100" if kind != "qsound" else "0x8100", "--data-loc", "0xd000" if kind != "qsound" else "0xc000",
         out + "/crt0.rel", here + "/" + program, "-o", out + "/sound.ihx")
     code = bytearray(0x10000)
     for line in open(out + "/sound.ihx"):
@@ -64,7 +69,7 @@ def region(name, size, parts, fill=0xFF):
 
 
 region("maincpu", 0x400000, [(0, open(names["main"], "rb").read())])
-if kind == "cps1":
+if kind != "qsound":
     region("audiocpu", 0x18000, [(0, open(names["sound"], "rb").read())])
 else:
     # The Kabuki's own 32 KB only jumps to the first bank, which is not encrypted
@@ -106,6 +111,9 @@ for n in range(0x60):
             return 15 if r > 31 else int(14 - r * 14 / 32)
         return 15
     dots((unit["sprites"] + 2 * n) * 64, 16, 16, ball)
+if kind == "stars":
+    # The star fields' lower 256 lines like the upper: MAME has no more than those (docs/OPEN-QUESTIONS.md)
+    gfx[0x208000:0x210000] = gfx[0x200000:0x208000]
 region("gfx", gfx_size, [(0, gfx)])
 
 if kind == "qsound":

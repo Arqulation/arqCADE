@@ -5,7 +5,8 @@
 """Compares two files of raw XRGB8888 frames: framecmp.py ours theirs width height
 
 Finds how many frames apart the two run (-3 to 3), then says how many of the frames are the same exactly, and how
-many but for small differences of color. Writes the first of the others as ours.ppm and mame.ppm.
+many but for small differences of color. Two boards can also drift: so it says how many frames are MAME's exactly at
+any time within two seconds, too. Writes one of the others as ours.ppm and mame.ppm.
 """
 import sys
 
@@ -36,6 +37,10 @@ off = [0 if same else distance(x, y, 1) for same, (_, x, y) in zip(exact, pairs)
 near = sum(o == 0 for o in off)
 print("%d frames, MAME's %d later: %d the same, %d more but for small differences of color, %d not" %
       (len(pairs), shift, sum(exact), near - sum(exact), len(pairs) - near))
+when = {}
+for i, frame in enumerate(b):
+    when.setdefault(frame, []).append(i)
+print("%d of the %d are a frame of MAME's within two seconds" % (sum(any(abs(k - i) < 120 for k in when.get(x, ())) for i, x in enumerate(a)), len(a)))
 bad = [(o, i) for (i, _, _), o in zip(pairs, off) if o]
 if bad:
     print("the dots that differ: %.2f%% in those, at worst %.2f%% in frame %d" % (100 * sum(o for o, _ in bad) / len(bad), 100 * max(bad)[0], max(bad)[1]))

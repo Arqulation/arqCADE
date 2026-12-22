@@ -19,7 +19,13 @@ typedef unsigned long u32;
 enum { LAYERS = 0x0A, PRIORITY0 = 0x0C, PRIORITY1 = 0x0E, PRIORITY2 = 0x00, PRIORITY3 = 0x02, PALETTE = 0x04, ENABLE = 0x16 };
 #else
 #define CPSB(offset) W(0x800140 + (offset))
-enum { LAYERS = 0x26, PRIORITY0 = 0x28, PRIORITY1 = 0x2A, PRIORITY2 = 0x2C, PRIORITY3 = 0x2E, PALETTE = 0x30, ENABLE = 0x0E };
+enum { LAYERS = 0x26, PRIORITY0 = 0x28, PRIORITY1 = 0x2A, PRIORITY2 = 0x2C, PRIORITY3 = 0x2E, PALETTE = 0x30,
+#ifdef STARS
+	ENABLE = 0x3E,
+#else
+	ENABLE = 0x0E,
+#endif
+};
 #endif
 
 #define SCROLL1 ((volatile u16*) 0x900000)
@@ -124,11 +130,13 @@ void body(void) {
 	W(0xF18000 + 0x1FFE) = 0;
 #else
 	print(35, 6, "10 or 12", 1);
+#ifndef STARS
 	CPSB(0x00) = 1234, CPSB(0x02) = 56789;
 	u32 const product = (u32) CPSB(0x06) << 16 | CPSB(0x04);
 	print(10, 8, "Multiplier", 0);
 	hex(22, 8, product, 8, product == 70077626ul ? 2 : 3);
 	print(31, 8, product == 70077626ul ? "good" : "wrong", product == 70077626ul ? 2 : 3);
+#endif
 #endif
 	print(10, 10, "Frame", 0);
 	print(10, 12, "Inputs", 0);
@@ -149,12 +157,20 @@ void body(void) {
 		A(0x10) = (u16) x, A(0x12) = (u16) (f >> 1);
 		A(0x14) = (u16) -x, A(0x16) = (u16) (wave[f >> 2 & 31] * 2);
 		A(0x20) = (u16) (f >> 1 & 0x3FF);
+#ifdef STARS
+		A(0x18) = (u16) x, A(0x1A) = (u16) (f >> 2);
+		A(0x1C) = (u16) (x >> 1), A(0x1E) = (u16) -f;
+#endif
 		A(0x22) = (u16) (ENABLE_A | (scene & 1));  // row scroll in every other scene
 		for (int i = 0; i < 256; i++) {
 			ROWS[i] = (u16) (wave[(i + f) & 31] + 32);
 		}
 		static const u16 orders[4] = { 0x12C0, 0x1380, 0x0E40, 0x1B00 };
+#ifdef STARS
+		CPSB(LAYERS) = (u16) (orders[scene] | (f & 0x80 ? 0x32 : ENABLE));  // the stars seen behind the text, half the time
+#else
 		CPSB(LAYERS) = (u16) (orders[scene] | ENABLE);
+#endif
 		for (int i = 0; i < 24; i++) {
 			int const phase = f + i * 11;
 			sprite(i, 200 + 5 * i + wave[phase >> 1 & 31] * 6, 100 + wave[(phase >> 1) + 8 & 31] * 5 + i, (u16) (TILE_SPRITES + (i & 7)),
