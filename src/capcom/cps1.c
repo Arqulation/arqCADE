@@ -14,6 +14,7 @@
 // on how finely the two are interleaved.
 
 #include "cps1.h"
+#include "cpsthread.h"
 #include "cpsvideo.h"
 #include "../eeprom.h"
 #include "../m48t35.h"
@@ -91,6 +92,8 @@ static struct {
 	bool wideSwitches;      // the switches are on both halves of the bus
 	uint8_t* clockRam;      // the M48T35's
 	uint16_t* scratch;      // RAM a bootleg has at 0xe00000
+	bool threaded;          // Fast's thread draws
+	bool stale;             // and what it draws from has to be copied to it first
 	bool pins;              // it's wired as 3wondersb is: some of the CPS-A's registers are always the same
 	const uint32_t* in[4];  // IN0 to IN3
 	const uint32_t* dsw[3];
@@ -339,6 +342,9 @@ static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
 		}
 	}
 	cpsVideoWriteB(&video, offset, data, mask);
+	if (hw.threaded) {
+		cpsThreadPut(CPSDRAW_B, offset, data, mask);
+	}
 }
 
 static uint16_t switches(unsigned n) {
@@ -441,6 +447,9 @@ static void writeA(unsigned offset, uint16_t data, uint16_t mask) {
 		data = wired[offset >> 1], mask = 0xFFFF;
 	}
 	cpsVideoWriteA(&video, offset, data, mask);
+	if (hw.threaded) {
+		cpsThreadPut(CPSDRAW_A, offset, data, mask);
+	}
 	if (arcMameLike) {
 		cpsVideoAtOnce(&video, board.gfxRam);
 	}
@@ -463,6 +472,9 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	if (address >= 0x900000 && address < 0x900000 + CPSVIDEO_RAM) {
 		uint16_t* const at = &board.gfxRam[(address - 0x900000) >> 1];
 		*at = (uint16_t) ((*at & ~mask) | (data & mask));
+		if (hw.threaded) {
+			cpsThreadPut(CPSDRAW_RAM, (address - 0x900000) >> 1, data, mask);
+		}
 		return;
 	}
 	if (address >> 16 == 0x80) {
@@ -715,6 +727,7 @@ static void stateLoaded(void) {
 	clocks.chip[1].hertz = OKI_CLOCK;
 	mapBank();
 	irqs();
+	hw.stale = true;
 }
 
 static bool load(char* problem, size_t size) {
@@ -856,6 +869,7 @@ static bool load(char* problem, size_t size) {
 }
 
 static void unload(void) {
+	cpsThreadStop();
 	free(hw.opcodes);
 	free(hw.clockRam);
 	free(hw.scratch);
@@ -890,6 +904,7 @@ static void power(void) {
 	z80_.event = hw.qsound ? 32000 : INT64_MAX;
 	arc68kPower(&cpu, &mainBus);
 	irqs();
+	hw.stale = true;
 }
 
 // The CPS-B-21's raster counters, which one board uses. (The study of the chip calls them not fully understood:
@@ -905,6 +920,10 @@ static bool rasterLine(unsigned line) {
 }
 
 static void frame(void) {
+	if (hw.threaded && hw.stale) {
+		cpsThreadCopy(&video, board.gfxRam);
+		hw.stale = false;
+	}
 	clocks.main.hertz = (uint64_t) hw.mainHertz * arcCpuPercent / 100;
 	for (unsigned i = 0; i < CPSVIDEO_LINES; i++) {
 		unsigned const line = (CPSVIDEO_VBLANK + i) % CPSVIDEO_LINES;
@@ -915,9 +934,9 @@ static void frame(void) {
 		if (hw.pins && line == CPSVIDEO_VBLANK) {
 			static const uint16_t wired[][2] = { { 0x22, 0x3E }, { 0x04, 0x90C0 }, { 0x06, 0x9100 }, { 0x0A, 0x9140 } };
 			for (unsigned k = 0; k < 4; k++) {
-				cpsVideoWriteA(&video, wired[k][0], wired[k][1], 0xFFFF);
+				writeA(wired[k][0], wired[k][1], 0xFFFF);
 			}
-			cpsVideoWriteB(&video, 0x30, 0x3F, 0xFFFF);
+			cpsBWrite(0x30, 0x3F, 0xFFFF);
 		}
 		bool const raster = hw.raster && rasterLine(line);
 		unsigned const taken = cpsVideoStep(&video, line, board.gfxRam);
@@ -927,7 +946,14 @@ static void frame(void) {
 			cpu.clock += (int64_t) (wait / 4000000);
 			board.steal = (uint32_t) (wait % 4000000);
 		}
-		if (line >= CPSVIDEO_FIRST && line < CPSVIDEO_VBLANK) {
+		bool const seen = line >= CPSVIDEO_FIRST && line < CPSVIDEO_VBLANK;
+		if (hw.threaded) {
+			cpsThreadPut(CPSDRAW_STEP, line, 0, 0);
+			if (seen) {
+				cpsThreadPut(CPSDRAW_LINE, line, 0, 0);
+			}
+			cpsThreadGo();
+		} else if (seen) {
 			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
 		}
 		if (raster) {
@@ -966,6 +992,9 @@ static void frame(void) {
 		arcStreamMix(&streams[1], sums, n);
 	}
 	arcSoundFinish(sums, n);
+	if (hw.threaded) {
+		cpsThreadFinish();
+	}
 	if (hw.clockRam) {
 		m48t35Run(&calendar, TICKS_FRAME, (uint32_t) TICKS_SECOND);
 	}
@@ -976,7 +1005,16 @@ static void frame(void) {
 	}
 }
 
+// Fast draws on a thread. The graphics RAM's writes then all come through mainWrite, to be passed on.
 static void mode(void) {
+	hw.threaded = arcMode == ARC_MODE_FAST && arcThreads && !arcMameLike && cpsThreadStart();
+	if (hw.threaded) {
+		cpsThreadRom(hw.gfx, hw.gfxSize, arcPicture);
+	} else {
+		cpsThreadStop();
+	}
+	hw.stale = true;
+	arc68kMap(&mainBus, 0x900000, 0x900000 + CPSVIDEO_RAM - 1, board.gfxRam, hw.threaded ? NULL : board.gfxRam);
 }
 
 const struct ArcBoard cps1Board = { "CPS1", load, unload, power, frame, mode };
