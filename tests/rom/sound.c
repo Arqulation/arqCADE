@@ -15,10 +15,10 @@ __at(0xF008) volatile uint8_t latch;
 static volatile uint8_t ticks;
 
 static void ym(uint8_t reg, uint8_t value) {
-	while (ymAddress & 0x80) {
+	while (ymData & 0x80) {
 	}
 	ymAddress = reg;
-	while (ymAddress & 0x80) {
+	while (ymData & 0x80) {
 	}
 	ymData = value;
 }

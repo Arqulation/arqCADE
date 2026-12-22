@@ -205,7 +205,9 @@ static uint8_t soundRead(uint16_t address) {
 		return 0;
 	}
 	switch (address) {
-	case 0xF000: case 0xF001: {
+	case 0xF000:
+		return 0xFF;  // (the YM2151's status is at A0 = 1 only; the other place drives nothing)
+	case 0xF001: {
 		int64_t const now = arcZ80Now();
 		return cpsOpmStatus(&opm, (uint32_t) (now > board.chipAt[0] ? now - board.chipAt[0] : 0));
 	}
