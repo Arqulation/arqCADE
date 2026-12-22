@@ -2,6 +2,8 @@
 
 For a computer with your own CPS1 sets and MAME, and for the handhelds. Nothing here downloads anything or sends anything anywhere: it reads a folder of sets and writes a report beside itself.
 
+First, in the kit's folder: `chmod +x arcrun-*`
+
 ## 1. Which sets run, and how their pictures compare with MAME's
 
 On a computer with MAME and Python 3:

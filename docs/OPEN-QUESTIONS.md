@@ -2,7 +2,7 @@
 
 ## For Jacob: a document says one thing and MAME another
 
-The code follows the document in each. A real board, or a video of one, would settle them.
+The code follows the document in each but the last. A real board, or a video of one, would settle them.
 
 1. **Row scroll**: 9 bits count in the silicon study, 16 in MAME.
 2. **The sprite list's address**: rounded down to 16 KB in the study, to 2 KB in MAME.
@@ -13,6 +13,7 @@ The code follows the document in each. A real board, or a video of one, would se
 7. **Brightness**: the lowest level is 1/3.2 of the highest in the study, 1/3 in MAME.
 8. **The CPS-B-21's ID when a game sets none**: 0 in the study, all ones in the table made from MAME.
 9. **The star fields' height**: 512 lines in the study, the lower half from another place in the ROM; 256 lines, repeated, in MAME.
+10. **When an MSM6295 voice starts and stops**: OKI's 1994 data book, as another project quotes it, has a voice stop at the next sample, report itself busy 60 or 75 clocks after the command, and sound 192 or 240 clocks after it. Here, as in MAME, both happen at once. The code follows MAME in this one until the book itself has been read.
 
 `arcrun -mame` puts MAME's way in for 5 and 7, and takes out the CPS-A's hold on the bus, which MAME hasn't, so that the rest can be compared.
 
