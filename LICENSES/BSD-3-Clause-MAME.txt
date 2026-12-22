@@ -1,14 +1,19 @@
-Parts of Arqulators are ported from MAME 0.289 (https://github.com/mamedev/mame, commit
-f34f02505e32c1993c6a782b6814232cbfc74e36), whose files each name their copyright holders. These are the
-files used, all under the BSD-3-Clause license below:
+Parts of arqCADE are adapted from MAME 0.289 (https://github.com/mamedev/mame, commit
+f34f02505e32c1993c6a782b6814232cbfc74e36), whose files each name their copyright holders. No file or function was
+taken as it is; docs/SOURCES.md says what each part takes from them. These are the files used, all under the
+BSD-3-Clause license below:
 
-snd/msm6295:
-  src/devices/sound/okim6295.cpp, okim6295.h    Copyright Mirko Buffoni, Aaron Giles
-  src/devices/sound/okiadpcm.cpp, okiadpcm.h    Copyright Andrew Gardner, Aaron Giles
+src/sets.inc and src/capcom/cps1-games.inc (made from its lists by tools/mksets.py and tools/mkcps1.py):
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+  src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
+src/capcom/cps1.c:
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+src/capcom/cpsvideo.c (docs/cpsvideo.md says which parts):
+  src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
+src/capcom/kabuki.c:
+  src/mame/capcom/kabuki.cpp                    Copyright Nicola Salmoria
 
-snd/qsound:
-  src/devices/sound/qsoundhle.cpp, qsoundhle.h  Copyright superctr, Valley Bell
-  src/devices/sound/qsound.cpp (its comments)   Copyright Vas Crabb
+The sound chips are Arqulators' (arqulators/LICENSES has their notices, for MAME's and ymfm's parts).
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are

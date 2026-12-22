@@ -4,7 +4,7 @@
 
 #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
 #include "archive.h"
-#include "crc32.h"
+#include "../arqulators/common/crc32.h"  // (zlib has one of the same name)
 #include "miniz.h"
 
 #include "7zip/7z.h"

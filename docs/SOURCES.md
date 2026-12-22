@@ -1,0 +1,48 @@
+# What each piece is based on
+
+Hardware documentation comes first and MAME second. Code is adapted, never copied; facts that have to be exact (sizes, checksums, addresses, clocks, keys, a chip's tables) stay exact. **Unconfirmed** marks what rests on MAME alone: no maker's document, silicon study or hardware test was found for it.
+
+FBNeo's code, SiliconRE's work and anything from leaked schematics were not used.
+
+## This repo
+
+| Piece | Based on | Why, and what is unconfirmed |
+|---|---|---|
+| `src/capcom/cpsvideo.c`: the CPS-A-01 and CPS-B-21 | Loic Petit's silicon study, cps2-reverse (CC BY 4.0) | `docs/cpsvideo.md` has it part by part. From MAME, unconfirmed: the bit planes' order in the ROM, which sprite is in front, the end of the sprite list, the color where nothing is drawn, every older CPS-B's register places |
+| `cpsthread.c`: Fast's drawing thread | Our own | |
+| `cps1.c`: 68000 and Z80 memory maps, the inputs' places, the sound latches, the interrupt levels and their acknowledge | MAME, capcom/cps1.cpp | No document found. Unconfirmed |
+| The clocks: 68000 at 10 or 12 MHz, Z80 and YM2151 at 3.579545 MHz, MSM6295 at 1 MHz, QSound's Z80 at 8 MHz with 250 interrupts a second | MAME, capcom/cps1.cpp | Its notes read crystals off boards and measured the 250. Not checked again |
+| The picture's timing: 8 MHz dots, 512 by 262 | The study (video timing page) | The first line seen, 16, is MAME's; the study's counts read as 17 |
+| The 68000 kept waiting while the CPS-A has the bus | The study (bus requests page) | The study gives lines and shares of a frame. The time for each request is worked out from those |
+| Waiting states for ROM and RAM | None | Not modeled, nor in MAME. Unconfirmed |
+| The raster counters (one kiddie ride board) | MAME, capcom/cps1.cpp | The study names them but says that they aren't fully understood. Unconfirmed |
+| `cps1-games.inc`: each game's CPS-B and graphics PAL | MAME, capcom/cps1_v.cpp, by `tools/mkcps1.py` | MAME has the PALs' equations from dumps of the chips. The table is unconfirmed here |
+| What bootleg boards do otherwise | MAME, capcom/cps1.cpp and cps1_v.cpp | Unconfirmed |
+| `kabuki.c` | MAME, capcom/kabuki.cpp | No document found. Unconfirmed until a real set runs |
+| `eeprom.c`: the 93C46 | The command set in makers' data sheets for the part (Microchip DS21749), as known, not opened here | To be checked against the sheet |
+| `m48t35.c`: the calendar and its RAM | ST's M48T35 data sheet's register table, as known, not opened here | To be checked against the sheet |
+| How loud each sound chip is in the mix | MAME, capcom/cps1.cpp | No measurement found. Unconfirmed |
+| `sets.inc`: sets, files, checksums, cabinets' inputs and switches | MAME 0.289's lists, by `tools/mksets.py` | Facts |
+| The rest of `src`, `libretro`, `tools`, `tests` | Our own, in the family's style | |
+
+## Arqulators' chips that it uses
+
+| Chip | Based on | What that leaves |
+|---|---|---|
+| 68000 | Arqulators' core, from ares | How long an interrupt's acknowledge takes (`cpu68k.c`) follows the 6800 cycles of Motorola's M68000 User's Manual, as known, not opened here |
+| Z80 | Arqulators' core, from ares | |
+| YM2151 | ymfm (BSD-3-Clause), whose model comes from die shots and measurements | Yamaha's data sheet (1991) has the pins and the bus and no register detail; its application manual has only been found as an unreadable scan. No fact was checked against either |
+| MSM6295 | MAME, okim6295.cpp and okiadpcm.cpp | OKI's 1987 data book has the commands, the table of phrases, the attenuation steps and the two rates. Not compared with it yet: the book couldn't be opened from the machine this was written on |
+| QSound | MAME, qsoundhle.cpp, which was made from the chip's own program | AT&T's DSP16A manual describes the processor and not Capcom's program |
+
+## Where a document and MAME disagree
+
+`docs/OPEN-QUESTIONS.md` lists these. The code follows the document until they are settled.
+
+## Was anything copied?
+
+`tools/similar.py` compares the code with the MAME files it draws on, and the three sound chips with theirs and ymfm's: lines of 20 characters or more that are the same, runs of 18 words of code, runs of 45 with every name blanked, and 8 words in a row of a comment. On December 22, 2026:
+
+- This repo's code against capcom/cps1.cpp, cps1_v.cpp, cps1.h and kabuki.cpp, eepromser.cpp and timekpr.cpp: none.
+- The YM2151: its three tables (phase steps, attack steps and detune), which are read out of the chip and have to be the same. Nothing else.
+- The MSM6295: OKI's list of eight step moves. QSound: two loops that clear arrays.

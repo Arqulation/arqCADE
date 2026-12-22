@@ -1,0 +1,9 @@
+The CPS-A-01's and CPS-B-21's behavior in src/capcom/cpsvideo.c is written from:
+
+  CPS2 Reverse Engineering Project, by Loic "WydD" Petit
+  https://gitlab.com/loic.petit/cps2-reverse, commit cbd37b3
+  pages DLs/DL-0311/doc and DLs/DL-0921/doc
+
+which is licensed under Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Its facts were put into code of arqCADE's own; none of its text or schematics is copied here. docs/cpsvideo.md says
+which part follows which page, and where the study was not followed.
