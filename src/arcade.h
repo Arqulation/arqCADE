@@ -1,0 +1,91 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// arqCADE as a frontend sees it: a set loaded, a frame run with what the players do, its picture and its
+// sound, save states and what the board keeps.
+
+#ifndef ARQCADE_ARCADE_H
+#define ARQCADE_ARCADE_H
+
+#include "sets.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define ARQ_CADE_VERSION "0.1"
+
+enum {
+	ARC_WIDTH_MAX = 512,
+	ARC_HEIGHT_MAX = 512,
+	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame
+	ARC_PLAYERS = 4,
+	ARC_BUTTONS = 10,
+};
+
+// What the loaded board shows and plays
+struct ArcOutput {
+	int width, height;
+	int rotate;            // quarter turns to the left that put the picture upright
+	double frameRate, soundRate;
+	double aspect;         // of the screen as it stands in the cabinet
+};
+extern struct ArcOutput arcOutput;
+extern uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];  // XRGB8888, arcOutput.width to a line
+extern int16_t arcSound[2 * ARC_SOUND_MAX];                  // pairs, left first
+extern unsigned arcSoundCount;                               // the pairs this frame
+
+// What each player does, set before each frame. Bits of ArcPlayer.buttons:
+enum {
+	ARC_UP = 1, ARC_DOWN = 2, ARC_LEFT = 4, ARC_RIGHT = 8, ARC_START = 16, ARC_COIN = 32, ARC_SELECT = 64,
+	ARC_BUTTON1 = 128,     // the others follow
+};
+struct ArcPlayer {
+	uint32_t buttons;
+	int16_t turn;          // how far a dial turned since the last frame, right is more
+};
+struct ArcInput {
+	struct ArcPlayer player[ARC_PLAYERS];
+	bool service, test;    // the coin door's service coin and test switch
+};
+extern struct ArcInput arcInput;
+
+// Loads the set that path is (a zip or a 7z), or the one named if a file holds several ("" for the
+// default). False with the reason in problem; on success it holds anything odd, or nothing.
+bool arcLoad(const char* path, const char* set, const char* systemFolder, char* problem, size_t size);
+void arcUnload(void);
+void arcPower(void);
+void arcRunFrame(void);
+
+// Exact and Balanced run it all on one thread. Fast draws the picture on a thread of its own when threads is
+// true. The pictures and the sound are the same in all three, and a state saved in one loads in the others.
+enum ArcMode { ARC_MODE_EXACT, ARC_MODE_BALANCED, ARC_MODE_FAST };
+void arcSetMode(int mode, bool threads);
+// The main processor's clock in percent of the board's own (100)
+void arcCpuSpeed(unsigned percent);
+// For comparisons with MAME: the board leaves out what MAME's doesn't have (docs/SOURCES.md says what).
+void arcLikeMame(bool on);
+
+// Save states. A state of another set, or of another version of arqCADE's state, is refused.
+size_t arcStateSize(void);
+void arcStateSave(void* data);
+bool arcStateLoad(const void* data, size_t size);
+
+// What the board keeps without power, for the frontend to read and write in place (NULL for nothing)
+uint8_t* arcSaveData(void);
+size_t arcSaveSize(void);
+// The main processor's work RAM, as 16-bit words in the host's order on a 16-bit board
+uint8_t* arcWorkRam(size_t* size, uint32_t* address);
+
+// The cabinet's DIP switches: how many there are, each one, and its setting now
+int arcSwitches(void);
+const struct ArcField* arcSwitch(int n);
+uint32_t arcSwitchValue(int n);
+void arcSwitchSet(int n, uint32_t value);
+// What player's button `number` (from 1) does by the cabinet's label, "" for no label, NULL for no button
+const char* arcButtonName(int player, int number);
+int arcPlayers(void);
+bool arcHasDial(void);
+
+#endif

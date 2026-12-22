@@ -1,0 +1,371 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// Facts from Loic Petit's CPS2 Reverse Engineering Project (CC BY 4.0), and where that is silent from MAME
+// (BSD-3-Clause; Paul Leaman, Aaron Giles and others). docs/cpsvideo.md says which is which.
+#include "cpsvideo.h"
+
+#include <stdbool.h>
+#include <string.h>
+
+// The CPS-A's registers, as word numbers
+enum {
+	A_OBJ, A_SCROLL1, A_SCROLL2, A_SCROLL3, A_ROWS, A_PALETTE,
+	A_SCROLL1_X, A_SCROLL1_Y, A_SCROLL2_X, A_SCROLL2_Y, A_SCROLL3_X, A_SCROLL3_Y,
+	A_STARS1_X, A_STARS1_Y, A_STARS2_X, A_STARS2_Y, A_ROWS_START, A_CONTROL,
+};
+enum { CONTROL_ROWS = 1, CONTROL_SCROLL1 = 2, CONTROL_SCROLL2 = 4, CONTROL_SCROLL3 = 8, CONTROL_FLIP = 0x8000 };
+
+enum { CLEAR = 15 };           // the pen that shows what is below
+enum { BACKDROP = 0xBFF };
+enum { DOTS_LEFT = 64, PAD = 32 };
+
+// A layer's dots: the color's number, with a tile's priority group above it
+typedef uint16_t Dot;
+#define DOT_GROUP 14
+#define DOT_COLOR 0xFFF
+
+// A word of the graphics RAM by its address on the 68000's bus. The CPS-A can read outside of it, but
+// nothing that does so makes a picture.
+static inline uint16_t word(const uint16_t* ram, uint32_t address) {
+	address = (address - 0x900000) & 0xFFFFFF;
+	return address < CPSVIDEO_RAM ? ram[address >> 1] : 0xFFFF;
+}
+
+static inline uint32_t base(uint16_t reg, uint16_t mask) {
+	return (uint32_t) (reg & mask) << 8;
+}
+
+// The 8 ROM bytes at one of the CPS-A's addresses for a layer, or NULL where the PAL enables no ROM (the
+// bus then reads as ones, which is clear)
+static const uint8_t* fetch(const struct CpsVideoConfig* c, unsigned use, uint32_t address, const uint8_t* rom, size_t size) {
+	uint32_t const unit = address >> 3;
+	for (unsigned i = 0; i < CPSVIDEO_RANGES && c->range[i].uses; ++i) {
+		if (!(c->range[i].uses & use) || unit < c->range[i].start || unit > c->range[i].end) {
+			continue;
+		}
+		size_t at = 0;
+		unsigned const bank = c->range[i].bank & 3;
+		for (unsigned k = 0; k < bank; ++k) {
+			at += c->bank[k];
+		}
+		if (!c->bank[bank]) {
+			return NULL;
+		}
+		at = (at + (unit & (c->bank[bank] - 1))) * 64 + (address & 7) * 8;
+		return at + 8 <= size ? rom + at : NULL;
+	}
+	return NULL;
+}
+
+// Each bit of a plane's byte to the lowest bit of its own byte, the leftmost dot to the lowest byte
+static inline uint64_t spread(uint8_t plane) {
+	uint64_t const x = plane * UINT64_C(0x0101010101010101) & UINT64_C(0x0102040810204080);
+	return (x + UINT64_C(0x7F7F7F7F7F7F7F7F)) >> 7 & UINT64_C(0x0101010101010101);
+}
+
+static inline uint64_t pens(const uint8_t* data) {
+	return spread(data[0]) | spread(data[1]) << 1 | spread(data[2]) << 2 | spread(data[3]) << 3;
+}
+
+static inline void eight(Dot* out, const uint8_t* data, unsigned color, bool flip) {
+	uint64_t p = pens(data);
+	for (unsigned i = 0; i < 8; ++i, p >>= 8) {
+		out[flip ? 7 - i : i] = (Dot) (color | (p & 15));
+	}
+}
+
+// One line of a tile layer. scale: tiles are 8 << scale dots.
+static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const uint16_t* ram, const uint8_t* rom, size_t size, Dot* out) {
+	unsigned const use = CPSVIDEO_SCROLL1 << scale;
+	uint32_t const map = base(v->a[A_SCROLL1 + scale], 0xFFC0);
+	unsigned x = v->a[A_SCROLL1_X + scale * 2] + DOTS_LEFT;
+	unsigned const y = v->a[A_SCROLL1_Y + scale * 2] + line;
+	if (scale == 1 && v->a[A_CONTROL] & CONTROL_ROWS) {
+		unsigned const row = (v->a[A_ROWS_START] + line) & 0x3FF;
+		x += word(ram, base(v->a[A_ROWS], 0xFFF8) + row * 2) & 0x1FF;
+	}
+	unsigned const row = y >> (3 + scale) & 63;
+	unsigned const inside = y & ((8u << scale) - 1);
+	unsigned const parts = (1u << scale) - 1;
+	unsigned const low = 5 - scale;  // how many of the row's bits are below the column's in an entry's address
+	unsigned cell = x >> 3;
+	Dot* to = out + PAD - (x & 7);
+	const uint8_t* data = NULL;
+	unsigned color = 0, last = ~0u;
+	bool flip = false;
+	uint32_t address = 0;
+	for (unsigned i = 0; i <= CPSVIDEO_WIDTH / 8; ++i, ++cell, to += 8) {
+		unsigned const column = cell >> scale & 63;
+		unsigned part = cell & parts;
+		if (column != last) {
+			last = column;
+			uint32_t const entry = map + (((row >> low) << (low + 6) | column << low | (row & ((1u << low) - 1))) << 2);
+			unsigned const tile = word(ram, entry), attribute = word(ram, entry + 2);
+			unsigned const down = attribute & 0x40 ? inside ^ ((8u << scale) - 1) : inside;
+			flip = attribute & 0x20;
+			color = (attribute >> 7 & 3) << DOT_GROUP | (scale + 1) << 9 | (attribute & 31) << 4;
+			address = scale == 2 ? (tile & 0x3FFF) << 6 | down << 1 : tile << (3 + scale) | down;
+			data = scale < 2 ? fetch(&v->config, use, address, rom, size) : NULL;
+		}
+		// An 8x8 tile is in the half of the ROM's 16 dots that its column's place on the map says
+		unsigned half = column & 1;
+		if (scale) {
+			part = flip ? part ^ parts : part;
+			half = part & 1;
+		}
+		if (scale == 2) {
+			data = fetch(&v->config, use, address | part >> 1, rom, size);
+		}
+		if (data) {
+			eight(to, data + half * 4, color, flip);
+		} else {
+			for (unsigned k = 0; k < 8; ++k) {
+				to[k] = (Dot) (color | CLEAR);
+			}
+		}
+	}
+}
+
+// The sprites' line of their frame buffer. The first in the list is in front.
+static void sprites(const struct CpsVideo* v, unsigned line, const uint8_t* rom, size_t size, Dot* out) {
+	for (unsigned i = 0; i < PAD + CPSVIDEO_WIDTH + PAD; ++i) {
+		out[i] = CLEAR;
+	}
+	for (unsigned n = 0; n < v->blocks; ++n) {
+		const struct CpsVideoBlock* b = &v->block[n];
+		unsigned const down = (line - b->y) & 0x1FF;
+		// Where it starts on the screen: 15 dots to the left of it count as its last ones
+		unsigned const x = (b->x - (DOTS_LEFT - 15u)) & 0x1FF;
+		if (down > 15 || x >= CPSVIDEO_WIDTH + 15) {
+			continue;
+		}
+		const uint8_t* data = fetch(&v->config, CPSVIDEO_OBJ, (uint32_t) b->tile << 4 | (b->flip & 2 ? down ^ 15 : down), rom, size);
+		if (!data) {
+			continue;
+		}
+		Dot dots[16];
+		bool const flip = b->flip & 1;
+		eight(dots, data + (flip ? 4 : 0), b->color << 4, flip);
+		eight(dots + 8, data + (flip ? 0 : 4), b->color << 4, flip);
+		Dot* to = out + PAD - 15 + x;
+		for (unsigned i = 0; i < 16; ++i) {
+			if ((to[i] & 15) == CLEAR) {
+				to[i] = dots[i];
+			}
+		}
+	}
+}
+
+// A star field is 16 stars by 512 lines, a star for every 32 dots, each a byte: its place in the 32 dots and
+// three bits of its color.
+static void stars(const struct CpsVideo* v, unsigned line, unsigned field, const uint8_t* rom, size_t size, Dot* out) {
+	unsigned const x = v->a[A_STARS1_X + field * 2], y = (v->a[A_STARS1_Y + field * 2] + line) & 0x1FF;
+	for (unsigned column = 0; column < 16; ++column) {
+		uint32_t const address = (y & 0x100) << 4 | column << 8 | (y & 0xFF);
+		const uint8_t* data = fetch(&v->config, CPSVIDEO_STARS, address, rom, size);
+		unsigned const star = data ? data[field * 4] : 0xFF;
+		unsigned const at = (column * 32 + (star & 31) - x - DOTS_LEFT) & 0x1FF;
+		if ((star & 31) != 15 && at < CPSVIDEO_WIDTH) {
+			out[PAD + at] = (Dot) (0x800 | field << 9 | (star & 0xE0) >> 1 | (star & 0x80 ? v->star15 : v->star16));
+		}
+	}
+}
+
+static uint16_t regB(const struct CpsVideo* v, uint8_t offset) {
+	return offset < 64 ? v->b[offset >> 1] : 0;
+}
+
+void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out) {
+	Dot sum[PAD + CPSVIDEO_WIDTH + PAD], lines[2][PAD + CPSVIDEO_WIDTH + PAD];
+	bool const turned = v->a[A_CONTROL] & CONTROL_FLIP;
+	line = turned ? 255 - line : line;
+	uint16_t const layers = regB(v, v->config.layers);
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+		sum[PAD + i] = BACKDROP;
+	}
+	for (unsigned field = 2; field--;) {  // the second field is the furthest back
+		if (layers & v->config.enable[3 + field]) {
+			stars(v, line, field, rom, romSize, sum);
+		}
+	}
+
+	const Dot* below = NULL;  // the tile layer right below the one being added, if it is on
+	for (unsigned place = 0; place < 4; ++place) {  // from the back
+		unsigned const layer = layers >> (6 + place * 2) & 3;
+		Dot* dots = lines[place & 1];
+		if (layer) {
+			bool on = layers & v->config.enable[layer - 1];
+			on = on && (layer == 1 || v->a[A_CONTROL] & (CONTROL_ROWS << layer));
+			if (!on) {
+				below = NULL;
+				continue;
+			}
+			tiles(v, line, layer - 1, ram, rom, romSize, dots);
+			for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
+				sum[i] = (dots[i] & 15) == CLEAR ? sum[i] : dots[i];
+			}
+			below = dots;
+			continue;
+		}
+		sprites(v, line, rom, romSize, dots);
+		uint16_t over[4];
+		for (unsigned i = 0; i < 4; ++i) {
+			over[i] = regB(v, v->config.priority[i]);
+		}
+		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
+			bool const hidden = below && over[below[i] >> DOT_GROUP] >> (below[i] & 15) & 1;
+			sum[i] = (dots[i] & 15) == CLEAR || hidden ? sum[i] : dots[i];
+		}
+		below = NULL;
+	}
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->color[sum[PAD + i] & DOT_COLOR];
+	}
+}
+
+// A color word: 4 bits each of brightness, red, green and blue. The DAC's level is about
+// c * (1 + 2.2 * brightness / 15), and is 48 at its highest.
+static uint32_t rgb(uint16_t w) {
+	unsigned const gain = 150 + 22 * (unsigned) (w >> 12);
+	uint32_t result = 0;
+	for (unsigned shift = 12; shift;) {
+		shift -= 4;
+		result = result << 8 | ((w >> shift & 15) * gain * 255 + 3600) / 7200;
+	}
+	return result;
+}
+
+// The CPS-A reads the palette's section of the RAM from its start, while the CPS-B writes from the first page
+// that its register enables. So the first page enabled gets the section's first page, whichever it is.
+static unsigned paletteCopy(struct CpsVideo* v, const uint16_t* ram) {
+	unsigned const pages = regB(v, v->config.palette) & 63, count = v->a[A_PALETTE] & 1 ? 1 : 6;
+	uint32_t const from = base(v->a[A_PALETTE], 0xFFFC);
+	unsigned first = 0;
+	while (first < 6 && !(pages >> first & 1)) {
+		++first;
+	}
+	for (unsigned k = 0; k < count && first + k < 6; ++k) {
+		if (!(pages >> (first + k) & 1)) {
+			continue;
+		}
+		for (unsigned i = 0; i < 0x200; ++i) {
+			v->color[(first + k) * 0x200 + i] = rgb(word(ram, from + (k * 0x200 + i) * 2));
+		}
+	}
+	return count * 0x400;
+}
+
+static void spriteList(struct CpsVideo* v, const uint16_t* ram) {
+	uint32_t const list = base(v->a[A_OBJ], 0xFFC0);
+	unsigned const step = v->a[A_OBJ] & 1 ? 64 : 8;
+	v->blocks = 0;
+	for (unsigned n = 0; n < 256; ++n) {
+		uint32_t const entry = list + n * step;
+		unsigned const x = word(ram, entry), y = word(ram, entry + 2);
+		unsigned const tile = word(ram, entry + 4), attribute = word(ram, entry + 6);
+		if (attribute >= 0xFF00) {
+			break;  // the end of the list
+		}
+		unsigned const wide = (attribute >> 8 & 15) + 1, high = (attribute >> 12) + 1;
+		for (unsigned j = 0; j < high; ++j) {
+			for (unsigned i = 0; i < wide; ++i) {
+				if (v->blocks == CPSVIDEO_SPRITES) {
+					return;
+				}
+				unsigned const right = attribute & 0x20 ? wide - 1 - i : i, down = attribute & 0x40 ? high - 1 - j : j;
+				// The two low digits each count by themselves, without a carry
+				unsigned const tileX = (tile + right) & 15, tileY = ((tile >> 4) + down) & 15;
+				struct CpsVideoBlock* b = &v->block[v->blocks++];
+				b->x = (x + i * 16) & 0x1FF;
+				b->y = (y + j * 16) & 0x1FF;
+				b->tile = (uint16_t) ((tile & 0xFF00) | tileY << 4 | tileX);
+				b->flip = attribute >> 5 & 3;
+				b->color = attribute & 31;
+				if (attribute & 0x80) {  // each block's color is in a table, the CB value's part of it
+					uint32_t const table = (list ^ 0x4000) + ((attribute & 31) << 9);
+					b->color = word(ram, table + (tileY << 5) + (tileX << 1)) & 31;
+				}
+			}
+		}
+	}
+}
+
+unsigned cpsVideoStep(struct CpsVideo* v, unsigned line, const uint16_t* ram) {
+	unsigned taken = 0;
+	uint16_t const control = v->a[A_CONTROL];
+	if (line == CPSVIDEO_VBLANK) {
+		// The chip reads a block a line through the frame before and draws it into a frame buffer that is
+		// shown in the next one. Here the whole list is read as that next frame's blank starts.
+		spriteList(v, ram);
+		if (!(++v->frame & 15)) {
+			v->frame = 0;
+			v->star16 = (v->star16 + 1) & 15;
+			v->star15 = v->star15 >= 14 ? 0 : v->star15 + 1;
+		}
+	}
+	if (v->copy && (line >= CPSVIDEO_VBLANK || line < CPSVIDEO_FIRST)) {
+		v->copy = 0;
+		taken += paletteCopy(v, ram);
+	}
+	if (line < 239 || line > 244) {
+		taken += 5;
+	}
+	if (control & CONTROL_ROWS && line >= 15 && line < 240) {
+		taken += 1;
+	}
+	if (control & CONTROL_SCROLL1 && line >= 8 && line < 248 && line % 8 == 1) {
+		taken += 96;
+	}
+	if (control & CONTROL_SCROLL2 && line < 240 && line % 16 == 0) {
+		taken += 96;
+	}
+	if (control & CONTROL_SCROLL3 && ((line < 240 && line % 32 == 0) || line == CPSVIDEO_LINES - 2)) {
+		taken += 24;
+	}
+	return taken;
+}
+
+void cpsVideoWriteA(struct CpsVideo* v, unsigned offset, uint16_t data, uint16_t mask) {
+	unsigned const reg = offset >> 1 & 31;
+	v->a[reg] = (uint16_t) ((v->a[reg] & ~mask) | (data & mask));
+	if (reg == A_PALETTE) {
+		v->copy = 1;
+	}
+}
+
+void cpsVideoWriteB(struct CpsVideo* v, unsigned offset, uint16_t data, uint16_t mask) {
+	unsigned const reg = offset >> 1 & 31;
+	v->b[reg] = (uint16_t) ((v->b[reg] & ~mask) | (data & mask));
+}
+
+uint16_t cpsVideoReadB(const struct CpsVideo* v, unsigned offset) {
+	const struct CpsVideoConfig* c = &v->config;
+	offset &= 62;
+	if (offset == c->id) {
+		return c->idValue;
+	}
+	uint32_t const product = (uint32_t) regB(v, c->multX) * regB(v, c->multY);
+	if (offset == c->multLow) {
+		return (uint16_t) product;
+	}
+	return offset == c->multHigh ? (uint16_t) (product >> 16) : 0xFFFF;
+}
+
+void cpsVideoReset(struct CpsVideo* v, const struct CpsVideoConfig* config) {
+	memset(v, 0, sizeof(*v));
+	v->config = *config;
+}
+
+void cpsVideoLoaded(struct CpsVideo* v, const struct CpsVideoConfig* config) {
+	v->config = *config;
+	v->blocks = v->blocks > CPSVIDEO_SPRITES ? CPSVIDEO_SPRITES : v->blocks;
+	for (unsigned i = 0; i < CPSVIDEO_SPRITES; ++i) {
+		v->block[i].color &= 31;
+	}
+	v->copy &= 1;
+	v->frame &= 15;
+	v->star16 &= 15;
+	v->star15 = v->star15 > 14 ? 0 : v->star15;
+}

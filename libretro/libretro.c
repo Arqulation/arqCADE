@@ -1,0 +1,488 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// arqCADE as a libretro core: a set's zip or 7z, split, merged or non-merged, with its parent's and the
+// shared chips' zips beside it or in the frontend's system folder. A file that holds several versions of a
+// game asks which to play (picker.c), unless its path names one: game.zip#name.
+//
+// Each cabinet's DIP switches are options of its own, given to the frontend once the set is known.
+
+#include "arcade.h"
+#include "files.h"
+#include "libretro.h"
+#include "options.h"
+#include "picker.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static retro_environment_t environ_cb;
+static retro_video_refresh_t video_cb;
+static retro_audio_sample_batch_t audio_batch_cb;
+static retro_input_poll_t input_poll_cb;
+static retro_input_state_t input_state_cb;
+static retro_log_printf_t log_cb;
+
+static bool loaded, picking;
+static char gamePath[4096], systemFolder[4096];
+
+// Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
+
+enum { SWITCHES = 48, OWN = 5 };
+static const struct retro_core_option_v2_definition ownOptions[OWN] = {
+	{ "arq_cade_mode", "Mode", NULL,
+		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
+		"(Fast Mode Threads), faster on a device with a core to spare. All three give the same pictures and "
+		"sound, frame for frame. Saved states load in any mode.",
+		NULL, "system", { { "fast", "Fast" }, { "balanced", "Balanced" }, { "exact", "Exact" }, { NULL, NULL } }, "fast" },
+	{ "arq_cade_cpu_clock", "CPU Clock", NULL,
+		"The main processor run slower or faster than the hardware's. Faster takes away slowdown, slower adds "
+		"it; some games then run too fast or too slow, or go wrong.",
+		NULL, "system", { { "25", "25%" }, { "50", "50%" }, { "75", "75%" }, { "100", "100% (Hardware)" }, { "125", "125%" },
+			{ "150", "150%" }, { "175", "175%" }, { "200", "200%" }, { "250", "250%" }, { "300", "300%" }, { "400", "400%" },
+			{ NULL, NULL } }, "100" },
+	{ "arq_cade_version_picker", "Version Picker", NULL,
+		"Asks which version to play when a file holds several. Off plays the one the file is named after. "
+		"Applies when a game is opened.",
+		NULL, "system", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_cade_threads", "Fast Mode Threads", NULL,
+		"Fast mode's picture drawn on a thread of its own, as the device's cores allow. Off keeps it on the "
+		"main thread, for devices whose cores are busy.",
+		NULL, "system_performance", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_cade_rotate", "Rotate Vertical Games", NULL,
+		"Games made for a screen on its side are turned upright. Off leaves them as the board draws them, for a "
+		"screen that is on its side too. Applies when a game is opened.",
+		NULL, "video", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+};
+static struct retro_core_option_v2_category categories[] = {
+	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
+	{ "system_performance", "System: Performance", "Fast mode's thread." },
+	{ "switches", "DIP Switches", "The switches on this game's board." },
+	{ "video", "Video", "Vertical games." },
+	{ NULL, NULL, NULL },
+};
+static struct retro_core_option_v2_definition optionDefinitions[OWN + SWITCHES + 1];
+static struct retro_core_options_v2 options = { categories, optionDefinitions };
+static struct {
+	char key[96], name[80];
+	int field;
+	char number[RETRO_NUM_CORE_OPTION_VALUES_MAX][12];
+} switchOptions[SWITCHES];
+static int switchCount;
+
+// A name as part of a key: its letters and digits in lower case, _ for the rest
+static void slug(char* to, size_t size, const char* from) {
+	size_t n = 0;
+	for (; *from && n + 1 < size; from++) {
+		if (isalnum((unsigned char) *from)) {
+			to[n++] = (char) tolower((unsigned char) *from);
+		} else if (n && to[n - 1] != '_') {
+			to[n++] = '_';
+		}
+	}
+	to[n && to[n - 1] == '_' ? n - 1 : n] = 0;
+}
+
+static void giveOptions(void) {
+	memset(optionDefinitions, 0, sizeof(optionDefinitions));
+	memcpy(optionDefinitions, ownOptions, sizeof(ownOptions));
+	switchCount = 0;
+	for (int i = 0; loaded && i < arcSwitches() && switchCount < SWITCHES; i++) {
+		const struct ArcField* const f = arcSwitch(i);
+		const char* const name = arcStrings[f->name];
+		if (f->settings < 2 || !strcasecmp(name, "Unused") || !strcasecmp(name, "Unknown")) {
+			continue;
+		}
+		struct retro_core_option_v2_definition* const d = &optionDefinitions[OWN + switchCount];
+		char part[48];
+		slug(part, sizeof(part), name);
+		snprintf(switchOptions[switchCount].key, sizeof(switchOptions[0].key), "arq_cade_dip_%s_%s", arcGame.set->name, part);
+		snprintf(switchOptions[switchCount].name, sizeof(switchOptions[0].name), "%s", name);
+		for (int k = 0; k < switchCount; k++) {
+			if (!strcmp(switchOptions[k].key, switchOptions[switchCount].key)) {
+				size_t const n = strlen(switchOptions[switchCount].key);
+				snprintf(switchOptions[switchCount].key + n, sizeof(switchOptions[0].key) - n, "_%d", i);
+				break;
+			}
+		}
+		switchOptions[switchCount].field = i;
+		d->key = switchOptions[switchCount].key;
+		d->desc = switchOptions[switchCount].name;
+		d->info = "A switch on the game's board. Most are read only when the game starts: Restart after a change.";
+		d->category_key = "switches";
+		int n = 0;
+		for (int k = 0; k < f->settings && n < RETRO_NUM_CORE_OPTION_VALUES_MAX - 1; k++) {
+			const struct ArcSetting* const s = &arcSettings[f->first + k];
+			char* const number = switchOptions[switchCount].number[n];
+			snprintf(number, sizeof(switchOptions[0].number[0]), "%x", s->value);
+			d->values[n++] = (struct retro_core_option_value) { number, arcStrings[s->name] };
+			if (s->value == f->value) {
+				d->default_value = number;
+			}
+		}
+		switchCount++;
+	}
+	optionsGive(environ_cb, &options);
+	optionsForget();
+}
+
+static bool showOptions(void) {
+	struct retro_core_option_display display = { "arq_cade_threads", optionIs(environ_cb, "arq_cade_mode", "fast") };
+	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
+	return true;
+}
+
+static void readOptions(void) {
+	int const mode = optionIs(environ_cb, "arq_cade_mode", "exact") ? ARC_MODE_EXACT
+		: optionIs(environ_cb, "arq_cade_mode", "balanced") ? ARC_MODE_BALANCED : ARC_MODE_FAST;
+	bool const threads = !optionIs(environ_cb, "arq_cade_threads", "disabled");
+	static int modeWas = -1;
+	static bool threadsWere;
+	if (mode != modeWas || threads != threadsWere) {
+		modeWas = mode, threadsWere = threads;
+		arcSetMode(mode, threads);
+	}
+	const char* const clock = optionValue(environ_cb, "arq_cade_cpu_clock");
+	arcCpuSpeed(clock ? (unsigned) atoi(clock) : 100);
+	for (int i = 0; i < switchCount; i++) {
+		const char* const value = optionValue(environ_cb, switchOptions[i].key);
+		if (value) {
+			arcSwitchSet(switchOptions[i].field, (uint32_t) strtoul(value, NULL, 16));
+		}
+	}
+}
+
+void retro_set_environment(retro_environment_t cb) {
+	environ_cb = cb;
+	struct retro_log_callback log;
+	if (cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log)) {
+		log_cb = log.log;
+	}
+	bool noGame = false;
+	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &noGame);
+	static const struct retro_controller_description pads[] = { { "Joystick", RETRO_DEVICE_JOYPAD } };
+	static const struct retro_controller_info controllers[] = { { pads, 1 }, { pads, 1 }, { pads, 1 }, { pads, 1 }, { NULL, 0 } };
+	cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*) controllers);
+	giveOptions();
+	static struct retro_core_options_update_display_callback update = { showOptions };
+	cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK, &update);
+}
+
+void retro_set_video_refresh(retro_video_refresh_t cb) {
+	video_cb = cb;
+}
+
+void retro_set_audio_sample(retro_audio_sample_t cb) {
+	(void) cb;
+}
+
+void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) {
+	audio_batch_cb = cb;
+}
+
+void retro_set_input_poll(retro_input_poll_t cb) {
+	input_poll_cb = cb;
+}
+
+void retro_set_input_state(retro_input_state_t cb) {
+	input_state_cb = cb;
+}
+
+void retro_init(void) {
+}
+
+void retro_deinit(void) {
+	arcUnload();
+}
+
+unsigned retro_api_version(void) {
+	return RETRO_API_VERSION;
+}
+
+void retro_get_system_info(struct retro_system_info* info) {
+	memset(info, 0, sizeof(*info));
+	info->library_name = "arqCADE";
+	info->library_version = ARQ_CADE_VERSION;
+	info->valid_extensions = "zip|7z";
+	info->need_fullpath = true;
+	info->block_extract = true;
+}
+
+static bool upright(void) {
+	return loaded && arcOutput.rotate & 1 && !optionIs(environ_cb, "arq_cade_rotate", "disabled");
+}
+
+void retro_get_system_av_info(struct retro_system_av_info* info) {
+	memset(info, 0, sizeof(*info));
+	if (!loaded) {
+		info->geometry = (struct retro_game_geometry) { PICKER_WIDTH, PICKER_HEIGHT, ARC_WIDTH_MAX, ARC_HEIGHT_MAX, 4.0f / 3.0f };
+		info->timing.fps = 60;
+		info->timing.sample_rate = PICKER_SOUND * 60;
+		return;
+	}
+	// (The frontend turns the picture, so its shape is given as the board draws it.)
+	info->geometry = (struct retro_game_geometry) { (unsigned) arcOutput.width, (unsigned) arcOutput.height, ARC_WIDTH_MAX, ARC_HEIGHT_MAX,
+		(float) (upright() ? 1 / arcOutput.aspect : arcOutput.aspect) };
+	info->timing.fps = arcOutput.frameRate;
+	info->timing.sample_rate = arcOutput.soundRate;
+}
+
+void retro_set_controller_port_device(unsigned port, unsigned device) {
+	(void) port;
+	(void) device;
+}
+
+void retro_reset(void) {
+	if (loaded) {
+		readOptions();
+		arcPower();
+	}
+}
+
+// The board's buttons on the pad: the four on its face, then L, R, L2, R2. Six in two rows of three go on
+// Y X L and B A R, the way pads carry them.
+static const unsigned faceFirst[ARC_BUTTONS] = {
+	RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_L,
+	RETRO_DEVICE_ID_JOYPAD_R, RETRO_DEVICE_ID_JOYPAD_L2, RETRO_DEVICE_ID_JOYPAD_R2, 16, 16,
+};
+static const unsigned twoRows[ARC_BUTTONS] = {
+	RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A,
+	RETRO_DEVICE_ID_JOYPAD_R, 16, 16, 16, 16,
+};
+
+static const unsigned* layout(void) {
+	return arcButtonName(0, 5) && arcButtonName(0, 6) && !arcButtonName(0, 7) ? twoRows : faceFirst;
+}
+
+static void setDescriptors(void) {
+	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 7) + 3];
+	static char names[ARC_PLAYERS][ARC_BUTTONS][48];
+	int n = 0;
+	for (int p = 0; p < arcPlayers(); p++) {
+		static const struct {
+			unsigned id;
+			const char* name;
+		} common[] = {
+			{ RETRO_DEVICE_ID_JOYPAD_LEFT, "Left" }, { RETRO_DEVICE_ID_JOYPAD_UP, "Up" }, { RETRO_DEVICE_ID_JOYPAD_DOWN, "Down" },
+			{ RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right" }, { RETRO_DEVICE_ID_JOYPAD_START, "Start" }, { RETRO_DEVICE_ID_JOYPAD_SELECT, "Coin" },
+		};
+		for (size_t i = 0; i < sizeof(common) / sizeof(common[0]); i++) {
+			list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_JOYPAD, 0, common[i].id, common[i].name };
+		}
+		for (int b = 0; b < ARC_BUTTONS; b++) {
+			const char* const name = arcButtonName(p, b + 1);
+			if (name && layout()[b] < 16) {
+				if (*name) {
+					snprintf(names[p][b], sizeof(names[p][b]), "%s", name);
+				} else {
+					snprintf(names[p][b], sizeof(names[p][b]), "Button %d", b + 1);
+				}
+				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_JOYPAD, 0, layout()[b], names[p][b] };
+			}
+		}
+		if (arcHasDial()) {
+			list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+				RETRO_DEVICE_ID_ANALOG_X, "Dial (or the mouse)" };
+		}
+	}
+	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3, "Service Coin" };
+	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3, "Test Switch" };
+	memset(&list[n], 0, sizeof(list[n]));
+	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, list);
+}
+
+static bool start(const char* set) {
+	char problem[1024];
+	if (!arcLoad(gamePath, set, systemFolder, problem, sizeof(problem))) {
+		arqLoadError(environ_cb, log_cb, "arqCADE", "%s", problem);
+		return false;
+	}
+	loaded = true;
+	giveOptions();
+	readOptions();
+	showOptions();
+	arcPower();  // with the switches as they're set
+	setDescriptors();
+	unsigned turns = upright() ? (unsigned) arcOutput.rotate & 3 : 0;
+	environ_cb(RETRO_ENVIRONMENT_SET_ROTATION, &turns);
+	size_t size;
+	uint32_t address;
+	uint8_t* const ram = arcWorkRam(&size, &address);
+	static struct retro_memory_descriptor descriptor;
+	static struct retro_memory_map map = { &descriptor, 1 };
+	descriptor = (struct retro_memory_descriptor) { RETRO_MEMDESC_SYSTEM_RAM, ram, 0, address, 0, 0, size, NULL };
+	environ_cb(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &map);
+	bool achievements = true;
+	environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
+	if (log_cb) {
+		log_cb(RETRO_LOG_INFO, "arqCADE: %s (%s), %s%s%s\n", arcGame.set->title, arcGame.set->name, arcGame.set->machine, *problem ? "; " : "", problem);
+		if (arcGame.badDumps) {
+			log_cb(RETRO_LOG_WARN, "arqCADE: %d of its files are dumps MAME marks as bad\n", arcGame.badDumps);
+		}
+	}
+	return true;
+}
+
+bool retro_load_game(const struct retro_game_info* game) {
+	if (!game || !game->path) {
+		return false;
+	}
+	enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+	if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
+		return false;
+	}
+	const char* folder = NULL;
+	environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &folder);
+	snprintf(systemFolder, sizeof(systemFolder), "%s", folder ? folder : "");
+	snprintf(gamePath, sizeof(gamePath), "%s", game->path);
+	char set[64] = "";
+	char* const hash = strrchr(gamePath, '#');
+	if (hash && hash - gamePath > 3 && (!strncasecmp(hash - 4, ".zip", 4) || !strncasecmp(hash - 3, ".7z", 3))) {
+		*hash = 0;
+		snprintf(set, sizeof(set), "%s", hash + 1);
+		char* const dot = strrchr(set, '.');
+		if (dot) {
+			*dot = 0;
+		}
+	}
+	if (!*set && !optionIs(environ_cb, "arq_cade_version_picker", "disabled")) {
+		static const struct ArcSet* found[PICKER_MOST];
+		int const n = arcSetsIn(gamePath, found, PICKER_MOST);
+		if (n > 1) {
+			pickerStart(found, n);
+			picking = true;
+			return true;
+		}
+	}
+	return start(set);
+}
+
+bool retro_load_game_special(unsigned type, const struct retro_game_info* info, size_t num) {
+	(void) type;
+	(void) info;
+	(void) num;
+	return false;
+}
+
+void retro_unload_game(void) {
+	loaded = picking = false;
+	arcUnload();
+}
+
+unsigned retro_get_region(void) {
+	return RETRO_REGION_NTSC;
+}
+
+static void readInput(void) {
+	memset(&arcInput, 0, sizeof(arcInput));
+	const unsigned* const buttons = layout();
+	for (unsigned p = 0; p < ARC_PLAYERS; p++) {
+		static const unsigned common[] = { RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
+			RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT };
+		for (unsigned i = 0; i < 6; i++) {
+			arcInput.player[p].buttons |= input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, common[i]) ? 1u << i : 0;
+		}
+		for (unsigned b = 0; b < ARC_BUTTONS; b++) {
+			if (buttons[b] < 16 && input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, buttons[b])) {
+				arcInput.player[p].buttons |= (uint32_t) ARC_BUTTON1 << b;
+			}
+		}
+		if (arcHasDial()) {
+			int const stick = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+			int turn = stick > -4096 && stick < 4096 ? 0 : stick * 24 / 32768;
+			turn += p ? 0 : input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
+			arcInput.player[p].turn = (int16_t) turn;
+		}
+	}
+	arcInput.service = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
+	arcInput.test = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3);
+}
+
+// The picker's frame; the game starts once a version is chosen.
+static void runPicker(void) {
+	static const int16_t silence[2 * PICKER_SOUND];
+	uint32_t held = 0;
+	static const unsigned ids[] = { RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
+		RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B };
+	for (unsigned i = 0; i < 7; i++) {
+		held |= input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, ids[i]) ? i < 4 ? 1u << i : PICKER_CHOOSE : 0;
+	}
+	const struct ArcSet* const chosen = pickerFrame(held);
+	if (chosen) {
+		if (start(chosen->name)) {
+			picking = false;
+			struct retro_system_av_info info;
+			retro_get_system_av_info(&info);
+			environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
+			return;
+		}
+		loaded = false;
+		pickerRefused(chosen);
+	}
+	video_cb(pickerPicture, PICKER_WIDTH, PICKER_HEIGHT, PICKER_WIDTH * sizeof(uint32_t));
+	audio_batch_cb(silence, PICKER_SOUND);
+}
+
+void retro_run(void) {
+	optionsRefresh(environ_cb);
+	input_poll_cb();
+	if (picking) {
+		runPicker();
+		if (picking) {
+			return;
+		}
+	}
+	if (!loaded) {
+		return;
+	}
+	readOptions();
+	readInput();
+	arcRunFrame();
+	video_cb(arcPicture, (unsigned) arcOutput.width, (unsigned) arcOutput.height, (size_t) arcOutput.width * sizeof(uint32_t));
+	if (arcSoundCount) {
+		audio_batch_cb(arcSound, arcSoundCount);
+	}
+}
+
+// Before a version is chosen there is no state; frontends that ask for the size once ask again when the
+// core says it can change.
+size_t retro_serialize_size(void) {
+	return arcStateSize();
+}
+
+bool retro_serialize(void* data, size_t size) {
+	if (!loaded || size < arcStateSize()) {
+		return false;
+	}
+	arcStateSave(data);
+	return true;
+}
+
+bool retro_unserialize(const void* data, size_t size) {
+	return loaded && arcStateLoad(data, size);
+}
+
+void* retro_get_memory_data(unsigned id) {
+	size_t size;
+	uint32_t address;
+	return !loaded ? NULL : id == RETRO_MEMORY_SAVE_RAM ? arcSaveData() : id == RETRO_MEMORY_SYSTEM_RAM ? arcWorkRam(&size, &address) : NULL;
+}
+
+size_t retro_get_memory_size(unsigned id) {
+	size_t size = 0;
+	uint32_t address;
+	arcWorkRam(&size, &address);
+	return !loaded ? 0 : id == RETRO_MEMORY_SAVE_RAM ? arcSaveSize() : id == RETRO_MEMORY_SYSTEM_RAM ? size : 0;
+}
+
+void retro_cheat_reset(void) {
+}
+
+void retro_cheat_set(unsigned index, bool enabled, const char* code) {
+	(void) index;
+	(void) enabled;
+	(void) code;
+}

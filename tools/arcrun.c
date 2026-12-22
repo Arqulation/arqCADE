@@ -1,0 +1,369 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// arcrun runs a set without a frontend:
+//
+//   arcrun [options] game.zip
+//
+//   -f n            runs n frames (0, the default, only loads the set)
+//   -set name       plays this set of those the file holds
+//   -system folder  where shared chips' files are, as qsound.zip
+//   -list           names the sets the file could be, and stops
+//   -info           prints each memory's size and CRC-32, the DIP switches and the buttons
+//   -mode m         exact (the default), balanced, fast (its picture on a thread) or fast1 (Fast on one thread)
+//   -clock n        the main processor at n percent of its clock
+//   -mame           leaves out what MAME's board hasn't (docs/SOURCES.md), to compare with it
+//   -time           prints how long the frames took
+//   -ppm prefix     writes the last frame to prefix.ppm, or with -shots a,b,c those frames to prefix-FRAME.ppm
+//   -wav file       writes the sound
+//   -hashes file    writes each frame's number and its picture's, its sound's and its work RAM's hashes
+//   -state n        saves a state after frame n and plays on; at the end loads it, checks that saving it again
+//                   gives the same bytes, and plays the same frames again: the pictures and sound must match
+//   -statemode m    the mode those frames are played in the second time
+//   -dip n=value    sets the nth DIP switch (-info numbers them)
+//   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
+//                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
+//                   test, and turn=n for a dial, joined by +
+//
+// It prints a hash of the last picture and of all the sound, and exits with 1 when a set doesn't load and 2 when a
+// state doesn't replay the same.
+
+#include "arcade.h"
+#include "board.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+struct Press {
+	long from, to;
+	uint32_t buttons[ARC_PLAYERS];
+	int16_t turn[ARC_PLAYERS];
+	bool service, test;
+};
+enum { PRESSES = 64 };
+static struct Press presses[PRESSES];
+static int pressCount;
+
+static uint64_t hash(uint64_t h, const void* data, size_t size) {
+	const uint8_t* const d = data;
+	for (size_t i = 0; i < size; i++) {
+		h = (h ^ d[i]) * UINT64_C(0x100000001B3);
+	}
+	return h;
+}
+#define HASH_START UINT64_C(0xCBF29CE484222325)
+
+static uint64_t pictureHash(void) {
+	return hash(HASH_START, arcPicture, (size_t) arcOutput.width * arcOutput.height * 4);
+}
+
+static bool parsePress(char* text) {
+	static const char* const names[] = { "up", "down", "left", "right", "start", "coin", "select" };
+	struct Press* const p = &presses[pressCount];
+	char* const at = strchr(text, '@');
+	if (pressCount == PRESSES || !at || sscanf(at + 1, "%ld-%ld", &p->from, &p->to) != 2) {
+		return false;
+	}
+	*at = 0;
+	for (char* key = strtok(text, "+"); key; key = strtok(NULL, "+")) {
+		char* const colon = strchr(key, ':');
+		int const player = colon ? atoi(colon + 1) - 1 : 0;
+		if (colon) {
+			*colon = 0;
+		}
+		if (player < 0 || player >= ARC_PLAYERS) {
+			return false;
+		}
+		uint32_t bit = key[0] == 'b' && atoi(key + 1) > 0 ? (uint32_t) ARC_BUTTON1 << (atoi(key + 1) - 1) : 0;
+		for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+			bit |= strcmp(key, names[i]) ? 0 : 1u << i;
+		}
+		p->buttons[player] |= bit;
+		if (!strncmp(key, "turn=", 5)) {
+			p->turn[player] = (int16_t) atoi(key + 5);
+		} else if (!strcmp(key, "service")) {
+			p->service = true;
+		} else if (!strcmp(key, "test")) {
+			p->test = true;
+		} else if (!bit) {
+			return false;
+		}
+	}
+	pressCount++;
+	return true;
+}
+
+static void play(long frame) {
+	memset(&arcInput, 0, sizeof(arcInput));
+	for (int i = 0; i < pressCount; i++) {
+		const struct Press* const p = &presses[i];
+		if (frame >= p->from && frame <= p->to) {
+			for (int k = 0; k < ARC_PLAYERS; k++) {
+				arcInput.player[k].buttons |= p->buttons[k];
+				arcInput.player[k].turn = (int16_t) (arcInput.player[k].turn + p->turn[k]);
+			}
+			arcInput.service |= p->service;
+			arcInput.test |= p->test;
+		}
+	}
+	arcRunFrame();
+}
+
+static void writePicture(const char* path) {
+	FILE* const f = fopen(path, "wb");
+	if (!f) {
+		perror(path);
+		return;
+	}
+	fprintf(f, "P6\n%d %d\n255\n", arcOutput.width, arcOutput.height);
+	for (int i = 0; i < arcOutput.width * arcOutput.height; i++) {
+		uint8_t const rgb[3] = { (uint8_t) (arcPicture[i] >> 16), (uint8_t) (arcPicture[i] >> 8), (uint8_t) arcPicture[i] };
+		fwrite(rgb, 1, 3, f);
+	}
+	fclose(f);
+}
+
+static void put(FILE* f, uint32_t v, int bytes) {
+	for (; bytes--; v >>= 8) {
+		fputc((int) (v & 0xFF), f);
+	}
+}
+
+static void wavHeader(FILE* f, uint32_t pairs) {
+	uint32_t const rate = (uint32_t) (arcOutput.soundRate + 0.5);
+	rewind(f);
+	fputs("RIFF", f), put(f, 36 + pairs * 4, 4), fputs("WAVEfmt ", f), put(f, 16, 4), put(f, 1, 2), put(f, 2, 2);
+	put(f, rate, 4), put(f, rate * 4, 4), put(f, 4, 2), put(f, 16, 2), fputs("data", f), put(f, pairs * 4, 4);
+}
+
+static bool listed(const char* list, long frame) {
+	for (const char* s = list; s && *s; s = strchr(s, ',') ? strchr(s, ',') + 1 : "") {
+		if (atol(s) == frame) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void info(void) {
+	for (int i = 0; i < arcGame.memories; i++) {
+		const struct ArcMemory* const m = &arcGame.memory[i];
+		uint32_t crc = ~0u;
+		for (uint32_t k = 0; k < m->size; k++) {
+			crc ^= m->data[k];
+			for (int b = 0; b < 8; b++) {
+				crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+			}
+		}
+		printf("memory %-12s %8x bytes, CRC %08x\n", arcTags[m->tag], m->size, ~crc);
+	}
+	for (int i = 0; i < arcSwitches(); i++) {
+		const struct ArcField* const f = arcSwitch(i);
+		printf("switch %2d %s:", i, arcStrings[f->name]);
+		for (int k = 0; k < f->settings; k++) {
+			const struct ArcSetting* const s = &arcSettings[f->first + k];
+			printf("%s %s=%x%s", k ? "," : "", arcStrings[s->name], s->value, s->value == arcSwitchValue(i) ? "*" : "");
+		}
+		putchar('\n');
+	}
+	for (int p = 0; p < arcPlayers(); p++) {
+		printf("player %d:", p + 1);
+		for (int b = 1; b <= ARC_BUTTONS; b++) {
+			if (arcButtonName(p, b)) {
+				printf(" %d%s%s", b, *arcButtonName(p, b) ? " " : "", arcButtonName(p, b));
+			}
+		}
+		putchar('\n');
+	}
+}
+
+static bool setMode(const char* m) {
+	static const char* const names[] = { "exact", "balanced", "fast", "fast1" };
+	for (int i = 0; i < 4; i++) {
+		if (!strcmp(m, names[i])) {
+			arcSetMode(i > 2 ? 2 : i, i == 2);
+			return true;
+		}
+	}
+	return false;
+}
+
+static int usage(const char* what) {
+	fprintf(stderr, "arcrun: %s (tools/arcrun.c lists the options)\n", what);
+	return 1;
+}
+
+int main(int argc, char** argv) {
+	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *hashes = NULL, *stateMode = NULL;
+	const char* mode = "exact";
+	long frames = 0, stateAt = 0;
+	bool list = false, showInfo = false, timed = false;
+	char* dips[32];
+	int dipCount = 0;
+	for (int i = 1; i < argc; i++) {
+		const char* const a = argv[i];
+		const char* const next = i + 1 < argc ? argv[i + 1] : "";
+		if (*a != '-') {
+			path = a;
+		} else if (!strcmp(a, "-list")) {
+			list = true;
+		} else if (!strcmp(a, "-info")) {
+			showInfo = true;
+		} else if (!strcmp(a, "-time")) {
+			timed = true;
+		} else if (!strcmp(a, "-mame")) {
+			arcLikeMame(true);
+		} else if (!strcmp(a, "-press")) {
+			if (!parsePress(argv[++i < argc ? i : argc - 1])) {
+				return usage("-press can't be read");
+			}
+		} else {
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip" };
+			int k = 0;
+			while (k < 12 && strcmp(a, names[k])) {
+				k++;
+			}
+			if (k == 12 || ++i >= argc) {
+				return usage(a);
+			}
+			switch (k) {
+			case 0: frames = atol(next); break;
+			case 1: set = next; break;
+			case 2: folder = next; break;
+			case 3: mode = next; break;
+			case 4: arcCpuSpeed((unsigned) atoi(next)); break;
+			case 5: ppm = next; break;
+			case 6: shots = next; break;
+			case 7: wav = next; break;
+			case 8: hashes = next; break;
+			case 9: stateAt = atol(next); break;
+			case 10: stateMode = next; break;
+			case 11:
+				if (dipCount < 32) {
+					dips[dipCount++] = argv[i];
+				}
+				break;
+			}
+		}
+	}
+	if (!path || !setMode(mode)) {
+		return usage(path ? "no such mode" : "no game");
+	}
+	if (list) {
+		static const struct ArcSet* found[64];
+		int const n = arcSetsIn(path, found, 64);
+		for (int i = 0; i < n; i++) {
+			printf("%-14s %s\n", found[i]->name, found[i]->title);
+		}
+		return n ? 0 : 1;
+	}
+	char problem[1024];
+	if (!arcLoad(path, set, folder, problem, sizeof(problem))) {
+		fprintf(stderr, "arcrun: %s\n", problem);
+		return 1;
+	}
+	printf("%s: %s, %s %u, on %s%s%s\n", arcGame.set->name, arcGame.set->title, arcGame.set->maker, arcGame.set->year, arcGame.set->machine,
+		*problem ? "; " : "", problem);
+	for (int i = 0; i < dipCount; i++) {
+		const char* const equals = strchr(dips[i], '=');
+		if (equals) {
+			arcSwitchSet(atoi(dips[i]), (uint32_t) strtoul(equals + 1, NULL, 16));
+		}
+	}
+	if (showInfo) {
+		info();
+	}
+	FILE* const wavFile = wav ? fopen(wav, "wb") : NULL;
+	FILE* const hashFile = hashes ? fopen(hashes, "w") : NULL;
+	if (wavFile) {
+		wavHeader(wavFile, 0);
+	}
+	size_t const stateSize = arcStateSize();
+	uint8_t* const state = malloc(stateSize ? stateSize : 1);
+	uint8_t* const again = malloc(stateSize ? stateSize : 1);
+	uint64_t* const kept = calloc((size_t) frames + 1, 2 * sizeof(uint64_t));
+	if (!state || !again || !kept) {
+		return usage("out of memory");
+	}
+	uint64_t sound = HASH_START;
+	uint32_t pairs = 0;
+	struct timespec from, to;
+	double seconds = 0;
+	for (long f = 1; f <= frames; f++) {
+		clock_gettime(CLOCK_MONOTONIC, &from);
+		play(f);
+		clock_gettime(CLOCK_MONOTONIC, &to);
+		seconds += (double) (to.tv_sec - from.tv_sec) + (double) (to.tv_nsec - from.tv_nsec) * 1e-9;
+		sound = hash(sound, arcSound, arcSoundCount * 4);
+		pairs += arcSoundCount;
+		if (stateAt || hashFile) {
+			kept[2 * f] = pictureHash();
+			kept[2 * f + 1] = hash(HASH_START, arcSound, arcSoundCount * 4);
+		}
+		if (hashFile) {
+			size_t size;
+			uint32_t address;
+			const uint8_t* const ram = arcWorkRam(&size, &address);
+			fprintf(hashFile, "%ld %016llx %016llx %016llx\n", f, (unsigned long long) kept[2 * f], (unsigned long long) kept[2 * f + 1],
+				(unsigned long long) hash(HASH_START, ram, size));
+		}
+		if (wavFile) {
+			fwrite(arcSound, 4, arcSoundCount, wavFile);
+		}
+		if (ppm && (shots ? listed(shots, f) : f == frames)) {
+			char name[4096];
+			snprintf(name, sizeof(name), shots ? "%s-%ld.ppm" : "%s.ppm", ppm, f);
+			writePicture(name);
+		}
+		if (f == stateAt) {
+			arcStateSave(state);
+		}
+	}
+	if (frames) {
+		printf("%ld frames, picture %016llx, sound %016llx (%u pairs)\n", frames, (unsigned long long) pictureHash(), (unsigned long long) sound, pairs);
+	}
+	if (timed && frames) {
+		printf("%.3f s, %.1f frames a second, %.1f times full speed\n", seconds, (double) frames / seconds, (double) frames / seconds / arcOutput.frameRate);
+	}
+	if (wavFile) {
+		wavHeader(wavFile, pairs);
+		fclose(wavFile);
+	}
+	if (hashFile) {
+		fclose(hashFile);
+	}
+	int result = 0;
+	if (stateAt && stateAt <= frames) {
+		if (stateMode) {
+			setMode(stateMode);
+		}
+		if (!arcStateLoad(state, stateSize)) {
+			puts("the state didn't load");
+			return 2;
+		}
+		arcStateSave(again);
+		if (memcmp(state, again, stateSize)) {
+			puts("the state saved again isn't the same");
+			result = 2;
+		}
+		long wrong = 0, first = 0;
+		for (long f = stateAt + 1; f <= frames; f++) {
+			play(f);
+			if (kept[2 * f] != pictureHash() || kept[2 * f + 1] != hash(HASH_START, arcSound, arcSoundCount * 4)) {
+				first = wrong++ ? first : f;
+			}
+		}
+		if (wrong) {
+			printf("after the state %ld of %ld frames differ, the first %ld\n", wrong, frames - stateAt, first);
+			result = 2;
+		} else {
+			printf("the state replays the same (%zu bytes, %ld frames)\n", stateSize, frames - stateAt);
+		}
+	}
+	free(state), free(again), free(kept);
+	arcUnload();
+	return result;
+}

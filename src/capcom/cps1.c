@@ -1,0 +1,844 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// Capcom's CPS1: a 68000 at 10 or 12 MHz, the CPS-A and CPS-B (cpsvideo.c), and one of two sound boards: a
+// Z80 at 3.58 MHz with a YM2151 and an MSM6295, or one at 8 MHz, a Kabuki, with QSound.
+//
+// docs/SOURCES.md says what each part is based on. The memory maps, the logic chips' equations and what
+// differs between games come from MAME's capcom/cps1.cpp (Paul Leaman; BSD-3-Clause, see
+// LICENSES/BSD-3-Clause-MAME.txt), as no document covers them.
+//
+// The 68000 runs a line at a time. The sound side runs behind it and is brought up to its time whenever one
+// can see the other: the sound latches, the RAM QSound's boards share, and a frame's end. So nothing depends
+// on how finely the two are interleaved.
+
+#include "cps1.h"
+#include "cpsvideo.h"
+#include "../eeprom.h"
+#include "kabuki.h"
+
+#include "msm6295.h"
+#include "opm.h"
+#include "qsound.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define OPM_NAME(x) cpsOpm##x
+#include "opm.inc"
+
+struct Samples {
+	const uint8_t* rom;
+	uint32_t mask, size;
+	uint16_t dsp[0x1000];
+};
+#define MSM6295_NAME(x) cpsOki##x
+#define MSM6295_BUS const struct Samples
+#define MSM6295_ROM(m, s, a) ((a) < (m)->size ? (m)->rom[(a)] : 0)
+#include "msm6295.inc"
+#define QSOUND_NAME(x) cpsQs##x
+#define QSOUND_BUS const struct Samples
+#define QSOUND_ROM(m, s, a) ((a) < (m)->size ? (m)->rom[(a)] : 0)
+#define QSOUND_DSP_ROM(m, s, a) ((m)->dsp[(a)])
+#include "qsound.inc"
+
+// How a set's board is wired (cps1-games.inc)
+struct Cps1Chip {
+	uint8_t id;
+	uint16_t idValue;
+	uint8_t product[4];    // the factors' registers, then the product's lower and upper half
+	uint8_t layers, priority[4], palette;
+	uint8_t enable[5];
+};
+struct Cps1Pal {
+	uint32_t bank[4];
+	struct {
+		uint8_t uses, bank;
+		uint32_t start, end;
+	} range[CPSVIDEO_RANGES];
+};
+struct Cps1Game {
+	const char* name;
+	uint8_t chip, pal;
+	uint8_t in2, in3, out2;  // the C-board's ports among the CPS-B's registers, 0 for none
+	uint8_t quirk;           // a bootleg's differences, numbered as MAME does
+};
+#include "cps1-games.inc"
+
+// Ticks: 240 MHz, which the 8 MHz dots and both 68000 clocks divide
+enum { TICKS_DOT = 30, TICKS_LINE = 512 * TICKS_DOT, TICKS_FRAME = CPSVIDEO_LINES * TICKS_LINE };
+#define TICKS_SECOND UINT64_C(240000000)
+#define YM_CLOCK UINT64_C(3579545)
+#define OKI_CLOCK UINT64_C(1000000)
+#define QSOUND_CLOCK UINT64_C(60000000)
+
+// The variants of the memory map
+enum Map { MAP_CPS1, MAP_DIALS, MAP_QSOUND, MAP_HACK3, MAP_HACK10, MAP_HACKV2, MAP_HACKV3 };
+// Where a serial EEPROM is, if there is one
+enum { EEPROM_NONE, EEPROM_QSOUND, EEPROM_CPSB };
+
+static struct {
+	const struct Cps1Game* game;
+	int map;
+	bool qsound, raster;
+	uint32_t mainHertz;
+	int eeprom;
+	uint32_t cpsB[2];       // where the CPS-B's registers are, 0 for no second place
+	bool wideSwitches;      // the switches are on both halves of the bus
+	bool twoBytes;
+	const uint32_t* in[4];  // IN0 to IN3
+	const uint32_t* dsw[3];
+	const uint32_t* dial[2];
+	const uint8_t* gfx;
+	size_t gfxSize;
+	const uint8_t* soundRom;
+	uint32_t soundRomSize;
+	const uint8_t* rawSound;
+	uint8_t* opcodes;       // the Kabuki's program as opcodes
+	struct CpsVideoConfig video;
+	uint16_t (*protection)(uint32_t address, uint16_t* value);
+} hw;
+
+static struct {
+	uint16_t ram[0x8000];
+	uint16_t gfxRam[CPSVIDEO_RAM / 2];
+	uint8_t shared[2][0x1000];   // QSound's; the first 2 KiB of [0] is the other board's Z80's RAM
+	uint8_t extra[0x100];        // a bootleg's stack
+	uint8_t latch[2];
+	uint8_t bank;
+	uint8_t lines;               // the interrupts waiting: bit 0 IPL1, bit 1 IPL2
+	uint16_t dialBase[2];
+	uint16_t guard;              // a bootleg's protection chip's last value
+	uint32_t steal;              // what the CPS-A's bus time left over, in 1/4 of a 68000 cycle times its MHz
+	int64_t chipAt[2];           // how far each sound chip has run, in its own clocks from the frame's start
+	uint16_t rasterCount[3], rasterReload[3];
+} board;
+
+static struct Arc68k cpu;
+static struct Arc68kBus mainBus;
+static struct ArcZ80 z80_;
+static struct ArcZ80Bus soundBus;
+static struct {
+	struct ArcClock main, z80, chip[2];
+} clocks;
+static struct CpsVideo video;
+static struct Opm opm;
+static struct Msm6295 oki;
+static struct Qsound qs;
+static struct Samples samples;
+static struct ArcStream streams[2];
+static struct Eeprom eeprom;
+
+// --- The sound side ---
+
+static void opmTo(int64_t clock) {
+	static int16_t out[2 * 1024];
+	while (board.chipAt[0] < clock) {
+		int64_t const some = clock - board.chipAt[0] < 64 * 1000 ? clock - board.chipAt[0] : 64 * 1000;
+		unsigned const n = cpsOpmRun(&opm, (uint32_t) some, out);
+		for (unsigned i = 0; i < n; i++) {
+			int32_t const both = out[2 * i] + out[2 * i + 1];  // the board has one speaker
+			arcStreamAdd(&streams[0], both, both);
+		}
+		board.chipAt[0] += some;
+	}
+}
+
+static void okiTo(int64_t clock) {
+	static int32_t out[256];
+	unsigned const divider = cpsOkiDivider(&oki);
+	while (clock - board.chipAt[1] >= divider) {
+		int64_t const due = (clock - board.chipAt[1]) / divider;
+		unsigned const n = due < 256 ? (unsigned) due : 256;
+		if (!cpsOkiRun(&samples, &oki, out, n)) {
+			memset(out, 0, n * sizeof(out[0]));
+		}
+		for (unsigned i = 0; i < n; i++) {
+			arcStreamAdd(&streams[1], out[i], out[i]);
+		}
+		board.chipAt[1] += (int64_t) n * divider;
+	}
+}
+
+static void qsTo(int64_t clock) {
+	static int16_t out[2 * 512];
+	while (clock - board.chipAt[0] >= QSOUND_DIVIDER) {
+		int64_t const due = (clock - board.chipAt[0]) / QSOUND_DIVIDER;
+		unsigned const n = due < 512 ? (unsigned) due : 512;
+		cpsQsRun(&samples, &qs, out, n);
+		for (unsigned i = 0; i < n; i++) {
+			arcStreamAdd(&streams[0], out[2 * i], out[2 * i + 1]);
+		}
+		board.chipAt[0] += (int64_t) n * QSOUND_DIVIDER;
+	}
+}
+
+// A chip's clock at the Z80's time
+static int64_t chipNow(int chip) {
+	return arcCycles(&clocks.chip[chip], arcTicks(&clocks.z80, arcZ80Now()));
+}
+
+// The YM2151's interrupt line, and when it next changes by itself
+static void opmLine(int64_t now) {
+	uint32_t const ahead = (uint32_t) (now > board.chipAt[0] ? now - board.chipAt[0] : 0);
+	z80_.irq = cpsOpmIrq(&opm, ahead);
+	uint32_t const next = z80_.irq ? UINT32_MAX : cpsOpmNextIrq(&opm);
+	z80_.event = next == UINT32_MAX ? INT64_MAX : board.chipAt[0] + next;
+}
+
+static uint8_t soundRead(uint16_t address) {
+	if (hw.qsound) {
+		if (address == 0xD007) {
+			qsTo(chipNow(0));
+			return cpsQsRead(&qs);
+		}
+		return 0;
+	}
+	switch (address) {
+	case 0xF000: case 0xF001: {
+		int64_t const now = arcZ80Now();
+		return cpsOpmStatus(&opm, (uint32_t) (now > board.chipAt[0] ? now - board.chipAt[0] : 0));
+	}
+	case 0xF002:
+		okiTo(chipNow(1));
+		return cpsOkiRead(&oki);
+	case 0xF008:
+		return board.latch[0];
+	case 0xF00A:
+		return board.latch[1];
+	default:
+		return 0;
+	}
+}
+
+static void mapBank(void) {
+	uint32_t const at = 0x10000u + board.bank * 0x4000u;
+	arcZ80Map(&soundBus, 0x8000, 0xBFFF, at + 0x4000 <= hw.soundRomSize ? hw.soundRom + at : hw.soundRom + 0x10000, NULL);
+}
+
+static void soundWrite(uint16_t address, uint8_t data) {
+	if (hw.qsound) {
+		if (address >= 0xD000 && address <= 0xD002) {
+			qsTo(chipNow(0));
+			cpsQsWrite(&qs, address & 3, data);
+		} else if (address == 0xD003) {
+			board.bank = data & 15;
+			mapBank();
+		}
+		return;
+	}
+	switch (address) {
+	case 0xF000:
+		cpsOpmAddress(&opm, data);
+		break;
+	case 0xF001:
+		// (The YM2151's clock is the Z80's.)
+		opmTo(arcZ80Now());
+		cpsOpmWrite(&opm, data);
+		opmLine(arcZ80Now());
+		break;
+	case 0xF002:
+		okiTo(chipNow(1));
+		cpsOkiWrite(&samples, &oki, data);
+		break;
+	case 0xF004:
+		board.bank = data & 1;
+		mapBank();
+		break;
+	case 0xF006:
+		okiTo(chipNow(1));
+		cpsOkiPin7(&oki, data & 1);
+		arcStreamRate(&streams[1], (double) OKI_CLOCK / cpsOkiDivider(&oki), arcOutput.soundRate);
+		break;
+	}
+}
+
+static void soundEvent(int64_t now) {
+	if (hw.qsound) {
+		z80_.irq = 1;
+		z80_.event += 32000;  // 250 a second, as measured (MAME)
+	} else {
+		opmLine(now);
+	}
+}
+
+static void soundTaken(void) {
+	if (hw.qsound) {
+		z80_.irq = 0;
+	}
+}
+
+// The Z80 brought up to the 68000's time
+static void soundSync(void) {
+	arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, arcTicks(&clocks.main, arc68kNow())));
+}
+
+// --- The 68000's side ---
+
+static void irqs(void) {
+	arc68kIrq(&cpu, board.lines & 1 ? board.lines & 2 ? 6 : 2 : board.lines & 2 ? 4 : 0);
+}
+
+static void irqTaken(int level) {
+	(void) level;
+	board.lines = 0;  // the acknowledge cycle clears both
+	irqs();
+}
+
+static void eepromWrite(uint16_t data) {
+	eepromSet(&eeprom, data & 0x80, data & 0x40, data & 0x01);
+}
+
+static uint16_t cpsBRead(unsigned offset) {
+	offset &= 0x3E;
+	if (hw.eeprom == EEPROM_CPSB && offset == 0x3A) {
+		return eepromOut(&eeprom);
+	}
+	uint16_t const v = cpsVideoReadB(&video, offset);
+	if (offset == video.config.id || offset == video.config.multLow || offset == video.config.multHigh) {
+		return v;
+	}
+	if (hw.game->in2 && offset == hw.game->in2) {
+		return (uint16_t) (*hw.in[2] & 0xFF) * 0x0101;
+	}
+	if (hw.game->in3 && offset == hw.game->in3) {
+		return (uint16_t) (*hw.in[3] & 0xFF) * 0x0101;
+	}
+	if (hw.raster && (offset == 0x10 || offset == 0x12)) {
+		return board.rasterCount[offset >> 1 & 1] & 0x1FF;
+	}
+	return v;
+}
+
+static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
+	offset &= 0x3E;
+	if (hw.eeprom == EEPROM_CPSB && offset == 0x3A) {
+		eepromWrite(data);
+		return;
+	}
+	if (hw.raster && offset >= 0x0E && offset <= 0x12) {
+		if (offset == 0x0E) {
+			board.rasterReload[2] = data >> 1 & 0xFF;
+		} else {
+			unsigned const n = offset >> 1 & 1;
+			board.rasterReload[n] = data & 0x1FF;
+			if (data & 0x8000) {
+				board.rasterCount[n] = board.rasterReload[n];
+			}
+		}
+	}
+	cpsVideoWriteB(&video, offset, data, mask);
+}
+
+static uint16_t switches(unsigned n) {
+	uint16_t const v = (uint16_t) ((n ? *hw.dsw[n - 1] : *hw.in[0]) & 0xFF);
+	return (uint16_t) (v << 8 | (hw.wideSwitches ? v : 0xFF));
+}
+
+static uint16_t dialRead(unsigned n) {
+	return (uint16_t) ((*hw.dial[n] - board.dialBase[n]) & 0xFFF);
+}
+
+static uint16_t mainRead(uint32_t address, uint16_t mask) {
+	uint32_t const low = address & 0xFFFF;
+	if (hw.protection) {
+		uint16_t value;
+		if (hw.protection(address, &value)) {
+			return value;
+		}
+	}
+	if (address >= 0x900000 && address < 0x900000 + CPSVIDEO_RAM) {
+		return board.gfxRam[(address - 0x900000) >> 1];
+	}
+	if (address >> 16 == 0x80) {
+		if (low >= 0x100 && low < 0x200) {
+			uint32_t const at = address & ~0x3Fu;
+			if (at == hw.cpsB[0] || at == hw.cpsB[1]) {
+				return cpsBRead(low);
+			}
+		}
+		if (hw.map == MAP_HACK3) {
+			if (low == 0x10) {
+				return (uint16_t) *hw.in[1];
+			}
+			if (low == 0x186) {
+				return (uint16_t) (*hw.in[2] & 0xFF) * 0x0101;
+			}
+			return low >= 0x28 && low < 0x30 ? switches((low - 0x28) >> 1) : 0;
+		}
+		if (low < 8) {
+			return (uint16_t) *hw.in[1];
+		}
+		if (low >= 0x18 && low < 0x20) {
+			return switches((low - 0x18) >> 1);
+		}
+		if (hw.map == MAP_DIALS && low >= 0x52 && low < 0x5E) {
+			// The uPD4701A's counters, a byte at a time: 8 bits, then the upper 4
+			unsigned const n = low >= 0x5A, part = (low - (n ? 0x5A : 0x52)) >> 1;
+			return part < 2 ? (uint16_t) (0xFF00 | (part ? dialRead(n) >> 8 : dialRead(n) & 0xFF)) : 0;
+		}
+		return 0;
+	}
+	if (hw.map == MAP_HACKV3 && address >> 16 == 0x88) {
+		return low < 8 ? (uint16_t) *hw.in[1] : low < 16 ? switches((low - 8) >> 1) : 0;
+	}
+	if (address >> 16 == 0xF0 && hw.rawSound) {
+		return (uint16_t) (0xFF00 | hw.rawSound[low >> 1]);
+	}
+	if (address >> 16 == 0xF1) {
+		if (low == 0xC000) {
+			return hw.map == MAP_HACK10 ? (uint16_t) (*hw.in[2] & 0xFF) * 0x0101 : (uint16_t) (*hw.in[2] & 0xFF);
+		}
+		if (hw.map != MAP_QSOUND) {
+			return 0;
+		}
+		if ((low >= 0x8000 && low < 0xA000) || low >= 0xE000) {
+			soundSync();
+			return (uint16_t) (0xFF00 | board.shared[low >= 0xE000][(low & 0x1FFF) >> 1]);
+		}
+		if (low == 0xC002) {
+			return (uint16_t) (*hw.in[3] & 0xFF);
+		}
+		return low == 0xC006 ? eepromOut(&eeprom) : 0;
+	}
+	(void) mask;
+	return 0;
+}
+
+static void latchWrite(unsigned n, uint16_t data, uint16_t mask) {
+	if (n && !(mask & 0xFF)) {
+		return;
+	}
+	soundSync();
+	board.latch[n] = (uint8_t) (mask & 0xFF ? data : data >> 8);
+}
+
+static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
+	uint32_t const low = address & 0xFFFF;
+	if (address >= 0x900000 && address < 0x900000 + CPSVIDEO_RAM) {
+		uint16_t* const at = &board.gfxRam[(address - 0x900000) >> 1];
+		*at = (uint16_t) ((*at & ~mask) | (data & mask));
+		return;
+	}
+	if (address >> 16 == 0x80) {
+		if (low >= 0x100 && low < 0x140) {
+			cpsVideoWriteA(&video, low & 0x3F, data, mask);
+			return;
+		}
+		uint32_t const at = address & ~0x3Fu;
+		if (low >= 0x140 && (at == hw.cpsB[0] || at == hw.cpsB[1])) {
+			cpsBWrite(low, data, mask);
+			return;
+		}
+		uint32_t const latches = hw.map == MAP_HACK3 ? 0x190 : 0x180;
+		if (low >= latches && low < latches + 16) {
+			latchWrite((low - latches) >> 3, data, mask);
+			return;
+		}
+		if (hw.map == MAP_HACK3 && low >= 0x1A0 && low < 0x1C4) {
+			cpsVideoWriteA(&video, low - 0x1A0, data, mask);
+		} else if (hw.map == MAP_HACK3 && low == 0x1C4) {
+			cpsBWrite(0x14, data, mask);
+		} else if (hw.map == MAP_HACK10 && low >= 0x1A2 && low < 0x1B4) {
+			cpsVideoWriteA(&video, low - 0x1A2, data, mask);
+		} else if (hw.map == MAP_DIALS && (low == 0x40 || low == 0x48) && mask & 0xFF) {
+			unsigned const n = low == 0x48;
+			board.dialBase[n] = (uint16_t) *hw.dial[n];
+		}
+		return;  // (0x30: the coin counters and lockouts)
+	}
+	if (address >> 16 == 0xF1 && hw.map == MAP_QSOUND) {
+		if ((low >= 0x8000 && low < 0xA000) || low >= 0xE000) {
+			if (mask & 0xFF) {
+				soundSync();
+				board.shared[low >= 0xE000][(low & 0x1FFF) >> 1] = (uint8_t) data;
+			}
+		} else if (low == 0xC006 && mask & 0xFF) {
+			eepromWrite(data);
+		}
+		return;
+	}
+	if (hw.protection && mask) {
+		board.guard = address == 0x5762B0 ? data : board.guard;
+	}
+}
+
+// --- What boards that aren't Capcom's added ---
+
+static uint16_t guardRb(uint32_t address, uint16_t* value) {
+	bool const mine = address >= 0x200000 && address < 0x300000;
+	*value = address == 0x201200 ? (strcmp(arcGame.set->init, "sf2rb") ? 0 : 2) : address == 0x281200 ? 0x40 : 0;
+	return mine;
+}
+
+static uint16_t guardDongb(uint32_t address, uint16_t* value) {
+	*value = address == 0x180000 || address == 0x1F7040 ? 0x210 : 0;
+	return address >= 0x180000 && address < 0x200000;
+}
+
+static uint16_t guardBlp(uint32_t address, uint16_t* value) {
+	*value = board.guard == 0 ? 0x1992 : board.guard == 4 ? 0x408 : 0xFFFF;
+	return address == 0x57A2B0;
+}
+
+static uint16_t guardB4(uint32_t address, uint16_t* value) {
+	unsigned const v = board.guard & 0xFF;
+	*value = v <= 7 ? (uint16_t) (v + 0x20) : board.guard == 0x17 ? 0x7321 : 0xFFFF;
+	return address == 0x57A2B0;
+}
+
+// The Mach 215 that decrypts the upper half of a program: the lower byte of each word, a bit of it at a time
+static void decryptMach(uint8_t* rom, uint32_t size) {
+	static const uint8_t flips[8] = { 0x04, 0x21, 0x01, 0x50, 0x40, 0x06, 0x08, 0x88 };
+	enum { INVERTED = 0x88 };  // the bits that count when they are 0
+	for (uint32_t at = 0x80001; at < 0x100000 && at < size; at += 2) {
+		uint8_t const from = rom[at] ^ INVERTED;
+		uint8_t to = 0;
+		for (unsigned n = 0; n < 8; n++) {
+			to ^= from >> n & 1 ? flips[n] : 0;
+		}
+		rom[at] = to;
+	}
+}
+
+static void swapEnds(uint8_t* data, uint32_t from, uint32_t to) {
+	for (uint32_t i = from; i < to; i++) {
+		data[i] = (uint8_t) ((data[i] & 0x7E) | data[i] << 7 | data[i] >> 7);
+	}
+}
+
+static const struct {
+	const char* init;
+	struct KabukiKey key;
+} keys[] = {
+	{ "wof", { { 0x01234567, 0x54163072 }, 0x5151, 0x51 } },
+	{ "dino", { { 0x76543210, 0x24601357 }, 0x4343, 0x43 } },
+	{ "punisher", { { 0x67452103, 0x75316024 }, 0x2222, 0x22 } },
+	{ "slammast", { { 0x54321076, 0x65432107 }, 0x3131, 0x19 } },
+};
+
+// What is done to a set by its MAME init function's name. False for one arqCADE doesn't do yet.
+static bool prepare(void) {
+	const char* const init = arcGame.set->init;
+	struct ArcMemory* const program = arcMemory("maincpu");
+	struct ArcMemory* const gfx = arcMemory("gfx");
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (!strcmp(init, keys[i].init)) {
+			struct ArcMemory* const sound = arcMemory("audiocpu");
+			hw.opcodes = malloc(0x8000);
+			if (!hw.opcodes || !sound || sound->size < 0x8000) {
+				return false;
+			}
+			kabukiDecode(&keys[i].key, sound->data, hw.opcodes, sound->data, 0, 0x8000);
+			return true;
+		}
+	}
+	if (!*init) {
+		return true;
+	}
+	if (!strcmp(init, "sf2ee")) {
+		hw.cpsB[0] = 0x8001C0;
+	} else if (!strcmp(init, "sf2thndr")) {
+		hw.cpsB[1] = 0x8001C0;
+	} else if (!strcmp(init, "sf2hack")) {
+		hw.wideSwitches = true;
+	} else if (!strcmp(init, "sf2rk")) {
+		hw.wideSwitches = true;
+		swapEnds(gfx->data, 0, 0x400000);
+		swapEnds(gfx->data, 0x480000, 0x600000);
+	} else if (!strcmp(init, "sf2rb") || !strcmp(init, "sf2rb2")) {
+		hw.protection = guardRb;
+	} else if (!strcmp(init, "sf2dongb")) {
+		hw.protection = guardDongb;
+	} else if (!strcmp(init, "sf2ceblp")) {
+		hw.protection = guardBlp;
+	} else if (!strcmp(init, "pang3b4")) {
+		hw.protection = guardB4;
+	} else if (!strcmp(init, "pang3") || !strcmp(init, "pang3b")) {
+		if (!init[5]) {
+			decryptMach(program->data, program->size);
+		}
+		hw.eeprom = EEPROM_CPSB;
+	} else if (!strcmp(init, "ganbare") || !strcmp(init, "rasters")) {
+		hw.raster = true;
+	} else if (!strcmp(init, "sf2m8")) {
+		// Eight ROMs' bytes in turn, from where the set's list left them
+		struct ArcMemory* const from = arcMemory("user2");
+		if (!from || from->size < 0x200000) {
+			return false;
+		}
+		static const uint32_t order[8] = { 0, 0x100000, 1, 0x100001, 0x80000, 0x180000, 0x80001, 0x180001 };
+		for (uint32_t i = 0; i < 0x60000 * 4 && 0x480000 + i < gfx->size; i++) {
+			gfx->data[0x480000 + i] = from->data[(0x20000 + (i >> 3) * 2) | order[i & 7]];
+		}
+	} else {
+		return false;
+	}
+	return true;
+}
+
+static void configureVideo(void) {
+	const struct Cps1Chip* const c = &cps1Chips[hw.game->chip];
+	const struct Cps1Pal* const p = &cps1Pals[hw.game->pal];
+	struct CpsVideoConfig* const v = &hw.video;
+	memset(v, 0, sizeof(*v));
+	v->id = c->id, v->idValue = c->idValue;
+	v->multX = c->product[0], v->multY = c->product[1], v->multLow = c->product[2], v->multHigh = c->product[3];
+	v->layers = c->layers, v->palette = c->palette;
+	for (unsigned i = 0; i < 5; i++) {
+		v->enable[i] = c->enable[i];
+	}
+	for (unsigned i = 0; i < 4; i++) {
+		v->priority[i] = c->priority[i];
+		v->bank[i] = p->bank[i];
+	}
+	for (unsigned i = 0; i < CPSVIDEO_RANGES; i++) {
+		v->range[i].uses = p->range[i].uses, v->range[i].bank = p->range[i].bank;
+		v->range[i].start = p->range[i].start, v->range[i].end = p->range[i].end;
+	}
+}
+
+static void stateLoaded(void) {
+	arc68kLoaded(&cpu);
+	arcZ80Loaded(&z80_);
+	cpsVideoLoaded(&video, &hw.video);
+	cpsOpmLoaded(&opm);
+	cpsOkiLoaded(&oki);
+	cpsQsLoaded(&qs);
+	arcStreamLoaded(&streams[0]);
+	arcStreamLoaded(&streams[1]);
+	eepromLoaded(&eeprom);
+	board.bank &= 15;
+	board.lines &= 3;
+	board.steal %= 4000000;
+	for (int i = 0; i < 2; i++) {
+		board.chipAt[i] = board.chipAt[i] < -100000 || board.chipAt[i] > 100000 ? 0 : board.chipAt[i];
+	}
+	struct ArcClock* const all = &clocks.main;
+	for (unsigned i = 0; i < sizeof(clocks) / sizeof(*all); i++) {
+		all[i].base = TICKS_SECOND;
+		all[i].rest %= all[i].base;
+	}
+	clocks.z80.hertz = hw.qsound ? 8000000 : YM_CLOCK;
+	clocks.chip[0].hertz = hw.qsound ? QSOUND_CLOCK : YM_CLOCK;
+	clocks.chip[1].hertz = OKI_CLOCK;
+	mapBank();
+	irqs();
+}
+
+static bool load(char* problem, size_t size) {
+	const struct ArcSet* const set = arcGame.set;
+	struct ArcMemory* const program = arcMemory("maincpu");
+	struct ArcMemory* const gfx = arcMemory("gfx");
+	struct ArcMemory* const sound = arcMemory("audiocpu");
+	memset(&hw, 0, sizeof(hw));
+	for (size_t i = 0; i < sizeof(cps1Games) / sizeof(cps1Games[0]); i++) {
+		if (!strcmp(cps1Games[i].name, set->name)) {
+			hw.game = &cps1Games[i];
+		}
+	}
+	if (!hw.game || !program || !gfx || !sound || sound->size < 0x18000) {
+		snprintf(problem, size, "arqCADE has no board for this set");
+		return false;
+	}
+	static const struct {
+		const char* name;
+		uint8_t map;
+		uint32_t hertz;
+	} machines[] = {
+		{ "cps1_10MHz", MAP_CPS1, 10000000 }, { "forgottn", MAP_DIALS, 10000000 }, { "ganbare", MAP_CPS1, 10000000 },
+		{ "sf2cems6", MAP_HACK3, 10000000 }, { "sf2m3", MAP_HACK3, 12000000 }, { "sf2m10", MAP_HACK10, 12000000 },
+		{ "varthb2", MAP_HACKV2, 12000000 }, { "varthb3", MAP_HACKV3, 12000000 }, { "qsound", MAP_QSOUND, 12000000 },
+	};
+	hw.map = MAP_CPS1, hw.mainHertz = 12000000;
+	for (size_t i = 0; i < sizeof(machines) / sizeof(machines[0]); i++) {
+		if (!strcmp(machines[i].name, set->machine)) {
+			hw.map = machines[i].map, hw.mainHertz = machines[i].hertz;
+		}
+	}
+	hw.qsound = hw.map == MAP_QSOUND;
+	hw.wideSwitches = hw.map >= MAP_HACK3;
+	hw.cpsB[0] = 0x800140;
+	hw.eeprom = hw.qsound ? EEPROM_QSOUND : EEPROM_NONE;
+	if (!prepare()) {
+		snprintf(problem, size, "arqCADE can't run this set yet (%s)", set->init);
+		return false;
+	}
+	configureVideo();
+	arcWordsToHost(program->data, program->size);
+	hw.gfx = gfx->data, hw.gfxSize = gfx->size;
+	hw.soundRom = sound->data, hw.soundRomSize = sound->size;
+	struct ArcMemory* const raw = arcMemory("audiorom_raw");
+	hw.rawSound = raw && raw->size >= 0x8000 ? raw->data : NULL;
+	struct ArcMemory* const voices = arcMemory(hw.qsound ? "qsound" : "oki");
+	samples.rom = voices ? voices->data : NULL;
+	samples.size = voices ? voices->size : 0;
+	if (hw.qsound) {
+		uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x2000);
+		if (!dsp) {
+			snprintf(problem, size, "QSound's own program is missing: dl-1425.bin, from qsound.zip beside the set or in the system folder");
+			return false;
+		}
+		for (unsigned i = 0; i < 0x1000; i++) {
+			samples.dsp[i] = (uint16_t) (dsp[2 * i] | dsp[2 * i + 1] << 8);
+		}
+		free(dsp);
+	}
+	static const char* const tags[] = { "IN0", "IN1", "IN2", "IN3", "DSWA", "DSWB", "DSWC", "DIAL0", "DIAL1" };
+	for (unsigned i = 0; i < 9; i++) {
+		const uint32_t* const port = arcPort(tags[i]);
+		*(i < 4 ? &hw.in[i] : i < 7 ? &hw.dsw[i - 4] : &hw.dial[i - 7]) = port;
+	}
+
+	// The 68000's memory
+	memset(&mainBus, 0, sizeof(mainBus));
+	mainBus.readOther = mainRead, mainBus.writeOther = mainWrite, mainBus.acknowledge = irqTaken;
+	arc68kMap(&mainBus, 0, (program->size < 0x400000 ? program->size : 0x400000) - 1, program->data, NULL);
+	arc68kMap(&mainBus, 0x900000, 0x900000 + CPSVIDEO_RAM - 1, board.gfxRam, board.gfxRam);
+	arc68kMap(&mainBus, 0xFF0000, 0xFFFFFF, board.ram, board.ram);
+	if (hw.protection == guardRb) {
+		arc68kMap(&mainBus, 0x200000, 0x2FFFFF, NULL, NULL);
+	} else if (hw.protection == guardDongb) {
+		arc68kMap(&mainBus, 0x180000, 0x1FFFFF, NULL, NULL);
+	}
+	// The Z80's
+	memset(&soundBus, 0, sizeof(soundBus));
+	soundBus.readOther = soundRead, soundBus.writeOther = soundWrite;
+	soundBus.event = soundEvent, soundBus.acknowledge = soundTaken;
+	arcZ80Map(&soundBus, 0, 0x7FFF, hw.soundRom, NULL);
+	for (unsigned page = 0; page < 0x80 && hw.opcodes; page++) {
+		soundBus.fetch[page] = hw.opcodes + (page << 8);
+	}
+	if (hw.qsound) {
+		arcZ80Map(&soundBus, 0xC000, 0xCFFF, board.shared[0], board.shared[0]);
+		arcZ80Map(&soundBus, 0xF000, 0xFFFF, board.shared[1], board.shared[1]);
+	} else {
+		arcZ80Map(&soundBus, 0xD000, 0xD7FF, board.shared[0], board.shared[0]);
+	}
+	board.bank = 0;
+	mapBank();
+
+	arcOutput.width = CPSVIDEO_WIDTH, arcOutput.height = CPSVIDEO_HEIGHT;
+	arcOutput.frameRate = (double) TICKS_SECOND / TICKS_FRAME;
+	arcOutput.soundRate = hw.qsound ? (double) QSOUND_CLOCK / QSOUND_DIVIDER : YM_CLOCK / 64.0;
+	arcOutput.aspect = 4.0 / 3.0;
+	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0xFF0000 };
+	if (hw.eeprom) {
+		memset(eeprom.data, 0xFF, sizeof(eeprom.data));
+		arcKept = (struct ArcKept) { eeprom.data, sizeof(eeprom.data) };
+	}
+
+	arcStatePart(&board, sizeof(board), NULL);
+	arcStatePart(&cpu, sizeof(cpu), NULL);
+	arcStatePart(&z80_, sizeof(z80_), NULL);
+	arcStatePart(&clocks, sizeof(clocks), NULL);
+	arcStatePart(&video, sizeof(video), NULL);
+	arcStatePart(&eeprom, offsetof(struct Eeprom, data), NULL);
+	if (hw.qsound) {
+		arcStatePart(&qs, sizeof(qs), NULL);
+	} else {
+		arcStatePart(&opm, sizeof(opm), NULL);
+		arcStatePart(&oki, sizeof(oki), NULL);
+		arcStreamPart(&streams[1]);
+	}
+	arcStreamPart(&streams[0]);
+	arcStatePart(NULL, 0, stateLoaded);
+	return true;
+}
+
+static void unload(void) {
+	free(hw.opcodes);
+	memset(&hw, 0, sizeof(hw));
+}
+
+static void power(void) {
+	memset(&board, 0, sizeof(board));
+	board.rasterReload[0] = board.rasterReload[1] = 0x1FF;
+	arcClockSet(&clocks.main, (uint64_t) hw.mainHertz * arcCpuPercent / 100, TICKS_SECOND);
+	arcClockSet(&clocks.z80, hw.qsound ? 8000000 : YM_CLOCK, TICKS_SECOND);
+	arcClockSet(&clocks.chip[0], hw.qsound ? QSOUND_CLOCK : YM_CLOCK, TICKS_SECOND);
+	arcClockSet(&clocks.chip[1], OKI_CLOCK, TICKS_SECOND);
+	cpsVideoReset(&video, &hw.video);
+	eepromPower(&eeprom, hw.eeprom == EEPROM_CPSB);
+	cpsOpmPower(&opm);
+	cpsOpmReset(&opm);
+	cpsOkiPower(&oki, 1);
+	cpsQsPower(&qs);
+	// How loud each chip is in the mix is as MAME has it: no document or measurement says
+	arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, hw.qsound ? 1.0 : 0.35);
+	arcStreamSet(&streams[1], (double) OKI_CLOCK / cpsOkiDivider(&oki), arcOutput.soundRate, 0.30 * 16);
+	mapBank();
+	arcZ80Power(&z80_);
+	z80_.event = hw.qsound ? 32000 : INT64_MAX;
+	arc68kPower(&cpu, &mainBus);
+	irqs();
+}
+
+// The CPS-B-21's raster counters, which one board uses. (The study of the chip calls them not fully understood:
+// this is MAME's account.)
+static void rasterLine(unsigned line) {
+	for (unsigned n = 0; n < 2; n++) {
+		board.rasterCount[n] = line ? (board.rasterCount[n] - 1) & 0x1FF : board.rasterReload[n];
+		if (!board.rasterCount[n]) {
+			board.lines |= 2;
+		}
+	}
+	irqs();
+}
+
+static void frame(void) {
+	clocks.main.hertz = (uint64_t) hw.mainHertz * arcCpuPercent / 100;
+	for (unsigned i = 0; i < CPSVIDEO_LINES; i++) {
+		unsigned const line = (CPSVIDEO_VBLANK + i) % CPSVIDEO_LINES;
+		if (line == CPSVIDEO_VBLANK) {
+			board.lines |= 1;
+			irqs();
+		}
+		if (hw.raster) {
+			rasterLine(line);
+		}
+		unsigned const taken = cpsVideoStep(&video, line, board.gfxRam);
+		if (!arcMameLike) {
+			// The CPS-A has the bus for some 4 MHz periods, and the 68000 waits
+			uint64_t const wait = taken * clocks.main.hertz + board.steal;
+			cpu.clock += (int64_t) (wait / 4000000);
+			board.steal = (uint32_t) (wait % 4000000);
+		}
+		if (line >= CPSVIDEO_FIRST && line < CPSVIDEO_VBLANK) {
+			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
+		}
+		arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) (i + 1) * TICKS_LINE));
+	}
+
+	// The sound side to the frame's end, and every part's time counted from the next one's start
+	arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, TICKS_FRAME));
+	int64_t const ends[2] = { arcCycles(&clocks.chip[0], TICKS_FRAME), arcCycles(&clocks.chip[1], TICKS_FRAME) };
+	static int32_t sums[2 * ARC_SOUND_MAX];
+	uint32_t const before = streams[0].count;
+	(void) before;
+	if (hw.qsound) {
+		qsTo(ends[0]);
+	} else {
+		opmTo(ends[0]);
+		okiTo(ends[1]);
+	}
+	unsigned const n = streams[0].count - 1;
+	memset(sums, 0, 2 * n * sizeof(sums[0]));
+	arcStreamMix(&streams[0], sums, n);
+	if (!hw.qsound) {
+		arcStreamMix(&streams[1], sums, n);
+	}
+	arcSoundFinish(sums, n);
+	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
+	arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
+	for (unsigned k = 0; k < 2; k++) {
+		board.chipAt[k] -= arcClockFrame(&clocks.chip[k], TICKS_FRAME);
+	}
+}
+
+static void mode(void) {
+}
+
+const struct ArcBoard cps1Board = { "CPS1", load, unload, power, frame, mode };

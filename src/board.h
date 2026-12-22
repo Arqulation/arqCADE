@@ -1,0 +1,164 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// What boards are made of. A board is a struct ArcBoard: its functions, and whatever it registers when a set
+// is loaded. The processors, the sound chips, the clocks, the ports and the save states are shared, with one
+// compiled copy of each processor however many a board has.
+//
+// Time. A board counts in ticks of its own choosing (CPS1: dots). Each part has a struct ArcClock, which
+// gives its own cycles for a time in ticks. Times are counted from the start of the frame, so nothing grows
+// without end, and what is left over at a frame's end is carried on: no part drifts against another.
+
+#ifndef ARQCADE_BOARD_H
+#define ARQCADE_BOARD_H
+
+#include "arcade.h"
+#include "m68k.h"
+#include "z80.h"
+
+struct ArcClock {
+	uint64_t hertz, base;  // cycles a second, ticks a second
+	uint64_t rest;         // what the last frames left over, in 1/base of a cycle
+};
+static inline void arcClockSet(struct ArcClock* c, uint64_t hertz, uint64_t base) {
+	c->hertz = hertz, c->base = base, c->rest = 0;
+}
+// The cycles from the frame's start to a time
+static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
+	return (int64_t) ((ticks * c->hertz + c->rest) / c->base);
+}
+// And the other way: the first time at which it has run that many cycles
+static inline uint64_t arcTicks(const struct ArcClock* c, int64_t cycles) {
+	uint64_t const wanted = (uint64_t) (cycles > 0 ? cycles : 0) * c->base;
+	return wanted <= c->rest ? 0 : (wanted - c->rest + c->hertz - 1) / c->hertz;
+}
+// The frame ends at a time: gives its cycles, for the part to count its own from the next one's start.
+static inline int64_t arcClockFrame(struct ArcClock* c, uint64_t ticks) {
+	uint64_t const sum = ticks * c->hertz + c->rest;
+	c->rest = sum % c->base;
+	return (int64_t) (sum / c->base);
+}
+
+// --- The 68000 (src/cpu68k.c) ---
+
+// Its memory in pages of 4 KiB: pointers for plain memory (words in the host's order), and the board's
+// functions for the rest. The masks have ff00 for the upper byte and 00ff for the lower.
+enum { ARC_68K_PAGE = 12, ARC_68K_PAGES = 1 << (24 - ARC_68K_PAGE) };
+struct Arc68kBus {
+	const uint8_t* read[ARC_68K_PAGES];
+	uint8_t* write[ARC_68K_PAGES];
+	uint16_t (*readOther)(uint32_t address, uint16_t mask);
+	void (*writeOther)(uint32_t address, uint16_t data, uint16_t mask);
+	void (*acknowledge)(int level);     // an interrupt is taken (autovectored); NULL for nothing to do
+};
+struct Arc68k {
+	struct M68000 cpu;
+	int64_t clock;      // the cycles it has run from the frame's start
+	uint32_t phase;     // what brings clock in step with its E clock, modulo 10
+	int32_t irq;        // the level asked for
+	uint16_t bus;       // the last word on its data bus
+	uint8_t held;       // held in reset
+	uint8_t spare;
+};
+void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
+void arc68kPower(struct Arc68k* p, struct Arc68kBus* b);
+void arc68kReset(struct Arc68k* p, struct Arc68kBus* b);
+void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until);
+// While one runs, for the board's functions: its time, its IRQ level changed, and its run ended after this
+// instruction.
+int64_t arc68kNow(void);
+void arc68kIrq(struct Arc68k* p, int level);
+void arc68kStop(void);
+void arc68kFrame(struct Arc68k* p, int64_t cycles);
+void arc68kLoaded(struct Arc68k* p);
+
+// --- The Z80 (src/cpuz80.c) ---
+
+struct ArcZ80Bus {
+	const uint8_t* read[256];    // pages of 256 bytes
+	const uint8_t* fetch[256];   // the same for opcodes, where they are encrypted apart
+	uint8_t* write[256];
+	uint8_t (*readOther)(uint16_t address);
+	void (*writeOther)(uint16_t address, uint8_t data);
+	uint8_t (*in)(uint16_t port);
+	void (*out)(uint16_t port, uint8_t data);
+	void (*event)(int64_t now);  // called when the clock gets to ArcZ80.event, which it sets anew
+	void (*acknowledge)(void);   // the interrupt is taken
+};
+struct ArcZ80 {
+	struct Z80 cpu;
+	int64_t clock, event;
+	uint8_t irq;        // the INT line
+	uint8_t nmi;        // an edge on NMI waits
+	uint8_t vector;     // what is on the bus when INT is taken
+	uint8_t held;       // held in reset
+	uint8_t spare[4];
+};
+void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write);
+void arcZ80Power(struct ArcZ80* p);
+void arcZ80Reset(struct ArcZ80* p);
+void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);
+int64_t arcZ80Now(void);
+void arcZ80Frame(struct ArcZ80* p, int64_t cycles);
+void arcZ80Loaded(struct ArcZ80* p);
+
+// --- Sound (src/sound.c) ---
+
+// A chip's samples of one frame at the chip's own rate, and how far the mix has read them. The chip fills it
+// as it runs; the mix reads between two samples in proportion.
+enum { ARC_STREAM_MAX = 4096 };
+struct ArcStream {
+	uint64_t step;      // the chip's samples for each of the mix's, in 2^-32
+	uint64_t at;
+	int32_t gain;       // 65536 for a full scale of 32768 on the output
+	uint32_t count;
+	int32_t left[ARC_STREAM_MAX], right[ARC_STREAM_MAX];
+};
+void arcStreamSet(struct ArcStream* s, double rate, double mixRate, double gain);
+void arcStreamRate(struct ArcStream* s, double rate, double mixRate);  // a chip whose rate changes as it runs
+// Has the state keep what the stream carries from one frame to the next.
+void arcStreamPart(struct ArcStream* s);
+void arcStreamLoaded(struct ArcStream* s);
+static inline void arcStreamAdd(struct ArcStream* s, int32_t left, int32_t right) {
+	if (s->count < ARC_STREAM_MAX) {
+		s->left[s->count] = left, s->right[s->count++] = right;
+	}
+}
+// Adds n of the mix's samples to sums (pairs), and moves on.
+void arcStreamMix(struct ArcStream* s, int32_t* sums, unsigned n);
+void arcSoundFinish(const int32_t* sums, unsigned n);  // clipped into arcSound
+
+// --- Ports (src/ports.c) ---
+
+// Where this frame's value of a port is kept, or a place that always reads as ones for a tag the cabinet
+// hasn't. Good until the game is unloaded.
+const uint32_t* arcPort(const char* tag);
+void arcPortsLoad(const struct ArcInputList* list);
+void arcPortsUpdate(void);
+
+// --- Save states (src/arcade.c) ---
+
+// Part of the state, saved and loaded as it is. loaded (or NULL) is called once all of a state is in place, in
+// the order they were registered, and brings anything out of range back into it.
+void arcStatePart(void* data, size_t size, void (*loaded)(void));
+
+struct ArcBoard {
+	const char* name;
+	bool (*load)(char* problem, size_t size);  // the game is in arcGame: set arcOutput, register the state
+	void (*unload)(void);
+	void (*power)(void);
+	void (*frame)(void);
+	void (*mode)(void);                        // arcMode or arcThreads changed (called at load too)
+};
+extern const struct ArcBoard* const arcBoards[ARC_BOARDS];
+extern int arcMode;
+extern bool arcThreads, arcMameLike;
+extern unsigned arcCpuPercent;
+// What the board keeps without power, and its work RAM: set at load
+extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
+extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
+
+void arcWordsToHost(uint8_t* data, size_t size);  // big-endian words turned into the host's
+
+#endif

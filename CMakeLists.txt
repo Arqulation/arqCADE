@@ -1,0 +1,51 @@
+# Copyright (c) 2026 Magnominus
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+cmake_minimum_required(VERSION 3.16)
+project(arqCADE C)
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# Android: libraries aligned for 16 KB memory pages, which Android 15 devices with them need to load
+# them; they load on 4 KB devices as before.
+if(ANDROID)
+	add_link_options(-Wl,-z,max-page-size=16384)
+endif()
+
+set(ARQULATORS_TOOLS ON)
+add_subdirectory(arqulators)
+
+# What every board shares (src), and each family of boards in a folder of its own.
+add_library(arq_cade STATIC src/arcade.c src/archive.c src/sets.c src/ports.c src/sound.c src/cpu68k.c src/cpuz80.c src/eeprom.c
+	src/capcom/cps1.c src/capcom/cpsvideo.c src/capcom/kabuki.c)
+target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
+find_package(Threads REQUIRED)
+target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-z80 PRIVATE miniz arqulators-archive arqulators-common
+	arqulators-opm arqulators-msm6295 arqulators-qsound)
+target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function)
+
+# arcrun runs a set without a frontend.
+add_executable(arcrun tools/arcrun.c)
+target_link_libraries(arcrun PRIVATE arq_cade)
+
+# The libretro core, with Arqulators' libretro pieces.
+add_library(arq_cade_libretro SHARED libretro/libretro.c libretro/picker.c)
+target_link_libraries(arq_cade_libretro PRIVATE arq_cade arqulators-libretro)
+set_target_properties(arq_cade_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+# RetroArch for Android lists cores by the _android ending.
+if(ANDROID)
+	set_target_properties(arq_cade_libretro PROPERTIES OUTPUT_NAME arq_cade_libretro_android)
+endif()
+target_link_options(arq_cade_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
+
+enable_testing()
+add_executable(cpsvideotest tests/cpsvideotest.c)
+target_include_directories(cpsvideotest PRIVATE src/capcom)
+target_link_libraries(cpsvideotest PRIVATE arq_cade)
+target_compile_options(cpsvideotest PRIVATE -O2 -Wall -Wextra)
+add_test(NAME cpsvideo COMMAND cpsvideotest)
