@@ -28,7 +28,7 @@ static uint32_t forward(uint32_t state, const uint8_t* data, uint32_t size) {
 
 // The last four bytes that take the checksum's register from where the rest leaves it to where it has to end:
 // each step's table entry is known by its top byte, so the steps can be walked back.
-static void forge(uint8_t* data, uint32_t size, uint32_t crc) {
+void madeForge(uint8_t* data, uint32_t size, uint32_t crc) {
 	uint32_t const from = forward(~0u, data, size - 4);
 	uint32_t to = ~crc;
 	for (int i = 0; i < 4; i++) {
@@ -74,7 +74,7 @@ static uint8_t* gather(const struct ArcRegion* region, unsigned first, const uin
 		}
 		at += r->length;
 	}
-	forge(data, rom->size, rom->crc);
+	madeForge(data, rom->size, rom->crc);
 	return data;
 }
 
@@ -89,7 +89,7 @@ void madeSet(struct MadeFiles* f, const struct ArcSet* set, const uint8_t* (*ima
 				continue;
 			}
 			f->file = realloc(f->file, sizeof(*f->file) * (size_t) (f->count + 1));
-			f->file[f->count++] = (struct MadeFile) { rom->crc, rom->size, gather(region, i, contents, size) };
+			f->file[f->count++] = (struct MadeFile) { rom->crc, rom->size, gather(region, i, contents, size), NULL };
 		}
 	}
 }
@@ -120,8 +120,9 @@ void madeZipAdd(struct MadeZip* z, const struct MadeFiles* f, const char* folder
 		if (except && madeHas(except, m->crc)) {
 			continue;
 		}
-		char name[64];
-		uint32_t const length = (uint32_t) snprintf(name, sizeof(name), "%s%s%08x.bin", folder, *folder ? "/" : "", m->crc);
+		char name[96], plain[16];
+		snprintf(plain, sizeof(plain), "%08x.bin", m->crc);
+		uint32_t const length = (uint32_t) snprintf(name, sizeof(name), "%s%s%s", folder, *folder ? "/" : "", m->name ? m->name : plain);
 		uint8_t local[30], *l = local;
 		put(&l, 0x04034B50, 4), put(&l, 10, 2), put(&l, 0, 4), put(&l, 0, 4), put(&l, m->crc, 4), put(&l, m->size, 4), put(&l, m->size, 4);
 		put(&l, length, 2), put(&l, 0, 2);

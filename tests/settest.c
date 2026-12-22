@@ -1,0 +1,256 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// The set tables, and sets loaded however they are packed: made-up ones (madeset.h) as split, merged and non-merged
+// zips. settest folder [all [part of]]: the folder is for the zips. With all, every set is packed and run for some
+// frames on whatever its made-up program does, which must do no harm (part 0 to of - 1 of them).
+
+#include "arcade.h"
+#include "board.h"
+#include "madeset.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int checks, failures;
+#define CHECK(what) check((what), #what, __LINE__)
+static bool check(bool right, const char* what, int line) {
+	checks++;
+	if (!right) {
+		failures++;
+		printf("line %d: %s\n", line, what);
+	}
+	return right;
+}
+
+static const char* folder;
+static char problem[1024];
+
+static const char* at(const char* sub, const char* name) {
+	static char paths[8][1024];
+	static int next;
+	char* const p = paths[next++ & 7];
+	snprintf(p, 1024, "%s/%s", folder, sub);
+	mkdir(p, 0777);
+	snprintf(p, 1024, "%s/%s/%s.zip", folder, sub, name);
+	return p;
+}
+
+static uint64_t gameHash(void) {
+	uint64_t h = 0xCBF29CE484222325;
+	for (int m = 0; m < arcGame.memories; m++) {
+		for (uint32_t i = 0; i < arcGame.memory[m].size; i++) {
+			h = (h ^ arcGame.memory[m].data[i]) * 0x100000001B3;
+		}
+	}
+	return h;
+}
+
+static void one(const char* path, const struct MadeFiles* f, const struct MadeFiles* except) {
+	struct MadeZip z;
+	if (CHECK(madeZipOpen(&z, path))) {
+		madeZipAdd(&z, f, "", except);
+		madeZipClose(&z);
+	}
+}
+
+// The chip of QSound's own that every set with it needs, as qsound.zip
+static void qsoundZip(const char* sub) {
+	struct MadeFiles f = { 0 };
+	uint8_t* const data = malloc(0x2000);
+	for (int i = 0; i < 0x2000; i++) {
+		data[i] = (uint8_t) (i * 7 + (i >> 5));
+	}
+	f.file = malloc(sizeof(*f.file));
+	f.file[f.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x2000, data, "dl-1425.bin" };
+	madeForge(data, 0x2000, 0xD6CF5EF5);
+	one(at(sub, "qsound"), &f, NULL);
+	madeFree(&f);
+}
+
+static void tables(void) {
+	for (int i = 0; i < arcSetCount; i++) {
+		const struct ArcSet* const s = &arcSets[i];
+		bool good = s->parent < arcSetCount && s->parent != i && (s->parent < 0 || arcSets[s->parent].parent < 0) && s->board < ARC_BOARDS;
+		good = good && *s->title && *s->name && arcSetNamed(s->name) == s;
+		for (unsigned r = 0; good && r < s->regions; r++) {
+			const struct ArcRegion* const region = &arcRegions[s->firstRegion + r];
+			for (unsigned k = 0; k < region->count; k++) {
+				const struct ArcRom* const rom = &arcRoms[region->first + k];
+				uint64_t const end = rom->offset + (uint64_t) (rom->length + rom->group - 1u) / (rom->group ? rom->group : 1) * (rom->group + rom->skip);
+				good = good && (rom->op == ARC_ROM_IGNORE || end <= region->size + (uint64_t) rom->skip);
+				good = good && (rom->group || rom->op != ARC_ROM_LOAD);
+			}
+		}
+		if (!good) {
+			printf("set %s:\n", s->name);
+		}
+		CHECK(good);
+	}
+}
+
+// A family's parent and a clone of it, in every way
+static void family(const char* parentName, const char* cloneName) {
+	const struct ArcSet *const parent = arcSetNamed(parentName), *const clone = arcSetNamed(cloneName);
+	if (!CHECK(parent && clone && clone->parent == parent - arcSets)) {
+		return;
+	}
+	struct MadeFiles ofParent = { 0 }, ofClone = { 0 };
+	madeSet(&ofParent, parent, NULL);
+	madeSet(&ofClone, clone, NULL);
+	int shared = 0;
+	for (int i = 0; i < ofClone.count; i++) {
+		shared += madeHas(&ofParent, ofClone.file[i].crc);
+	}
+	CHECK(shared && shared < ofClone.count);
+
+	// Non-merged: each by itself
+	qsoundZip("full"), qsoundZip("split"), qsoundZip("merged"), qsoundZip("flat");
+	one(at("full", parentName), &ofParent, NULL);
+	one(at("full", cloneName), &ofClone, NULL);
+	const struct ArcSet* found[64];
+	int n = arcSetsIn(at("full", cloneName), found, 64);
+	CHECK(n == 1 && found[0] == clone);
+	CHECK(arcGameLoad(parent, at("full", parentName), NULL, problem, sizeof(problem)) && !*problem);
+	uint64_t const parentHash = gameHash();
+	CHECK(arcLoad(at("full", cloneName), "", NULL, problem, sizeof(problem)) && arcGame.set == clone && !*problem);
+	CHECK(arcGameLoad(clone, at("full", cloneName), NULL, problem, sizeof(problem)));
+	uint64_t const cloneHash = gameHash();
+	CHECK(parentHash != cloneHash);
+
+	// Split: the clone's zip has only what the parent's hasn't
+	one(at("split", cloneName), &ofClone, &ofParent);
+	unlink(at("split", parentName));
+	CHECK(!arcGameLoad(clone, at("split", cloneName), NULL, problem, sizeof(problem)) && strstr(problem, parentName));
+	CHECK(arcGameLoad(clone, at("split", cloneName), at("full", "") /* no folder: its name ends in .zip */, problem, sizeof(problem)) == false);
+	char system[1024];
+	snprintf(system, sizeof(system), "%s/full", folder);
+	CHECK(arcGameLoad(clone, at("split", cloneName), system, problem, sizeof(problem)) && gameHash() == cloneHash);
+	one(at("split", parentName), &ofParent, NULL);
+	CHECK(arcGameLoad(clone, at("split", cloneName), NULL, problem, sizeof(problem)) && gameHash() == cloneHash);
+	n = arcSetsIn(at("split", cloneName), found, 64);
+	CHECK(n == 1 && found[0] == clone);
+	n = arcSetsIn(at("split", parentName), found, 64);
+	CHECK(n >= 1 && found[0] == parent);
+
+	// Merged: all in the parent's zip, each clone's in a folder, or all together
+	for (int flat = 0; flat < 2; flat++) {
+		const char* const path = at(flat ? "flat" : "merged", parentName);
+		struct MadeZip z;
+		if (CHECK(madeZipOpen(&z, path))) {
+			madeZipAdd(&z, &ofParent, "", NULL);
+			madeZipAdd(&z, &ofClone, flat ? "" : cloneName, &ofParent);
+			madeZipClose(&z);
+		}
+		n = arcSetsIn(path, found, 64);
+		bool has = false;
+		for (int i = 0; i < n; i++) {
+			has |= found[i] == clone;
+		}
+		CHECK(n >= 2 && found[0] == parent && has);
+		CHECK(arcGameLoad(clone, path, NULL, problem, sizeof(problem)) && gameHash() == cloneHash);
+		CHECK(arcGameLoad(parent, path, NULL, problem, sizeof(problem)) && gameHash() == parentHash);
+		CHECK(arcLoad(path, cloneName, NULL, problem, sizeof(problem)) && arcGame.set == clone);
+		CHECK(arcLoad(path, "", NULL, problem, sizeof(problem)) && arcGame.set == parent);
+		CHECK(!arcLoad(path, "nosuchset", NULL, problem, sizeof(problem)));
+	}
+
+	// A zip under another name still says what is in it
+	one(at("full", "renamed"), &ofClone, NULL);
+	n = arcSetsIn(at("full", "renamed"), found, 64);
+	CHECK(n == 1 && found[0] == clone);
+
+	// A file missing: said, by its checksum
+	uint32_t const lost = ofParent.file[0].crc;
+	char number[16];
+	snprintf(number, sizeof(number), "%08x", lost);
+	struct MadeFiles without = { ofParent.file + 1, ofParent.count - 1 };
+	one(at("full", parentName), &without, NULL);
+	CHECK(!arcLoad(at("full", parentName), "", NULL, problem, sizeof(problem)) && strstr(problem, number));
+	arcUnload();
+	madeFree(&ofParent), madeFree(&ofClone);
+}
+
+// A file with the listed name and size but another checksum is taken, and that is said.
+static void byName(void) {
+	struct MadeFiles f = { 0 };
+	madeSet(&f, arcSetNamed("sf2ce"), NULL);
+	for (int i = 0; i < f.count; i++) {
+		if (f.file[i].crc == 0x0aaa1a3a) {  // (the first of its program's)
+			f.file[i].name = "s92e_23b.8f";
+			f.file[i].crc = 0x12345678;
+		}
+	}
+	one(at("full", "sf2ce"), &f, NULL);
+	bool const loaded = arcLoad(at("full", "sf2ce"), "", NULL, problem, sizeof(problem));
+	CHECK(loaded && arcGame.renamed == 1 && strstr(problem, "by name"));
+	if (!loaded) {
+		puts(problem);
+	}
+	arcUnload();
+	madeFree(&f);
+}
+
+static void every(int part, int of) {
+	qsoundZip("each");
+	int ran = 0, refused = 0;
+	for (int i = part; i < arcSetCount; i += of) {
+		struct MadeFiles f = { 0 };
+		madeSet(&f, &arcSets[i], NULL);
+		const char* const path = at("each", arcSets[i].name);
+		one(path, &f, NULL);
+		arcSetMode(i % 3, true);
+		if (arcLoad(path, "", NULL, problem, sizeof(problem))) {
+			CHECK(arcGame.set == &arcSets[i]);
+			size_t const size = arcStateSize();
+			uint8_t* const state = malloc(size);
+			uint64_t hashes[2] = { 0 };
+			for (int turn = 0; turn < 2; turn++) {
+				for (int k = 0; k < 6; k++) {
+					arcRunFrame();
+				}
+				for (int k = 0; k < arcOutput.width * arcOutput.height; k++) {
+					hashes[turn] = hashes[turn] * 31 + arcPicture[k];
+				}
+				if (!turn) {
+					arcPower();
+				}
+			}
+			if (!CHECK(hashes[0] == hashes[1])) {
+				puts(arcSets[i].name);
+			}
+			arcStateSave(state);
+			CHECK(arcStateLoad(state, size));
+			arcRunFrame();
+			free(state);
+			ran++;
+		} else {
+			printf("%s: %s\n", arcSets[i].name, problem);
+			refused++;
+		}
+		unlink(path);
+		arcUnload();
+		madeFree(&f);
+	}
+	printf("%d sets ran, %d refused\n", ran, refused);
+	CHECK(!refused);
+}
+
+int main(int argc, char** argv) {
+	folder = argc > 1 ? argv[1] : "settest";
+	mkdir(folder, 0777);
+	if (argc > 2) {
+		every(argc > 4 ? atoi(argv[3]) : 0, argc > 4 ? atoi(argv[4]) : 1);
+	} else {
+		tables();
+		family("ffight", "ffightj");
+		family("dino", "dinoj");
+		byName();
+	}
+	printf("%d checks, %d failed\n", checks, failures);
+	return failures != 0;
+}

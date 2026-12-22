@@ -21,15 +21,16 @@ def run(*command):
     subprocess.run(command, check=True)
 
 
-# Where the PAL's equations let each layer read: sf2ce's S9263B, and punisher's PS63B (both are lists of ranges in cps1-games.inc),
-# in units of 64 bytes
+# Where the PALs' equations let each layer read, in units of 64 bytes: the set sf2ce's S9263B, and dino's CD63B, which
+# lets each read anywhere (cps1-games.inc has both)
 if kind == "cps1":
     unit = {"font": 0x14000, "scroll2": 0x15000, "scroll3": 0x12000, "sprites": 0x00000}
     tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
     gfx_size = 0x600000
 else:
-    unit = {"font": 0x1000 * 0, "scroll2": 0, "scroll3": 0, "sprites": 0}
-    raise SystemExit("qsound: to do")
+    unit = {"font": 0x4000, "scroll2": 0x5000, "scroll3": 0x2000, "sprites": 0}
+    tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
+    gfx_size = 0x400000
 
 with open(here + "/tiles.h", "w") as f:
     f.write("// Made by build.py.\nenum { TILE_FONT = 0x%x, TILE_SCROLL2 = 0x%x, TILE_SCROLL3 = 0x%x, TILE_SPRITES = 0x%x, ENABLE_A = 0x0E };\n" %
@@ -42,9 +43,11 @@ if not ready:
     run("m68k-linux-gnu-gcc", "-m68000", "-Os", "-ffreestanding", "-nostdlib", "-fno-builtin", "-fomit-frame-pointer", "-fno-pic", "-Wall", "-Wno-parentheses",
         *flags, "-T", here + "/cps1.ld", "-Wl,--build-id=none", here + "/main.c", "-o", out + "/main.elf")
     run("m68k-linux-gnu-objcopy", "-O", "binary", "-R", ".bss", out + "/main.elf", names["main"])
-    run("sdasz80", "-o", out + "/crt0.rel", here + "/crt0.s")
-    run("sdcc", "-mz80", "--no-std-crt0", "--code-loc", "0x100", "--data-loc", "0xd000", out + "/crt0.rel", here + "/sound.c", "-o", out + "/sound.ihx")
-    code = bytearray(0x8000)
+    start, program = ("crt0.s", "sound.c") if kind == "cps1" else ("crt0q.s", "soundq.c")
+    run("sdasz80", "-o", out + "/crt0.rel", here + "/" + start)
+    run("sdcc", "-mz80", "--no-std-crt0", "--code-loc", "0x100" if kind == "cps1" else "0x8100", "--data-loc", "0xd000" if kind == "cps1" else "0xc000",
+        out + "/crt0.rel", here + "/" + program, "-o", out + "/sound.ihx")
+    code = bytearray(0x10000)
     for line in open(out + "/sound.ihx"):
         n, at, what = int(line[1:3], 16), int(line[3:7], 16), int(line[7:9], 16)
         if what == 0:
@@ -61,7 +64,11 @@ def region(name, size, parts, fill=0xFF):
 
 
 region("maincpu", 0x400000, [(0, open(names["main"], "rb").read())])
-region("audiocpu", 0x18000, [(0, open(names["sound"], "rb").read())])
+if kind == "cps1":
+    region("audiocpu", 0x18000, [(0, open(names["sound"], "rb").read())])
+else:
+    # The Kabuki's own 32 KB only jumps to the first bank, which is not encrypted
+    region("audiocpu", 0x28000, [(0, bytes.fromhex("c30080")), (0x38, bytes.fromhex("c30380")), (0x10000, open(names["sound"], "rb").read()[0x8000:])])
 
 # The graphics: noise everywhere, so that a wrong tile shows, and our tiles where the program looks
 random.seed(1)
@@ -100,6 +107,18 @@ for n in range(0x60):
         return 15
     dots((unit["sprites"] + 2 * n) * 64, 16, 16, ball)
 region("gfx", gfx_size, [(0, gfx)])
+
+if kind == "qsound":
+    # Two loops, of 64 samples each: a soft tone, and a bright one. The chip's own ROM is made up too: its volumes for a
+    # place from left to right (the echo's side silent), then filters that pass the sound on as it is.
+    loop = [int(100 * math.sin(i * math.pi / 32)) & 255 for i in range(64)] + [(i * 3 - 96) & 255 for i in range(64)]
+    region("qsound", 0x200000, [(0x100, bytes(loop))], 0)
+    chip = [0] * 0x1000
+    for place in range(33):
+        chip[0x110 + place] = 0x3FFF * (32 - place) // 32
+        chip[0x110 + 196 + place] = 0x3FFF * place // 32
+    region("dl-1425", 0x2000, [(0, b"".join(word.to_bytes(2, "little") for word in chip))])
+    raise SystemExit
 
 # Two sounds for the MSM6295: a drum, and a falling tone. Oki's ADPCM: a step table's index moves with each 4-bit code
 steps = [int(16 * 1.1 ** i) for i in range(49)]

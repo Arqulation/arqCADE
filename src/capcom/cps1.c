@@ -582,31 +582,20 @@ static bool shuffle(struct ArcMemory* m, const uint8_t lines[28]) {
 	return true;
 }
 
-static const struct {
-	const char* init;
-	struct KabukiKey key;
-} keys[] = {
-	{ "wof", { { 0x01234567, 0x54163072 }, 0x5151, 0x51 } },
-	{ "dino", { { 0x76543210, 0x24601357 }, 0x4343, 0x43 } },
-	{ "punisher", { { 0x67452103, 0x75316024 }, 0x2222, 0x22 } },
-	{ "slammast", { { 0x54321076, 0x65432107 }, 0x3131, 0x19 } },
-};
-
 // What is done to a set by its MAME init function's name. False for one arqCADE doesn't do yet.
 static bool prepare(void) {
 	const char* const init = arcGame.set->init;
 	struct ArcMemory* const program = arcMemory("maincpu");
 	struct ArcMemory* const gfx = arcMemory("gfx");
-	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-		if (!strcmp(init, keys[i].init)) {
-			struct ArcMemory* const sound = arcMemory("audiocpu");
-			hw.opcodes = malloc(0x8000);
-			if (!hw.opcodes || !sound || sound->size < 0x8000) {
-				return false;
-			}
-			kabukiDecode(&keys[i].key, sound->data, hw.opcodes, sound->data, 0, 0x8000);
-			return true;
+	const struct KabukiKey* const key = kabukiKey(init);
+	if (key) {
+		struct ArcMemory* const sound = arcMemory("audiocpu");
+		hw.opcodes = malloc(0x8000);
+		if (!hw.opcodes || !sound || sound->size < 0x8000) {
+			return false;
 		}
+		kabukiDecode(key, sound->data, hw.opcodes, sound->data, 0, 0x8000);
+		return true;
 	}
 	if (!*init) {
 		return true;
@@ -1000,7 +989,7 @@ static void frame(void) {
 	}
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
 	arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
-	for (unsigned k = 0; k < 2; k++) {
+	for (unsigned k = 0; k < (hw.qsound ? 1u : 2u); k++) {
 		board.chipAt[k] -= arcClockFrame(&clocks.chip[k], TICKS_FRAME);
 	}
 }

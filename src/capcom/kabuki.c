@@ -12,6 +12,26 @@
 
 #include "kabuki.h"
 
+#include <string.h>
+
+const struct KabukiKey* kabukiKey(const char* init) {
+	static const struct {
+		const char* init;
+		struct KabukiKey key;
+	} keys[] = {
+		{ "wof", { { 0x01234567, 0x54163072 }, 0x5151, 0x51 } },
+		{ "dino", { { 0x76543210, 0x24601357 }, 0x4343, 0x43 } },
+		{ "punisher", { { 0x67452103, 0x75316024 }, 0x2222, 0x22 } },
+		{ "slammast", { { 0x54321076, 0x65432107 }, 0x3131, 0x19 } },
+	};
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (!strcmp(init, keys[i].init)) {
+			return &keys[i].key;
+		}
+	}
+	return NULL;
+}
+
 // A round: pair n (bits 2n and 2n + 1) swaps if the select bit that the round's n-th digit names is 1.
 static uint8_t swapPairs(uint8_t value, const uint8_t digits[4], unsigned select) {
 	uint8_t moving = 0;

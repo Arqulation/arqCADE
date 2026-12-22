@@ -355,7 +355,11 @@ int main(int argc, char** argv) {
 		}
 		arcStateSave(again);
 		if (memcmp(state, again, stateSize)) {
-			puts("the state saved again isn't the same");
+			size_t at = 0;
+			while (state[at] == again[at]) {
+				at++;
+			}
+			printf("the state saved again isn't the same, from byte %zu\n", at);
 			result = 2;
 		}
 		long wrong = 0, first = 0;

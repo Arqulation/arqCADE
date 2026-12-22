@@ -16,6 +16,8 @@ struct KabukiKey {
 	uint8_t flip;
 };
 
+// The key of the sets with this MAME init function's name, NULL for one that has none
+const struct KabukiKey* kabukiKey(const char* init);
 // The program at `start` of the Z80's memory as it reads it, for opcodes and for data. data may be from.
 void kabukiDecode(const struct KabukiKey* key, const uint8_t* from, uint8_t* opcodes, uint8_t* data, uint16_t start, size_t length);
 

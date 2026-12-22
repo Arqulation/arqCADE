@@ -5,8 +5,12 @@
 // Packs a program of our own as one of the sets, for tests on its board:
 //
 //   mkset set out.zip [memory=file]...    (maincpu=main.bin gfx=gfx.bin ...; a memory not given is made up)
+//
+// For a board with a Kabuki, audiocpu's first 32 KB are encrypted for it, with the bytes at 0 and 0x38 taken as
+// opcodes and the rest as data: the program there can be no more than jumps out of it. dl-1425=file adds QSound's chip.
 
 #include "madeset.h"
+#include "capcom/kabuki.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +31,20 @@ static const uint8_t* image(const char* tag, uint32_t* size) {
 		}
 	}
 	return NULL;
+}
+
+static void encrypt(const struct KabukiKey* key, uint8_t* program) {
+	for (uint32_t at = 0; at < 0x8000; at++) {
+		for (unsigned v = 0; v < 256; v++) {
+			uint8_t const from = (uint8_t) v;
+			uint8_t opcode, data;
+			kabukiDecode(key, &from, &opcode, &data, (uint16_t) at, 1);
+			if ((at == 0 || at == 0x38 ? opcode : data) == program[at]) {
+				program[at] = from;
+				break;
+			}
+		}
+	}
 }
 
 int main(int argc, char** argv) {
@@ -55,7 +73,20 @@ int main(int argc, char** argv) {
 	}
 	struct MadeFiles files = { 0 };
 	struct MadeZip zip;
+	uint32_t size = 0;
+	uint8_t* const program = (uint8_t*) image("audiocpu", &size);
+	if (program && kabukiKey(set->init) && size >= 0x8000) {
+		encrypt(kabukiKey(set->init), program);
+	}
 	madeSet(&files, set, image);
+	uint8_t* const chip = (uint8_t*) image("dl-1425", &size);
+	if (chip) {
+		uint8_t* const copy = malloc(size);
+		memcpy(copy, chip, size);
+		madeForge(copy, 0x2000, 0xD6CF5EF5);
+		files.file = realloc(files.file, sizeof(*files.file) * (size_t) (files.count + 1));
+		files.file[files.count++] = (struct MadeFile) { 0xD6CF5EF5, 0x2000, copy, "dl-1425.bin" };
+	}
 	if (!madeZipOpen(&zip, argv[2])) {
 		perror(argv[2]);
 		return 1;

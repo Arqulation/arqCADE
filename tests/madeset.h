@@ -17,6 +17,7 @@
 struct MadeFile {
 	uint32_t crc, size;
 	uint8_t* data;
+	const char* name;    // in the zip, NULL for its checksum
 };
 struct MadeFiles {
 	struct MadeFile* file;
@@ -26,6 +27,8 @@ struct MadeFiles {
 // The files of a set (added to those already there, each checksum once). Where image gives a memory's contents
 // (by its tag; NULL to have it made up), the files are what puts them there, but for each file's last 4 bytes.
 void madeSet(struct MadeFiles* f, const struct ArcSet* set, const uint8_t* (*image)(const char* tag, uint32_t* size));
+// The last four of its bytes chosen to give it this checksum
+void madeForge(uint8_t* data, uint32_t size, uint32_t crc);
 void madeFree(struct MadeFiles* f);
 bool madeHas(const struct MadeFiles* f, uint32_t crc);
 // Writes them as a zip (stored), each in folder ("" for none), but those that except holds (or NULL)
