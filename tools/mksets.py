@@ -94,23 +94,29 @@ def arguments(text, start):
 
 
 def macros_of(text):
-	"""The file's own macros with arguments, and the text without its preprocessor lines."""
+	"""The file's own macros: those with arguments, and those without that stand for ports (their names are None)."""
 	found = {}
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
+	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
+		if "PORT_" in m.group(2):
+			found[m.group(1)] = (None, m.group(2).replace("\\\n", "\n"))
 	return found
 
 
 def calls(text, macros):
 	"""The macro calls in a block in order, the file's own ones replaced by what they stand for."""
+	bare = [name for name, (names, _) in macros.items() if names is None]
+	while bare and re.search(r"\b(%s)\b" % "|".join(bare), text):
+		text = re.sub(r"\b(%s)\b" % "|".join(bare), lambda m: macros[m.group(1)][1], text)
 	at = 0
 	for m in iter(lambda: re.compile(r"\b([A-Z][A-Z0-9_]*(?:_x\d+)?)\s*\(").search(text, at), None):
 		args, at = arguments(text, m.end())
 		if m.group(1) in macros:
 			names, body = macros[m.group(1)]
-			for name, value in zip(names, args):
-				body = re.sub(r"\b%s\b" % name, lambda _: value, body)
-			yield from calls(body, macros)
+			values = dict(zip(names, args))
+			body = re.sub(r"\b\w+\b", lambda w: values.get(w.group(0), w.group(0)), body) if values else body
+			yield from calls(re.sub(r"\s*##\s*", "", body), macros)
 		else:
 			yield m.group(1), args
 
@@ -345,8 +351,8 @@ def main():
 				else:
 					year, name, parent, _, machine, inputs, _, init, maker, title, flags = a
 					turn = "ROT0"
-				if inputs not in cabinets:
-					cabinets[inputs] = len(cabinet_rows)
+				if (path, inputs) not in cabinets:  # (a file's names for them are its own)
+					cabinets[path, inputs] = len(cabinet_rows)
 					cabinet_rows.append(cabinet(inputs, blocks, macros, constants))
 				rows = []
 				for tag, size, fill, optional, list_, inverted in memories(lists[name], macros, constants):
@@ -354,7 +360,7 @@ def main():
 				marks = [w for w, word in (("NOT_WORKING", "MACHINE_NOT_WORKING"), ("IMPERFECT", "MACHINE_IMPERFECT_GRAPHICS")) if word in flags]
 				sets.append(dict(name=name, title=text_of(title), maker=text_of(maker), machine=machine,
 					init="" if init == "empty_init" else init.replace("init_", ""), first=regions.add(rows), regions=len(rows), parent=parent,
-					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[inputs], board=board, turn=ROTATIONS[turn],
+					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=board, turn=ROTATIONS[turn],
 					flags="|".join("ARC_SET_" + w for w in marks) or "0"))
 	index = {s["name"]: i for i, s in enumerate(sets)}
 
