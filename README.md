@@ -4,11 +4,13 @@ An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It is 
 
 ## Status
 
-**On real sets:** on December 22, 2026, `kit/` ran the 233 sets it knows at commit 9a646ff beside MAME 0.285, 30 seconds each from power on. In 220 at least 95% of the pictures were MAME's to the dot. The others:
+**On real sets:** on December 22, 2026, `kit/` ran the 233 sets it knows at commit 8ff79a1 beside MAME 0.285, 30 seconds each from power on. In 227 at least 95% of the pictures were MAME's to the dot. The others:
 
-- Near MAME: `sf2amf2`, `sf2m5`, `sf2m7` (94.9%), `sf2dongb` (94.2%), `mbomberj` (92.9%), `sf2qp2` (92.6%), `3wondersb` (91.7%), `varthb2` (90.5%), `sf2reda` (67.3%) and `sf2v004` (50.5%). Differs: `sf2amf` (43.0%), which MAME lists as not working and not whole. Why isn't known yet. The kit now writes where such a set parts from MAME (`apart.txt`).
+- Near MAME: `sf2dongb` (94.3%), `mbomberj` (93.2%) and `sf2v004` (53.3%). They run as MAME's do until a moment when the 68000 has more to do than a frame has time for. There a small difference in its timing puts a step one frame off, and the demonstration goes another way from then on.
+- Differs: `sf2amf` (43.0%). Half of its program was never read out of a board, and MAME fills the gap with random bytes, so no two runs are the same there.
 - `varthb3` stands still in both, and `sf2stt` runs nowhere: the start of its program was never read out of a board.
-- All 19 QSound sets ran, but on our own tables: `qsound.zip` was there and wasn't read, because arqCADE looked for a file of the wrong size. Changed, and not run on the real file since.
+
+The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
@@ -19,11 +21,11 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | The picture | The CPS-A and CPS-B: three tile layers, row scroll, stars, sprites, priorities, the palette | Three test programs beside MAME 0.264, with MAME's way of drawing, palette timing, brightness and bus use put in: all of 1,100 frames the same to the dot, 1,068 of 1,100 with stars (the other 32 differ in when star colors change), and on the QSound board all but a number that the sound program writes and the start | The places where the chips' study and MAME disagree (`docs/OPEN-QUESTIONS.md`). Flipped screens beside MAME |
 | The 68000 and Z80 | Arqulators', with the bus time that the CPS-A takes from the 68000 | By the test programs | Speed against a real board. ROM and RAM waiting states aren't modeled |
 | YM2151, MSM6295 | Arqulators' new cores, adapted from ymfm and MAME | Against those two, sample by sample; the board's mix beside MAME 0.264's: the same level within 0.3% where notes line up | The YM2151 against any document of Yamaha's. The MSM6295 against OKI's data books directly: another project's quotes from them confirm its levels and rates and differ on when a voice starts (`docs/SOURCES.md`) |
-| QSound | Arqulators' new core, adapted from MAME's | Against MAME's, sample by sample, and heard through the board with a made-up chip program | With the chip's real program (`qsound.zip`), which players bring. Without it, tables of our own stand in: the notes, their place and the echo are there, and the wide sound isn't |
+| QSound | Arqulators' new core, adapted from MAME's | Against MAME's, sample by sample, and heard through the board with a made-up chip program | How it sounds with the chip's real program (`qsound.zip`), which players bring, beside MAME's: the sets run with it, and only their pictures were compared. Without it, tables of our own stand in: the notes, their place and the echo are there, and the wide sound isn't |
 | Encrypted sound programs | Capcom's Kabuki, four games' keys | A program of ours encrypted for one key runs, and the real sets of all four | |
 | Bootlegs, the kiddie ride board | Their memory maps, protection answers, scroll offsets, the raster counters, the calendar | They load and start, and the pictures of all but the sets above are MAME's | Play beyond the first 30 seconds |
 | Save states | Yes | Load in every mode and play the same again: pictures and sound over 350 frames of each program | |
-| Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (under QEMU) | |
+| Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (a Pi 5, at commit f0c2593) | |
 | Speed | About 20 times full speed on the x86-64 machine this was made on | | The RG353M and the Pi 5 |
 | Controls | Joysticks, up to four players, the dials, and each board's DIP switches as options | The options and the inputs of one set | The rest |
 | Not there yet | High scores, cheats, the standalone app | | |
