@@ -18,16 +18,20 @@ enum { EMPTY = 0xFFFF };
 static uint16_t dots[S16_HEIGHT][S16_WIDTH];
 
 bool s16Tiles(struct S16Rom* rom, const uint8_t* planes, uint32_t size) {
-	uint32_t const third = size / 3;
-	rom->tileCount = third / 8;
+	unsigned const depth = rom->deep ? 4 : 3;
+	uint32_t const plane = size / depth;
+	rom->tileCount = plane / 8;
 	rom->tiles = rom->tileCount ? malloc((size_t) rom->tileCount * 64) : NULL;
 	if (!rom->tiles) {
 		return false;
 	}
 	for (uint32_t at = 0; at < rom->tileCount * 8; at++) {
 		for (unsigned x = 0; x < 8; x++) {
-			unsigned const bit = 7 - x;
-			rom->tiles[at * 8 + x] = (uint8_t) ((planes[at] >> bit & 1) | (planes[third + at] >> bit & 1) << 1 | (planes[2 * third + at] >> bit & 1) << 2);
+			unsigned dot = 0;
+			for (unsigned n = 0; n < depth; n++) {
+				dot |= (planes[n * plane + at] >> (7 - x) & 1u) << n;
+			}
+			rom->tiles[at * 8 + x] = (uint8_t) dot;
 		}
 	}
 	return true;
@@ -129,7 +133,7 @@ void s16Layer(const struct S16Video* v, const struct S16Rom* rom, unsigned which
 		unsigned const page = pages >> (4 * ((vx >> 9) + (vy >> 8) * 2)) & 15;
 		uint16_t const word = v->tile[page << 11 | (vy & 0xFF) >> 3 << 6 | (vx & 0x1FF) >> 3];
 		const uint8_t* const from = row(v, rom, word, vy & 7);
-		uint16_t const look = (uint16_t) (rom->colors | (word >> (rom->shortCodes ? 5 : 6) & 0x7F) << 3);
+		uint16_t const look = (uint16_t) (rom->colors | (word >> (rom->shortCodes ? 5 : 6) & 0x7F) << (rom->deep ? 4 : 3));
 		uint8_t const mark = marks[word >> 15];
 		// (A column of its own scroll is 16 dots from 8 dots before the picture, so it ends every 8 at the soonest.)
 		unsigned count = 8 - (vx & 7), i = vx & 7;
@@ -153,7 +157,7 @@ void s16Text(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uin
 		uint16_t const word = v->text[(y / 8) * 64 + 24 + x / 8];
 		uint32_t const code = (uint32_t) v->tileBank[0] << rom->bankShift | (word & (rom->shortCodes ? 0xFF : 0x1FF));
 		const uint8_t* const from = rom->tiles + (size_t) (code % rom->tileCount) * 64 + (y & 7) * 8;
-		uint16_t const look = (uint16_t) (rom->colors | (word >> (rom->shortCodes ? 8 : 9) & 7) << 3);
+		uint16_t const look = (uint16_t) (rom->colors | (word >> (rom->shortCodes ? 8 : 9) & 7) << (rom->deep ? 4 : 3));
 		for (unsigned i = 0; i < 8; i++) {
 			if (from[i]) {
 				out[x + i] = look | from[i];
@@ -164,11 +168,12 @@ void s16Text(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uin
 }
 
 // The sprites over a line's layers, and the line turned round for a picture that is
-static void mix(const struct S16Video* v, unsigned y, const uint8_t* over, uint16_t* o) {
+static void mix(const struct S16Video* v, bool deep, unsigned y, const uint8_t* over, uint16_t* o) {
+	uint16_t const own = deep ? 0x800 : 0x400, dark = deep ? 2 * S16_COLORS : S16_COLORS;
 	for (unsigned x = 0; x < S16_WIDTH; x++) {
 		uint16_t const dot = dots[y][x];
 		if (dot != EMPTY && 1u << (dot >> 10 & 3) > over[x]) {
-			o[x] = (dot & 0x3F0) == 0x3F0 ? o[x] + S16_COLORS : 0x400 | (dot & 0x3FF);
+			o[x] = (dot & 0x3F0) == 0x3F0 ? o[x] + dark : own | (dot & 0x3FF);
 		}
 	}
 	for (unsigned x = 0; v->flip && x < S16_WIDTH / 2; x++) {
@@ -206,7 +211,7 @@ void s16Lines(const struct S16Video* v, const struct S16Rom* rom, const struct S
 		overlay(other, 2, dot, o, over);
 		s16Text(v, rom, y, 4, o, over);
 		overlay(other, 3, dot, o, over);
-		mix(v, y, over, o);
+		mix(v, rom->deep, y, over, o);
 	}
 }
 
@@ -307,7 +312,7 @@ void s16aLines(const struct S16Video* v, const struct S16Rom* rom, unsigned from
 		s16aLayer(v, rom, 1, y, true, o, over);
 		s16aLayer(v, rom, 0, y, false, o, over);
 		s16aText(v, rom, y, 4, o, over);
-		mix(v, y, over, o);
+		mix(v, false, y, over, o);
 	}
 }
 

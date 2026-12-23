@@ -18,6 +18,8 @@
 #include "s16cipher.h"
 #include "s16ports.h"
 
+#include "msm6295.h"
+#include "opll.h"
 #include "opm.h"
 
 #include <stdio.h>
@@ -26,22 +28,37 @@
 
 #define OPM_NAME(x) s16Opm##x
 #include "opm.inc"
+#define OPLL_NAME(x) s16Opll##x
+#include "opll.inc"
+struct Samples {
+	const uint8_t* rom;
+	uint32_t size;
+};
+#define MSM6295_NAME(x) s16Oki##x
+#define MSM6295_BUS const struct Samples
+#define MSM6295_ROM(m, s, a) ((a) < (m)->size ? (m)->rom[(a)] : 0)
+#include "msm6295.inc"
 
 enum {
 	DOT_HERTZ = 25174800 / 4, TICKS_LINE = 400, LINES = 262, TICKS_FRAME = TICKS_LINE * LINES, LINE_BLANK = S16_HEIGHT, LINE_LATCH = 261,
 	MAIN_HERTZ = 10000000, MCU_HERTZ = 8000000, Z80_HERTZ = 5000000, OPM_HERTZ = 4000000, SPEECH_STEP = 4,
 	RAM_SMALL = 0x4000, RAM_LARGE = 0x40000,
 	SMALL_AT = 0x40000,  // where the work RAM is kept on a board that has another RAM besides
+	OPLL_HERTZ = 5000000, OPLL_STEP = 72, OKI_HERTZ = 1000000, SAMPLES_HERTZ = 8000, TICK_HERTZ = 10000,
+	RAM_MIDDLE = 0x10000, COLORS_AT = 0x20000, COLORS_MORE = 0x1000,  // a board with 64 KiB and 4096 colors: the colors are in board.ram too
 };
 
 // The ROM boards, by Sega's numbers
-enum RomBoard { ROMS_5358_SMALL, ROMS_5358, ROMS_5521, ROMS_5797 };  // (the 171-5704 is the 5521 as far as is known)
+enum RomBoard { ROMS_5358_SMALL, ROMS_5358, ROMS_5521, ROMS_5797, ROMS_KOREAN };  // (the 171-5704 is the 5521 as far as is known; the last isn't Sega's)
+// What makes the sound: Sega's Z80, YM2151 and µPD7759, or on Philko's boards a YM2413 that the 68000 plays by itself, an MSM6295
+// in the µPD7759's place, or the Z80 there with a plain DAC
+enum Sound { SOUND_SEGA, SOUND_OPLL, SOUND_OKI, SOUND_DAC };
 enum Stand { STAND_NONE, STAND_TTURF, STAND_WB3 };  // what is done in place of a controller nobody has read out
-enum Extra { EXTRA_NONE, EXTRA_ANALOG, EXTRA_FOUR, EXTRA_TRACKS, EXTRA_PUNCH, EXTRA_COPY, EXTRA_HANDS, EXTRA_MAHJONG };
+enum Extra { EXTRA_NONE, EXTRA_ANALOG, EXTRA_FOUR, EXTRA_TRACKS, EXTRA_PUNCH, EXTRA_COPY, EXTRA_HANDS, EXTRA_MAHJONG, EXTRA_PHILKO };
 
 // What the mapper's eight regions lead to
-enum Kind { AREA_ROM, AREA_RAM, AREA_SPRITES, AREA_TILES, AREA_TEXT, AREA_COLORS, AREA_IO, AREA_BANKS, AREA_MATH, AREA_COMPARE, AREA_LATCH, AREA_PORT, AREA_SCROLL };
-enum Fixed { FIXED_NONE, FIXED_SPLIT, FIXED_FPOINT, FIXED_FPOINT2 };  // boards without the mapper, all of them copies
+enum Kind { AREA_ROM, AREA_RAM, AREA_SPRITES, AREA_TILES, AREA_TEXT, AREA_COLORS, AREA_IO, AREA_BANKS, AREA_MATH, AREA_COMPARE, AREA_LATCH, AREA_PORT, AREA_SCROLL, AREA_OPLL };
+enum Fixed { FIXED_NONE, FIXED_SPLIT, FIXED_FPOINT, FIXED_FPOINT2, FIXED_LOCK, FIXED_JAIL };  // boards without the mapper: copies, and two of Philko's
 
 struct Compare {  // the 315-5250
 	uint16_t regs[16];
@@ -52,7 +69,12 @@ static struct {
 	enum RomBoard roms;
 	enum Extra extra;
 	enum Fixed fixed;
-	bool alwaysShown;           // the port that turns the picture on and over isn't there
+	bool alwaysShown;           // the port that turns the picture on isn't there
+	enum Sound sound;
+	uint32_t mainHertz, z80Hertz;
+	unsigned tickEvery;         // interrupts of level 2: one in this many of 10000 a second; 0 for none
+	bool plainColors;           // five bits each of blue, green and red, from the bottom
+	struct Samples samples;     // the MSM6295's
 	const uint8_t* program;
 	uint32_t programSize;
 	const uint8_t* soundRom;
@@ -84,6 +106,8 @@ static struct {
 	struct S16Key key;
 	uint8_t converter;          // what is left to read of a lever's place (an MSM6253)
 	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t asked;              // the 68000's levels that wait, where there are two
+	uint8_t samplesOn, samplesLow, sample;  // the DAC's: the Z80 is asked for them, the half that is there, and the last
 	uint8_t panel, panelLast;   // the row of a mahjong panel that is read, and the last write to it
 	uint16_t scroll[20];        // the layers' places and pages on some copied boards
 	uint16_t product[2];        // the 315-5248's two numbers
@@ -91,6 +115,8 @@ static struct {
 	struct S16Video video;
 	struct Upd7759 speech;
 	int64_t opmAt, speechAt;    // how far each has run, in its own clocks from the frame's start
+	int64_t tickAt;             // the next interrupt of level 2, in 10000ths of a tick
+	int64_t sampleAt;           // when the DAC's next is wanted, in the Z80's clocks
 } board;
 
 static struct Arc68k cpu;
@@ -102,12 +128,21 @@ static struct {
 	struct ArcClock main, z80, opm, speech, mcu;
 } clocks;
 static struct Opm opm;
+static struct Opll opll;
+static struct Msm6295 oki;
 static struct ArcStream streams[2];
 
 // --- The sound side ---
 
 static void opmTo(int64_t clock) {
 	static int16_t out[2 * 1024];
+	if (hw.sound == SOUND_OPLL) {
+		for (; clock - board.opmAt >= OPLL_STEP; board.opmAt += OPLL_STEP) {
+			int32_t const sum = s16OpllClock(&opll);
+			arcStreamAdd(&streams[0], sum, sum);
+		}
+		return;
+	}
 	while (board.opmAt < clock) {
 		int64_t const some = clock - board.opmAt < 64 * 1000 ? clock - board.opmAt : 64 * 1000;
 		unsigned const n = s16OpmRun(&opm, (uint32_t) some, out);
@@ -127,8 +162,34 @@ static int64_t speechNow(void) {
 	return arcCycles(&clocks.speech, arcTicks(&clocks.z80, arcZ80Now()));
 }
 
+static void okiTo(int64_t clock) {
+	static int32_t out[256];
+	unsigned const divider = s16OkiDivider(&oki);
+	while (clock - board.speechAt >= divider) {
+		int64_t const due = (clock - board.speechAt) / divider;
+		unsigned const n = due < 256 ? (unsigned) due : 256;
+		if (!s16OkiRun(&hw.samples, &oki, out, n)) {
+			memset(out, 0, n * sizeof(out[0]));
+		}
+		for (unsigned i = 0; i < n; i++) {
+			arcStreamAdd(&streams[1], out[i], out[i]);
+		}
+		board.speechAt += (int64_t) n * divider;
+	}
+}
+
 static void speechTo(int64_t clock) {
 	struct Upd7759* const u = &board.speech;
+	if (hw.sound == SOUND_OKI) {
+		okiTo(clock);
+		return;
+	} else if (hw.sound == SOUND_DAC) {
+		int32_t const level = (board.sample - 128) * 64;  // (eight of the AD7533's ten bits)
+		for (; clock - board.speechAt >= SPEECH_STEP; board.speechAt += SPEECH_STEP) {
+			arcStreamAdd(&streams[1], level, level);
+		}
+		return;
+	}
 	for (;;) {
 		bool const busy = upd7759Busy(u);
 		int64_t const room = clock - board.speechAt, step = busy && u->left < room ? u->left : room;
@@ -153,10 +214,21 @@ static void speechTo(int64_t clock) {
 
 // When the speech chip next does something, in the Z80's clocks
 static void speechPlan(void) {
+	if (hw.sound != SOUND_SEGA) {
+		z80_.event = hw.sound == SOUND_DAC ? board.sampleAt : INT64_MAX;
+		return;
+	}
 	z80_.event = upd7759Busy(&board.speech) ? arcCycles(&clocks.z80, arcTicks(&clocks.speech, board.speechAt + board.speech.left)) + 1 : INT64_MAX;
 }
 
 static void soundEvent(int64_t now) {
+	if (hw.sound == SOUND_DAC) {
+		for (; board.sampleAt <= now; board.sampleAt += hw.z80Hertz / SAMPLES_HERTZ) {
+			z80_.nmi |= board.samplesOn;
+		}
+		z80_.event = board.sampleAt;
+		return;
+	}
 	speechTo(arcCycles(&clocks.speech, arcTicks(&clocks.z80, now)));
 	speechPlan();
 	z80_.event = z80_.event <= now ? now + 1 : z80_.event;
@@ -178,6 +250,8 @@ static void mapSpeech(void) {
 	case ROMS_5797:
 		at = (b >> 3 & 1) * 0x40000u + (b >> 4 & 1) * 0x20000u + (b & 7) * 0x4000u;
 		break;
+	case ROMS_KOREAN:
+		break;
 	}
 	at %= hw.speechSize;
 	uint32_t const size = hw.speechSize - at < 0x6000 ? hw.speechSize - at : 0x6000;
@@ -195,7 +269,7 @@ static uint8_t soundRead(uint16_t address) {
 }
 
 static void soundTaken(void) {
-	z80_.irq = hw.fixed == FIXED_SPLIT ? 0 : z80_.irq;  // (this board's isn't held until the byte is read)
+	z80_.irq = hw.fixed == FIXED_SPLIT || hw.fixed == FIXED_JAIL ? 0 : z80_.irq;  // (this board's isn't held until the byte is read)
 }
 
 static void soundWrite(uint16_t address, uint8_t data) {
@@ -211,6 +285,10 @@ static uint8_t soundIn(uint16_t port) {
 		}
 		return 0xFF;
 	case 2:
+		if (hw.sound != SOUND_SEGA) {
+			speechTo(speechNow());
+			return hw.sound == SOUND_OKI ? s16OkiRead(&oki) : 0xFF;
+		}
 		speechTo(speechNow());
 		speechPlan();
 		return upd7759Busy(&board.speech) ? 0 : 0x80;
@@ -232,7 +310,11 @@ static void soundOut(uint16_t port, uint8_t data) {
 		}
 		break;
 	case 1:
-		if (hw.speechSize) {
+		if (hw.sound == SOUND_DAC) {
+			board.samplesOn = !(data & 0xC0);
+			board.soundBank = data;
+			mapSpeech();
+		} else if (hw.speechSize) {
 			// (In this order: with both going low at once nothing is to start.)
 			speechTo(speechNow());
 			upd7759Md(&board.speech, !(data & 0x80));
@@ -244,6 +326,17 @@ static void soundOut(uint16_t port, uint8_t data) {
 		break;
 	case 2:
 		speechTo(speechNow());
+		if (hw.sound == SOUND_OKI) {
+			s16OkiWrite(&hw.samples, &oki, data);
+			break;
+		} else if (hw.sound == SOUND_DAC) {  // the low half first and two bits up, then the high half, three times over
+			if (!(port & 3)) {
+				board.samplesLow = data >> 2 & 15;
+			} else if ((port & 3) == 1) {
+				board.sample = (uint8_t) (data << 4 | board.samplesLow);
+			}
+			break;
+		}
 		board.speech.fifo = data;
 		speechPlan();
 		break;
@@ -284,10 +377,21 @@ static void drawNow(void) {
 }
 
 static void drawColors(void) {
-	static uint32_t rgb[2 * S16_COLORS];
-	s16Colors(board.video.color, S16_COLORS, rgb);
+	static uint32_t rgb[2 * COLORS_MORE];
+	unsigned const count = hw.graphics.deep ? COLORS_MORE : S16_COLORS;
+	const uint16_t* const from = hw.graphics.deep ? board.ram + COLORS_AT / 2 : board.video.color;
+	if (hw.plainColors) {
+		static uint16_t sega[COLORS_MORE];  // as Sega's have them: each one's lowest bit apart, above the rest
+		for (unsigned i = 0; i < count; i++) {
+			unsigned const c = from[i], b = c & 31, g = c >> 5 & 31, r = c >> 10 & 31;
+			sega[i] = (uint16_t) ((c & 0x8000) | (b & 1) << 14 | (g & 1) << 13 | (r & 1) << 12 | b >> 1 << 8 | g >> 1 << 4 | r >> 1);
+		}
+		s16Colors(sega, count, rgb);
+	} else {
+		s16Colors(from, count, rgb);
+	}
 	for (unsigned i = 0; i < S16_WIDTH * S16_HEIGHT; i++) {
-		arcPicture[i] = hw.picture[i] == 0xFFFF ? 0 : rgb[hw.picture[i] & (2 * S16_COLORS - 1)];
+		arcPicture[i] = hw.picture[i] == 0xFFFF ? 0 : rgb[hw.picture[i] & (2 * count - 1)];
 	}
 }
 
@@ -340,6 +444,9 @@ static void compareWrite(struct Compare* c, unsigned n, uint16_t data, uint16_t 
 }
 
 static void soundByte(uint8_t data) {
+	if (hw.sound == SOUND_OPLL) {
+		return;  // (nobody is there to hear it)
+	}
 	soundSync();
 	board.chip.toSound = data;
 	z80_.irq = 1;
@@ -468,7 +575,7 @@ static void portWrite(uint32_t at, uint16_t data) {
 		board.panelLast = (uint8_t) data;
 	}
 	// Bit 6 turns the picture over, 5 lights the screen, 3 and 2 are lamps, 1 and 0 the coin counters
-	uint8_t const flip = data >> 6 & 1, shown = data >> 5 & 1;
+	uint8_t const flip = data >> 6 & 1, shown = hw.alwaysShown || (data >> 5 & 1);
 	if (board.video.flip != flip || board.video.shown != shown) {
 		drawNow();
 		board.video.flip = flip, board.video.shown = shown;
@@ -553,17 +660,46 @@ static void mainWrite(const struct S5195Area* a, uint32_t at, uint16_t data, uin
 	case AREA_COMPARE:
 		compareWrite(&board.compare[1], at >> 1, data, mask);
 		break;
+	case AREA_OPLL: {
+		uint8_t const byte = (uint8_t) (mask & 0xFF00 ? data >> 8 : data);
+		opmTo(arcCycles(&clocks.opm, nowTicks()));
+		if (at & 2) {
+			s16OpllWrite(&opll, byte);
+		} else {
+			s16OpllAddress(&opll, byte);
+		}
+		break;
+	}
 	default:
 		break;  // (a write to a ROM is lost, and one set counts on it)
 	}
 }
 
+// --- Interrupts of two levels ---
+
+static void ask(int level) {
+	board.asked |= (uint8_t) (1u << level);
+	s5195Irq(board.asked & 0x10 ? 4 : 2);
+}
+
+static void bothTaken(int level) {
+	board.asked &= (uint8_t) ~(1u << level) & 0x14;
+	s5195Irq(board.asked & 0x10 ? 4 : board.asked ? 2 : 0);
+}
+
 // --- Loading ---
+
+static void clockRates(void) {
+	clocks.z80.hertz = hw.z80Hertz, clocks.opm.hertz = hw.sound == SOUND_OPLL ? OPLL_HERTZ : OPM_HERTZ;
+	clocks.speech.hertz = hw.sound == SOUND_OKI ? OKI_HERTZ : UPD7759_CLOCK, clocks.mcu.hertz = MCU_HERTZ / ARC_8051_DIVIDER;
+}
 
 static void stateLoaded(void) {
 	arc68kLoaded(&cpu);
 	arcZ80Loaded(&z80_);
 	s16OpmLoaded(&opm);
+	s16OpllLoaded(&opll);
+	s16OkiLoaded(&oki);
 	arc8051Loaded(&mcu);
 	arcStreamLoaded(&streams[0]);
 	arcStreamLoaded(&streams[1]);
@@ -576,7 +712,10 @@ static void stateLoaded(void) {
 		all[i].base = DOT_HERTZ;
 		all[i].rest %= DOT_HERTZ;
 	}
-	clocks.z80.hertz = Z80_HERTZ, clocks.opm.hertz = OPM_HERTZ, clocks.speech.hertz = UPD7759_CLOCK, clocks.mcu.hertz = MCU_HERTZ / ARC_8051_DIVIDER;
+	clockRates();
+	board.asked &= 0x14;
+	board.sampleAt = board.sampleAt < 0 || board.sampleAt > 1000000 ? 0 : board.sampleAt;
+	board.tickAt = board.tickAt < 0 || board.tickAt > (int64_t) 2 * TICKS_FRAME * TICK_HERTZ ? 0 : board.tickAt;
 	board.panel %= 6;
 	mapSpeech();
 	s5195Map();
@@ -611,7 +750,7 @@ static void area(unsigned n, const struct Place* p) {
 		a->half = a->at = 0x10000;
 		break;
 	case AREA_COLORS:
-		a->read = a->write = (uint8_t*) board.video.color;
+		a->read = a->write = p->from ? (uint8_t*) board.ram + p->from : (uint8_t*) board.video.color;
 		break;
 	case AREA_BANKS:
 		a->writeOnly = true;
@@ -643,18 +782,32 @@ static void areas(void) {
 		{ 0, AREA_PORT, 2, 0, 0x443002, 0x443003 }, { 0, AREA_COLORS, 0x1000, 0, 0x840000, 0x840FFF }, { 0, AREA_PORT, 2, 4, 0x843018, 0x843019 },
 		{ 0, AREA_LATCH, 2, 0, 0xFE0004, 0xFE0005 }, { 0, AREA_PORT, 2, 1, 0xFE000C, 0xFE000D }, { 0, AREA_RAM, 0x4000, SMALL_AT, 0xFFC000, 0xFFFFFF }, { 0 },
 	};
+	static const struct Place lock[] = {  // (the ports in the order of EXTRA_PHILKO's)
+		{ 0, AREA_ROM, 0x100000, 0, 0x000000, 0x0BFFFF }, { 0, AREA_BANKS, 0x10000, 0, 0x3F0000, 0x3FFFFF }, { 0, AREA_TILES, 0x10000, 0, 0x400000, 0x40FFFF },
+		{ 0, AREA_TEXT, 0x1000, 0, 0x410000, 0x410FFF }, { 0, AREA_SPRITES, 0x800, 0, 0x440000, 0x4407FF }, { 0, AREA_COLORS, 0x2000, COLORS_AT, 0x840000, 0x841FFF },
+		{ 0, AREA_PORT, 8, 0, 0xC41000, 0xC41005 }, { 0, AREA_PORT, 4, 3, 0xC42000, 0xC42003 }, { 0, AREA_LATCH, 2, 0, 0x777706, 0x777707 },
+		{ 0, AREA_RAM, RAM_MIDDLE, 0, 0xFF0000, 0xFFFFFF }, { 0 },
+	};
+	static const struct Place jail[] = {
+		{ 0, AREA_ROM, 0x80000, 0, 0x000000, 0x07FFFF }, { 0, AREA_RAM, 0x40000, 0, 0x200000, 0x23FFFF }, { 0, AREA_BANKS, 0x10000, 0, 0x3F0000, 0x3FFFFF },
+		{ 0, AREA_TILES, 0x10000, 0, 0x400000, 0x40FFFF }, { 0, AREA_TEXT, 0x1000, 0, 0x410000, 0x410FFF }, { 0, AREA_SPRITES, 0x800, 0, 0x440000, 0x4407FF },
+		{ 0, AREA_COLORS, 0x1000, 0, 0x840000, 0x840FFF }, { 0, AREA_PORT, 8, 0, 0xC41000, 0xC41005 }, { 0, AREA_PORT, 4, 3, 0xC42000, 0xC42003 },
+		{ 0, AREA_LATCH, 2, 0, 0x123406, 0x123407 }, { 0, AREA_RAM, 0x4000, SMALL_AT, 0xFFC000, 0xFFFFFF }, { 0 },
+	};
 	static const struct Place roms[][4] = {
 		[ROMS_5358_SMALL] = { { 0, AREA_ROM, 0x20000, 0, 0, 0 }, { 1, AREA_ROM, 0x20000, 0x10000, 0, 0 }, { 2, AREA_ROM, 0x20000, 0x20000, 0, 0 } },
 		[ROMS_5358] = { { 0, AREA_ROM, 0x20000, 0, 0, 0 }, { 1, AREA_ROM, 0x20000, 0x20000, 0, 0 }, { 2, AREA_ROM, 0x20000, 0x40000, 0, 0 } },
 		[ROMS_5521] = { { 0, AREA_ROM, 0x40000, 0, 0, 0 }, { 1, AREA_ROM, 0x40000, 0x40000, 0, 0 }, { 2, AREA_BANKS, 0x10000, 0, 0, 0 } },
 		[ROMS_5797] = { { 0, AREA_ROM, 0x80000, 0, 0, 0 }, { 1, AREA_MATH, 0x4000, 0, 0, 0 }, { 2, AREA_COMPARE, 0x10000, 0, 0, 0 } },
+		[ROMS_KOREAN] = { { 0, AREA_ROM, 0x40000, 0, 0, 0 }, { 1, AREA_OPLL, 0x10000, 0, 0, 0 } },
 	};
 	const struct Place rest[] = {
 		{ 3, AREA_RAM, hw.ramSize, 0, 0, 0 }, { 4, AREA_SPRITES, 0x800, 0, 0, 0 }, { 5, AREA_TILES, 2 * S16_TILE_WORDS, 0, 0, 0 },
 		{ 5, AREA_TEXT, 2 * S16_TEXT_WORDS, 0, 0, 0 }, { 6, AREA_COLORS, 2 * S16_COLORS, 0, 0, 0 }, { 7, AREA_IO, 0x4000, 0, 0, 0 }, { 0 },
 	};
 	unsigned n = 0;
-	const struct Place* p = hw.fixed == FIXED_SPLIT ? split : hw.fixed == FIXED_FPOINT ? fpoint : hw.fixed == FIXED_FPOINT2 ? fpoint2 : roms[hw.roms];
+	static const struct Place* const fixed[] = { [FIXED_SPLIT] = split, [FIXED_FPOINT] = fpoint, [FIXED_FPOINT2] = fpoint2, [FIXED_LOCK] = lock, [FIXED_JAIL] = jail };
+	const struct Place* p = hw.fixed != FIXED_NONE ? fixed[hw.fixed] : roms[hw.roms];
 	for (; p->size; p++) {
 		area(n++, p);
 	}
@@ -682,6 +835,7 @@ static bool load(char* problem, size_t size) {
 		{ "dunkshot_5358_small", ROMS_5358_SMALL, EXTRA_TRACKS },
 		{ "timescan_5358_small", ROMS_5358_SMALL, EXTRA_NONE }, { "sjryuko_5358_small", ROMS_5358_SMALL, EXTRA_MAHJONG },
 		{ "hwchamp_5521", ROMS_5521, EXTRA_PUNCH }, { "aceattac_5358", ROMS_5358, EXTRA_HANDS }, { "generic_bootleg", ROMS_5521, EXTRA_COPY }, { "fpointbla", ROMS_5521, EXTRA_COPY }, { "tturf_5704", ROMS_5521, EXTRA_NONE }, { "wb3_5704", ROMS_5521, EXTRA_NONE },
+		{ "generic_korean", ROMS_KOREAN, EXTRA_NONE }, { "snapper", ROMS_KOREAN, EXTRA_NONE }, { "lockonph", ROMS_KOREAN, EXTRA_PHILKO },
 	};
 	bool known = false;
 	for (size_t i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
@@ -701,6 +855,7 @@ static bool load(char* problem, size_t size) {
 		{ "system16b_fd1094", S16_FD1094, false }, { "system16b_fd1094_5797", S16_FD1094, false },
 		{ "hwchamp", S16_PLAIN, false }, { "hwchamp_fd1094", S16_FD1094, false }, { "aceattacb_fd1094", S16_FD1094, false },
 		{ "system16b_split", S16_APART, false }, { "fpointbl", S16_PLAIN, false }, { "fpointbla", S16_SWAPPED, false }, { "system16b_i8751", S16_PLAIN, false }, { "system16b_i8751_5797", S16_PLAIN, false },
+		{ "atomicp", S16_PLAIN, false }, { "lockonph", S16_PLAIN, false }, { "dfjail", S16_PLAIN, false },
 	};
 	bool there = false, soundCipher = false;
 	enum S16Cipher cipher = S16_PLAIN;
@@ -715,16 +870,28 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE can't run this set yet (%s, %s)", set->machine, set->init);
 		return false;
 	}
-	if (!program || !tiles || !sprites || !sound || sound->size < 0x10000 || !s16Tiles(&hw.graphics, tiles->data, (uint32_t) tiles->size)) {
+	hw.sound = !strcmp(set->machine, "atomicp") ? SOUND_OPLL : !strcmp(set->machine, "lockonph") ? SOUND_OKI : !strcmp(set->machine, "dfjail") ? SOUND_DAC : SOUND_SEGA;
+	hw.graphics.deep = hw.sound == SOUND_OKI;
+	hw.plainColors = hw.sound == SOUND_OKI || hw.sound == SOUND_DAC;
+	hw.mainHertz = hw.plainColors ? 8000000 : MAIN_HERTZ;
+	hw.z80Hertz = hw.sound == SOUND_OKI ? 4000000 : hw.sound == SOUND_DAC ? 8000000 : Z80_HERTZ;
+	hw.tickEvery = !strcmp(set->init, "generic_korean") ? 1 : !strcmp(set->init, "snapper") ? 4 : 0;
+	if (hw.sound == SOUND_DAC) {  // (its sound ROMs are switched as on Sega's 171-5521)
+		hw.roms = ROMS_5521, hw.extra = EXTRA_PHILKO;
+	}
+	bool const bare = hw.sound == SOUND_OPLL;  // no sprites, and no processor for the sound
+	if (!program || !tiles || (!bare && (!sprites || !sound || sound->size < 0x10000)) || !s16Tiles(&hw.graphics, tiles->data, (uint32_t) tiles->size)) {
 		snprintf(problem, size, "arqCADE has no board for this set");
 		return false;
 	}
 	arcWordsToHost(program->data, program->size);
-	arcWordsToHost(sprites->data, sprites->size);
 	hw.program = program->data, hw.programSize = (uint32_t) program->size;
-	hw.graphics.sprites = (const uint16_t*) (const void*) sprites->data;
-	hw.graphics.spriteBanks = (uint32_t) (sprites->size / 0x20000);
-	if (!hw.graphics.spriteBanks) {  // (less than one: it repeats)
+	if (!bare) {
+		arcWordsToHost(sprites->data, sprites->size);
+		hw.graphics.sprites = (const uint16_t*) (const void*) sprites->data;
+		hw.graphics.spriteBanks = (uint32_t) (sprites->size / 0x20000);
+	}
+	if (!bare && !hw.graphics.spriteBanks) {  // (less than one: it repeats)
 		hw.sprites16 = malloc(0x20000);
 		for (uint32_t at = 0; hw.sprites16 && at < 0x20000; at++) {
 			((uint8_t*) hw.sprites16)[at] = sprites->data[at % sprites->size];
@@ -732,14 +899,20 @@ static bool load(char* problem, size_t size) {
 		hw.graphics.sprites = hw.sprites16, hw.graphics.spriteBanks = hw.sprites16 != NULL;
 	}
 	hw.graphics.bankShift = 12;
-	hw.soundRom = sound->data, hw.speechSize = (uint32_t) sound->size - 0x10000;
+	if (!bare) {
+		hw.soundRom = sound->data, hw.speechSize = (uint32_t) sound->size - 0x10000;
+	}
+	const struct ArcMemory* const samples = arcMemory("oki");
+	if (hw.sound == SOUND_OKI && samples) {
+		hw.samples = (struct Samples) { samples->data, (uint32_t) samples->size };
+	}
 	hw.vblankIrq = true;
 	hw.fixed = !strcmp(set->machine, "system16b_split") ? FIXED_SPLIT : !strcmp(set->machine, "fpointbl") ? FIXED_FPOINT
-		: !strcmp(set->machine, "fpointbla") ? FIXED_FPOINT2 : FIXED_NONE;
-	hw.alwaysShown = hw.fixed == FIXED_FPOINT || hw.fixed == FIXED_FPOINT2;
+		: !strcmp(set->machine, "fpointbla") ? FIXED_FPOINT2 : hw.sound == SOUND_OKI ? FIXED_LOCK : hw.sound == SOUND_DAC ? FIXED_JAIL : FIXED_NONE;
+	hw.alwaysShown = hw.fixed == FIXED_FPOINT || hw.fixed == FIXED_FPOINT2 || hw.sound != SOUND_SEGA;
 	hw.graphics.spriteWords = hw.fixed == FIXED_FPOINT ? 0x800 : 0x400;
 	hw.graphics.spriteLeft = hw.fixed == FIXED_FPOINT ? -75 : hw.fixed == FIXED_FPOINT2 ? -60 : -184;
-	hw.graphics.spriteTop = hw.alwaysShown ? 2 : 0;
+	hw.graphics.spriteTop = hw.fixed == FIXED_FPOINT || hw.fixed == FIXED_FPOINT2 ? 2 : 0;
 	if (!strncmp(set->machine, "system16b_i8751", 15)) {
 		const struct ArcMemory* const rom = arcMemory("mcu");
 		hw.stand = !strcmp(set->init, "tturf_5704") ? STAND_TTURF : !strcmp(set->init, "wb3_5704") ? STAND_WB3 : STAND_NONE;
@@ -762,6 +935,9 @@ static bool load(char* problem, size_t size) {
 	hw.map.fixed = hw.fixed != FIXED_NONE, hw.map.nothing = hw.fixed == FIXED_SPLIT ? 0xFFFF : 0;
 	hw.map.read = mainRead, hw.map.write = mainWrite, hw.map.sound = soundByte;
 	s5195Load(&hw.map);
+	if (hw.tickEvery) {
+		mainBus.acknowledge = bothTaken;
+	}
 	if (!s16CipherLoad(cipher, program, &mainBus, &board.key, problem, size)) {
 		return false;
 	}
@@ -773,14 +949,15 @@ static bool load(char* problem, size_t size) {
 		}
 		mc8123Decrypt(soundKey->data, sound->data, hw.soundOpcodes, 0x8000);
 	}
-	hw.ramSize = large ? RAM_LARGE : RAM_SMALL;
-	hw.ramAt = hw.fixed != FIXED_NONE ? SMALL_AT : 0;
+	hw.ramSize = large ? RAM_LARGE : hw.fixed == FIXED_LOCK ? RAM_MIDDLE : RAM_SMALL;
+	hw.ramAt = hw.fixed != FIXED_NONE && hw.fixed != FIXED_LOCK ? SMALL_AT : 0;
 	static const char* const in[4] = { "SERVICE", "P1", "UNUSED", "P2" };
 	static const char* const more[][10] = {
 		[EXTRA_NONE] = { "" }, [EXTRA_ANALOG] = { "ANALOGX1", "ANALOGY1", "ANALOGX2", "ANALOGY2" }, [EXTRA_FOUR] = { "P1", "P2", "P3", "P4" },
 		[EXTRA_TRACKS] = { "ANALOGX1", "ANALOGY1", "ANALOGX2", "ANALOGY2", "ANALOGX3", "ANALOGY3", "ANALOGX4", "ANALOGY4" },
 		[EXTRA_PUNCH] = { "MONITOR", "RIGHT", "LEFT", "RIGHT_LIMIT", "LEFT_LIMIT" },
 		[EXTRA_HANDS] = { "HANDX1", "HANDX2", "TRACKX1", "TRACKY1", "TRACKX2", "TRACKY2", "HANDY1", "HANDY2", "DIAL1", "DIAL2" },
+		[EXTRA_PHILKO] = { "P1", "P2", "SERVICE", "DSW1", "DSW2" },
 		[EXTRA_COPY] = { "SERVICE", "P1", "P2", "DSW2", "DSW1" },
 		[EXTRA_MAHJONG] = { "MJ0", "MJ1", "MJ2", "MJ3", "MJ4", "MJ5" },
 	};
@@ -800,7 +977,9 @@ static bool load(char* problem, size_t size) {
 
 	memset(&soundBus, 0, sizeof(soundBus));
 	soundBus.readOther = soundRead, soundBus.writeOther = soundWrite, soundBus.in = soundIn, soundBus.out = soundOut, soundBus.event = soundEvent, soundBus.acknowledge = soundTaken;
-	arcZ80Map(&soundBus, 0, 0x7FFF, hw.soundRom, NULL);
+	if (!bare) {
+		arcZ80Map(&soundBus, 0, hw.sound == SOUND_OKI ? 0xF7FF : 0x7FFF, hw.soundRom, NULL);
+	}
 	for (unsigned page = 0; hw.soundOpcodes && page < 0x80; page++) {
 		soundBus.fetch[page] = hw.soundOpcodes + 256 * page;
 	}
@@ -810,18 +989,26 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) DOT_HERTZ / TICKS_FRAME;
 	arcOutput.soundRate = OPM_HERTZ / 64.0;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram + hw.ramAt, hw.ramSize, hw.ramSize == RAM_SMALL ? 0xFFC000 : 0xFC0000 };
+	arcWork = (struct ArcWork) { (uint8_t*) board.ram + hw.ramAt, hw.ramSize, 0x1000000 - hw.ramSize };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.tile, sizeof(board.video.tile), 0x400000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.text, sizeof(board.video.text), 0x410000 };
-	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.color, sizeof(board.video.color), 0x840000 };
+	arcWatched[3] = hw.graphics.deep ? (struct ArcWork) { (uint8_t*) board.ram + COLORS_AT, 2 * COLORS_MORE, 0x840000 }
+		: (struct ArcWork) { (uint8_t*) board.video.color, sizeof(board.video.color), 0x840000 };
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, 2 * hw.graphics.spriteWords, 0x440000 };
 	arcKept = (struct ArcKept) { (uint8_t*) board.ram + hw.ramAt, hw.ramSize };  // (its battery holds the work RAM)
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
 	arcStatePart(&clocks, sizeof(clocks), NULL);
 	arcStatePart(&z80_, sizeof(z80_), NULL);
-	arcStatePart(&opm, sizeof(opm), NULL);
+	if (hw.sound == SOUND_OPLL) {
+		arcStatePart(&opll, sizeof(opll), NULL);
+	} else {
+		arcStatePart(&opm, sizeof(opm), NULL);
+	}
+	if (hw.sound == SOUND_OKI) {
+		arcStatePart(&oki, sizeof(oki), NULL);
+	}
 	arcStatePart(&mcu, sizeof(mcu), NULL);
 	arcStreamPart(&streams[0]);
 	arcStreamPart(&streams[1]);
@@ -848,21 +1035,35 @@ static void power(void) {
 	for (unsigned i = 0; i < 16; i++) {
 		board.video.spriteBank[i] = hw.roms == ROMS_5358 || hw.roms == ROMS_5358_SMALL ? lines[i] : (uint8_t) i;
 	}
-	arcClockSet(&clocks.main, (uint64_t) MAIN_HERTZ * arcCpuPercent / 100, DOT_HERTZ);
-	arcClockSet(&clocks.z80, Z80_HERTZ, DOT_HERTZ);
+	arcClockSet(&clocks.main, (uint64_t) hw.mainHertz * arcCpuPercent / 100, DOT_HERTZ);
+	arcClockSet(&clocks.z80, hw.z80Hertz, DOT_HERTZ);
 	arcClockSet(&clocks.opm, OPM_HERTZ, DOT_HERTZ);
 	arcClockSet(&clocks.speech, UPD7759_CLOCK, DOT_HERTZ);
 	arcClockSet(&clocks.mcu, MCU_HERTZ / ARC_8051_DIVIDER, DOT_HERTZ);
+	clockRates();
 	memset(&mcu, 0, sizeof(mcu));
 	arc8051Reset(&mcu);
 	s16OpmPower(&opm);
 	s16OpmReset(&opm);
 	upd7759Power(&board.speech);
-	arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, 0.43);
-	arcStreamSet(&streams[1], (double) UPD7759_CLOCK / SPEECH_STEP, arcOutput.soundRate, 0.48);
+	s16OpllPower(&opll);
+	s16OkiPower(&oki, false);
+	if (hw.sound == SOUND_OPLL) {  // (its nine bits stand three up here)
+		arcStreamSet(&streams[0], (double) OPLL_HERTZ / OPLL_STEP, arcOutput.soundRate, 128.0 / 9 / 8);
+	} else {
+		arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, hw.sound == SOUND_OKI ? 0.5 : 0.43);
+	}
+	if (hw.sound == SOUND_OKI) {
+		arcStreamSet(&streams[1], (double) OKI_HERTZ / s16OkiDivider(&oki), arcOutput.soundRate, 0.4 * 16);
+	} else {
+		arcStreamSet(&streams[1], (double) UPD7759_CLOCK / SPEECH_STEP, arcOutput.soundRate, hw.sound == SOUND_DAC ? 0.25 : 0.48);
+	}
+	board.sample = 128;
+	board.sampleAt = hw.z80Hertz / SAMPLES_HERTZ;
+	board.tickAt = (int64_t) DOT_HERTZ * hw.tickEvery;
 	board.soundBank = 0xFF;
 	mapSpeech();
-	if (hw.speechSize) {
+	if (hw.speechSize && hw.sound != SOUND_OKI) {
 		arcZ80Map(&soundBus, 0x8000, (uint16_t) (0x8000 + (hw.speechSize < 0x6000 ? hw.speechSize : 0x6000) - 1), hw.soundRom + 0x10000, NULL);
 	}
 	arcZ80Power(&z80_);
@@ -876,6 +1077,7 @@ static void power(void) {
 	if (arcMameLike) {
 		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
 		board.late = 1;
+		board.tickAt += (int64_t) ticks * TICK_HERTZ, board.sampleAt += arcCycles(&clocks.z80, ticks);
 		cpu.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks), mcu.clock = arcCycles(&clocks.mcu, ticks);
 	}
 }
@@ -897,9 +1099,11 @@ static void latch(void) {
 
 // From one blank's start to the next
 static void frame(void) {
-	clocks.main.hertz = (uint64_t) MAIN_HERTZ * arcCpuPercent / 100;
+	clocks.main.hertz = (uint64_t) hw.mainHertz * arcCpuPercent / 100;
 	hw.drawn = 0, hw.sprites = false;
-	if (hw.vblankIrq && !board.late) {
+	if (hw.tickEvery && !board.late) {
+		ask(4);
+	} else if (hw.vblankIrq && !board.late) {
 		s5195Irq(4);
 		standIn();
 	}
@@ -911,10 +1115,17 @@ static void frame(void) {
 			mcu.int0 = i < LINES - LINE_BLANK && !board.late;
 			mcuTo((uint64_t) i * TICKS_LINE + TICKS_LINE / 2);
 		}
+		for (; hw.tickEvery && board.tickAt < (int64_t) (i + 1) * TICKS_LINE * TICK_HERTZ; board.tickAt += (int64_t) DOT_HERTZ * hw.tickEvery) {
+			arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) board.tickAt / TICK_HERTZ));
+			ask(2);
+		}
 		arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) (i + 1) * TICKS_LINE));
-		arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, (uint64_t) (i + 1) * TICKS_LINE));
+		if (hw.sound != SOUND_OPLL) {
+			arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, (uint64_t) (i + 1) * TICKS_LINE));
+		}
 	}
 	board.late = 0;
+	board.tickAt -= hw.tickEvery ? (int64_t) TICKS_FRAME * TICK_HERTZ : 0;
 	if (hw.mcuRom) {
 		mcuTo(TICKS_FRAME);
 		mcu.clock -= arcClockFrame(&clocks.mcu, TICKS_FRAME);
@@ -930,7 +1141,11 @@ static void frame(void) {
 	arcStreamMix(&streams[0], sums, n);
 	arcStreamMix(&streams[1], sums, n);
 	arcSoundFinish(sums, n);
-	arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
+	int64_t const past = arcClockFrame(&clocks.z80, TICKS_FRAME);
+	if (hw.sound != SOUND_OPLL) {
+		arcZ80Frame(&z80_, past);
+	}
+	board.sampleAt -= hw.sound == SOUND_DAC ? past : 0;
 	board.opmAt -= arcClockFrame(&clocks.opm, TICKS_FRAME);
 	board.speechAt -= arcClockFrame(&clocks.speech, TICKS_FRAME);
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));

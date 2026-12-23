@@ -23,6 +23,7 @@ enum {
 // What the drawing reads that doesn't change under a frame
 struct S16Rom {
 	bool shortCodes;  // the text's codes have 8 bits and the colors stand a bit lower
+	bool deep;        // the tiles have 4 planes and their colors 16 dots, and the sprites' colors come after twice as many
 	bool fourPages;   // of the 8 that System 16A's layers choose from there are 4
 	uint8_t* tiles;           // 8 rows of 8 dots for each tile, a byte a dot
 	uint32_t tileCount;

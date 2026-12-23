@@ -28,7 +28,7 @@ add_library(arq_cade STATIC src/arcade.c src/archive.c src/sets.c src/ports.c sr
 target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-z80 PRIVATE arqulators-mcs48 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
-	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-qsound arqulators-v60)
+	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opll arqulators-qsound arqulators-v60)
 target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi)
 # (the V60's floating point the same on every machine)
 set_source_files_properties(src/cpuv60.c PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
