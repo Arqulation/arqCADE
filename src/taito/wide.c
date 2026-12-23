@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/ninjaw.cpp, taito/warriorb.cpp and taito/darius.cpp (BSD-3-Clause). */
+ * After MAME's taito/ninjaw.cpp and taito/warriorb.cpp (BSD-3-Clause) and taito/darius.cpp (GPL-2.0-or-later). */
 
 // Taito's boards for cabinets with two or three screens side by side: a TC0100SCN and a TC0110PCR for each screen, and one list of
 // sprites that goes over all of them. Those with three screens have two 68000s. The oldest of them has one PC080SN for all three, whose

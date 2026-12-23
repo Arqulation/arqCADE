@@ -1,9 +1,9 @@
 /* Copyright (c) Jarek Burczynski, Nicola Salmoria
  * Copyright (c) 2026 Magnominus
  *
- * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-2.0-or-later
  *
- * After MAME's taito/taito_b.cpp and taito/taito_b_v.cpp (BSD-3-Clause). */
+ * After MAME's taito/taito_b.cpp and taito/taito_b_v.cpp (GPL-2.0-or-later). */
 
 // Taito's B boards: a 68000, Taito's sound side (taitosound.c), and one chip for the whole picture (tc0180vcu.c). As on the F2
 // boards, every game has its chips at addresses of its own.

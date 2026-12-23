@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/tc0180vcu.cpp and taito/taito_b_v.cpp (BSD-3-Clause). */
+ * After MAME's taito/tc0180vcu.cpp (BSD-3-Clause) and taito/taito_b_v.cpp (GPL-2.0-or-later). */
 
 #include "tc0180vcu.h"
 

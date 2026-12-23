@@ -1,9 +1,10 @@
-/* Copyright (c) Jarek Burczynski, David Graves, Brian Troha, Bryan McPhail
+/* Copyright (c) Jarek Burczynski, David Graves, Stephane Humbert, Mike Coates, Brian Troha, Bryan McPhail, Nicola Salmoria
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/rastan.cpp, taito/rbisland.cpp, taito/opwolf.cpp, taito/asuka.cpp and taito/volfied.cpp (BSD-3-Clause). */
+ * After MAME's taito/rastan.cpp and taito/opwolf.cpp (GPL-2.0-or-later), and taito/rbisland.cpp, taito/asuka.cpp and
+ * taito/volfied.cpp (BSD-3-Clause). */
 
 // Taito's boards of 1987 to 1994 with one 68000 and the PC090OJ's sprites, before and beside the F2: the backgrounds are the
 // PC080SN's, later the TC0100SCN's, and on one board a picture that the 68000 draws itself. Several have a C-Chip.
