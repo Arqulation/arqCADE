@@ -188,7 +188,7 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
 	switch (address >> 16) {
 	case 0x40:
-		return low < 2 * OUT_WORDS && !hw.dead ? board.out[low >> 1] : 0;
+		return low < 2 * OUT_WORDS ? board.out[low >> 1] : 0;
 	case 0x61:
 		if (low < 0x8000 || low >= 0xA000) {
 			return 0;
@@ -268,8 +268,11 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
 	switch (address >> 16) {
 	case 0x40:
-		if (low < 2 * OUT_WORDS && !hw.dead) {
+		if (low < 2 * OUT_WORDS) {
 			outWrite(low >> 1, data, mask);
+			if (hw.dead) {  // the same registers answer in its RAM's last page
+				put(&board.ram[(0xFFF0 + low) >> 1], data, mask);
+			}
 		}
 		break;
 	case 0x61:
