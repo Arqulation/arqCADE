@@ -51,7 +51,7 @@ cmake --build build
 ctest --test-dir build
 ```
 
-`-DARQ_CADE_SANITIZE=ON` builds with the memory and arithmetic checkers. The `arqulators` submodule is Arqulators, the code the Arqulation emulators share. The YM2151, MSM6295 and QSound cores are on its branch `arqcade-chips`, not on its main yet.
+`-DARQ_CADE_SANITIZE=ON` builds with the memory and arithmetic checkers. The `arqulators` submodule is Arqulators, the code the Arqulation emulators share.
 
 `arcrun` runs a set without a frontend (`tools/arcrun.c` lists its options). `tools/mamecmp.sh` compares its pictures with MAME's.
 
