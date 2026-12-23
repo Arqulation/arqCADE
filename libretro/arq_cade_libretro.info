@@ -26,4 +26,4 @@ firmware_count = 1
 firmware0_desc = "qsound.zip (the QSound chip's program, for the boards that have one; without it their wide sound is missing)"
 firmware0_path = "qsound.zip"
 firmware0_opt = "true"
-description = "An emulator for 2D arcade boards, built for ARM and x86 handhelds. It is at its start: Capcom's CPS1. It loads MAME's sets, split, merged or non-merged, and asks which version to play when a file holds several."
+description = "An emulator for 2D arcade boards, built for ARM and x86 handhelds. It runs Capcom's CPS1, CPS2 and CPS3. It loads MAME's sets, split, merged or non-merged, with CPS3 discs as CHD files, and asks which version to play when a file holds several."

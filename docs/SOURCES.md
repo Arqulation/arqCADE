@@ -18,6 +18,12 @@ FBNeo's code, SiliconRE's work and anything from leaked schematics were not used
 | The raster counters (one kiddie ride board) | MAME, capcom/cps1.cpp | The study names them but says that they aren't fully understood. Unconfirmed |
 | `cps1-games.inc`: each game's CPS-B and graphics PAL | MAME, capcom/cps1_v.cpp, by `tools/mkcps1.py` | MAME has the PALs' equations from dumps of the chips. The table is unconfirmed here. The size of a bank on the bootleg `pang3b5` is ours, from the note on its PAL |
 | What bootleg boards do otherwise | MAME, capcom/cps1.cpp and cps1_v.cpp | Unconfirmed |
+| `cps2.c`: the CPS2's memory map, inputs, sprite RAM and its registers | MAME, capcom/cps2.cpp and cps1_v.cpp | Unconfirmed |
+| `cps2crypt.c`: the 68000 program's encryption | MAME, capcom/cps2crypt.cpp | Unconfirmed but by the sets that run |
+| `cps3.c`: the CPS3's map, registers, encryption, DMA, timing and sound | MAME, capcom/cps3.cpp and cps3_a.cpp | No document found. The length of a DMA and of a sprite list's copy are MAME's guesses. Unconfirmed |
+| `cps3video.c` | MAME, capcom/cps3.cpp | Unconfirmed |
+| `cps3scsi.c`: the WD33C93A and its drive | Western Digital's data sheet for the chip and the SCSI-2 commands, as known, not opened here | As far as the boot program needs it. To be checked against the sheet |
+| What a CPS3 disc holds | Our own comparison: the files of three discs are, byte for byte, the flash chips of the same games' sets without a disc | The other discs were only seen to start |
 | `kabuki.c` | MAME, capcom/kabuki.cpp | No document found. Unconfirmed until a real set runs |
 | `eeprom.c`: the 93C46 | The command set in makers' data sheets for the part (Microchip DS21749), as known, not opened here | To be checked against the sheet |
 | `m48t35.c`: the calendar and its RAM | ST's M48T35 data sheet's register table, as known, not opened here | To be checked against the sheet |

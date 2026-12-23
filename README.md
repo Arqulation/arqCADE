@@ -1,16 +1,26 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It is at its start: Capcom's CPS1 is its first board, and the plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It runs Capcom's CPS1, CPS2 and CPS3, and the plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
-**On real sets:** on December 22, 2026, `kit/` ran the 233 sets it knows at commit 8ff79a1 beside MAME 0.285, 30 seconds each from power on. In 227 at least 95% of the pictures were MAME's to the dot. The others:
+**On real sets:** `kit/` runs the sets beside MAME 0.285, 30 seconds each from power on, and counts the pictures that are MAME's to the dot.
+
+**CPS1**, December 22, 2026: 233 sets at commit 8ff79a1, 30 seconds each. In 227 at least 95% of the pictures were MAME's to the dot. The others:
 
 - Near MAME: `sf2dongb` (94.3%), `mbomberj` (93.2%) and `sf2v004` (53.3%). They run as MAME's do until a moment when the 68000 has more to do than a frame has time for. There a small difference in its timing puts a step one frame off, and the demonstration goes another way from then on.
 - Differs: `sf2amf` (43.0%). Half of its program was never read out of a board, and MAME fills the gap with random bytes, so no two runs are the same there.
 - `varthb3` stands still in both, and `sf2stt` runs nowhere: the start of its program was never read out of a board.
 
 The 19 QSound sets ran with the chip's real program (`qsound.zip`).
+
+**CPS2**, December 22 and 23, 2026: 324 sets. In 307 at least 95% of the pictures were MAME's. The others:
+
+- The four `avsp` sets (94.7%) and eleven of `sfa3` and `sfz3` (94.5%) differ in the first second and a half, where the board's own test shows black in MAME and blue here. After that they are the same.
+- `xmcotar1d` (85.2%) goes another way from frame 1,382 on. Why isn't known yet.
+- `dstlkb` runs. MAME 0.285 doesn't have it, so there was nothing to compare it with.
+
+**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one were seen to get to their warning, title or menu, but not compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Only an interpreter runs the CPS3's processor so far: about 2.2 times full speed on a 2019 laptop, so handhelds need the recompiler that isn't connected yet.
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
@@ -23,6 +33,8 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | YM2151, MSM6295 | Arqulators' new cores, adapted from ymfm and MAME | Against those two, sample by sample; the board's mix beside MAME 0.264's: the same level within 0.3% where notes line up | The YM2151 against any document of Yamaha's. The MSM6295 against OKI's data books directly: another project's quotes from them confirm its levels and rates and differ on when a voice starts (`docs/SOURCES.md`) |
 | QSound | Arqulators' new core, adapted from MAME's | Against MAME's, sample by sample, and heard through the board with a made-up chip program | How it sounds with the chip's real program (`qsound.zip`), which players bring, beside MAME's: the sets run with it, and only their pictures were compared. Without it, tables of our own stand in: the notes, their place and the echo are there, and the wide sound isn't |
 | Encrypted sound programs | Capcom's Kabuki, four games' keys | A program of ours encrypted for one key runs, and the real sets of all four | |
+| CPS2 | The second kind of sprites, the encrypted 68000 program with each set's key, QSound, boards whose battery died | A program of our own, encrypted with a key of its own, in all modes and beside MAME: 1,100 frames the same | Speed on handhelds |
+| CPS3 | The encrypted SH-2 program, the flash chips with their commands, sprites, zoom, tile layers, the 16 voices, the SCSI disc drive | Every set starts; those with a disc also on a disc image of our own | The sound beside MAME's. The board installing a disc by itself. Speed on handhelds |
 | Bootlegs, the kiddie ride board | Their memory maps, protection answers, scroll offsets, the raster counters, the calendar | They load and start, and the pictures of all but the sets above are MAME's | Play beyond the first 30 seconds |
 | Save states | Yes | Load in every mode and play the same again: pictures and sound over 350 frames of each program | |
 | Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (a Pi 5, at commit f0c2593) | |
