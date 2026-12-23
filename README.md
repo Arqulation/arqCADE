@@ -20,7 +20,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 - `xmcotar1d` (85.2%) goes another way from frame 1,382 on. Why isn't known yet.
 - `dstlkb` runs. MAME 0.285 doesn't have it, so there was nothing to compare it with.
 
-**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one were seen to get to their warning, title or menu, but not compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Only an interpreter runs the CPS3's processor so far: about 2.2 times full speed on a 2019 laptop, so handhelds need the recompiler that isn't connected yet.
+**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Only an interpreter runs the CPS3's processor so far: about 2.2 times full speed on a 2019 laptop, so handhelds need the recompiler that isn't connected yet.
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
