@@ -33,14 +33,22 @@ extern bool cps3FlashQuiet;
 // The program as the CPU executes it, decrypted
 extern uintptr_t cps3Fetch[1u << 16];
 #define SH2_FETCH_MAP(c, A) cps3Fetch[(A) >> 16]
+#define SH2_FETCH_TABLE cps3Fetch
 uint16_t cps3Opcode(uint32_t A, uint16_t word);
 #define SH2_FETCH_ARRAY(c, A, V) cps3Opcode((A), (uint16_t) (V))
 
-// (The recompiler isn't used yet: these only have to be there.)
-extern uint16_t cps3JitRam[1 << 15];
-#define SH2_JIT_RAM cps3JitRam
-#define SH2_JIT_RAM_BITS 16
-#define SH2_CODE(A) ((A) < 0x80000 || (A) >> 24 == 6)
+// For the recompiler: the main RAM, which it reads in line, and where the program is, in the boot ROM and in the flash. Only
+// the flash's commands change either (cps3.c programChanged), and while they do nothing is compiled from the flash. What runs
+// from the main RAM is interpreted: the board doesn't tell the recompiler of its writes there.
+extern uint16_t* const cps3Ram;
+#define SH2_JIT_RAM cps3Ram
+#define SH2_JIT_RAM_BITS 19
+#define SH2_JIT_RAM_BASE 0x02000000u
+#define SH2_JIT_RAM_AREA 19
+extern bool cps3FlashStill;
+#define SH2_CODE(A) ((A) < 0x80000 || ((A) >> 24 == 6 && cps3FlashStill))
+#define SH2_CODE_STILL(A) (!((A) >> 30) && SH2_CODE((A) & 0x07FFFFFF))
+#define SH2_JIT_KEPT(A) SH2_CODE_STILL(A)
 
 #define SH2_DBG(...) ((void) 0)
 

@@ -93,7 +93,8 @@ static struct {
 
 bool cps3FlashQuiet = true;
 uintptr_t cps3Fetch[1u << 16];
-uint16_t cps3JitRam[1 << 15];
+uint16_t* const cps3Ram = board.ram;
+bool cps3FlashStill = true;
 static uint16_t nothing[0x8000];
 
 // --- The encryption ---
@@ -147,7 +148,17 @@ static uint8_t rawProgram(uint32_t at) {
 	return byte ^ (uint8_t) (at & 1 ? over : over >> 8);
 }
 
+// Compiled code goes at the first change, and none is made from the flash until the frame is over, so that a whole
+// program written byte by byte costs this once a frame.
+static void programChanged(void) {
+	if (cps3FlashStill) {
+		cps3FlashStill = false;
+		sh2CodeChanged();
+	}
+}
+
 static void setProgram(uint32_t at, uint8_t byte) {
+	programChanged();
 	uint16_t const over = mask(0x06000000 + (at & ~3u));
 	uint8_t const clear = byte ^ (uint8_t) (at & 1 ? over : over >> 8);
 	ne16_wbo_be8(hw.code, at, clear);
@@ -916,6 +927,11 @@ static uint8_t vector(void) {
 	return (uint8_t) (64 + CPU[0].IRL / 2);
 }
 
+// Exact interprets; the others run compiled code, which does the same step for step.
+static void mode(void) {
+	sh2JitEnable(arcMode != ARC_MODE_EXACT);
+}
+
 static bool load(char* problem, size_t size) {
 	const struct ArcSet* const set = arcGame.set;
 	struct ArcMemory* const bios = arcMemory("bios");
@@ -1001,11 +1017,13 @@ static bool load(char* problem, size_t size) {
 		cps3Fetch[A >> 16] = (uintptr_t) hw.code + (A & 0xFFFFFF) - A;
 		cps3Fetch[(A + 0x20000000) >> 16] = cps3Fetch[A >> 16] - 0x20000000;
 	}
+	cps3FlashStill = true;
 	for (unsigned i = 0; i < 2; i++) {
 		sh2Init(&CPU[i], i, i, vector);
 		sh2SetMD5(&CPU[i], false);
 	}
-	sh2JitEnable(false);
+	sh2JitInit(&hw.next);
+	mode();
 
 	arcOutput.width = 384, arcOutput.height = CPS3_HEIGHT;
 	arcOutput.frameRate = (double) CLOCK / TICKS_FRAME;
@@ -1066,6 +1084,7 @@ static void draw(void) {
 
 // A frame from one vertical blank to the next, which shows what is in the RAM then
 static void frame(void) {
+	cps3FlashStill = true;
 	clock_.hertz = MAIN_HERTZ * (uint64_t) arcCpuPercent / 100;
 	arcSoundCount = 0;
 	hw.end = (int32_t) arcCycles(&clock_, TICKS_FRAME);
@@ -1090,9 +1109,6 @@ static void frame(void) {
 	hw.end = 0;
 	draw();
 	cpuState(false);
-}
-
-static void mode(void) {
 }
 
 const struct ArcBoard cps3Board = { "CPS3", load, unload, power, frame, mode };
