@@ -52,7 +52,7 @@ struct Place {
 };
 enum Port { DSWA, DSWB, IN0, IN1, IN2, GAS, BRAKE, STEER, ANALOG, PORTS = ANALOG + 4 };
 enum Pedals { PEDALS_NONE, PEDALS_GAS_FIRST, PEDALS_BRAKE_FIRST, PEDALS_TWO_SWITCHES, PEDALS_STICK };  // which of them is on the three upper bits of IN0
-enum Sprites { PIECES_128, PIECES_CHASE, PIECES_64, PIECES_64_HALVES, PIECES_64_OLD, PIECES_64_OLD_WIDE, PIECES_64_BACKWARD, PIECES_FIRST };
+enum Sprites { PIECES_128, PIECES_CHASE, PIECES_64, PIECES_64_HALVES, PIECES_64_OLD, PIECES_64_OLD_WIDE, PIECES_64_OLD_ALL, PIECES_FIRST };
 enum Mix { MIX_ROAD, MIX_NO_ROAD, MIX_BIG, MIX_BIG_ROAD_TOP, MIX_FIRST };
 struct Machine {
 	const char* name;
@@ -137,7 +137,7 @@ static const struct Machine machines[] = {
 		{ BACKS2, 0, 0xB00000, 0xB0FFFF }, { BACKS2_DOWN, 0, 0xB20000, 0xB20003 }, { BACKS2_ACROSS, 0, 0xB40000, 0xB40003 }, { BACKS2_LOOK, 0, 0xB50000, 0xB50003 },
 		{ SPRITES, 0, 0xD00000, 0xD00FFF }, { LISTS, 0, 0xE00000, 0xE0FFFF } },
 		{ { ROM, 0, 0x000000, 0x01FFFF }, { SHARED, 0, 0x400000, 0x40FFFF }, { IO_PAIR, LOW, 0x880000, 0x880003 }, { MOTOR, 0, 0x900000, 0x9003FF } } }, 5, 444373 },
-	{ "othunder", 12000000, 16, 240, 5, 10, MIX_NO_ROAD, PIECES_64_BACKWARD, 3, 4, 0, 0, 0, true, true, false, true, PEDALS_NONE, 0, 0, 6, true, false, true, 1.0f, 0.75f, {
+	{ "othunder", 12000000, 16, 240, 5, 10, MIX_NO_ROAD, PIECES_64_OLD_ALL, 3, 4, 0, 0, 0, true, true, false, true, PEDALS_NONE, 0, 0, 6, true, false, true, 1.0f, 0.75f, {
 		{ { ROM, 0, 0x000000, 0x07FFFF }, { WORK, 0, 0x080000, 0x08FFFF }, { IO, LOW, 0x090000, 0x09000F }, { PALETTE, 0, 0x100000, 0x100007 }, { TILES, 0, 0x200000, 0x20FFFF },
 		{ TILES_REGS, 0, 0x220000, 0x22000F }, { SOUND, LOW, 0x300000, 0x300003 }, { SPRITES, 0, 0x400000, 0x4005FF }, { ADC, LOW, 0x500000, 0x500007 }, { ANSWER, 0, 0x600000, 0x600003 } } }, 0, 0 },
 };
@@ -640,7 +640,7 @@ static bool load(char* problem, size_t size) {
 		} else if (p->kind == TILES || p->kind == BIG || p->kind == BACKS) {
 			arcWatched[1] = (struct ArcWork) { (uint8_t*) memoryOf(p), RAM, p->first };
 		} else if (p->kind == SPRITES) {
-			arcWatched[3] = (struct ArcWork) { (uint8_t*) board.sprites, 0x400, p->first };
+			arcWatched[3] = (struct ArcWork) { (uint8_t*) board.sprites, 0x1000, p->first };
 		}
 	}
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, CHIP_COLORS * 2, 0 };
@@ -755,14 +755,14 @@ static void sprite(const struct Sprite* s, unsigned sheet, uint32_t first, int a
 
 static void sprites(void) {
 	const struct Machine* const m = hw.machine;
-	bool const old = m->sprites == PIECES_64_OLD || m->sprites == PIECES_64_OLD_WIDE || m->sprites == PIECES_64_BACKWARD;
+	bool const old = m->sprites == PIECES_64_OLD || m->sprites == PIECES_64_OLD_WIDE || m->sprites == PIECES_64_OLD_ALL;
 	uint32_t from = 0, count = hw.spriteWords / 4;
 	if (m->sprites == PIECES_64_HALVES) {
 		from = board.half & 1 ? 0 : 0x800, count = 0x800 / 4;
 	} else if (m->sprites == PIECES_64_OLD_WIDE) {
 		count--;
 	}
-	bool const forward = (old && m->sprites != PIECES_64_BACKWARD) || m->sprites == PIECES_128 || m->sprites == PIECES_FIRST;
+	bool const forward = old || m->sprites == PIECES_128 || m->sprites == PIECES_FIRST;
 	for (uint32_t k = 0; k < count; k++) {
 		const uint16_t* const w = board.sprites + from + 4 * (forward ? k : count - 1 - k);
 		struct Sprite s = { .y = w[0] & 0x1FF, .h = w[0] >> 9 };

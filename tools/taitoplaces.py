@@ -19,7 +19,7 @@ BOARDS = {
 		"COLORS": ("COLORS", 0, 0x2000), "COLORS_ALL": ("COLORS", 0, 0x1000), "SPRITES": ("SPRITES", 0, 0x1000)}),
 	"TAITOH": ("src/taito/h.c", {"WORK": ("WORK", 0, 0x4000), "PICTURE": ("TILES", 0, 0x20000), "PALETTE": ("COLORS", 0, 0x800)}),
 	"TAITOZ": ("src/taito/z.c", {"WORK": ("WORK", 0, 0x4000), "SHARED": ("WORK", 0, 0x4000), "BACKS": ("TILES", 0, 0x10000), "COLORS": ("COLORS", 0, 0x2000), "TILES": ("TILES", 0, 0x10000), "BIG": ("TILES", 0, 0x10000),
-		"SPRITES": ("SPRITES", 0, 0x400)}),
+		"SPRITES": ("SPRITES", 0, 0x1000)}),
 }
 # Those whose sets all have them at the same places
 PLAIN = {"TAITOX": "{ { 0xF00000, 0x4000 }, { 0xE00000, 0x4000 }, { 0xB00000, 0x1000 } }",
@@ -44,6 +44,8 @@ for board, (source, kinds) in BOARDS.items():
 				found.add(name)
 				size = min(size, int(last, 16) + 1 - int(first, 16)) if last and board == "TAITOWIDE" else size
 				where[name] = "{ 0x%X, 0x%X }" % (int(first, 16) + more, size)
+				if name == "SPRITES" and board == "TAITOZ" and int(last, 16) + 1 - int(first, 16) < size:  # (some have less: the rest is zeros)
+					where[name] = "{ 0x%X, 0x%X, all = 0x%X }" % (int(first, 16), int(last, 16) + 1 - int(first, 16), size)
 				if kind == "PICTURE":  # (one chip has both)
 					where["SPRITES"] = "{ 0x%X, 0x%X }" % ((int(first, 16) + 0x20400, 0x800) if board == "TAITOH" else (int(first, 16) + 0x10000, 0x4000))
 		machines[m.group(1)] = "{ %s }" % ", ".join(where[k] for k in ("WORK", "TILES", "COLORS", "SPRITES"))

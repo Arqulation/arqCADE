@@ -38,7 +38,7 @@ if BOARD == "f2":
 if BOARD == "taitob":
     PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites and scroll", 0, 0x4000)]
 if BOARD == "taitoz":
-    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x400)]
+    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x1000)]
 if BOARD == "taitox":
     PARTS = [("work RAM", 0, 0x4000), ("sprites", 0, 0x4000), ("colors", 0, 0x1000)]
 if BOARD == "taitol":  # (its sprites are in the tiles' RAM, from B000)
