@@ -123,11 +123,12 @@ def part(name, path, system, more):
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
         call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, path], 600)
-        in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
+        _, said, _ = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
         shots = []
         text = apart.compare(streams[:2], streams[2:], shots)
+        text += [line for line in said.split("\n") if line.startswith("MAME reset")]
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
@@ -136,6 +137,19 @@ def part(name, path, system, more):
         return ["the comparison failed: " + repr(e)[:300]]
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def later(ours, theirs, until):
+    """By how many frames MAME comes later to the same changes of the picture, of those before a frame"""
+    def changes(crcs):
+        at = {}
+        for i, pair in enumerate(zip(crcs[:until], crcs[1:until])):
+            if pair[0] != pair[1]:
+                at.setdefault(pair, []).append(i)
+        return {pair: places[0] for pair, places in at.items() if len(places) == 1}
+    a, b = changes(ours), changes(theirs)
+    apart = sorted(b[pair] - i for pair, i in a.items() if pair in b and i > until // 3)
+    return apart[len(apart) // 2] if apart else 0
 
 
 def one(job):
@@ -170,11 +184,15 @@ def one(job):
             played = bytearray(SIZE)
             played[2::4], played[1::4], played[0::4] = rgb[0::3], rgb[1::3], rgb[2::3]
         theirs, share = None, -1
-        # (What is pressed reaches a program in the same frame or the one after, by when in the frame it looks.)
-        for lag in (0, 1, -1)[:3 if KEYS else 1] if mame else ():
+        # (What is pressed reaches a program in the same frame or the one after, by when in the frame it looks. And one of the two may
+        # have started sooner: then it is pressed as much sooner there.)
+        lags = [0, 1, -1][:3 if KEYS else 1] if mame else []
+        while lags:
+            lag = lags.pop(0)
             watch, more = Watch("%s/mame%d" % (work, lag)), dict(ARC_KEYS=" ".join(KEYS), ARC_KEYS_LAG=str(lag))
             code, text, error = in_mame(name, folder, work, ARC_FRAMES=watch.path, **more)
             watch.close()
+            watch.resets = [line.split()[-1] for line in text.split("\n") if line.startswith("MAME reset")]
             if not watch.crcs:
                 theirs = theirs or watch
                 break
@@ -190,6 +208,9 @@ def one(job):
                 theirs, same, share, best = watch, as_theirs, 100 * sum(as_theirs) / len(as_theirs), more
             if share >= 95:
                 break
+            if KEYS and lag == 0:
+                started = later(ours.crcs, watch.crcs, min(int(key.split("@")[1].split("-")[0]) for key in KEYS))
+                lags = [started, started + 1, started - 1] if started else lags
         if theirs and theirs.crcs:
             out["same"] = "%.1f" % share
             out["first_apart"] = "" if all(same) else str(same.index(False) + 1)
@@ -199,7 +220,7 @@ def one(job):
                 dots = range(0, SIZE, 4 * 37)
                 dots_apart.append(sum(a[k:k + 3] != b[k:k + 3] for k in dots) / len(dots))
             out["apart"] = "%.1f" % (100 * sum(dots_apart) / len(dots_apart))
-            out["mame"] = "%d pictures" % len(set(theirs.crcs))
+            out["mame"] = "%d pictures" % len(set(theirs.crcs)) + (", pressed %+d" % int(best["ARC_KEYS_LAG"]) if best["ARC_KEYS_LAG"] != "0" else "") + "".join(", reset after %s" % n for n in theirs.resets[:4])
             still = pictures <= 3
             out["verdict"] = ("stands still" if len(set(theirs.crcs)) > 10 else "still in both") if still else "as MAME" if share >= 95 else "near MAME" if share >= 50 or sum(dots_apart) / len(dots_apart) < 0.05 else "differs"
             if (share < 95 and not still) or os.environ.get("KIT_ALL"):

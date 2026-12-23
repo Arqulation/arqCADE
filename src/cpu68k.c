@@ -64,6 +64,10 @@ static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, ui
 // appendix B): the 68000 waits for its E clock, which is low for 6 of its cycles and high for 4, to fall, then
 // takes a whole period of it.
 static inline void acknowledge(int level) {
+	if (bus->vector) {
+		clock_ += 4;  // (whatever asked for it answers at once, with a vector's number)
+		return;
+	}
 	unsigned const e = (unsigned) ((clock_ + self->phase) % 10);
 	clock_ += (15 - e) % 10 + 10;
 	if (bus->acknowledge) {
@@ -182,7 +186,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 			if (bus->key) {
 				bus->key(ARC_68K_KEY_INTERRUPT);
 			}
-			m68kInterrupt(Vector_Level1 + (uint32_t) level - 1, (uint32_t) level);
+			m68kInterrupt(bus->vector ? (uint32_t) bus->vector(level) : Vector_Level1 + (uint32_t) level - 1, (uint32_t) level);
 			continue;
 		}
 		if (cpu.r.stop || cpu.r.halt) {

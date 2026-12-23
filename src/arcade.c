@@ -28,6 +28,7 @@
 #include "taito/x.h"
 #include "taito/z.h"
 #include "taito/f2.h"
+#include "taito/f3.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -39,7 +40,7 @@ const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1B
 	[ARC_BOARD_TAITOF2] = &f2Board, [ARC_BOARD_TAITOB] = &bBoard, [ARC_BOARD_RASTAN] = &rastanBoard,
 	[ARC_BOARD_TAITOZ] = &zBoard, [ARC_BOARD_TAITOWIDE] = &wideBoard, [ARC_BOARD_TAITOH] = &hBoard,
 	[ARC_BOARD_TAITOX] = &xBoardTaito, [ARC_BOARD_TAITOL] = &lBoard,
-	[ARC_BOARD_TAITOP0] = &p0Board, [ARC_BOARD_BUBLBOBL] = &bublboblBoard };
+	[ARC_BOARD_TAITOP0] = &p0Board, [ARC_BOARD_BUBLBOBL] = &bublboblBoard, [ARC_BOARD_TAITOF3] = &f3Board };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];

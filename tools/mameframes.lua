@@ -4,8 +4,15 @@
 
 -- Has MAME write each frame's picture to $ARC_FRAMES as raw XRGB8888 (tools/mamecmp.sh runs it), then stop
 -- after $ARC_COUNT of them. With $ARC_MEMORY set, a CPS1 or System 16 board's memories go there every frame too.
+if arcSubscription then  -- (MAME runs this again whenever it resets the machine, as for a watchdog: what the first run began goes on)
+	arcReset()
+	return
+end
 local out = assert(io.open(os.getenv("ARC_FRAMES"), "wb"))
 local count, most = 0, tonumber(os.getenv("ARC_COUNT"))
+function arcReset()
+	print("MAME reset the machine after picture " .. count)
+end
 local memory = os.getenv("ARC_MEMORY") and assert(io.open(os.getenv("ARC_MEMORY"), "wb"))
 local shares = manager.machine.memory.shares
 -- System 16B's and System 16A's, and of the boards after them with the same names

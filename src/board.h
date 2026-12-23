@@ -16,6 +16,7 @@
 #include "arcade.h"
 #define M68K_FAULTS  // address errors, in every file that sees the struct
 #include "m68k.h"
+#include "m68020.h"
 #include "z80.h"
 
 struct ArcClock {
@@ -52,6 +53,7 @@ struct Arc68kBus {
 	uint16_t (*readOther)(uint32_t address, uint16_t mask);
 	void (*writeOther)(uint32_t address, uint16_t data, uint16_t mask);
 	void (*acknowledge)(int level);     // an interrupt is taken (autovectored); NULL for nothing to do
+	int (*vector)(int level);           // or the number of the vector that what asked for it puts on the bus; NULL where nothing does
 	bool encrypted;                     // the program is read from other pages than data (arc68kEncrypted)
 	const uint8_t* fetch[ARC_68K_PAGES];
 	const uint8_t* (*opcodes)(uint32_t page);  // a page of the encrypted program that fetch has NULL for; may be NULL
@@ -86,6 +88,35 @@ void arc68kStop(void);
 void arc68kWait(unsigned cycles);  // from what answers a read or a write: the 68000 is kept waiting
 void arc68kFrame(struct Arc68k* p, int64_t cycles);
 void arc68kLoaded(struct Arc68k* p);
+
+// --- The 68EC020 (src/cpu68020.c) ---
+
+// Its memory is mapped in the 68000s' pages, words in the host's order like theirs. The rest is asked for a longword of the bus
+// at a time, with the bytes wanted in the mask: what crosses a longword comes as two.
+struct Arc68020Bus {
+	const uint8_t* read[ARC_68K_PAGES];
+	uint8_t* write[ARC_68K_PAGES];
+	uint32_t (*readOther)(uint32_t address, uint32_t mask);
+	void (*writeOther)(uint32_t address, uint32_t data, uint32_t mask);
+	void (*acknowledge)(int level);  // an interrupt is taken (autovectored); NULL for nothing to do
+};
+struct Arc68020 {
+	struct M68020 cpu;
+	int64_t clock;      // the cycles it has run from the frame's start
+	int32_t irq;        // the level asked for
+	uint8_t held;       // held in reset
+	uint8_t spare[3];
+};
+void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
+void arc68020Power(struct Arc68020* p, struct Arc68020Bus* b);
+void arc68020Reset(struct Arc68020* p, struct Arc68020Bus* b);
+void arc68020Run(struct Arc68020* p, struct Arc68020Bus* b, int64_t until);
+// While it runs, for the board's functions: its time, its run ended after this instruction, and kept waiting
+int64_t arc68020Now(void);
+void arc68020Stop(void);
+void arc68020Wait(unsigned cycles);
+void arc68020Frame(struct Arc68020* p, int64_t cycles);
+void arc68020Loaded(struct Arc68020* p);
 
 // --- The Z80 (src/cpuz80.c) ---
 
@@ -148,6 +179,8 @@ void arcSoundFinish(const int32_t* sums, unsigned n);  // clipped into arcSound
 // Where this frame's value of a port is kept, or a place that always reads as ones for a tag the cabinet
 // hasn't. Good until the game is unloaded.
 const uint32_t* arcPort(const char* tag);
+// The coin slots' locks, a bit a slot from the first on: those of `slots` are now as `locked` says. A locked one gives its coins back.
+void arcCoinLocks(unsigned slots, unsigned locked);
 // Whose hands a list's trackballs and levers are in: each player's own; or two players of the list to a pad, its left
 // stick (and trigger) the first's and its right the second's.
 enum ArcHands { ARC_HANDS_OWN, ARC_HANDS_PAIRS };
@@ -179,8 +212,6 @@ int64_t arcTime(void);
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
 // 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
-// The coin slots' locks, a bit a slot from the first on: those of `slots` are now as `locked` says. A locked one gives its coins back.
-void arcCoinLocks(unsigned slots, unsigned locked);
 enum { ARC_WATCHED = 5 };
 extern struct ArcWork arcWatched[ARC_WATCHED];
 

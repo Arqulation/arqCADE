@@ -12,7 +12,7 @@ os.environ.setdefault("KIT_SIZE", SIZES.get(BOARD, "320x224"))
 WIDTH, HEIGHT = [int(n) for n in os.environ["KIT_SIZE"].split("x")]
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
-SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32", "f2", "taitob", "rastan", "taitoz", "taitowide", "taitoold", "taitoh", "taitox", "taitol", "taitop0", "taitobub"))
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32", "f2", "taitob", "rastan", "taitoz", "taitowide", "taitoold", "taitoh", "taitox", "taitol", "taitop0", "taitobub", "taitof3"))
 if SEGA:
     PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
 if BOARD == "s16a":
@@ -47,6 +47,8 @@ if BOARD == "taitop0":
     PARTS = [("shared RAM", 0, 0x1000), ("sprites", 0, 0x300)]
 if BOARD == "taitobub":  # (its objects are the end of the tile RAM)
     PARTS = [("shared RAM", 0, 0x1800), ("tile RAM", 0, 0x2000), ("colors", 0, 0x200)]
+if BOARD == "taitof3":
+    PARTS = [("work RAM", 0x400000, 0x20000), ("backgrounds", 0x610000, 0x10000), ("colors", 0x440000, 0x8000), ("sprites", 0x600000, 0x10000), ("line RAM", 0x620000, 0x20000)]
 if BOARD == "taitoh":
     PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x20000), ("colors", 0, 0x800), ("sprites", 0, 0x800)]
 if BOARD == "taitoold":  # (the first with three screens)
