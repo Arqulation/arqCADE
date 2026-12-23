@@ -52,6 +52,8 @@ struct Arc68kBus {
 	uint16_t (*readOther)(uint32_t address, uint16_t mask);
 	void (*writeOther)(uint32_t address, uint16_t data, uint16_t mask);
 	void (*acknowledge)(int level);     // an interrupt is taken (autovectored); NULL for nothing to do
+	bool encrypted;                     // the program is read from other pages than data (arc68kEncrypted)
+	const uint8_t* fetch[ARC_68K_PAGES];
 };
 struct Arc68k {
 	struct M68000 cpu;
@@ -63,6 +65,9 @@ struct Arc68k {
 	uint8_t spare;
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
+// After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words
+// from address 0 on, a whole number of pages.
+void arc68kEncrypted(struct Arc68kBus* b, const void* opcodes, uint32_t size);
 void arc68kPower(struct Arc68k* p, struct Arc68kBus* b);
 void arc68kReset(struct Arc68k* p, struct Arc68kBus* b);
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until);

@@ -13,12 +13,14 @@
 static struct M68000 cpu;
 static struct Arc68k* self;
 static struct Arc68kBus* bus;
+static const uint8_t* const* data_;     // the pages that data is read from now, and the program
+static const uint8_t* const* program_;
 static int64_t clock_, until_;
 static uint16_t last;  // the last word on the data bus, what a read that nothing answers gives
 static jmp_buf fault;
 
-static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address) {
-	const uint8_t* const page = bus->read[address >> ARC_68K_PAGE];
+static inline uint16_t pageRead(const uint8_t* const* pages, unsigned upper, unsigned lower, uint32_t address) {
+	const uint8_t* const page = pages[address >> ARC_68K_PAGE];
 	uint16_t data;
 	if (__builtin_expect(page != NULL, 1)) {
 		memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
@@ -27,6 +29,10 @@ static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address)
 		data = bus->readOther(address & ~1u, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0)));
 	}
 	return last = data;
+}
+
+static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address) {
+	return pageRead(data_, upper, lower, address);
 }
 
 static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data) {
@@ -63,6 +69,7 @@ static inline void acknowledge(int level) {
 #define M68K_WAIT(clocks) (clock_ += (clocks))
 #define M68K_READ(upper, lower, address, data) busRead((upper), (lower), (address) & 0xFFFFFF)
 #define M68K_WRITE(upper, lower, address, data) busWrite((upper), (lower), (address) & 0xFFFFFF, (data))
+#define M68K_FETCH(address) pageRead(program_, 1, 1, (address))
 #define M68K_LOCKABLE 1
 #define M68K_ADDRESS_ERROR() longjmp(fault, 1)
 #define M68K_SPLIT
@@ -77,8 +84,17 @@ void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* re
 	}
 }
 
+void arc68kEncrypted(struct Arc68kBus* b, const void* opcodes, uint32_t size) {
+	b->encrypted = true;
+	memcpy(b->fetch, b->read, sizeof(b->fetch));
+	for (uint32_t page = 0; page < size >> ARC_68K_PAGE; page++) {
+		b->fetch[page] = (const uint8_t*) opcodes + ((size_t) page << ARC_68K_PAGE);
+	}
+}
+
 static void enter(struct Arc68k* p, struct Arc68kBus* b) {
 	self = p, bus = b;
+	data_ = b->read, program_ = b->encrypted ? b->fetch : b->read;
 	cpu = p->cpu, clock_ = p->clock, last = p->bus;
 }
 
@@ -103,14 +119,22 @@ void arc68kReset(struct Arc68k* p, struct Arc68kBus* b) {
 	}
 	cpu.r.s = 1, cpu.r.t = 0, cpu.r.i = 7;
 	cpu.r.stop = cpu.r.reset = cpu.r.fault = cpu.r.faulting = cpu.r.halt = false;
-	cpu.r.a[7] = (uint32_t) busRead(1, 1, 0) << 16 | busRead(1, 1, 2);
-	cpu.r.pc = (uint32_t) busRead(1, 1, 4) << 16 | busRead(1, 1, 6);
+	// (The reset's vectors are read as the program is, all the others as data.)
+	cpu.r.a[7] = (uint32_t) pageRead(program_, 1, 1, 0) << 16 | pageRead(program_, 1, 1, 2);
+	cpu.r.pc = (uint32_t) pageRead(program_, 1, 1, 4) << 16 | pageRead(program_, 1, 1, 6);
 	clock_ += 40;  // (the manual's table 8-14: 40 cycles to the first instruction)
 	if (!setjmp(fault)) {
 		m_prefetch();
 		m_prefetch();
 	}
 	leave();
+}
+
+// Whether an instruction's operand is relative to the program counter. The processor reads such an operand as it does
+// the program (its function code says so), which is what a chip that decrypts the program goes by. (Lines A and F and
+// the instructions without an operand there read nothing but their exceptions' vectors.)
+static inline bool readsProgram(uint16_t opcode) {
+	return (opcode & 0x3E) == 0x3A && 0x7B3F >> (opcode >> 12) & 1;
 }
 
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
@@ -124,6 +148,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	enter(p, b);
 	until_ = until;
 	setjmp(fault);  // an address error comes back here, its exception due before the next instruction
+	data_ = bus->read;
 	while (clock_ < until_) {
 		if (self->irq > cpu.r.i && !cpu.r.halt) {
 			int const level = self->irq;
@@ -134,7 +159,13 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 			clock_ = until_;
 			break;
 		}
-		m68kInstruction();
+		if (__builtin_expect(bus->encrypted, 0)) {
+			data_ = readsProgram(cpu.r.ir) ? bus->fetch : bus->read;
+			m68kInstruction();
+			data_ = bus->read;
+		} else {
+			m68kInstruction();
+		}
 	}
 	leave();
 	self = NULL;
