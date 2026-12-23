@@ -96,6 +96,10 @@ static uint64_t now(void) {
 	return arcTicks(&clock_, arc68kNow());
 }
 
+static int32_t microseconds(void) {
+	return (int32_t) (now() * 1000000 / TICKS_SECOND);
+}
+
 // --- The communication board, with nothing plugged into it ---
 
 enum { USART_MODE, USART_SYNC1, USART_SYNC2, USART_COMMAND };
@@ -172,7 +176,7 @@ static uint16_t portRead(uint32_t low) {
 	case 0x10:
 		return (uint16_t) *hw.in[1];
 	case 0x20:
-		return (uint16_t) ((*hw.in[2] & 0xFFFE) | eepromOut(&eeprom));
+		return (uint16_t) ((*hw.in[2] & 0xFFFE) | eepromOut(&eeprom, microseconds()));
 	case 0x30:
 		return hw.volume;
 	case 0xB0:
@@ -247,7 +251,7 @@ static void portWrite(uint32_t low, uint16_t data, uint16_t mask) {
 		}
 	} else if (low == 0x40) {
 		if (mask & 0xFF00) {
-			eepromSet(&eeprom, data & 0x4000, data & 0x2000, data & 0x1000);
+			eepromSet(&eeprom, data & 0x4000, data & 0x2000, data & 0x1000, microseconds());
 			board.sticks = hw.dial == DIAL_SPINNERS ? data >> 8 & 1 : board.sticks;
 		}
 		if (mask & 0xFF) {
@@ -553,6 +557,7 @@ static void frame(void) {
 	if (hw.threaded) {
 		cpsThreadFinish();
 	}
+	eepromFrame(&eeprom, (int32_t) ((int64_t) TICKS_FRAME * 1000000 / TICKS_SECOND));
 	arc68kFrame(&cpu, arcClockFrame(&clock_, TICKS_FRAME));
 }
 

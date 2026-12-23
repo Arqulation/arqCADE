@@ -338,17 +338,21 @@ static void mcuSync(void) {
 
 static unsigned ioChip;  // the one that is written to
 
+static int32_t microseconds(void) {
+	return (int32_t) (arcTicks(&b->clock, arcV60Now()) * 1000000 / TICK_HERTZ);
+}
+
 static void ioPins(unsigned port, uint8_t data) {
 	if (port == 7 && !ioChip) {
 		b->video.bank = data;
 	}
 	if (port == (hw.multi ? 7 : 3) && ioChip == hw.multi) {  // (bits 1 and 0 of the first chip's D are the coin counters)
-		eepromSet(&b->eeprom, data & 0x20, data & 0x40, data & 0x80);
+		eepromSet(&b->eeprom, data & 0x20, data & 0x40, data & 0x80, microseconds());
 	}
 }
 
 static uint8_t ioRead(unsigned chip, unsigned n) {
-	s->memory = (*s->io[chip][5] & 0x7F) | (uint32_t) eepromOut(&b->eeprom) << 7;
+	s->memory = (*s->io[chip][5] & 0x7F) | (uint32_t) eepromOut(&b->eeprom, microseconds()) << 7;
 	const uint32_t* in[8];
 	memcpy(in, s->io[chip], sizeof(in));
 	in[5] = &s->memory;
@@ -1065,6 +1069,7 @@ static void frame(void) {
 		b->pcmAt -= arcClockFrame(&b->pcmClock, TICKS_FRAME);
 		b->cpu.clock -= arcClockFrame(&b->clock, TICKS_FRAME);
 		soundPlan();
+		eepromFrame(&b->eeprom, 1000000 / 60);
 		memcpy(kept[n], b->eeprom.data, KEPT_SIZE);
 	}
 	if (hw.mcu) {

@@ -254,14 +254,18 @@ static void irqTaken(int level) {
 	irqs();
 }
 
+static int32_t microseconds(void) {
+	return (int32_t) (arcTicks(&clocks.main, arc68kNow()) * 1000000 / TICKS_SECOND);
+}
+
 static void eepromWrite(uint16_t data) {
-	eepromSet(&eeprom, data & 0x80, data & 0x40, data & 0x01);
+	eepromSet(&eeprom, data & 0x80, data & 0x40, data & 0x01, microseconds());
 }
 
 static uint16_t cpsBRead(unsigned offset) {
 	offset &= 0x3E;
 	if (hw.eeprom == EEPROM_CPSB && offset == 0x3A) {
-		return eepromOut(&eeprom);
+		return eepromOut(&eeprom, microseconds());
 	}
 	uint16_t const v = cpsVideoReadB(&video, offset);
 	if (offset == video.config.id || offset == video.config.multLow || offset == video.config.multHigh) {
@@ -377,7 +381,7 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 		if (low == 0xC002) {
 			return (uint16_t) (*hw.in[3] & 0xFF);
 		}
-		return low == 0xC006 ? eepromOut(&eeprom) : 0;
+		return low == 0xC006 ? eepromOut(&eeprom, microseconds()) : 0;
 	}
 	(void) mask;
 	return 0;
@@ -927,6 +931,7 @@ static void frame(void) {
 	if (hw.clockRam) {
 		m48t35Run(&calendar, TICKS_FRAME, (uint32_t) TICKS_SECOND);
 	}
+	eepromFrame(&eeprom, (int32_t) ((int64_t) TICKS_FRAME * 1000000 / TICKS_SECOND));
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
 }
 

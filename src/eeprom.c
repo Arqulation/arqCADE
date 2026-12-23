@@ -6,6 +6,8 @@
 
 #include <string.h>
 
+enum { WRITE = 1750, ERASE = 1000, ALL = 8000 };  // microseconds
+
 void eepromPower(struct Eeprom* e, bool wide) {
 	uint8_t data[sizeof(e->data)];
 	memcpy(data, e->data, sizeof(data));
@@ -29,7 +31,7 @@ static void put(struct Eeprom* e, unsigned at, uint16_t value) {
 }
 
 // A bit taken: acts once an instruction, or an instruction and its data, is whole
-static void take(struct Eeprom* e, bool in) {
+static void take(struct Eeprom* e, bool in, int32_t now) {
 	unsigned const addressBits = e->wide ? 6 : 7, dataBits = e->wide ? 16 : 8, cells = 1u << addressBits;
 	e->in = e->in << 1 | in;
 	e->bits++;
@@ -51,20 +53,22 @@ static void take(struct Eeprom* e, bool in) {
 		case 3:  // erase
 			if (e->writable) {
 				put(e, at, 0xFFFF);
+				e->busy = now + ERASE;
 			}
-			e->started = 0;
+			e->started = 0, e->over = 1;
 			return;
 		case 0:
 			switch (at >> (addressBits - 2)) {
 			case 0: case 3:  // writing forbidden, allowed
 				e->writable = at >> (addressBits - 2) == 3;
-				e->started = 0;
+				e->started = 0, e->over = 1;
 				return;
 			case 2:  // erase it all
 				if (e->writable) {
 					memset(e->data, 0xFF, sizeof(e->data));
+					e->busy = now + ALL;
 				}
-				e->started = 0;
+				e->started = 0, e->over = 1;
 				return;
 			}
 		}
@@ -77,15 +81,18 @@ static void take(struct Eeprom* e, bool in) {
 				put(e, i, value);
 			}
 		}
-		e->started = 0;
+		if (e->writable) {
+			e->busy = now + (code ? WRITE : ALL);
+		}
+		e->started = 0, e->over = 1;
 	}
 }
 
-void eepromSet(struct Eeprom* e, bool select, bool clock, bool in) {
+void eepromSet(struct Eeprom* e, bool select, bool clock, bool in, int32_t now) {
 	bool const rise = clock && !e->clock;
 	e->clock = clock;
 	if (!select) {
-		e->selected = e->started = e->reading = 0;
+		e->selected = e->started = e->reading = e->over = 0;
 		e->line = 1;
 		return;
 	}
@@ -102,15 +109,20 @@ void eepromSet(struct Eeprom* e, bool select, bool clock, bool in) {
 		}
 		e->line = e->out >> --e->outBits & 1;
 	} else if (e->started) {
-		take(e, in);
-	} else if (in) {
+		take(e, in, now);
+	} else if (in && !e->over && now >= e->busy) {
 		e->started = 1;
 		e->in = 0, e->bits = 0;
 	}
 }
 
+void eepromFrame(struct Eeprom* e, int32_t length) {
+	e->busy = e->busy > length ? e->busy - length : 0;
+}
+
 void eepromLoaded(struct Eeprom* e) {
-	e->bits &= 31;
+	e->busy = e->busy < 0 || e->busy > 100000 ? 0 : e->busy;
+	e->bits &= 31, e->over &= 1;
 	e->outBits = e->outBits > 16 ? 16 : e->outBits;
 	e->address &= e->wide ? 63 : 127;
 	e->line = e->line != 0;
