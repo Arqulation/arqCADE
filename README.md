@@ -20,7 +20,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 - `xmcotar1d` (85.2%) goes another way from frame 1,382 on. Why isn't known yet.
 - `dstlkb` runs. MAME 0.285 doesn't have it, so there was nothing to compare it with.
 
-**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Only an interpreter runs the CPS3's processor so far: about 2.2 times full speed on a 2019 laptop, so handhelds need the recompiler that isn't connected yet.
+**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. An interpreter runs the CPS3's processor, without Arqulators' recompiler so far: 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast. Weaker handhelds, as the RG353M, weren't timed.
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
@@ -34,7 +34,7 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | QSound | Arqulators' new core, adapted from MAME's | Against MAME's, sample by sample, and heard through the board with a made-up chip program | How it sounds with the chip's real program (`qsound.zip`), which players bring, beside MAME's: the sets run with it, and only their pictures were compared. Without it, tables of our own stand in: the notes, their place and the echo are there, and the wide sound isn't |
 | Encrypted sound programs | Capcom's Kabuki, four games' keys | A program of ours encrypted for one key runs, and the real sets of all four | |
 | CPS2 | The second kind of sprites, the encrypted 68000 program with each set's key, QSound, boards whose battery died | A program of our own, encrypted with a key of its own, in all modes and beside MAME: 1,100 frames the same | Speed on handhelds |
-| CPS3 | The encrypted SH-2 program, the flash chips with their commands, sprites, zoom, tile layers, the 16 voices, the SCSI disc drive | Every set starts; those with a disc also on a disc image of our own | The sound beside MAME's. The board installing a disc by itself. Speed on handhelds |
+| CPS3 | The encrypted SH-2 program, the flash chips with their commands, sprites, zoom, tile layers, the 16 voices, the SCSI disc drive | Every set starts; those with a disc also on a disc image of our own | The sound beside MAME's. The board installing a disc by itself. Speed on weaker handhelds |
 | Bootlegs, the kiddie ride board | Their memory maps, protection answers, scroll offsets, the raster counters, the calendar | They load and start, and the pictures of all but the sets above are MAME's | Play beyond the first 30 seconds |
 | Save states | Yes | Load in every mode and play the same again: pictures and sound over 350 frames of each program | |
 | Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (a Pi 5, at commit f0c2593) | |
