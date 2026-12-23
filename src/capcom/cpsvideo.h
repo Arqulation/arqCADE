@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// The CPS1's picture: Capcom's CPS-A-01, which reads the graphics RAM and drives the graphics ROM, and
+// The CPS1's and the CPS2's picture: Capcom's CPS-A-01, which reads the graphics RAM and drives the graphics ROM, and
 // CPS-B, which puts the layers together. docs/cpsvideo.md says what each part is based on.
 //
 // Lines and columns are the chips' own counts: 262 lines of 512 dots, of which lines 16 to 239 and dots 64
@@ -57,6 +57,7 @@ struct CpsVideoConfig {
 	uint8_t endInY;            // the list's end is a Y with its top bit set
 	uint8_t everyFrame;        // the palette is copied every frame, asked for or not
 	uint8_t noColorTable;      // the sprites' attribute bit 7 does nothing: a bootleg's own chips, not the CPS-A
+	uint8_t noSprites;         // the board's sprites aren't the CPS-A's: the CPS2's
 	uint8_t likeMame;          // for comparing: a palette copy happens at once, and with MAME's brightness, and
 	                           // cpsVideoLine gives numbers of colors in place of colors
 };
@@ -74,6 +75,25 @@ struct CpsVideo {
 	uint8_t copy;              // 1: a palette copy was asked for
 };
 
+// The CPS2's sprites, which chips of its own draw: the list as it was when the vertical blank began, in front to
+// back order, and what goes with it.
+enum { CPS2_OBJECTS = 1024, CPS2_OBJECT_RAM = 0x2000 };
+struct Cps2Sprites {
+	uint16_t count;
+	uint16_t priority;         // how far in front each layer is, 4 bits each; scroll 1's are bits 4 to 7
+	uint16_t moveX, moveY;     // the offsets' registers, as they are now
+	struct Cps2Sprite {
+		uint16_t x, y;         // x's top three bits are its priority
+		uint32_t tile;
+		uint16_t attribute, spare;
+	} sprite[CPS2_OBJECTS];
+};
+// Takes a list from the object RAM's words.
+void cps2SpritesTake(struct Cps2Sprites*, const uint16_t* ram, uint16_t priority);
+// Draws a line as cpsVideoLine does, with these sprites. (The size of the ROM is at least 128 bytes.)
+void cps2VideoLine(const struct CpsVideo*, const struct Cps2Sprites*, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize,
+	uint32_t* out);
+
 void cpsVideoReset(struct CpsVideo*, const struct CpsVideoConfig*);
 // After a state is loaded: puts anything out of range back in range. The config is the game's, not the state's.
 void cpsVideoLoaded(struct CpsVideo*, const struct CpsVideoConfig*);
@@ -83,6 +103,9 @@ void cpsVideoWriteA(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t m
 void cpsVideoWriteB(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t mask);
 // With likeMame, after a write to the CPS-A: the palette copied if that asked for it.
 void cpsVideoAtOnce(struct CpsVideo*, const uint16_t* ram);
+// With likeMame, after a frame: MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the
+// colors of now.
+void cpsVideoLate(const struct CpsVideo*, uint32_t* picture);
 // (The C-board's extra inputs are the board's to answer before it asks here.)
 uint16_t cpsVideoReadB(const struct CpsVideo*, unsigned offset);
 

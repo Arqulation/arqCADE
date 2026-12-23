@@ -14,6 +14,8 @@
 // on how finely the two are interleaved.
 
 #include "cps1.h"
+#include "cpsq.h"
+#include "cpsraster.h"
 #include "cpsthread.h"
 #include "cpsvideo.h"
 #include "../eeprom.h"
@@ -22,8 +24,6 @@
 
 #include "msm6295.h"
 #include "opm.h"
-#include "qsound.h"
-#include "qsoundstand.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,18 +34,12 @@
 
 struct Samples {
 	const uint8_t* rom;
-	uint32_t mask, size;
-	uint16_t dsp[0x1000];
+	uint32_t size;
 };
 #define MSM6295_NAME(x) cpsOki##x
 #define MSM6295_BUS const struct Samples
 #define MSM6295_ROM(m, s, a) ((a) < (m)->size ? (m)->rom[(a)] : 0)
 #include "msm6295.inc"
-#define QSOUND_NAME(x) cpsQs##x
-#define QSOUND_BUS const struct Samples
-#define QSOUND_ROM(m, s, a) ((a) < (m)->size ? (m)->rom[(a)] : 0)
-#define QSOUND_DSP_ROM(m, s, a) ((m)->dsp[(a)])
-#include "qsound.inc"
 
 // How a set's board is wired (cps1-games.inc)
 struct Cps1Chip {
@@ -75,7 +69,6 @@ enum { TICKS_DOT = 30, TICKS_LINE = 512 * TICKS_DOT, TICKS_FRAME = CPSVIDEO_LINE
 #define TICKS_SECOND UINT64_C(240000000)
 #define YM_CLOCK UINT64_C(3579545)
 #define OKI_CLOCK UINT64_C(1000000)
-#define QSOUND_CLOCK UINT64_C(60000000)
 
 // The variants of the memory map
 enum Map { MAP_CPS1, MAP_DIALS, MAP_QSOUND, MAP_HACK3, MAP_HACK10, MAP_HACKV2, MAP_HACKV3, MAP_CALENDAR };
@@ -112,7 +105,7 @@ static struct {
 static struct {
 	uint16_t ram[0x8000];
 	uint16_t gfxRam[CPSVIDEO_RAM / 2];
-	uint8_t shared[2][0x1000];   // QSound's; the first 2 KiB of [0] is the other board's Z80's RAM
+	uint8_t soundRam[0x800];     // the Z80's
 	uint16_t extra[0x80];        // a bootleg's stack
 	uint8_t latch[2];
 	uint8_t bank;
@@ -121,7 +114,7 @@ static struct {
 	uint16_t guard;              // a bootleg's protection chip's last value
 	uint32_t steal;              // what the CPS-A's bus time left over, in 1/4 of a 68000 cycle times its MHz
 	int64_t chipAt[2];           // how far each sound chip has run, in its own clocks from the frame's start
-	uint16_t rasterCount[3], rasterReload[3];
+	struct CpsRaster raster;
 } board;
 
 static struct Arc68k cpu;
@@ -134,7 +127,6 @@ static struct {
 static struct CpsVideo video;
 static struct Opm opm;
 static struct Msm6295 oki;
-static struct Qsound qs;
 static struct Samples samples;
 static struct ArcStream streams[2];
 static struct Eeprom eeprom;
@@ -171,19 +163,6 @@ static void okiTo(int64_t clock) {
 	}
 }
 
-static void qsTo(int64_t clock) {
-	static int16_t out[2 * 512];
-	while (clock - board.chipAt[0] >= QSOUND_DIVIDER) {
-		int64_t const due = (clock - board.chipAt[0]) / QSOUND_DIVIDER;
-		unsigned const n = due < 512 ? (unsigned) due : 512;
-		cpsQsRun(&samples, &qs, out, n);
-		for (unsigned i = 0; i < n; i++) {
-			arcStreamAdd(&streams[0], out[2 * i], out[2 * i + 1]);
-		}
-		board.chipAt[0] += (int64_t) n * QSOUND_DIVIDER;
-	}
-}
-
 // A chip's clock at the Z80's time
 static int64_t chipNow(int chip) {
 	return arcCycles(&clocks.chip[chip], arcTicks(&clocks.z80, arcZ80Now()));
@@ -198,13 +177,6 @@ static void opmLine(int64_t now) {
 }
 
 static uint8_t soundRead(uint16_t address) {
-	if (hw.qsound) {
-		if (address == 0xD007) {
-			qsTo(chipNow(0));
-			return cpsQsRead(&qs);
-		}
-		return 0;
-	}
 	switch (address) {
 	case 0xF000:
 		return 0xFF;  // (the YM2151's status is at A0 = 1 only; the other place drives nothing)
@@ -230,16 +202,6 @@ static void mapBank(void) {
 }
 
 static void soundWrite(uint16_t address, uint8_t data) {
-	if (hw.qsound) {
-		if (address >= 0xD000 && address <= 0xD002) {
-			qsTo(chipNow(0));
-			cpsQsWrite(&qs, address & 3, data);
-		} else if (address == 0xD003) {
-			board.bank = data & 15;
-			mapBank();
-		}
-		return;
-	}
 	switch (address) {
 	case 0xF000:
 		cpsOpmAddress(&opm, data);
@@ -267,23 +229,17 @@ static void soundWrite(uint16_t address, uint8_t data) {
 }
 
 static void soundEvent(int64_t now) {
-	if (hw.qsound) {
-		z80_.irq = 1;
-		z80_.event += 32000;  // 250 a second, as measured (MAME)
-	} else {
-		opmLine(now);
-	}
-}
-
-static void soundTaken(void) {
-	if (hw.qsound) {
-		z80_.irq = 0;
-	}
+	opmLine(now);
 }
 
 // The Z80 brought up to the 68000's time
 static void soundSync(void) {
-	arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, arcTicks(&clocks.main, arc68kNow())));
+	uint64_t const now = arcTicks(&clocks.main, arc68kNow());
+	if (hw.qsound) {
+		cpsqTo(now);
+	} else {
+		arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, now));
+	}
 }
 
 // --- The 68000's side ---
@@ -318,11 +274,8 @@ static uint16_t cpsBRead(unsigned offset) {
 		return (uint16_t) (*hw.in[3] & 0xFF) * 0x0101;
 	}
 	if (hw.raster && offset >= 0x0E && offset <= 0x12) {
-		if (offset == 0x0E) {
-			uint32_t const dots = (uint32_t) (arcTicks(&clocks.main, arc68kNow()) % TICKS_LINE / TICKS_DOT);
-			return (uint16_t) ((((board.rasterCount[2] - dots / 2) << 1) & 0x1FE) | (video.b[7] & 1));
-		}
-		return board.rasterCount[offset >> 1 & 1] & 0x1FF;
+		uint32_t const dots = (uint32_t) (arcTicks(&clocks.main, arc68kNow()) % TICKS_LINE / TICKS_DOT);
+		return cpsRasterRead(&board.raster, offset, dots, video.b[7]);
 	}
 	return v;
 }
@@ -334,15 +287,7 @@ static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
 		return;
 	}
 	if (hw.raster && offset >= 0x0E && offset <= 0x12) {
-		if (offset == 0x0E) {
-			board.rasterReload[2] = data >> 1 & 0xFF;
-		} else {
-			unsigned const n = offset >> 1 & 1;
-			board.rasterReload[n] = data & 0x1FF;
-			if (data & 0x8000) {
-				board.rasterCount[n] = board.rasterReload[n];
-			}
-		}
+		cpsRasterWrite(&board.raster, offset, data);
 	}
 	if (hw.pins && offset == 0x30) {
 		data = 0x3F, mask = 0xFFFF;
@@ -427,7 +372,7 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 		}
 		if ((low >= 0x8000 && low < 0xA000) || low >= 0xE000) {
 			soundSync();
-			return (uint16_t) (0xFF00 | board.shared[low >= 0xE000][(low & 0x1FFF) >> 1]);
+			return (uint16_t) (0xFF00 | cpsqRead(low >= 0xE000, (low & 0x1FFF) >> 1));
 		}
 		if (low == 0xC002) {
 			return (uint16_t) (*hw.in[3] & 0xFF);
@@ -522,7 +467,7 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 		if ((low >= 0x8000 && low < 0xA000) || low >= 0xE000) {
 			if (mask & 0xFF) {
 				soundSync();
-				board.shared[low >= 0xE000][(low & 0x1FFF) >> 1] = (uint8_t) data;
+				cpsqWrite(low >= 0xE000, (low & 0x1FFF) >> 1, (uint8_t) data);
 			}
 		} else if (low == 0xC006 && mask & 0xFF) {
 			eepromWrite(data);
@@ -713,7 +658,6 @@ static void stateLoaded(void) {
 	cpsVideoLoaded(&video, &hw.video);
 	cpsOpmLoaded(&opm);
 	cpsOkiLoaded(&oki);
-	cpsQsLoaded(&qs);
 	arcStreamLoaded(&streams[0]);
 	arcStreamLoaded(&streams[1]);
 	eepromLoaded(&eeprom);
@@ -728,8 +672,8 @@ static void stateLoaded(void) {
 		all[i].base = TICKS_SECOND;
 		all[i].rest %= all[i].base;
 	}
-	clocks.z80.hertz = hw.qsound ? 8000000 : YM_CLOCK;
-	clocks.chip[0].hertz = hw.qsound ? QSOUND_CLOCK : YM_CLOCK;
+	clocks.z80.hertz = YM_CLOCK;
+	clocks.chip[0].hertz = YM_CLOCK;
 	clocks.chip[1].hertz = OKI_CLOCK;
 	mapBank();
 	irqs();
@@ -780,20 +724,9 @@ static bool load(char* problem, size_t size) {
 	hw.soundRom = sound->data, hw.soundRomSize = sound->size;
 	struct ArcMemory* const raw = arcMemory("audiorom_raw");
 	hw.rawSound = raw && raw->size >= 0x8000 ? raw->data : NULL;
-	struct ArcMemory* const voices = arcMemory(hw.qsound ? "qsound" : "oki");
+	struct ArcMemory* const voices = arcMemory("oki");
 	samples.rom = voices ? voices->data : NULL;
 	samples.size = voices ? voices->size : 0;
-	if (hw.qsound) {
-		uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x6000);
-		if (!dsp) {
-			qsoundStandIn(samples.dsp);
-			snprintf(problem, size, "without QSound's wide sound: dl-1425.bin isn't there (qsound.zip, beside the set or in the system folder)");
-		}
-		for (unsigned i = 0; dsp && i < 0x1000; i++) {
-			samples.dsp[i] = (uint16_t) (dsp[2 * i] | dsp[2 * i + 1] << 8);
-		}
-		free(dsp);
-	}
 	static const char* const tags[] = { "IN0", "IN1", "IN2", "IN3", "DSWA", "DSWB", "DSWC", "DIAL0", "DIAL1" };
 	for (unsigned i = 0; i < 9; i++) {
 		const uint32_t* const port = arcPort(tags[i]);
@@ -816,23 +749,15 @@ static bool load(char* problem, size_t size) {
 	// The Z80's
 	memset(&soundBus, 0, sizeof(soundBus));
 	soundBus.readOther = soundRead, soundBus.writeOther = soundWrite;
-	soundBus.event = soundEvent, soundBus.acknowledge = soundTaken;
+	soundBus.event = soundEvent;
 	arcZ80Map(&soundBus, 0, 0x7FFF, hw.soundRom, NULL);
-	for (unsigned page = 0; page < 0x80 && hw.opcodes; page++) {
-		soundBus.fetch[page] = hw.opcodes + (page << 8);
-	}
-	if (hw.qsound) {
-		arcZ80Map(&soundBus, 0xC000, 0xCFFF, board.shared[0], board.shared[0]);
-		arcZ80Map(&soundBus, 0xF000, 0xFFFF, board.shared[1], board.shared[1]);
-	} else {
-		arcZ80Map(&soundBus, 0xD000, 0xD7FF, board.shared[0], board.shared[0]);
-	}
+	arcZ80Map(&soundBus, 0xD000, 0xD7FF, board.soundRam, board.soundRam);
 	board.bank = 0;
 	mapBank();
 
 	arcOutput.width = CPSVIDEO_WIDTH, arcOutput.height = CPSVIDEO_HEIGHT;
 	arcOutput.frameRate = (double) TICKS_SECOND / TICKS_FRAME;
-	arcOutput.soundRate = hw.qsound ? (double) QSOUND_CLOCK / QSOUND_DIVIDER : YM_CLOCK / 64.0;
+	arcOutput.soundRate = YM_CLOCK / 64.0;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0xFF0000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0xFF0000 };
@@ -862,18 +787,20 @@ static bool load(char* problem, size_t size) {
 	}
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
-	arcStatePart(&z80_, sizeof(z80_), NULL);
 	arcStatePart(&clocks, sizeof(clocks), NULL);
 	arcStatePart(&video, sizeof(video), NULL);
 	arcStatePart(&eeprom, offsetof(struct Eeprom, data), NULL);
 	if (hw.qsound) {
-		arcStatePart(&qs, sizeof(qs), NULL);
+		if (!cpsqLoad(TICKS_SECOND, hw.opcodes, problem, size)) {
+			return false;
+		}
 	} else {
+		arcStatePart(&z80_, sizeof(z80_), NULL);
 		arcStatePart(&opm, sizeof(opm), NULL);
 		arcStatePart(&oki, sizeof(oki), NULL);
+		arcStreamPart(&streams[0]);
 		arcStreamPart(&streams[1]);
 	}
-	arcStreamPart(&streams[0]);
 	arcStatePart(NULL, 0, stateLoaded);
 	return true;
 }
@@ -888,10 +815,10 @@ static void unload(void) {
 
 static void power(void) {
 	memset(&board, 0, sizeof(board));
-	board.rasterReload[0] = board.rasterReload[1] = 0x1FF;
+	cpsRasterPower(&board.raster);
 	arcClockSet(&clocks.main, (uint64_t) hw.mainHertz * arcCpuPercent / 100, TICKS_SECOND);
-	arcClockSet(&clocks.z80, hw.qsound ? 8000000 : YM_CLOCK, TICKS_SECOND);
-	arcClockSet(&clocks.chip[0], hw.qsound ? QSOUND_CLOCK : YM_CLOCK, TICKS_SECOND);
+	arcClockSet(&clocks.z80, YM_CLOCK, TICKS_SECOND);
+	arcClockSet(&clocks.chip[0], YM_CLOCK, TICKS_SECOND);
 	arcClockSet(&clocks.chip[1], OKI_CLOCK, TICKS_SECOND);
 	hw.video.likeMame = arcMameLike;
 	cpsVideoReset(&video, &hw.video);
@@ -905,33 +832,24 @@ static void power(void) {
 	cpsOpmPower(&opm);
 	cpsOpmReset(&opm);
 	cpsOkiPower(&oki, 1);
-	cpsQsPower(&qs);
 	// How loud each chip is in the mix is as MAME has it: no document or measurement says
-	arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, hw.qsound ? 1.0 : 0.35);
+	arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, 0.35);
 	arcStreamSet(&streams[1], (double) OKI_CLOCK / cpsOkiDivider(&oki), arcOutput.soundRate, 0.30 * 16);
 	mapBank();
 	arcZ80Power(&z80_);
-	z80_.event = hw.qsound ? 32000 : INT64_MAX;
+	z80_.event = INT64_MAX;
+	if (hw.qsound) {
+		cpsqPower();
+	}
 	arc68kPower(&cpu, &mainBus);
 	irqs();
 	hw.stale = true;
 }
 
-// The CPS-B-21's raster counters, which one board uses. (The study of the chip calls them not fully understood:
-// this is MAME's account.)
-static bool rasterLine(unsigned line) {
-	bool due = false;
-	for (unsigned n = 0; n < 2; n++) {
-		board.rasterCount[n] = line ? (board.rasterCount[n] - 1) & 0x1FF : board.rasterReload[n];
-		due |= !board.rasterCount[n];
-	}
-	board.rasterCount[2] = board.rasterReload[2];
-	return due;
-}
-
 static void frame(void) {
 	if (hw.threaded && hw.stale) {
 		cpsThreadCopy(&video, board.gfxRam);
+		cpsThreadSprites(NULL);
 		hw.stale = false;
 	}
 	clocks.main.hertz = (uint64_t) hw.mainHertz * arcCpuPercent / 100;
@@ -947,7 +865,7 @@ static void frame(void) {
 			}
 			cpsBWrite(0x30, 0x3F, 0xFFFF);
 		}
-		bool const raster = hw.raster && rasterLine(line);
+		bool const raster = hw.raster && cpsRasterLine(&board.raster, line);
 		unsigned const taken = cpsVideoStep(&video, line, board.gfxRam);
 		if (!arcMameLike) {
 			// The CPS-A has the bus for some 4 MHz periods, and the 68000 waits
@@ -967,7 +885,7 @@ static void frame(void) {
 		}
 		if (raster) {
 			// Partway through the line, by the third counter (two dots each)
-			arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) i * TICKS_LINE + board.rasterCount[2] * 2 * TICKS_DOT));
+			arc68kRun(&cpu, &mainBus, arcCycles(&clocks.main, (uint64_t) i * TICKS_LINE + board.raster.count[2] * 2 * TICKS_DOT));
 			board.lines |= 2;
 			irqs();
 		}
@@ -982,32 +900,27 @@ static void frame(void) {
 		// (A board that copies its palette every frame does so in MAME as the picture is drawn.)
 		video.copy |= hw.video.everyFrame;
 		cpsVideoAtOnce(&video, board.gfxRam);
-		// MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the colors of now
-		static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
-		for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {
-			uint32_t const color = arcPicture[i];
-			arcPicture[i] = video.color[drawn[i]];
-			drawn[i] = color;
-		}
+		cpsVideoLate(&video, arcPicture);
 	}
 
 	// The sound side to the frame's end, and every part's time counted from the next one's start
-	arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, TICKS_FRAME));
-	int64_t const ends[2] = { arcCycles(&clocks.chip[0], TICKS_FRAME), arcCycles(&clocks.chip[1], TICKS_FRAME) };
-	static int32_t sums[2 * ARC_SOUND_MAX];
 	if (hw.qsound) {
-		qsTo(ends[0]);
+		cpsqFrame(TICKS_FRAME);
 	} else {
-		opmTo(ends[0]);
-		okiTo(ends[1]);
-	}
-	unsigned const n = streams[0].count - 1;
-	memset(sums, 0, 2 * n * sizeof(sums[0]));
-	arcStreamMix(&streams[0], sums, n);
-	if (!hw.qsound) {
+		static int32_t sums[2 * ARC_SOUND_MAX];
+		arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, TICKS_FRAME));
+		opmTo(arcCycles(&clocks.chip[0], TICKS_FRAME));
+		okiTo(arcCycles(&clocks.chip[1], TICKS_FRAME));
+		unsigned const n = streams[0].count - 1;
+		memset(sums, 0, 2 * n * sizeof(sums[0]));
+		arcStreamMix(&streams[0], sums, n);
 		arcStreamMix(&streams[1], sums, n);
+		arcSoundFinish(sums, n);
+		arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
+		for (unsigned k = 0; k < 2; k++) {
+			board.chipAt[k] -= arcClockFrame(&clocks.chip[k], TICKS_FRAME);
+		}
 	}
-	arcSoundFinish(sums, n);
 	if (hw.threaded) {
 		cpsThreadFinish();
 	}
@@ -1015,10 +928,6 @@ static void frame(void) {
 		m48t35Run(&calendar, TICKS_FRAME, (uint32_t) TICKS_SECOND);
 	}
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
-	arcZ80Frame(&z80_, arcClockFrame(&clocks.z80, TICKS_FRAME));
-	for (unsigned k = 0; k < (hw.qsound ? 1u : 2u); k++) {
-		board.chipAt[k] -= arcClockFrame(&clocks.chip[k], TICKS_FRAME);
-	}
 }
 
 // Fast draws on a thread. The graphics RAM's writes then all come through mainWrite, to be passed on.

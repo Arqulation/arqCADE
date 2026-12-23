@@ -25,6 +25,8 @@ static uint16_t ram[CPSVIDEO_RAM / 2];
 static const uint8_t* rom;
 static size_t romSize;
 static uint32_t* picture;
+static struct Cps2Sprites sprites;
+static bool cps2;
 
 static inline void relax(void) {
 #if defined(__aarch64__) || defined(__arm__)
@@ -50,8 +52,17 @@ static void obey(uint64_t order) {
 	case CPSDRAW_STEP:
 		cpsVideoStep(&video, where, ram);
 		break;
-	case CPSDRAW_LINE:
-		cpsVideoLine(&video, where, ram, rom, romSize, picture + (where - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
+	case CPSDRAW_LINE: {
+		uint32_t* const line = picture + (where - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH;
+		if (cps2) {
+			cps2VideoLine(&video, &sprites, where, ram, rom, romSize, line);
+		} else {
+			cpsVideoLine(&video, where, ram, rom, romSize, line);
+		}
+		break;
+	}
+	case CPSDRAW_MOVE:
+		*(where ? &sprites.moveY : &sprites.moveX) = data;
 		break;
 	}
 }
@@ -126,6 +137,14 @@ void cpsThreadCopy(const struct CpsVideo* v, const uint16_t* from) {
 void cpsThreadRom(const uint8_t* data, size_t size, uint32_t* to) {
 	cpsThreadFinish();
 	rom = data, romSize = size, picture = to;
+}
+
+void cpsThreadSprites(const struct Cps2Sprites* from) {
+	cpsThreadFinish();
+	cps2 = from;
+	if (from) {
+		memcpy(&sprites, from, offsetof(struct Cps2Sprites, sprite) + from->count * sizeof(from->sprite[0]));
+	}
 }
 
 void cpsThreadGo(void) {

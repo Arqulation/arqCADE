@@ -13,13 +13,16 @@
 
 #include <stdbool.h>
 
-enum CpsDraw { CPSDRAW_RAM, CPSDRAW_A, CPSDRAW_B, CPSDRAW_STEP, CPSDRAW_LINE };
+enum CpsDraw { CPSDRAW_RAM, CPSDRAW_A, CPSDRAW_B, CPSDRAW_STEP, CPSDRAW_LINE,
+	CPSDRAW_MOVE };  // MOVE: the CPS2's sprites' offsets, X's (where 0) or Y's (1)
 
 bool cpsThreadStart(void);  // false when there can't be one
 void cpsThreadStop(void);
 // Before a frame: the chips and the RAM as they are (when something other than the calls below has changed them)
 void cpsThreadCopy(const struct CpsVideo* video, const uint16_t* ram);
 void cpsThreadRom(const uint8_t* rom, size_t size, uint32_t* picture);
+// The CPS2's sprites, copied (NULL for a CPS1), before a frame's first order. CPSDRAW_MOVE changes their offsets.
+void cpsThreadSprites(const struct Cps2Sprites* sprites);
 void cpsThreadPut(enum CpsDraw what, uint32_t where, uint16_t data, uint16_t mask);
 void cpsThreadGo(void);     // what has been put so far is there for it to do
 void cpsThreadFinish(void); // waits until it has done all of it

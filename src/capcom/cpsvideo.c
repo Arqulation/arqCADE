@@ -239,6 +239,119 @@ void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, 
 	}
 }
 
+// --- The CPS2 ---
+
+void cps2SpritesTake(struct Cps2Sprites* s, const uint16_t* ram, uint16_t priority) {
+	unsigned count = 0;
+	while (count < CPS2_OBJECTS && ram[count * 4 + 1] < 0x8000 && ram[count * 4 + 3] < 0xFF00) {
+		++count;  // up to the end of the list
+	}
+	s->count = (uint16_t) count;
+	s->priority = priority;
+	for (unsigned i = 0; i < count; ++i) {
+		const uint16_t* const from = ram + (count - 1 - i) * 4;  // the last in the list is in front
+		s->sprite[i] = (struct Cps2Sprite) { from[0], from[1], from[2] | (uint32_t) (from[1] & 0x6000) << 3, from[3], 0 };
+	}
+}
+
+// The line of all the sprites together, each dot with its sprite's priority where a tile's group is.
+enum { SPRITE_PRIORITY = 12 };
+static bool sprites2(const struct Cps2Sprites* s, unsigned line, const uint8_t* rom, uint32_t tiles, Dot* out) {
+	bool any = false;
+	for (unsigned i = 0; i < PAD + CPSVIDEO_WIDTH + PAD; ++i) {
+		out[i] = CLEAR;
+	}
+	for (unsigned n = s->count; n--;) {  // from the back
+		const struct Cps2Sprite* const b = &s->sprite[n];
+		unsigned const attribute = b->attribute, high = (attribute >> 12) + 1, wide = (attribute >> 8 & 15) + 1;
+		// (With bit 7 set the place doesn't move with the offsets.)
+		unsigned const y = attribute & 0x80 ? b->y + 16u : b->y + 16u - s->moveY;
+		unsigned down = (line - y) & 0x3FF;
+		if (down >= high * 16) {
+			continue;
+		}
+		unsigned const x = (attribute & 0x80 ? b->x + 64u : b->x + 64u - s->moveX) - (DOTS_LEFT - 15u);
+		down = attribute & 0x40 ? high * 16 - 1 - down : down;
+		bool const flip = attribute & 0x20;
+		Dot const color = (Dot) ((b->x >> 13) << SPRITE_PRIORITY | (attribute & 31) << 4);
+		uint32_t const row = b->tile + (down & 0xF0);
+		for (unsigned i = 0; i < wide; ++i) {
+			unsigned const at = (x + i * 16) & 0x3FF;
+			if (at >= CPSVIDEO_WIDTH + 15) {
+				continue;
+			}
+			unsigned const right = flip ? wide - 1 - i : i;
+			uint32_t const tile = (row & ~15u) | ((row + right) & 15);
+			const uint8_t* const data = rom + (size_t) (tile < tiles ? tile : tile % tiles) * 128 + (down & 15) * 8;
+			Dot* const to = out + PAD - 15 + at;
+			store(to, merge(load(to), eight(data + (flip ? 4 : 0), color, flip)));
+			store(to + 8, merge(load(to + 8), eight(data + (flip ? 0 : 4), color, flip)));
+			any = true;
+		}
+	}
+	return any;
+}
+
+void cps2VideoLine(const struct CpsVideo* v, const struct Cps2Sprites* s, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize,
+	uint32_t* out) {
+	Dot sum[PAD + CPSVIDEO_WIDTH + PAD], dots[PAD + CPSVIDEO_WIDTH + PAD], shown[PAD + CPSVIDEO_WIDTH + PAD];
+	bool const turned = v->a[A_CONTROL] & CONTROL_FLIP;
+	line = turned ? 255 - line : line;
+	uint16_t const layers = regB(v, v->config.layers);
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+		sum[PAD + i] = BACKDROP;
+	}
+	memset(shown, 0, sizeof(shown));
+	// The layers from the back. The CPS-A's own sprites' place among them, 0, is passed over: those after it move up.
+	unsigned order[4], rank[4];
+	for (unsigned place = 0; place < 4; ++place) {
+		order[place] = layers >> (6 + place * 2) & 3;
+		rank[place] = s->priority >> (4 * order[place]) & 15;
+	}
+	for (unsigned n = 0; n < 3; ++n) {
+		if (!order[n]) {
+			order[n] = order[n + 1], rank[n] = rank[n + 1];
+			order[n + 1] = 0;
+		}
+	}
+	for (unsigned n = 0; n < 3; ++n) {
+		unsigned const layer = order[n];
+		if (!layer || !(layers & v->config.enable[layer - 1]) || (layer > 1 && !(v->a[A_CONTROL] & (CONTROL_ROWS << layer)))) {
+			continue;
+		}
+		tiles(v, line, layer - 1, ram, rom, romSize, dots);
+		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; i += 8) {
+			Dots const over = load(dots + i);
+			store(sum + i, merge(load(sum + i), over));
+			store(shown + i, load(shown + i) | (~(Dots) ((over & 15) == CLEAR) & (Dot) (1u << n)));
+		}
+	}
+	if (sprites2(s, line, rom, (uint32_t) (romSize / 128), dots)) {
+		// Which layers are clear at a dot makes one of eight cases. For each priority a sprite can have, a bit for each case
+		// in which it isn't seen: a layer hides it by having at least its priority, but not where a layer over it that has
+		// less shows too.
+		uint8_t behind[8] = { 0xFF };
+		unsigned back = 0xAA, middle = 0xCC;
+		back &= rank[0] > rank[1] ? ~0x88u : ~0u;
+		back &= rank[0] > rank[2] ? ~0xA0u : ~0u;
+		middle &= rank[1] > rank[2] ? ~0xC0u : ~0u;
+		for (unsigned p = 1; p < 8; ++p) {
+			bool const all = p <= rank[0] && p <= rank[1] && p <= rank[2];
+			behind[p] = (uint8_t) (all ? 0xFE : (p <= rank[0] ? back : 0) | (p <= rank[1] ? middle : 0) | (p <= rank[2] ? 0xF0 : 0));
+		}
+		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
+			Dot const d = dots[i];
+			if ((d & 15) != CLEAR && !(behind[d >> SPRITE_PRIORITY & 7] >> shown[i] & 1)) {
+				sum[i] = d & 0x1FF;
+			}
+		}
+	}
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+		unsigned const color = sum[PAD + i] & DOT_COLOR;
+		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
+	}
+}
+
 // A color word: 4 bits each of brightness, red, green and blue. The DAC's level is about
 // c * (1 + 2.2 * brightness / 15), and is 48 at its highest.
 static uint32_t rgb(uint16_t w, bool likeMame) {
@@ -318,7 +431,9 @@ unsigned cpsVideoStep(struct CpsVideo* v, unsigned line, const uint16_t* ram) {
 	if (line == CPSVIDEO_VBLANK) {
 		// The chip reads a block a line through the frame before and draws it into a frame buffer that is
 		// shown in the next one. Here the whole list is read as that next frame's blank starts.
-		spriteList(v, ram);
+		if (!v->config.noSprites) {
+			spriteList(v, ram);
+		}
 		if (!(++v->frame & 15)) {
 			v->frame = 0;
 			v->star16 = (v->star16 + 1) & 15;
@@ -360,6 +475,15 @@ void cpsVideoAtOnce(struct CpsVideo* v, const uint16_t* ram) {
 	if (v->copy) {
 		v->copy = 0;
 		paletteCopy(v, ram);
+	}
+}
+
+void cpsVideoLate(const struct CpsVideo* v, uint32_t* picture) {
+	static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {
+		uint32_t const color = picture[i];
+		picture[i] = v->color[drawn[i]];
+		drawn[i] = color;
 	}
 }
 

@@ -7,11 +7,12 @@
 #include "archive.h"
 #include "board.h"
 #include "capcom/cps1.h"
+#include "capcom/cps2.h"
 
 #include <stdio.h>
 #include <string.h>
 
-const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board };
+const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board, [ARC_BOARD_CPS2] = &cps2Board };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];

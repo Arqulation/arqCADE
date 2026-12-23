@@ -147,7 +147,11 @@ def one(job):
             when = {}
             for i, c in enumerate(theirs.crcs):
                 when.setdefault(c, []).append(i)
-            same = [any(abs(k - i) < 120 for k in when.get(c, ())) for i, c in enumerate(ours.crcs)]
+            # MAME can start later, as while it decrypts a program: the last pictures of ours that it then never came to don't count
+            nearest = [min((k - i for k in when.get(c, ()) if abs(k - i) < 120), key=abs, default=None) for i, c in enumerate(ours.crcs)]
+            late = sorted(n for n in nearest[len(nearest) // 2:] if n is not None)
+            late = max(0, late[len(late) // 2]) if late else 0
+            same = [n is not None for n in nearest[:len(nearest) - late]]
             share = 100 * sum(same) / len(same)
             out["same"] = "%.1f" % share
             out["first_apart"] = "" if all(same) else str(same.index(False) + 1)

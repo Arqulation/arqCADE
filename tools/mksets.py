@@ -20,7 +20,7 @@ import zlib
 MAME = "0.289"
 
 # The boards: arqCADE's name for each (enum ArcBoardId) and the MAME files that list its sets.
-DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"])]
+DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cps2.cpp"])]
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
@@ -35,9 +35,12 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
 	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL",
-	"POSITIONAL": "POSITION", "SELECT": "SELECT",
+	"POSITIONAL": "POSITION", "SELECT": "SELECT", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
 }
 ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1}
+
+# A port that only chooses which switches MAME shows: nothing on the board reads it.
+NOT_WIRED = "HW_TYPE"
 
 
 def crc(text):
@@ -215,11 +218,11 @@ def ports_of(name, blocks, macros, constants):
 			dip["name"] = re.sub(r"^P\d ", "", text_of(args[0]))
 		elif macro == "PORT_POSITIONS":
 			dip["number"] = int(args[0])
-		elif macro == "PORT_DIPNAME":
+		elif macro in ("PORT_DIPNAME", "PORT_CONFNAME"):
 			mask = number(args[0], constants)
 			put(mask, number(args[1], constants), "DIP", 0, text_of(args[2]))
 			target = dip
-		elif macro == "PORT_DIPSETTING":
+		elif macro in ("PORT_DIPSETTING", "PORT_CONFSETTING"):
 			target = dict(value=number(args[0], constants), name=text_of(args[1]))
 			dip["settings"].append(target)
 		elif macro in ("PORT_DIPUNUSED", "PORT_DIPUNKNOWN", "PORT_DIPUNUSED_DIPLOC", "PORT_DIPUNKNOWN_DIPLOC"):
@@ -256,6 +259,8 @@ def cabinet(name, blocks, macros, constants):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
 	for tag, list_ in as_delivered(ports_of(name, blocks, macros, constants)).items():
+		if tag == NOT_WIRED:
+			continue
 		out = []
 		for f in list_:
 			choices = [(s["value"], strings.add(s["name"])) for s in f["settings"]]
