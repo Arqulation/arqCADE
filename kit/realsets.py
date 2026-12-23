@@ -88,6 +88,10 @@ def call(command, seconds, **more):
 
 
 def in_mame(name, folder, work, **more):
+    os.makedirs(work + "/cfg", exist_ok=True)
+    with open("%s/cfg/%s.cfg" % (work, name), "w") as f:  # (without the marks that MAME draws where a light gun points)
+        f.write('<?xml version="1.0"?><mameconfig version="10"><system name="%s"><crosshairs>%s</crosshairs></system></mameconfig>'
+                % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", "-snapview", "native", "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
@@ -142,7 +146,10 @@ def one(job):
         played = None
         if os.path.exists(work + "/played.ppm"):
             with open(work + "/played.ppm", "rb") as f:
-                rgb = f.read()[-WIDTH * HEIGHT * 3:]
+                size = [int(n) for n in (f.readline(), f.readline())[1].split()]
+                f.readline()
+                rows = [f.read(size[0] * 3)[:WIDTH * 3].ljust(WIDTH * 3, b"\0") for _ in range(size[1])][:HEIGHT]  # (a board may have another size now)
+                rgb = b"".join(rows).ljust(WIDTH * HEIGHT * 3, b"\0")
             played = bytearray(SIZE)
             played[2::4], played[1::4], played[0::4] = rgb[0::3], rgb[1::3], rgb[2::3]
         theirs = None

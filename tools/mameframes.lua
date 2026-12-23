@@ -16,6 +16,10 @@ if device ~= "" then
 	for _, name in ipairs({ "tileram", "textram", "paletteram", "sprites" }) do
 		sega[#sega + 1] = { ":mainpcb:" .. name, 0x1000 }
 	end
+elseif shares[":mainpcb:videoram"] then  -- System 32, a device too; Multi 32's work RAM, twice as large, has no name
+	device = ":mainpcb"
+	sega = { shares[":mainpcb:workram"] and { ":mainpcb:workram", 0x10000 } or { 0x200000, 0x20000 }, { ":mainpcb:videoram", 0x20000 },
+		{ ":mainpcb:spriteram", 0x20000 }, { ":mainpcb:paletteram.0", 0x8000 } }
 elseif shares[":share1"] then  -- System 24, whose chips keep their RAM to themselves: what the first 68000 sees
 	sega = { { 0x080000, 0x40000 }, { 0xF00000, 0x40000 }, { 0x200000, 0x10000 }, { 0x400000, 0x4000 }, { 0x600000, 0x40000 } }
 elseif shares[":ysprites"] then  -- the Y Board
@@ -28,7 +32,8 @@ for _, part in ipairs(sega) do  -- (other boards of the family have more of some
 end
 local function words(name, size)
 	if type(name) == "number" then
-		return manager.machine.devices[":maincpu"].spaces["program"]:read_range(name, name + size - 1, 8)
+		local bytes = manager.machine.devices[device .. ":maincpu"].spaces["program"]:read_range(name, name + size - 1, 8)
+		return device == "" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first)
 	end
 	local share, w = shares[name], {}
 	for i = 0, size // 8 - 1 do
@@ -46,9 +51,10 @@ end
 -- The screen's own pixels() are of the picture before, in the colors of this one: the snapshot is what a monitor shows
 -- (with -snapview native -norotate, and at its own size).
 local video, snap = manager.machine.video, nil
--- MAME starts with colors of its own where a program never writes any, though that memory is 0
-for _, palette in pairs(manager.machine.palettes) do
-	for i = 0, palette.entries - 1 do
+-- MAME starts with colors of its own where a program never writes any, though that memory is 0. A chip's fixed table of what
+-- its colors look like (palette_lut) isn't such memory, and stays.
+for tag, palette in pairs(manager.machine.palettes) do
+	for i = 0, tag:find("_lut$") and -1 or palette.entries - 1 do
 		palette:set_pen_color(i, 0xFF000000)
 	end
 end
@@ -76,7 +82,7 @@ local function frame()
 			end
 		end
 		out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
-		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"]) then
+		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"] or shares[":mainpcb:videoram"]) then
 			for _, s in ipairs(sega) do
 				memory:write(words(s[1], s[2]))
 			end

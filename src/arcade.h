@@ -17,7 +17,7 @@
 #define ARQ_CADE_VERSION "0.1"
 
 enum {
-	ARC_WIDTH_MAX = 512,
+	ARC_WIDTH_MAX = 832,
 	ARC_HEIGHT_MAX = 512,
 	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame
 	ARC_PLAYERS = 4,
@@ -29,7 +29,8 @@ struct ArcOutput {
 	int width, height;
 	int rotate;            // quarter turns to the left that put the picture upright
 	double frameRate, soundRate;
-	double aspect;         // of the screen as it stands in the cabinet
+	double aspect;         // of the screen as it stands in the cabinet, or of those side by side
+	int screens;           // how many the cabinet has side by side, 0 for one
 };
 extern struct ArcOutput arcOutput;
 extern uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];  // XRGB8888, arcOutput.width to a line
@@ -68,6 +69,9 @@ enum ArcMode { ARC_MODE_EXACT, ARC_MODE_BALANCED, ARC_MODE_FAST };
 void arcSetMode(int mode, bool threads);
 // The main processor's clock in percent of the board's own (100)
 void arcCpuSpeed(unsigned percent);
+// Which screens a cabinet with two shows, side by side when all: arcOutput says how large that is
+enum ArcScreens { ARC_SCREENS_ALL, ARC_SCREENS_FIRST, ARC_SCREENS_SECOND };
+void arcSetScreens(int which);
 // The time a board's calendar starts from at power on, in seconds since 2000 began (0 unless set)
 void arcSetTime(int64_t seconds);
 // For comparisons with MAME: the board leaves out what MAME's doesn't have (docs/SOURCES.md says what).

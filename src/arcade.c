@@ -16,6 +16,7 @@
 #include "sega/outrun.h"
 #include "sega/s18.h"
 #include "sega/s24.h"
+#include "sega/s32.h"
 #include "sega/s16b.h"
 
 #include <stdio.h>
@@ -24,7 +25,7 @@
 const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board, [ARC_BOARD_CPS2] = &cps2Board, [ARC_BOARD_CPS3] = &cps3Board,
 	[ARC_BOARD_SYS16B] = &s16bBoard, [ARC_BOARD_SYS16A] = &s16aBoard,
 	[ARC_BOARD_SYS18] = &s18Board, [ARC_BOARD_OUTRUN] = &outrunBoard, [ARC_BOARD_HANGON] = &hangonBoard,
-	[ARC_BOARD_XBOARD] = &xBoard, [ARC_BOARD_YBOARD] = &yBoard, [ARC_BOARD_SYS24] = &s24Board };
+	[ARC_BOARD_XBOARD] = &xBoard, [ARC_BOARD_YBOARD] = &yBoard, [ARC_BOARD_SYS24] = &s24Board, [ARC_BOARD_SYS32] = &s32Board };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];
@@ -34,6 +35,7 @@ struct ArcWork arcWatched[ARC_WATCHED];
 int arcMode = ARC_MODE_FAST;
 bool arcThreads = true, arcMameLike;
 unsigned arcCpuPercent = 100;
+int arcScreens;
 
 static const struct ArcBoard* board;
 
@@ -132,6 +134,13 @@ void arcSetMode(int mode, bool threads) {
 
 void arcCpuSpeed(unsigned percent) {
 	arcCpuPercent = percent < 25 ? 25 : percent > 400 ? 400 : percent;
+}
+
+void arcSetScreens(int which) {
+	arcScreens = which;
+	if (board) {
+		board->mode();
+	}
 }
 
 static int64_t startTime;

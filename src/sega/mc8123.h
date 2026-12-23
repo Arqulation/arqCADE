@@ -1,4 +1,4 @@
-/* Copyright (c) Nicola Salmoria, David Widel, David Haywood (MAME)
+/* Copyright (c) Nicola Salmoria, David Widel
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause */

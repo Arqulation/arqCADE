@@ -167,12 +167,13 @@ struct ArcBoard {
 	void (*unload)(void);
 	void (*power)(void);
 	void (*frame)(void);
-	void (*mode)(void);                        // arcMode or arcThreads changed (called at load too)
+	void (*mode)(void);                        // arcMode, arcThreads or arcScreens changed (called at load too)
 };
 extern const struct ArcBoard* const arcBoards[ARC_BOARDS];
 extern int arcMode;
 extern bool arcThreads, arcMameLike;
 extern unsigned arcCpuPercent;
+extern int arcScreens;
 int64_t arcTime(void);
 // What the board keeps without power, and its work RAM: set at load
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;

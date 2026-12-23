@@ -32,7 +32,7 @@ static char gamePath[4096], systemFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
 
-enum { SWITCHES = 48, OWN = 5 };
+enum { SWITCHES = 48, OWN = 6 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -57,12 +57,15 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 		"Games made for a screen on its side are turned upright. Off leaves them as the board draws them, for a "
 		"screen that is on its side too. Applies when a game is opened.",
 		NULL, "video", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_cade_screens", "Screens", NULL,
+		"For cabinets with two screens: both side by side, or one of them larger.",
+		NULL, "video", { { "both", "Both" }, { "left", "Left" }, { "right", "Right" }, { NULL, NULL } }, "both" },
 };
 static struct retro_core_option_v2_category categories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
 	{ "switches", "DIP Switches", "The switches on this game's board." },
-	{ "video", "Video", "Vertical games." },
+	{ "video", "Video", "Vertical games, and cabinets with two screens." },
 	{ NULL, NULL, NULL },
 };
 static struct retro_core_option_v2_definition optionDefinitions[OWN + SWITCHES + 1];
@@ -133,6 +136,8 @@ static void giveOptions(void) {
 static bool showOptions(void) {
 	struct retro_core_option_display display = { "arq_cade_threads", optionIs(environ_cb, "arq_cade_mode", "fast") };
 	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
+	display = (struct retro_core_option_display) { "arq_cade_screens", loaded && arcOutput.screens > 1 };
+	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
 	return true;
 }
 
@@ -145,6 +150,19 @@ static void readOptions(void) {
 	if (mode != modeWas || threads != threadsWere) {
 		modeWas = mode, threadsWere = threads;
 		arcSetMode(mode, threads);
+	}
+	int const screens = optionIs(environ_cb, "arq_cade_screens", "left") ? ARC_SCREENS_FIRST
+		: optionIs(environ_cb, "arq_cade_screens", "right") ? ARC_SCREENS_SECOND : ARC_SCREENS_ALL;
+	static int screensWere = -1;
+	if (screens != screensWere) {
+		bool const running = screensWere >= 0 && loaded;
+		screensWere = screens;
+		arcSetScreens(screens);
+		if (running && arcOutput.screens > 1) {
+			struct retro_system_av_info info;
+			retro_get_system_av_info(&info);
+			environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
+		}
 	}
 	const char* const clock = optionValue(environ_cb, "arq_cade_cpu_clock");
 	arcCpuSpeed(clock ? (unsigned) atoi(clock) : 100);

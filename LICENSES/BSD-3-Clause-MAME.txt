@@ -1,6 +1,6 @@
 Parts of arqCADE are adapted from MAME 0.289 (https://github.com/mamedev/mame, commit
-f34f02505e32c1993c6a782b6814232cbfc74e36), whose files each name their copyright holders. No file or function was
-taken as it is; docs/SOURCES.md says what each part takes from them. These are the files used, all under the
+f34f02505e32c1993c6a782b6814232cbfc74e36), whose files each name their copyright holders. docs/SOURCES.md says what
+each part takes from them. These are the files used, all under the
 BSD-3-Clause license below:
 
 src/sets.inc and src/capcom/cps1-games.inc (made from its lists by tools/mksets.py and tools/mkcps1.py):
@@ -12,6 +12,66 @@ src/capcom/cpsvideo.c (docs/cpsvideo.md says which parts):
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
 src/capcom/kabuki.c:
   src/mame/capcom/kabuki.cpp                    Copyright Nicola Salmoria
+src/capcom/cps2.c:
+  src/mame/capcom/cps2.cpp                      Copyright Paul Leaman, Andreas Naive, Nicola Salmoria
+  src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
+src/capcom/cps2crypt.c:
+  src/mame/capcom/cps2crypt.cpp                 Copyright Paul Leaman, Andreas Naive, Nicola Salmoria, Charles MacDonald
+src/capcom/cps3.c and src/capcom/cps3video.c:
+  src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+  src/mame/capcom/cps3_a.cpp                    Copyright Philip Bennett
+src/sega/fd1089.c:
+  src/mame/sega/fd1089.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
+src/sega/fd1094.c:
+  src/mame/sega/fd1094.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
+src/sega/mc8123.c:
+  src/devices/cpu/z80/mc8123.cpp                Copyright Nicola Salmoria, David Widel
+src/sega/segacrp2.c:
+  src/devices/machine/segacrp2_device.cpp       Copyright Nicola Salmoria, David Haywood
+src/sega/s5195.c:
+  src/mame/sega/315_5195.cpp                    Copyright Aaron Giles
+src/sega/s5296.c:
+  src/mame/sega/315_5296.cpp                    Copyright hap
+src/sega/maths.c:
+  src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
+src/sega/s16video.c, src/sega/scaler.c and src/sega/s16road.c:
+  src/mame/sega/segaic16.cpp                    Copyright Aaron Giles
+  src/mame/sega/segaic16_road.cpp               Copyright Aaron Giles
+  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
+  src/mame/sega/segas16b_v.cpp                  Copyright Aaron Giles
+src/sega/s16a.c and src/sega/s16ports.h:
+  src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
+src/sega/s16b.c:
+  src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
+src/sega/s18.c:
+  src/mame/sega/segas18.cpp                     Copyright Aaron Giles
+  src/mame/sega/segas18_v.cpp                   Copyright Aaron Giles
+src/sega/hangon.c:
+  src/mame/sega/segahang.cpp                    Copyright Aaron Giles
+src/sega/outrun.c:
+  src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
+src/sega/xboard.c:
+  src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
+src/sega/yboard.c:
+  src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
+src/sega/segasound.c:
+  src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
+  src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
+  src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
+src/sega/s24.c and src/sega/s24video.c:
+  src/mame/sega/segas24.cpp                     Copyright Olivier Galibert
+  src/mame/sega/segaic24.cpp                    Copyright Olivier Galibert
+src/sega/s32.c, src/sega/s32video.c and src/sega/s32mcu.c:
+  src/mame/sega/segas32.cpp                     Copyright Aaron Giles
+  src/mame/sega/segas32_v.cpp                   Copyright Aaron Giles
+  src/mame/sega/segas32_m.cpp                   Copyright Aaron Giles
+  src/mame/sega/s32comm.cpp                     Copyright Ariane Fugmann
+src/sega/segapcm.c:
+  src/devices/sound/segapcm.cpp                 Copyright Hiromitsu Shioya, Olivier Galibert
+src/sega/upd7759.c:
+  src/devices/sound/upd7759.cpp                 Copyright Juergen Buchmueller, Mike Balfour, Howie Cohen, Olivier Galibert, Aaron Giles
+src/rf5c68.c:
+  src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
 
 The sound chips are Arqulators' (arqulators/LICENSES has their notices, for MAME's and ymfm's parts).
 

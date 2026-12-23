@@ -31,6 +31,26 @@ FBNeo's code, SiliconRE's work and anything from leaked schematics were not used
 | `sets.inc`: sets, files, checksums, cabinets' inputs and switches | MAME 0.289's lists, by `tools/mksets.py` | Facts |
 | The rest of `src`, `libretro`, `tools`, `tests` | Our own, in the family's style | |
 
+## Sega's boards (`src/sega`)
+
+Sega published nothing on these boards. Unless a row says otherwise, everything below is from MAME, whose authors read it off boards and out of the programs, and it is unconfirmed but by the sets that run and whose pictures are MAME's.
+
+| Piece | Based on | Why, and what is unconfirmed |
+|---|---|---|
+| `s16a.c`, `s16b.c`, `s18.c`: System 16A, 16B and 18 | sega/segas16a.cpp, segas16b.cpp, segas18.cpp and segas18_v.cpp | Maps, clocks, cabinets' inputs, and what bootlegs do otherwise |
+| `hangon.c`, `outrun.c`, `xboard.c`, `yboard.c`: the boards with scaled sprites | sega/segahang.cpp, segaorun.cpp, segaxbd.cpp and segaybd.cpp | How often the processors take turns is ours: fine enough for every set's handshakes to finish. A few sets' pictures come some frames apart from MAME's because of it |
+| `s24.c`, `s24video.c`: System 24 | sega/segas24.cpp and segaic24.cpp | The floppy's speed is MAME's. Unconfirmed |
+| `s32.c`, `s32video.c`: System 32 and Multi 32 | sega/segas32.cpp, segas32_v.cpp and s32comm.cpp | The picture is drawn whole at the blank's start, as in MAME: whether the chip reads its registers line by line is not known |
+| `s32mcu.c`: the protection board with a V25 | sega/segas32.cpp and segas32_m.cpp | The V25's encryption table is inside the chip. MAME has the instructions that the programs show by what they must do, and so do we: a list of facts worked out from programs, not a dump |
+| `s16video.c`, `s16road.c`, `scaler.c`: tilemaps, sprites and roads | sega/segaic16.cpp, segaic16_road.cpp, sega16sp.cpp and segas16b_v.cpp | |
+| `s5195.c`, `s5296.c`, `maths.c`: the mapper, the I/O chip, and the multiplier, divider and comparer | sega/315_5195.cpp, 315_5296.cpp and segaic16_m.cpp | |
+| `fd1089.c`, `fd1094.c`, `mc8123.c`, `segacrp2.c`: encrypted processors | sega/fd1089.cpp and fd1094.cpp, cpu/z80/mc8123.cpp, machine/segacrp2_device.cpp | Ported as they are, tables and all. A set brings its own key |
+| `vdp5313.c`: the 315-5313 on System 18 | Our own, by Sega's Mega Drive manuals and arqGEN's VDP as known | Only what the System 18 sets use of it |
+| `segapcm.c`, `upd7759.c`, `../rf5c68.c` | sound/segapcm.cpp, upd7759.cpp and rf5c68.cpp | Some of the µPD7759's times are guesses of MAME's |
+| `../ym2203.c` | Arqulators' OPN and AY-3-8910 | Its clock divider is taken to stay as after a reset, which holds for every set here |
+| `../ppi.c`, `../cpu8051.c`, `../cxd1095.h`, `../adc0804.h` | Intel's 8255A and MCS-51 sheets, Sony's CXD1095 and National's ADC0804, as known, not opened here | To be checked against the sheets. Pins of the 8255 that nothing drives read high, as in MAME |
+| When power comes on | sega's drivers | A frame here starts at the blank and MAME's at line 0, so a comparison starts 38 lines in. Only the comparisons do this |
+
 ## Arqulators' chips that it uses
 
 | Chip | Based on | What that leaves |
@@ -41,6 +61,10 @@ FBNeo's code, SiliconRE's work and anything from leaked schematics were not used
 | MSM6295 | MAME, okim6295.cpp and okiadpcm.cpp | Compared with OKI's data books of 1987 and 1994 as rmonic79's rmOKI_MSM_ADPCM quotes them page by page (github.com/rmonic79/rmOKI_MSM_ADPCM; GPL-3, read for facts only, no code used), not with the books themselves, which couldn't be opened from here. **Confirmed**: the nine volume levels, the two rates, the order of the two codes in a byte, a converter of 12 bits. That project also measured the 49 steps and their arithmetic at the pins of the MSM5205 and MSM6258: the same as here. **Differs**: when a voice starts and stops (`docs/OPEN-QUESTIONS.md`, 10). **In no document**: volume codes 9 to 15, a start on a voice that is playing, a sum past 12 bits |
 | QSound's stand-in tables, for players without its program (`src/capcom/qsoundstand.c`) | Our own: a curve of equal power, Yamaha's published ADPCM steps, and filters that let everything through | How loud each place is on the chip, and its filters, are in `dl-1425.bin` alone |
 | QSound | MAME, qsoundhle.cpp, which was made from the chip's own program | AT&T's DSP16A manual describes the processor and not Capcom's program |
+| YM3438, YM2203 | Arqulators' OPN, checked beside ares's YM2612 | |
+| V60, V70 | MAME, cpu/v60, as arqMDL has it | Its clocks are MAME's guess of 8 for any instruction. Unconfirmed |
+| V25 | MAME, cpu/nec/v25.cpp and nec.cpp | Four of MAME's instructions follow NEC's manual here instead; `tests/necfuzz.c` runs it beside another author's V30MZ |
+| MultiPCM | MAME, sound/multipcm.cpp, as arqMDL has it | |
 
 ## Where a document and MAME disagree
 
@@ -52,4 +76,6 @@ FBNeo's code, SiliconRE's work and anything from leaked schematics were not used
 
 - This repo's code against capcom/cps1.cpp, cps1_v.cpp, cps1.h and kabuki.cpp, eepromser.cpp and timekpr.cpp: none.
 - The YM2151: its three tables (phase steps, attack steps and detune), which are read out of the chip and have to be the same. Nothing else.
+- Sega's boards, chips and picture against the MAME files above: no line. Five short tables that have to be the same: the V25 board's ROM address lines, a club's switches along its swing, an older ROM board's sprite banks, the road's order of layers and the µPD7759's steps.
+- `fd1089.c`, `fd1094.c`, `mc8123.c` and `segacrp2.c` are ports, not compared.
 - The MSM6295: OKI's list of eight step moves. QSound: two loops that clear arrays.

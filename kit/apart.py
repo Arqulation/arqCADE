@@ -9,7 +9,7 @@ WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x"
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
 BOARD = os.environ.get("KIT_BOARD", "")
-SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24"))
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32"))
 if SEGA:
     PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
 if BOARD == "s16a":
@@ -22,6 +22,8 @@ if BOARD == "harrier":
     PARTS = [("work RAM", 0x40000, 0x4000), ("tile RAM", 0x100000, 0x8000), ("text RAM", 0x108000, 0x1000), ("colors", 0x110000, 0x1000), ("sprites", 0x130000, 0x1000)]
 if BOARD == "s24":
     PARTS = [("first RAM", 0x080000, 0x40000), ("second RAM", 0xF00000, 0x40000), ("tile RAM", 0x200000, 0x10000), ("colors", 0x400000, 0x4000), ("sprites", 0x600000, 0x40000)]
+if BOARD.startswith("s32"):  # (s32m: Multi 32, with more work RAM)
+    PARTS = [("work RAM", 0x200000, 0x20000 if BOARD == "s32m" else 0x10000), ("video RAM", 0x300000, 0x20000), ("sprites", 0x400000, 0x20000), ("colors", 0x600000, 0x8000)]
 if BOARD == "yboard":
     PARTS = [("shared RAM", 0xC0000, 0x10000), ("sprites", 0x180000, 0x10000), ("turning RAM", 0x198000, 0x800), ("colors", 0x190000, 0x4000), ("front sprites", 0x188000, 0x1000)]
 if BOARD == "xboard":
@@ -29,6 +31,7 @@ if BOARD == "xboard":
 if BOARD == "outrun":
     PARTS = [("work RAM", 0x500000, 0x8000), ("tile RAM", 0x300000, 0x10000), ("text RAM", 0x400000, 0x1000), ("colors", 0x200000, 0x2000), ("sprites", 0x100000, 0x1000)]
 MEMORY = sum(size for _, _, size in PARTS)
+SPRITES = sum(size for _, _, size in PARTS[:next((i for i, p in enumerate(PARTS) if p[0] == "sprites"), 0)])
 PAGE = 0x400
 SHIFTS = sorted(range(-20, 21) if SEGA else range(-4, 5), key=abs)
 
@@ -50,6 +53,11 @@ class Stream(threading.Thread):
                 if self.clear:
                     block = bytearray(block)
                     block[3::4] = bytes(self.size // 4)
+                elif BOARD in ("s16", "s16c", "outrun"):
+                    # What the sprite chip writes back, where each has got to: MAME starts it over with every part of a picture it draws
+                    block, at = bytearray(block), SPRITES
+                    block[at + 14:at + 0x800:16] = block[at + 15:at + 0x800:16] = bytes(0x80)
+                    block[at + 10:at + 0x800:16] = bytes(b & 3 for b in block[at + 10:at + 0x800:16])
                 block = memoryview(bytes(block))
                 crcs = array.array("I", (zlib.crc32(block[at:at + self.page]) for at in range(0, self.size, self.page)))
                 before, packed = (self.crcs[-1], self.packed[-1]) if self.crcs else (None, [None] * len(crcs))
@@ -127,7 +135,7 @@ def compare(pictures, memories, shots=None):
     if n < 2 * room + 40:
         return ["only %d frames came" % n]
     good = lambda s: sum(sum(x == y for x, y in zip(ours.crcs[i], theirs.crcs[i + s])) for i in range(room, n - room, 7))
-    shift = max(SHIFTS, key=good)
+    shift = int(os.environ["KIT_SHIFT"]) if "KIT_SHIFT" in os.environ else max(SHIFTS, key=good)  # (0 to see what parts first)
     span = range(max(0, -shift), n - max(0, shift))
     pages, starts = [], {}
     for name, _, size in PARTS:

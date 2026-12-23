@@ -13,6 +13,7 @@
 //   -info           prints each memory's size and CRC-32, the DIP switches and the buttons
 //   -mode m         exact (the default), balanced, fast (its picture on a thread) or fast1 (Fast on one thread)
 //   -clock n        the main processor at n percent of its clock
+//   -screens n      of a cabinet with two: 0 both (the default), 1 the left one, 2 the right one
 //   -mame           leaves out what MAME's board hasn't (docs/SOURCES.md), to compare with it
 //   -time           prints how long the frames took
 //   -ppm prefix     writes the last frame to prefix.ppm, or with -shots a,b,c those frames to prefix-FRAME.ppm
@@ -206,6 +207,22 @@ static bool setMode(const char* m) {
 	return false;
 }
 
+// Every picture at one size ($KIT_SIZE, as 320x224) if there is one, as MAME's script has them: a board may change its own
+static void writeRaw(FILE* f) {
+	static const uint32_t black[ARC_WIDTH_MAX];
+	int width = arcOutput.width, height = arcOutput.height;
+	const char* const size = getenv("KIT_SIZE");
+	if (size && (sscanf(size, "%dx%d", &width, &height) != 2 || width < 1 || width > ARC_WIDTH_MAX || height < 1)) {
+		width = arcOutput.width, height = arcOutput.height;
+	}
+	int const there = width < arcOutput.width ? width : arcOutput.width;
+	for (int y = 0; y < height; y++) {
+		int const have = y < arcOutput.height ? there : 0;
+		fwrite(arcPicture + (size_t) (have ? y : 0) * arcOutput.width, 4, (size_t) have, f);
+		fwrite(black, 4, (size_t) (width - have), f);
+	}
+}
+
 static int usage(const char* what) {
 	fprintf(stderr, "arcrun: %s (tools/arcrun.c lists the options)\n", what);
 	return 1;
@@ -236,12 +253,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens" };
 			int k = 0;
-			while (k < 14 && strcmp(a, names[k])) {
+			while (k < 15 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 14 || ++i >= argc) {
+			if (k == 15 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -258,6 +275,7 @@ int main(int argc, char** argv) {
 			case 10: stateMode = next; break;
 			case 12: raw = next; break;
 			case 13: memory = next; break;
+			case 14: arcSetScreens(atoi(next)); break;
 			case 11:
 				if (dipCount < 32) {
 					dips[dipCount++] = argv[i];
@@ -331,7 +349,7 @@ int main(int argc, char** argv) {
 				(unsigned long long) hash(HASH_START, ram, size));
 		}
 		if (rawFile) {
-			fwrite(arcPicture, 4, (size_t) arcOutput.width * arcOutput.height, rawFile);
+			writeRaw(rawFile);
 		}
 		for (int k = 0; memoryFile && k < ARC_WATCHED; k++) {
 			const uint16_t* const word = (const uint16_t*) (const void*) arcWatched[k].data;

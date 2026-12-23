@@ -24,7 +24,7 @@ DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cp
 	("SYS16B", ["src/mame/sega/segas16b.cpp"]), ("SYS16A", ["src/mame/sega/segas16a.cpp"]), ("SYS18", ["src/mame/sega/segas18.cpp"]),
 	("OUTRUN", ["src/mame/sega/segaorun.cpp"]), ("HANGON", ["src/mame/sega/segahang.cpp"]),
 	("XBOARD", ["src/mame/sega/segaxbd.cpp"]), ("YBOARD", ["src/mame/sega/segaybd.cpp"]),
-	("SYS24", ["src/mame/sega/segas24.cpp"])]
+	("SYS24", ["src/mame/sega/segas24.cpp"]), ("SYS32", ["src/mame/sega/segas32.cpp"])]
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h"]
@@ -33,7 +33,7 @@ SHARED = ["src/mame/sega/segaipt.h"]
 LOADS = {
 	"ROM_LOAD": (1, False, 0), "ROM_LOAD16_BYTE": (1, False, 1), "ROM_LOAD16_WORD": (2, False, 0),
 	"ROM_LOAD16_WORD_SWAP": (2, True, 0), "ROM_LOAD32_BYTE": (1, False, 3), "ROM_LOAD64_BYTE": (1, False, 7),
-	"ROM_LOAD64_WORD": (2, False, 6),
+	"ROM_LOAD64_WORD": (2, False, 6), "ROM_LOAD32_WORD": (2, False, 2), "ROM_LOAD32_WORD_SWAP": (2, True, 2),
 }
 
 # Memories that hold logic chips' equations or a protection chip's unread program: listed, not needed.
@@ -53,9 +53,10 @@ AXES = {
 REVERSE = 0x80
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
-AT_REST = re.compile(r"LIGHTGUN_[XYZ]$|POSITIONAL_V$|OTHER$")
+AT_REST = re.compile(r"LIGHTGUN_[XYZ]$|POSITIONAL_V$|OTHER$|TILT$")
 
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1}
+# (A screen seen in a mirror is its board's to turn over.)
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -103,7 +104,7 @@ def macros_of(text):
 def calls(text, macros):
 	"""The macro calls in a block in order, the file's own ones replaced by what they stand for."""
 	at = 0
-	for m in iter(lambda: re.compile(r"\b([A-Z][A-Z0-9_]*)\s*\(").search(text, at), None):
+	for m in iter(lambda: re.compile(r"\b([A-Z][A-Z0-9_]*(?:_x\d+)?)\s*\(").search(text, at), None):
 		args, at = arguments(text, m.end())
 		if m.group(1) in macros:
 			names, body = macros[m.group(1)]
@@ -182,7 +183,8 @@ def memories(body, macros, constants):
 			rows = []
 			out.append([text_of(args[0]), 0, 0, False, rows, False])
 		elif name == "DISK_IMAGE_READONLY":
-			rows.append([int(re.search(r"SHA1\((\w{8})", args[2]).group(1), 16), strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0"])
+			check = re.search(r"SHA1\((\w{8})", args[2])
+			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
 		elif name in LOADS:
 			group, swap, skip = LOADS[name]
 			check, flags = hash_of(args[3])
@@ -248,7 +250,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_PLAYER":
 			dip["player"] = number(args[0], constants) - 1
 		elif macro == "PORT_NAME":
-			dip["name"] = re.sub(r"^P\d ", "", text_of(args[0]))
+			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
 		elif macro == "PORT_TOGGLE":
 			dip["stays"] = dip["kind"] == "BUTTON"
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK"):

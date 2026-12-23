@@ -1,4 +1,4 @@
-/* Copyright (c) Nicola Salmoria, Aaron Giles, Charles MacDonald, David Haywood
+/* Copyright (c) Nicola Salmoria, Andreas Naive, Charles MacDonald
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause
