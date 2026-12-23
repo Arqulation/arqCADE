@@ -32,7 +32,7 @@ DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cp
 	("TAITOH", ["src/mame/taito/taito_h.cpp"]),
 	("TAITOX", ["src/mame/taito/taito_x.cpp"]),
 	("TAITOL", ["src/mame/taito/taito_l.cpp"]),
-	("TAITOP0", ["src/mame/taito/tnzs.cpp"])]
+	("TAITOP0", ["src/mame/taito/tnzs.cpp"]), ("BUBLBOBL", ["src/mame/taito/bublbobl.cpp"])]
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]

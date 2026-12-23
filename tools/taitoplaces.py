@@ -24,7 +24,8 @@ BOARDS = {
 # Those whose sets all have them at the same places
 PLAIN = {"TAITOX": "{ { 0xF00000, 0x4000 }, { 0xE00000, 0x4000 }, { 0xB00000, 0x1000 } }",
 	"TAITOL": '{ { 0x8000, 0x2000 }, { ":maincpu:vram", 0x10000 }, { ":maincpu:palette", 0x200 } }',
-	"TAITOP0": "{ { 0xE000, 0x1000 }, { 0xF000, 0x300 } }"}
+	"TAITOP0": "{ { 0xE000, 0x1000 }, { 0xF000, 0x300 } }",
+	"BUBLBOBL": "{ { 0xE000, 0x1800 }, { 0xC000, 0x2000 }, { 0xF800, 0x200 } }"}
 OTHERS = {"raimais": PLAIN["TAITOL"].replace("0x8000", "0xA000")}  # (by machine)
 sets = open("src/sets.inc", encoding="utf-8").read()
 print("return {")
