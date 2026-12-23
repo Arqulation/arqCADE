@@ -24,6 +24,7 @@ static int32_t rolled[ARC_PLAYERS][2];   // the trackballs, in 1/256 of a count
 static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches besides
 static enum ArcHands hands;
 static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
+static uint8_t dropped[ARC_PLAYERS];     // the frames since a coin went in, with this one; 0 once it is long ago
 
 struct ArcInput arcInput;
 
@@ -54,8 +55,10 @@ void arcPortsLoad(const struct ArcInputList* l) {
 	memset(rolled, 0, sizeof(rolled));
 	memset(in, 0, sizeof(in));
 	memset(before, 0, sizeof(before));
+	memset(dropped, 0, sizeof(dropped));
 	arcStatePart(in, sizeof(in), NULL);
 	arcStatePart(before, sizeof(before), NULL);
+	arcStatePart(dropped, sizeof(dropped), NULL);
 	arcStatePart(turns, sizeof(turns), NULL);
 	arcStatePart(rolled, sizeof(rolled), NULL);
 	for (int p = 0; p < ARC_PLAYERS; p++) {
@@ -77,12 +80,14 @@ void arcPortsLoad(const struct ArcInputList* l) {
 static bool pressed(const struct ArcField* f) {
 	static const uint8_t bits[] = {
 		[ARC_FIELD_UP] = ARC_UP, [ARC_FIELD_DOWN] = ARC_DOWN, [ARC_FIELD_LEFT] = ARC_LEFT, [ARC_FIELD_RIGHT] = ARC_RIGHT,
-		[ARC_FIELD_START] = ARC_START, [ARC_FIELD_COIN] = ARC_COIN, [ARC_FIELD_SELECT] = ARC_SELECT,
+		[ARC_FIELD_START] = ARC_START, [ARC_FIELD_SELECT] = ARC_SELECT,
 	};
 	uint32_t const held = f->player < ARC_PLAYERS ? arcInput.player[f->player].buttons : 0;
 	switch (f->kind) {
 	case ARC_FIELD_BUTTON:
 		return (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
+	case ARC_FIELD_COIN:
+		return f->first && f->player < ARC_PLAYERS ? dropped[f->player] && dropped[f->player] <= f->first : (held & ARC_COIN) != 0;
 	case ARC_FIELD_SERVICE:
 		return arcInput.service;
 	case ARC_FIELD_TEST:
@@ -97,7 +102,7 @@ static bool pressed(const struct ArcField* f) {
 		int const at = arcInput.player[f->player].stick[1][down];
 		return f->kind == ARC_FIELD_UP2 || f->kind == ARC_FIELD_LEFT2 ? at < -PUSHED : at > PUSHED;
 	}
-	case ARC_FIELD_UP: case ARC_FIELD_DOWN: case ARC_FIELD_LEFT: case ARC_FIELD_RIGHT: case ARC_FIELD_START: case ARC_FIELD_COIN:
+	case ARC_FIELD_UP: case ARC_FIELD_DOWN: case ARC_FIELD_LEFT: case ARC_FIELD_RIGHT: case ARC_FIELD_START:
 	case ARC_FIELD_SELECT:
 		return held & bits[f->kind];
 	default:
@@ -164,6 +169,7 @@ static void straighten(void) {
 		*b &= (*b & (ARC_LEFT | ARC_RIGHT)) == (ARC_LEFT | ARC_RIGHT) ? ~(uint32_t) (ARC_LEFT | ARC_RIGHT) : ~0u;
 		turns[p] += (uint32_t) arcInput.player[p].turn;
 		in[p] ^= *b & ~before[p];
+		dropped[p] = *b & ~before[p] & ARC_COIN ? 1 : dropped[p] ? (uint8_t) (dropped[p] + 1) : 0;
 		before[p] = *b;
 	}
 	roll();

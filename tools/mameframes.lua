@@ -19,18 +19,24 @@ if device ~= "" then
 elseif shares[":mainpcb:videoram"] then  -- System 32, a device too; Multi 32's work RAM, twice as large, has no name
 	device = ":mainpcb"
 	sega = { shares[":mainpcb:workram"] and { ":mainpcb:workram", 0x10000 } or { 0x200000, 0x20000 }, { ":mainpcb:videoram", 0x20000 },
-		{ ":mainpcb:spriteram", 0x20000 }, { ":mainpcb:paletteram.0", 0x8000 } }
+		{ ":mainpcb:spriteram", 0x20000 }, { ":mainpcb:paletteram.0", 0x8000, true } }  -- (MAME keeps twice as much of it, and uses half)
 elseif shares[":share1"] then  -- System 24, whose chips keep their RAM to themselves: what the first 68000 sees
 	sega = { { 0x080000, 0x40000 }, { 0xF00000, 0x40000 }, { 0x200000, 0x10000 }, { 0x400000, 0x4000 }, { 0x600000, 0x40000 } }
 elseif shares[":ysprites"] then  -- the Y Board
 	sega = { { ":shareram", 0x10000 }, { ":ysprites", 0x10000 }, { ":rotateram", 0x800 }, { ":paletteram", 0x4000 }, { ":bsprites", 0x1000 } }
+elseif os.getenv("KIT_PLACES") then  -- Taito's, where every set has its own addresses (tools/taitoplaces.py lists them)
+	sega = dofile(os.getenv("KIT_PLACES"))[manager.machine.system.name]
 elseif not shares[":workram"] then
 	sega[1], sega[2] = { ":nvram", 0x4000 }, { ":tileram", 0x8000 }
 end
 for _, part in ipairs(sega) do  -- (other boards of the family have more of some)
-	part[2] = shares[part[1]] and shares[part[1]].size or part[2]
+	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
 local function words(name, size)
+	if name == "pcr" then  -- (Taito's color chip keeps its RAM to itself)
+		local ok, bytes = pcall(function() return emu.item(manager.machine.devices[":tc0110pcr"].items["0/m_ram"]):read_block(0, size) end)
+		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
+	end
 	if type(name) == "number" then
 		local bytes = manager.machine.devices[device .. ":maincpu"].spaces["program"]:read_range(name, name + size - 1, 8)
 		return device == "" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first)
@@ -82,7 +88,7 @@ local function frame()
 			end
 		end
 		out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
-		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"] or shares[":mainpcb:videoram"]) then
+		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"] or shares[":mainpcb:videoram"] or os.getenv("KIT_PLACES")) then
 			for _, s in ipairs(sega) do
 				memory:write(words(s[1], s[2]))
 			end

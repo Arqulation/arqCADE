@@ -75,7 +75,7 @@ enum ArcFieldKind {
 	ARC_FIELD_FIXED,      // nothing: always `value`
 	ARC_FIELD_UP, ARC_FIELD_DOWN, ARC_FIELD_LEFT, ARC_FIELD_RIGHT,
 	ARC_FIELD_BUTTON,     // `number` from 1; `first` is 1 for one that stays in until it is pressed again (a gear shift)
-	ARC_FIELD_START, ARC_FIELD_COIN, ARC_FIELD_SERVICE,  // `number` from 1
+	ARC_FIELD_START, ARC_FIELD_COIN, ARC_FIELD_SERVICE,  // `number` from 1; a coin's `first` is how many frames its switch closes for, 0 for as long as it is held
 	ARC_FIELD_TEST,       // the service mode switch
 	ARC_FIELD_SELECT,
 	ARC_FIELD_DIP,        // a DIP switch: `name` and its settings
@@ -118,7 +118,7 @@ struct ArcInputList {
 	uint8_t count;
 };
 
-enum ArcBoardId { ARC_BOARD_CPS1, ARC_BOARD_CPS2, ARC_BOARD_CPS3, ARC_BOARD_SYS16B, ARC_BOARD_SYS16A, ARC_BOARD_SYS18, ARC_BOARD_OUTRUN, ARC_BOARD_HANGON, ARC_BOARD_XBOARD, ARC_BOARD_YBOARD, ARC_BOARD_SYS24, ARC_BOARD_SYS32, ARC_BOARDS };
+enum ArcBoardId { ARC_BOARD_CPS1, ARC_BOARD_CPS2, ARC_BOARD_CPS3, ARC_BOARD_SYS16B, ARC_BOARD_SYS16A, ARC_BOARD_SYS18, ARC_BOARD_OUTRUN, ARC_BOARD_HANGON, ARC_BOARD_XBOARD, ARC_BOARD_YBOARD, ARC_BOARD_SYS24, ARC_BOARD_SYS32, ARC_BOARD_TAITOF2, ARC_BOARD_TAITOB, ARC_BOARD_RASTAN, ARC_BOARDS };
 
 extern const struct ArcSet arcSets[];
 extern const int arcSetCount;

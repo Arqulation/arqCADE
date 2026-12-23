@@ -24,16 +24,20 @@ DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cp
 	("SYS16B", ["src/mame/sega/segas16b.cpp"]), ("SYS16A", ["src/mame/sega/segas16a.cpp"]), ("SYS18", ["src/mame/sega/segas18.cpp"]),
 	("OUTRUN", ["src/mame/sega/segaorun.cpp"]), ("HANGON", ["src/mame/sega/segahang.cpp"]),
 	("XBOARD", ["src/mame/sega/segaxbd.cpp"]), ("YBOARD", ["src/mame/sega/segaybd.cpp"]),
-	("SYS24", ["src/mame/sega/segas24.cpp"]), ("SYS32", ["src/mame/sega/segas32.cpp"])]
+	("SYS24", ["src/mame/sega/segas24.cpp"]), ("SYS32", ["src/mame/sega/segas32.cpp"]),
+	("TAITOF2", ["src/mame/taito/taito_f2.cpp"]), ("TAITOB", ["src/mame/taito/taito_b.cpp"]),
+	("RASTAN", ["src/mame/taito/%s.cpp" % f for f in ("rastan", "rbisland", "opwolf", "asuka", "volfied")])]
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+# And a file whose input lists they include
+SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
 	"ROM_LOAD": (1, False, 0), "ROM_LOAD16_BYTE": (1, False, 1), "ROM_LOAD16_WORD": (2, False, 0),
 	"ROM_LOAD16_WORD_SWAP": (2, True, 0), "ROM_LOAD32_BYTE": (1, False, 3), "ROM_LOAD64_BYTE": (1, False, 7),
-	"ROM_LOAD64_WORD": (2, False, 6), "ROM_LOAD32_WORD": (2, False, 2), "ROM_LOAD32_WORD_SWAP": (2, True, 2),
+	"ROM_LOAD64_WORD": (2, False, 6), "ROM_LOAD64_WORD_SWAP": (2, True, 6), "ROM_LOAD32_WORD": (2, False, 2), "ROM_LOAD32_WORD_SWAP": (2, True, 2),
 }
 
 # Memories that hold logic chips' equations or a protection chip's unread program: listed, not needed.
@@ -56,7 +60,7 @@ MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", 
 AT_REST = re.compile(r"LIGHTGUN_[XYZ]$|POSITIONAL_V$|OTHER$|TILT$")
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0}
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -94,12 +98,12 @@ def arguments(text, start):
 
 
 def macros_of(text):
-	"""The file's own macros: those with arguments, and those without that stand for ports (their names are None)."""
+	"""The file's own macros: those with arguments, and those without that stand for ports or a name (their arguments are None)."""
 	found = {}
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
-		if "PORT_" in m.group(2):
+		if "PORT_" in m.group(2) or re.fullmatch(r'\s*"\w+"\s*', m.group(2)):
 			found[m.group(1)] = (None, m.group(2).replace("\\\n", "\n"))
 	return found
 
@@ -182,7 +186,7 @@ def memories(body, macros, constants):
 		return number(text, constants)
 
 	for name, args in calls(body, macros):
-		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION32_BE", "ROM_REGION32_LE", "ROM_REGION64_BE"):
+		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION16_LE", "ROM_REGION32_BE", "ROM_REGION32_LE", "ROM_REGION64_BE"):
 			tag, rows = text_of(args[1]), []
 			out.append([tag, value(args[0]), 255 if "ERASEFF" in args[2] else 0, bool(OPTIONAL.search(tag)), rows, "INVERT" in args[2]])
 		elif name == "DISK_REGION":
@@ -232,6 +236,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 			have = ports_of(args[0], blocks, macros, constants, have)
 		elif macro in ("PORT_START", "PORT_MODIFY"):
 			port = text_of(args[0])
+			if not port:
+				sys.exit("mksets: a port without a name: " + args[0])
 			if macro == "PORT_START":
 				have[port] = []
 		elif macro == "PORT_BIT":
@@ -259,6 +265,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
 		elif macro == "PORT_TOGGLE":
 			dip["stays"] = dip["kind"] == "BUTTON"
+		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
+			dip["stays"] = int(args[0])
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK"):
 			dip["number"] |= REVERSE
 		elif macro == "PORT_MINMAX" and dip["kind"] == "STICK":
@@ -343,7 +351,9 @@ def main():
 				constants[m.group(1)] = [v for v in map(str.strip, m.group(2).split(",")) if v]
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
 			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\s*\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
-			blocks = {m.group(1): m.group(2) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", body, re.S)}
+			blocks = {}
+			for listing in [without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) for shared in SHARED_INPUTS] + [body]:
+				blocks |= {m.group(1): m.group(2) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
 			for m in re.finditer(r"^(GAMEL?|CONS)\(", body, re.M):
 				a, _ = arguments(body, m.end())
 				if m.group(1) != "CONS":

@@ -5,11 +5,14 @@
 The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
 import array, threading, os, zlib
 
-WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x")]
+BOARD = os.environ.get("KIT_BOARD", "")
+# How large a board's pictures are, for arcrun and MAME's script too: those of another size are cut or filled up to it
+SIZES = {"": "384x224", "cps1": "384x224", "cps2": "384x224", "cps3": "384x224", "s24": "496x384", "s32": "416x224", "s32m": "416x224"}
+os.environ.setdefault("KIT_SIZE", SIZES.get(BOARD, "320x224"))
+WIDTH, HEIGHT = [int(n) for n in os.environ["KIT_SIZE"].split("x")]
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
-BOARD = os.environ.get("KIT_BOARD", "")
-SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32"))
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32", "f2", "taitob", "rastan"))
 if SEGA:
     PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
 if BOARD == "s16a":
@@ -30,6 +33,14 @@ if BOARD == "xboard":
     PARTS = [("work RAM", 0x80000, 0x8000), ("tile RAM", 0xC0000, 0x10000), ("text RAM", 0xD0000, 0x1000), ("colors", 0x120000, 0x4000), ("sprites", 0x100000, 0x1000)]
 if BOARD == "outrun":
     PARTS = [("work RAM", 0x500000, 0x8000), ("tile RAM", 0x300000, 0x10000), ("text RAM", 0x400000, 0x1000), ("colors", 0x200000, 0x2000), ("sprites", 0x100000, 0x1000)]
+if BOARD == "f2":
+    PARTS = [("work RAM", 0, 0x10000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x10000)]
+if BOARD == "taitob":
+    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites and scroll", 0, 0x4000)]
+if BOARD == "rastan":
+    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x1000), ("sprites", 0, 0x800)]
+if BOARD == "s16lock":
+    PARTS = [("work RAM", 0xFF0000, 0x10000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x2000), ("sprites", 0x440000, 0x800)]
 MEMORY = sum(size for _, _, size in PARTS)
 SPRITES = sum(size for _, _, size in PARTS[:next((i for i, p in enumerate(PARTS) if p[0] == "sprites"), 0)])
 PAGE = 0x400

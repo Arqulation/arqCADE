@@ -1,0 +1,108 @@
+/* Copyright (c) Nicola Salmoria
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's taito/tc0100scn.cpp (BSD-3-Clause). */
+
+#include "tc0100scn.h"
+
+#include <stddef.h>
+
+enum { WIDE = 0x10, TURNED = 1 };
+
+bool tc0100RomSet(struct Tc0100Rom* rom, const uint8_t* tiles, uint32_t size, bool oneBit) {
+	rom->tiles = tiles, rom->count = size / (oneBit ? 8 : 32), rom->oneBit = oneBit;
+	return tiles && rom->count;
+}
+
+void tc0100Write(struct Tc0100* t, unsigned n, uint16_t data, uint16_t mask) {
+	t->control[n & 7] = (uint16_t) ((t->control[n & 7] & ~mask) | (data & mask));
+}
+
+// Eight dots of a tile, the left one in the upper four bits
+static uint32_t romDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row) {
+	code %= rom->count;
+	if (!rom->oneBit) {
+		const uint8_t* const p = rom->tiles + code * 32 + row * 4;
+		return (uint32_t) p[0] << 24 | (uint32_t) p[1] << 16 | (uint32_t) p[2] << 8 | p[3];
+	}
+	uint32_t const bits = rom->tiles[code * 8 + row];
+	uint32_t dots = 0;
+	for (unsigned i = 0; i < 8; i++) {
+		dots |= (bits >> i & 1) << (4 * i);
+	}
+	return dots;
+}
+
+static uint32_t textDots(uint16_t word) {
+	uint32_t dots = 0;
+	for (unsigned i = 0; i < 8; i++) {
+		dots |= ((uint32_t) (word >> (8 + i) & 1) << 1 | (word >> i & 1)) << (4 * i);
+	}
+	return dots;
+}
+
+static uint32_t backwards(uint32_t dots) {
+	dots = __builtin_bswap32(dots);
+	return (dots >> 4 & 0x0F0F0F0F) | (dots & 0x0F0F0F0F) << 4;
+}
+
+void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
+	if (t->control[6] >> layer & 1) {
+		return;
+	}
+	bool const wide = t->control[6] & WIDE, turned = t->control[7] & TURNED, text = layer == TC0100_TEXT;
+	// The picture turned over is the same picture from its other corner, with offsets of its own.
+	int const own = 16 + rom->x + (rom->second ? 2 : 0), down = rom->y - (rom->second ? 1 : 8);
+	int const dx = turned ? 32 - own + (text ? rom->turnedTextX + 7 : rom->turnedX) : own;
+	int const dy = turned ? -down + (text ? rom->turnedTextY : 0) : down;
+	unsigned const screenY = (unsigned) ((turned ? 255 - y : y) + dy);
+	unsigned columns = (wide ? 1024 : 512) - 1, rows = (wide && text ? 256 : 512) - 1;
+	unsigned x = (unsigned) (dx - t->control[layer]);
+	unsigned const row = screenY - t->control[3 + layer];
+	const uint16_t* map;
+	const uint16_t* column = NULL;
+	const uint16_t* characters = NULL;
+	if (text) {
+		map = t->ram + (wide ? 0x9000 : 0x2000);
+		characters = t->ram + (wide ? 0x8800 : 0x3000);
+	} else {
+		map = t->ram + (layer ? 0x4000 : 0);
+		x -= t->ram[(wide ? 0x8000 : 0x6000) + layer * 0x200 + (screenY & 0x1FF)];
+		column = layer ? t->ram + (wide ? 0x8400 : 0x7000) : NULL;
+	}
+	int const step = turned ? -1 : 1;
+	int at = turned ? width - 1 : 0;
+	for (int left = width; left > 0;) {
+		unsigned const cx = x & columns, tileX = cx >> 3, inside = cx & 7;
+		unsigned const cy = (row - (column ? column[tileX & 127] : 0u)) & rows;
+		unsigned const place = (cy >> 3) * ((columns + 1) >> 3) + tileX;
+		uint16_t const attribute = text ? map[place] : map[2 * place];
+		unsigned const tileY = attribute & 0x8000 ? ~cy & 7 : cy & 7;
+		uint32_t dots;
+		uint16_t color;
+		if (text) {
+			dots = textDots(characters[(attribute & 0xFF) * 8 + tileY]);
+			color = (uint16_t) ((attribute >> 8 & 0x3F) << 4);
+		} else {
+			uint16_t const code = map[2 * place + 1];
+			dots = romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY);
+			color = (uint16_t) ((attribute & 0xFF) << 4);
+		}
+		if (attribute & 0x4000) {
+			dots = backwards(dots);
+		}
+		dots <<= 4 * inside;
+		int const some = (int) (8 - inside) < left ? (int) (8 - inside) : left;
+		if (dots || whole) {
+			for (int i = 0, to = at; i < some; i++, to += step, dots <<= 4) {
+				if (dots >> 28 || whole) {
+					line[to] = color | (uint16_t) (dots >> 28);
+					over[to] |= bit;
+				}
+			}
+		}
+		at += step * some, x += (unsigned) some, left -= some;
+	}
+}

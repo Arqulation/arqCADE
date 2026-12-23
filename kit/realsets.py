@@ -14,8 +14,7 @@ args.add_argument("folder", nargs="*"), args.add_argument("--mame", default=""),
 args.add_argument("--frames", type=int, default=1800), args.add_argument("--only", default=""), args.add_argument("--out", default="report")
 args.add_argument("--arcrun", default="%s/arcrun-%s" % (here, platform.machine()))
 args = args.parse_args()
-WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x")]
-SIZE = WIDTH * HEIGHT * 4
+WIDTH, HEIGHT, SIZE = apart.WIDTH, apart.HEIGHT, apart.SIZE
 SHOTS = (args.frames // 3, 2 * args.frames // 3, args.frames - 10)
 STEP = 30  # (of the frames, one in so many is compared dot by dot)
 PRESS = ["-press", "coin@900-906", "-press", "start@1000-1006", "-press", "start@1200-1206", "-press", "b1@1300-1306"]
@@ -178,7 +177,7 @@ def one(job):
             out["mame"] = "%d pictures" % len(set(theirs.crcs))
             still = pictures <= 3
             out["verdict"] = ("stands still" if len(set(theirs.crcs)) > 10 else "still in both") if still else "as MAME" if share >= 95 else "near MAME" if share >= 50 or sum(dots_apart) / len(dots_apart) < 0.05 else "differs"
-            if share < 95 and not still:
+            if (share < 95 and not still) or os.environ.get("KIT_ALL"):
                 with open("%s/%s.txt" % (args.out, name), "w") as f:
                     f.write("%s: %s, %s%% as MAME\n%s\n" % (name, out["verdict"], out["same"], "\n".join(part(name, path, system))))
         else:
