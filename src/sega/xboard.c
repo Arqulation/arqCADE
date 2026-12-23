@@ -26,7 +26,7 @@
 
 enum {
 	DOT_HERTZ = 50000000 / 8, TICKS_LINE = 400, LINES = 262, TICKS_FRAME = TICKS_LINE * LINES, LINE_BLANK = S16_HEIGHT, LINE_LATCH = 261,
-	MAIN_HERTZ = 50000000 / 4, SOUND_HERTZ = 4000000, COLORS = 0x2000, SPRITE_WORDS = 0x800, ADC_TICKS = 5, TURNS = 4,
+	MAIN_HERTZ = 50000000 / 4, SOUND_HERTZ = 4000000, COLORS = 0x2000, SPRITE_WORDS = 0x800, ADC_TICKS = 5, TURNS = 8,
 };
 enum Kind { NOTHING, PROGRAM, WORK, TILES, TEXT, SPRITES, SWAP, COLOR_RAM, ADC, CHIP, SWITCHES, SUB_PROGRAM, SUB_WORK, ROAD, ROAD_CONTROL, SUMS };
 
@@ -571,6 +571,8 @@ static void frame(void) {
 	clock_.hertz = (uint64_t) MAIN_HERTZ * arcCpuPercent / 100;
 	hw.drawn = 0, hw.sprites = false;
 	board.blank = 0;
+	// (One program's two halves lose each other when a turn is longer than about 150 cycles.)
+	unsigned const turns = (TURNS * arcCpuPercent + 99) / 100;
 	for (unsigned i = 0; i < LINES; i++) {
 		uint64_t const start = (uint64_t) i * TICKS_LINE;
 		unsigned const line = (LINE_BLANK + i) % LINES;
@@ -582,8 +584,8 @@ static void frame(void) {
 		}
 		board.blank = line == LINE_BLANK - 1;
 		interrupts();
-		for (unsigned k = 1; k <= TURNS; k++) {
-			runTo(start + TICKS_LINE * k / TURNS);
+		for (unsigned k = 1; k <= turns; k++) {
+			runTo(start + TICKS_LINE * k / turns);
 		}
 		segaSoundTo(0, start + TICKS_LINE);
 		if (hw.second) {

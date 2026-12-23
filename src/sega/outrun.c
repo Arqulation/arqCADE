@@ -290,7 +290,8 @@ static uint8_t portA(void) {
 // Port B's low bits turn the cabinet. Port C: bit 5 lights the screen, 4 to 2 choose the converter's input, 0 low holds the sound
 // processor in reset; the others go to the sprites and the mixing, and aren't understood.
 static void ppiPins(void) {
-	uint8_t const turn = arcPpiPins(&board.ppi, 1, 0) & 15, control = arcPpiPins(&board.ppi, 2, 0);
+	// (Pins nobody drives are high: until the program sets the chip up, the cabinet turns to one side.)
+	uint8_t const turn = arcPpiPins(&board.ppi, 1, 0xFF) & 15, control = arcPpiPins(&board.ppi, 2, 0xFF);
 	motorTo((int64_t) nowTicks());
 	board.motorStep = turn ? 8 - turn : board.motorStep;
 	if (board.video.shown != (control >> 5 & 1)) {
@@ -334,12 +335,9 @@ static void portWrite(uint32_t at, uint16_t data, uint16_t mask) {
 	if (place == (hw.hangon ? 0x3020 : 0x30)) {
 		leverSync();
 		adc0804Start(&board.adc, (int64_t) nowTicks(), ADC0804_CLOCKS * 6);
-	} else if (hw.hangon && low && place == 0) {  // bits 7 and 6 the converter's input, 5 lights the screen, 3 shakes the bar, 2 is a lamp
+	} else if (hw.hangon && low && place == 0) {  // bits 7 and 6 the converter's input, 3 shakes the bar, 2 is a lamp
+		// (Bit 5 lights the screen on the other boards of the family. Here the whole demonstration runs with it clear.)
 		leverChoose(data >> 6 & 3);
-		if (board.video.shown != (data >> 5 & 1)) {
-			drawNow();
-			board.video.shown = data >> 5 & 1;
-		}
 	} else if (hw.hangon && low && place == 0x20) {
 		soundHeld(!(data & 1));
 	} else if (!hw.hangon && low && place == 0) {
@@ -522,7 +520,7 @@ static void uncross(struct ArcMemory* program, struct ArcMemory* second, struct 
 	uint16_t* word = (uint16_t*) (void*) program->data;
 	for (size_t i = 0; i < program->size / 2; i++) {
 		unsigned const w = word[i];
-		word[i] = (uint16_t) ((w & 0xE73F) | (w & 0x0800) << 1 | (w & 0x1000) >> 1 | (w & 0x40) << 1 | (w & 0x80) >> 1);
+		word[i] = (uint16_t) ((w & 0xD73F) | (w & 0x0800) << 2 | (w & 0x2000) >> 2 | (w & 0x40) << 1 | (w & 0x80) >> 1);
 	}
 	word = (uint16_t*) (void*) second->data;
 	for (size_t i = 0; i < second->size / 2; i++) {
@@ -687,6 +685,10 @@ static void power(void) {
 	arc68kPower(&cpu, &mainBus);
 	hw.subReset = false;
 	interrupts();
+	board.video.shown = 1;
+	if (!hw.hangon) {
+		ppiPins();
+	}
 	if (arcMameLike) {
 		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
 		board.late = 1;

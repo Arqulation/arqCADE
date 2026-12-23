@@ -98,7 +98,8 @@ def part(name, path, system):
     """Both again, with their memories: where they part, as text"""
     work = tempfile.mkdtemp(prefix="arqcade-")
     try:
-        streams = [apart.Stream(work + "/" + n, size, page, page == 0) for n, size, page in
+        kept = {}
+        streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
         call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", path], 600)
         in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")

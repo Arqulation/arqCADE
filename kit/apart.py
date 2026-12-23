@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where a set parts from MAME, in words: both sides' pictures and memories, frame by frame (realsets.py uses it).
 The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
-import threading, os, zlib
+import array, threading, os, zlib
 
 WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x")]
 SIZE = WIDTH * HEIGHT * 4
@@ -34,11 +34,13 @@ SHIFTS = sorted(range(-20, 21) if SEGA else range(-4, 5), key=abs)
 
 
 class Stream(threading.Thread):
-    """A pipe's blocks, each packed, with a CRC for every page of it"""
+    """A pipe's blocks, with a CRC for every page of each. Few pages change from one block to the next, and both sides'
+    are mostly the same, so that a page is packed and kept only once (every block whole took gigabytes)"""
 
-    def __init__(self, path, size, page=0, clear=False):
+    def __init__(self, path, size, page=0, clear=False, kept=None):
         super().__init__(daemon=True)
         self.path, self.size, self.page, self.clear, self.crcs, self.packed = path, size, page or size, clear, [], []
+        self.kept = {} if kept is None else kept
         os.mkfifo(path)
         self.start()
 
@@ -48,8 +50,19 @@ class Stream(threading.Thread):
                 if self.clear:
                     block = bytearray(block)
                     block[3::4] = bytes(self.size // 4)
-                self.crcs.append(tuple(zlib.crc32(block[at:at + self.page]) for at in range(0, self.size, self.page)))
-                self.packed.append(zlib.compress(bytes(block), 1))
+                block = memoryview(bytes(block))
+                crcs = array.array("I", (zlib.crc32(block[at:at + self.page]) for at in range(0, self.size, self.page)))
+                before, packed = (self.crcs[-1], self.packed[-1]) if self.crcs else (None, [None] * len(crcs))
+                packed = list(packed)
+                for p, c in enumerate(crcs):
+                    if before is None or before[p] != c:
+                        page = block[p * self.page:(p + 1) * self.page]
+                        key = c, zlib.adler32(page), len(page)
+                        if key not in self.kept:
+                            self.kept[key] = zlib.compress(page, 1)
+                        packed[p] = self.kept[key]
+                self.crcs.append(crcs)
+                self.packed.append(packed)
 
     def close(self):
         try:  # (when nobody opened it, this end of the pipe still waits)
@@ -59,7 +72,7 @@ class Stream(threading.Thread):
         self.join(60)
 
     def __getitem__(self, i):
-        return zlib.decompress(self.packed[i])
+        return b"".join(zlib.decompress(p) for p in self.packed[i])
 
 
 def runs(frames):
