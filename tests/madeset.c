@@ -149,3 +149,71 @@ void madeZipClose(struct MadeZip* z) {
 	fclose(z->out);
 	free(z->directory);
 }
+
+uint8_t madeDiscByte(char file, uint32_t at) {
+	return (uint8_t) (at * 7 + (at >> 8) * 3 + (uint8_t) file);
+}
+
+static void big(uint8_t* to, uint64_t v, int bytes) {
+	while (bytes--) {
+		to[bytes] = (uint8_t) v, v >>= 8;
+	}
+}
+
+static void entry(uint8_t** to, const char* name, uint8_t length, uint32_t sector, uint32_t size, uint8_t flags) {
+	uint8_t* const e = *to;
+	e[0] = (uint8_t) ((33 + length + 1) & ~1);
+	for (int i = 0; i < 4; i++) {
+		e[2 + i] = e[9 - i] = (uint8_t) (sector >> 8 * i);
+		e[10 + i] = e[17 - i] = (uint8_t) (size >> 8 * i);
+	}
+	e[25] = flags, e[28] = 1, e[31] = 1, e[32] = length;
+	memcpy(e + 33, name, length);
+	*to += e[0];
+}
+
+bool madeDisc(const char* path) {
+	enum { UNIT = 2352 + 96, HUNK = UNIT * 8, HUNKS = 6, SECTORS = HUNKS * 8, FILE_SECTORS = MADE_DISC_FILE / 2048, FOLDER = 20, FIRST = 24 };
+	uint8_t* const all = calloc(HUNKS + 1, HUNK);
+	if (!all) {
+		return false;
+	}
+	memcpy(all, "MComprHD", 8);
+	big(all + 8, 124, 4), big(all + 12, 5, 4);
+	big(all + 32, (uint64_t) HUNKS * HUNK, 8), big(all + 40, 124, 8), big(all + 48, 256, 8), big(all + 56, HUNK, 4), big(all + 60, UNIT, 4);
+	for (int i = 0; i < HUNKS; i++) {
+		big(all + 124 + 4 * i, (uint64_t) i + 1, 4);
+	}
+	char track[128];
+	int const length = snprintf(track, sizeof(track), "TRACK:1 TYPE:MODE1_RAW SUBTYPE:NONE FRAMES:%d PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0", SECTORS) + 1;
+	memcpy(all + 256, "CHT2", 4), big(all + 260, 1u << 24 | (uint32_t) length, 4), memcpy(all + 272, track, (size_t) length);
+	for (int n = 0; n < SECTORS; n++) {
+		uint8_t* const sector = all + HUNK + n * UNIT;
+		int const time = n + 150;
+		memset(sector + 1, 0xFF, 10);
+		sector[12] = (uint8_t) (time / 4500), sector[13] = (uint8_t) (time / 75 % 60 / 10 * 16 + time / 75 % 60 % 10);
+		sector[14] = (uint8_t) (time % 75 / 10 * 16 + time % 75 % 10), sector[15] = 1;
+		uint8_t* const data = sector + 16;
+		uint8_t* to = data;
+		if (n == 16) {
+			memcpy(data, "\1CD001\1", 7);
+			to = data + 156;
+			entry(&to, "", 1, FOLDER, 2048, 2);
+		} else if (n == 17) {
+			memcpy(data, "\377CD001\1", 7);
+		} else if (n == FOLDER) {
+			entry(&to, "", 1, FOLDER, 2048, 2), entry(&to, "\1", 1, FOLDER, 2048, 2);
+			entry(&to, "10;1", 4, FIRST, MADE_DISC_FILE, 0), entry(&to, "30;1", 4, FIRST + FILE_SECTORS, MADE_DISC_FILE, 0);
+		} else if (n >= FIRST && n < FIRST + 2 * FILE_SECTORS) {
+			bool const second = n >= FIRST + FILE_SECTORS;
+			for (uint32_t i = 0; i < 2048; i++) {
+				data[i] = madeDiscByte(second ? '3' : '1', (uint32_t) (n - FIRST) % FILE_SECTORS * 2048 + i);
+			}
+		}
+	}
+	FILE* const out = fopen(path, "wb");
+	bool good = out && fwrite(all, HUNK, HUNKS + 1, out) == HUNKS + 1;
+	good = (!out || !fclose(out)) && good;
+	free(all);
+	return good;
+}

@@ -207,7 +207,7 @@ void retro_get_system_info(struct retro_system_info* info) {
 	memset(info, 0, sizeof(*info));
 	info->library_name = "arqCADE";
 	info->library_version = ARQ_CADE_VERSION;
-	info->valid_extensions = "zip|7z";
+	info->valid_extensions = "zip|7z|chd";
 	info->need_fullpath = true;
 	info->block_extract = true;
 }

@@ -39,6 +39,12 @@ struct MadeZip {
 	uint32_t directorySize;
 	int count;
 };
+// A disc image (an uncompressed CHD of one data track) for a CPS3: its files 10 and 30 are each MADE_DISC_FILE bytes long, and
+// their bytes madeDiscByte's
+enum { MADE_DISC_FILE = 8 * 2048 };
+uint8_t madeDiscByte(char file, uint32_t at);
+bool madeDisc(const char* path);
+
 bool madeZipOpen(struct MadeZip* z, const char* path);
 void madeZipAdd(struct MadeZip* z, const struct MadeFiles* f, const char* folder, const struct MadeFiles* except);
 void madeZipClose(struct MadeZip* z);

@@ -1,6 +1,6 @@
 display_name = "Arcade (arqCADE)"
 authors = "Magnominus"
-supported_extensions = "zip|7z"
+supported_extensions = "zip|7z|chd"
 corename = "arqCADE"
 categories = "Emulator"
 systemname = "Arcade (various)"

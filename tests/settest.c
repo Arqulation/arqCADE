@@ -8,6 +8,7 @@
 
 #include "arcade.h"
 #include "board.h"
+#include "capcom/cps3.h"
 #include "madeset.h"
 
 #include <stdio.h>
@@ -196,6 +197,29 @@ static void byName(void) {
 	madeFree(&f);
 }
 
+// The name of the disc a set needs, NULL for none
+static const char* discOf(const struct ArcSet* set) {
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		if (region->count && arcRoms[region->first].op == ARC_ROM_DISC) {
+			return arcStrings[arcRoms[region->first].name];
+		}
+	}
+	return NULL;
+}
+
+// What a CPS3's program flash holds of the disc: as the chips have it, so with the CPU's decryption undone
+static bool installed(void) {
+	for (uint32_t A = 0x06000000; A < 0x06000000 + MADE_DISC_FILE; A += 2) {
+		uint32_t const at = A - 0x06000000;
+		uint16_t const word = cps3Opcode(A, *(const uint16_t*) (cps3Fetch[A >> 16] + A));
+		if (word != (madeDiscByte('1', at) << 8 | madeDiscByte('1', at + 1))) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static void every(int part, int of) {
 	qsoundZip("each");
 	int ran = 0, refused = 0;
@@ -205,8 +229,19 @@ static void every(int part, int of) {
 		const char* const path = at("each", arcSets[i].name);
 		one(path, &f, NULL);
 		arcSetMode(i % 3, true);
+		// (each part has a disc of its own: they may run at once)
+		char image[4096] = "";
+		const char* const disc = discOf(&arcSets[i]);
+		if (disc) {
+			CHECK(!arcLoad(path, "", NULL, problem, sizeof(problem)) && strstr(problem, disc));
+			arcUnload();
+			snprintf(image, sizeof(image), "%s", path);
+			snprintf(strrchr(image, '/'), sizeof(image) - (size_t) (strrchr(image, '/') - image), "/%s.chd", disc);
+			CHECK(madeDisc(image));
+		}
 		if (arcLoad(path, "", NULL, problem, sizeof(problem))) {
 			CHECK(arcGame.set == &arcSets[i]);
+			CHECK(!disc || installed());
 			size_t const size = arcStateSize();
 			uint8_t* const state = malloc(size);
 			uint64_t hashes[2] = { 0 };
@@ -236,6 +271,9 @@ static void every(int part, int of) {
 			refused += !right;
 		}
 		unlink(path);
+		if (disc) {
+			unlink(image);
+		}
 		arcUnload();
 		madeFree(&f);
 	}
