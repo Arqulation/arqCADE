@@ -26,7 +26,7 @@
 
 enum {
 	DOT_HERTZ = 50000000 / 8, TICKS_LINE = 400, LINES = 262, TICKS_FRAME = TICKS_LINE * LINES, LINE_BLANK = S16_HEIGHT, LINE_LATCH = 261,
-	MAIN_HERTZ = 50000000 / 4, COLORS = 0x2000, SPRITE_WORDS = 0x800, ADC_TICKS = 5, TURNS = 4,
+	MAIN_HERTZ = 50000000 / 4, SOUND_HERTZ = 4000000, COLORS = 0x2000, SPRITE_WORDS = 0x800, ADC_TICKS = 5, TURNS = 4,
 };
 enum Kind { NOTHING, PROGRAM, WORK, TILES, TEXT, SPRITES, SWAP, COLOR_RAM, ADC, CHIP, SWITCHES, SUB_PROGRAM, SUB_WORK, ROAD, ROAD_CONTROL, SUMS };
 
@@ -123,14 +123,6 @@ static void drawNow(void) {
 	uint64_t const line = nowTicks() / TICKS_LINE;  // from the blank's start
 	if (line >= LINES - LINE_BLANK) {
 		drawTo((unsigned) line - (LINES - LINE_BLANK) + 1);
-	}
-}
-
-static void drawColors(void) {
-	static uint32_t rgb[2 * COLORS];
-	s16Colors(board.color, COLORS, rgb);
-	for (unsigned i = 0; i < S16_WIDTH * S16_HEIGHT; i++) {
-		arcPicture[i] = hw.picture[i] == 0xFFFF ? 0 : rgb[hw.picture[i] & (2 * COLORS - 1)];
 	}
 }
 
@@ -446,7 +438,7 @@ static bool sound(unsigned which, const char* program, const char* samples) {
 	if (!rom || !pcm || rom->size < 0xF000 || !pcm->size || (pcm->size & (pcm->size - 1))) {
 		return false;
 	}
-	segaSoundLoad(which, &(struct SegaSoundRom) { .program = rom->data, .samples = pcm->data, .samplesMask = (uint32_t) pcm->size - 1, .fm = !which,
+	segaSoundLoad(which, &(struct SegaSoundRom) { .program = rom->data, .samples = pcm->data, .samplesMask = (uint32_t) pcm->size - 1, .bankShift = 12, .bankMask = 0x70, .hertz8 = 8 * SOUND_HERTZ, .fm = !which,
 		.crossed = !strncmp(arcGame.set->machine, "sega_lastsurv", 13), .fmGain = 0.15, .samplesGain = 0.35 }, DOT_HERTZ);
 	return true;
 }
@@ -516,7 +508,7 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = S16_WIDTH, arcOutput.height = S16_HEIGHT;
 	arcOutput.frameRate = (double) DOT_HERTZ / TICKS_FRAME;
-	arcOutput.soundRate = SEGA_SOUND_RATE;
+	arcOutput.soundRate = SOUND_HERTZ / 64;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x080000 };
 	arcWatched[0] = arcWork;
@@ -602,7 +594,7 @@ static void frame(void) {
 	adc0804To(&board.adc, TICKS_FRAME, leverPlace());
 	board.adc.done -= board.adc.busy ? TICKS_FRAME : board.adc.done;
 	drawTo(S16_HEIGHT);
-	drawColors();
+	s16Show(hw.picture, board.color, COLORS);
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	memset(sums, 0, sizeof(sums));

@@ -723,17 +723,6 @@ static void frame(void) {
 		}
 		arcZ80Run(&z80_, &soundBus, arcCycles(&clocks.z80, start + TICKS_LINE));
 	}
-#ifdef ARC_PROBE
-	static int probe;
-	if (probe++ < 40 || probe % 100 == 0) {
-		fprintf(stderr, "%d: main pc %06X sr %d%d stop %d halt %d irq %d a7 %06X | sub pc %06X i %d stop %d halt %d a7 %06X | z80 held %d | ppi %02X %02X %02X %02X shown %d | map", probe, cpu.cpu.r.pc, cpu.cpu.r.s, cpu.cpu.r.i, cpu.cpu.r.stop, cpu.cpu.r.halt, cpu.irq, cpu.cpu.r.a[7],
-			sub.cpu.r.pc, sub.cpu.r.i, sub.cpu.r.stop, sub.cpu.r.halt, sub.cpu.r.a[7], z80_.held, board.ppi.control, board.ppi.latch[0], board.ppi.latch[1], board.ppi.latch[2], board.video.shown);
-		for (unsigned i = 0; i < 32; i++) {
-			fprintf(stderr, " %02X", board.chip.map[i]);
-		}
-		fprintf(stderr, "\n");
-	}
-#endif
 	board.late = 0;
 	motorTo(TICKS_FRAME - 1);
 	board.motorNext -= TICKS_FRAME;

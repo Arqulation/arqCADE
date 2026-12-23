@@ -9,7 +9,7 @@ WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x"
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
 BOARD = os.environ.get("KIT_BOARD", "")
-SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard"))
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24"))
 if SEGA:
     PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
 if BOARD == "s16a":
@@ -20,6 +20,10 @@ if BOARD == "hangon":
     PARTS = [("work RAM", 0x20C000, 0x4000), ("tile RAM", 0x400000, 0x4000), ("text RAM", 0x410000, 0x1000), ("colors", 0xA00000, 0x1000), ("sprites", 0x600000, 0x800)]
 if BOARD == "harrier":
     PARTS = [("work RAM", 0x40000, 0x4000), ("tile RAM", 0x100000, 0x8000), ("text RAM", 0x108000, 0x1000), ("colors", 0x110000, 0x1000), ("sprites", 0x130000, 0x1000)]
+if BOARD == "s24":
+    PARTS = [("first RAM", 0x080000, 0x40000), ("second RAM", 0xF00000, 0x40000), ("tile RAM", 0x200000, 0x10000), ("colors", 0x400000, 0x4000), ("sprites", 0x600000, 0x40000)]
+if BOARD == "yboard":
+    PARTS = [("shared RAM", 0xC0000, 0x10000), ("sprites", 0x180000, 0x10000), ("turning RAM", 0x198000, 0x800), ("colors", 0x190000, 0x4000), ("front sprites", 0x188000, 0x1000)]
 if BOARD == "xboard":
     PARTS = [("work RAM", 0x80000, 0x8000), ("tile RAM", 0xC0000, 0x10000), ("text RAM", 0xD0000, 0x1000), ("colors", 0x120000, 0x4000), ("sprites", 0x100000, 0x1000)]
 if BOARD == "outrun":

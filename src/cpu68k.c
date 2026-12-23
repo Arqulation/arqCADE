@@ -176,8 +176,9 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	setjmp(fault);  // an address error comes back here, its exception due before the next instruction
 	data_ = bus->read;
 	while (clock_ < until_) {
-		if (self->irq > cpu.r.i && !cpu.r.halt) {
-			int const level = self->irq;
+		if (__builtin_expect(self->irq > cpu.r.i || self->unmasked, 0) && !cpu.r.halt) {
+			int const level = self->unmasked ? 7 : self->irq;
+			self->unmasked = 0;
 			if (bus->key) {
 				bus->key(ARC_68K_KEY_INTERRUPT);
 			}
@@ -213,7 +214,12 @@ void arc68kStop(void) {
 	until_ = clock_;
 }
 
+void arc68kWait(unsigned cycles) {
+	clock_ += cycles;
+}
+
 void arc68kIrq(struct Arc68k* p, int level) {
+	p->unmasked |= level == 7 && p->irq != 7;
 	p->irq = level;
 }
 
@@ -227,7 +233,7 @@ void arc68kLoaded(struct Arc68k* p) {
 	m68kLoaded();
 	p->cpu = cpu;
 	p->phase %= 10;
-	p->irq &= 7;
+	p->irq &= 7, p->unmasked &= 1;
 	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
 }
 

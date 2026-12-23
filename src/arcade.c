@@ -11,9 +11,11 @@
 #include "capcom/cps3.h"
 #include "sega/s16a.h"
 #include "sega/xboard.h"
+#include "sega/yboard.h"
 #include "sega/hangon.h"
 #include "sega/outrun.h"
 #include "sega/s18.h"
+#include "sega/s24.h"
 #include "sega/s16b.h"
 
 #include <stdio.h>
@@ -22,7 +24,7 @@
 const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board, [ARC_BOARD_CPS2] = &cps2Board, [ARC_BOARD_CPS3] = &cps3Board,
 	[ARC_BOARD_SYS16B] = &s16bBoard, [ARC_BOARD_SYS16A] = &s16aBoard,
 	[ARC_BOARD_SYS18] = &s18Board, [ARC_BOARD_OUTRUN] = &outrunBoard, [ARC_BOARD_HANGON] = &hangonBoard,
-	[ARC_BOARD_XBOARD] = &xBoard };
+	[ARC_BOARD_XBOARD] = &xBoard, [ARC_BOARD_YBOARD] = &yBoard, [ARC_BOARD_SYS24] = &s24Board };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];

@@ -26,6 +26,7 @@ struct S16Key {
 bool s16CipherLoad(enum S16Cipher which, struct ArcMemory* program, struct Arc68kBus* bus, struct S16Key* key, char* problem, size_t size);
 void s16CipherFree(void);
 void s16CipherMap(void);    // after what the bus reads has changed, or the key was put back from a state
+void s16CipherForget(void);  // an FD1094's program is in RAM, and may be another now: nothing decrypted is kept
 void s16CipherReset(void);  // the 68000 is reset (called before arc68kPower and arc68kReset)
 
 #endif

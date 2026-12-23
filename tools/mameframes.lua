@@ -16,6 +16,10 @@ if device ~= "" then
 	for _, name in ipairs({ "tileram", "textram", "paletteram", "sprites" }) do
 		sega[#sega + 1] = { ":mainpcb:" .. name, 0x1000 }
 	end
+elseif shares[":share1"] then  -- System 24, whose chips keep their RAM to themselves: what the first 68000 sees
+	sega = { { 0x080000, 0x40000 }, { 0xF00000, 0x40000 }, { 0x200000, 0x10000 }, { 0x400000, 0x4000 }, { 0x600000, 0x40000 } }
+elseif shares[":ysprites"] then  -- the Y Board
+	sega = { { ":shareram", 0x10000 }, { ":ysprites", 0x10000 }, { ":rotateram", 0x800 }, { ":paletteram", 0x4000 }, { ":bsprites", 0x1000 } }
 elseif not shares[":workram"] then
 	sega[1], sega[2] = { ":nvram", 0x4000 }, { ":tileram", 0x8000 }
 end
@@ -23,6 +27,9 @@ for _, part in ipairs(sega) do  -- (other boards of the family have more of some
 	part[2] = shares[part[1]] and shares[part[1]].size or part[2]
 end
 local function words(name, size)
+	if type(name) == "number" then
+		return manager.machine.devices[":maincpu"].spaces["program"]:read_range(name, name + size - 1, 8)
+	end
 	local share, w = shares[name], {}
 	for i = 0, size // 8 - 1 do
 		w[i + 1] = string.pack(">I2I2I2I2", share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
@@ -69,7 +76,7 @@ local function frame()
 			end
 		end
 		out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
-		if memory and shares[device .. ":textram"] then
+		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"]) then
 			for _, s in ipairs(sega) do
 				memory:write(words(s[1], s[2]))
 			end

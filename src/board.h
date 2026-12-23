@@ -67,7 +67,7 @@ struct Arc68k {
 	int32_t irq;        // the level asked for
 	uint16_t bus;       // the last word on its data bus
 	uint8_t held;       // held in reset
-	uint8_t spare;
+	uint8_t unmasked;   // the level went up to 7, which is taken once whatever the mask is
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words
@@ -83,6 +83,7 @@ void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data);
 int64_t arc68kNow(void);
 void arc68kIrq(struct Arc68k* p, int level);
 void arc68kStop(void);
+void arc68kWait(unsigned cycles);  // from what answers a read or a write: the 68000 is kept waiting
 void arc68kFrame(struct Arc68k* p, int64_t cycles);
 void arc68kLoaded(struct Arc68k* p);
 

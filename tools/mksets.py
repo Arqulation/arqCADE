@@ -23,7 +23,8 @@ MAME = "0.289"
 DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cps2.cpp"]), ("CPS3", ["src/mame/capcom/cps3.cpp"]),
 	("SYS16B", ["src/mame/sega/segas16b.cpp"]), ("SYS16A", ["src/mame/sega/segas16a.cpp"]), ("SYS18", ["src/mame/sega/segas18.cpp"]),
 	("OUTRUN", ["src/mame/sega/segaorun.cpp"]), ("HANGON", ["src/mame/sega/segahang.cpp"]),
-	("XBOARD", ["src/mame/sega/segaxbd.cpp"])]
+	("XBOARD", ["src/mame/sega/segaxbd.cpp"]), ("YBOARD", ["src/mame/sega/segaybd.cpp"]),
+	("SYS24", ["src/mame/sega/segas24.cpp"])]
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h"]
@@ -41,7 +42,7 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
 	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL",
-	"POSITIONAL": "POSITION", "SELECT": "SELECT", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
+	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
 # What moves on an axis: the kind and the axis (sets.h enum ArcAxis)
@@ -202,9 +203,9 @@ def memories(body, macros, constants):
 	return out
 
 
-def ports_of(name, blocks, macros, constants):
-	"""A cabinet's ports by tag, each a list of fields, following the lists it builds on."""
-	have, port, dip = {}, None, None
+def ports_of(name, blocks, macros, constants, have=None):
+	"""A cabinet's ports by tag, each a list of fields, following the lists it builds on. A list may only change one named before it: have."""
+	have, port, dip = have or {}, None, None
 	level = {"IP_ACTIVE_LOW": True, "IP_ACTIVE_HIGH": False}
 
 	def put(mask, rest, kind, number_=0, label=""):
@@ -220,7 +221,7 @@ def ports_of(name, blocks, macros, constants):
 	target = None  # what a PORT_CONDITION applies to: a field or one of its settings
 	for macro, args in calls(blocks[name], macros):
 		if macro == "PORT_INCLUDE":
-			have = ports_of(args[0], blocks, macros, constants)
+			have = ports_of(args[0], blocks, macros, constants, have)
 		elif macro in ("PORT_START", "PORT_MODIFY"):
 			port = text_of(args[0])
 			if macro == "PORT_START":

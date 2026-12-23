@@ -24,7 +24,7 @@ add_subdirectory(arqulators)
 add_library(arq_cade STATIC src/arcade.c src/archive.c src/sets.c src/ports.c src/sound.c src/cpu68k.c src/cpuz80.c src/eeprom.c src/m48t35.c
 	src/capcom/cps1.c src/capcom/cps2.c src/capcom/cps2crypt.c src/capcom/cps3.c src/capcom/cps3scsi.c src/capcom/cps3video.c src/capcom/cpsq.c src/capcom/cpsthread.c src/capcom/cpsvideo.c src/capcom/kabuki.c src/capcom/qsoundstand.c
 	src/cpu8051.c src/ppi.c src/rf5c68.c src/sega/s16a.c src/sega/s16b.c src/sega/s16video.c src/sega/segacrp2.c src/sega/upd7759.c
-	src/sega/s16cipher.c src/sega/s5195.c src/sega/s5296.c src/sega/s18.c src/sega/outrun.c src/sega/xboard.c src/sega/maths.c src/sega/segasound.c src/sega/hangon.c src/ym2203.c src/sega/s16road.c src/sega/scaler.c src/sega/segapcm.c src/sega/vdp5313.c src/sega/fd1089.c src/sega/fd1094.c src/sega/mc8123.c)
+	src/sega/s16cipher.c src/sega/s5195.c src/sega/s5296.c src/sega/s18.c src/sega/outrun.c src/sega/xboard.c src/sega/yboard.c src/sega/s24.c src/sega/s24video.c src/sega/maths.c src/sega/segasound.c src/sega/hangon.c src/ym2203.c src/sega/s16road.c src/sega/scaler.c src/sega/segapcm.c src/sega/vdp5313.c src/sega/fd1089.c src/sega/fd1094.c src/sega/mc8123.c)
 target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-z80 PRIVATE arqulators-mcs48 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common

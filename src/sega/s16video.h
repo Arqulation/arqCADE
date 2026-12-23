@@ -68,6 +68,8 @@ void s16Layer(const struct S16Video* v, const struct S16Rom* rom, unsigned which
 void s16Text(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uint8_t low, uint16_t* out, uint8_t* over);
 void s16aLayer(const struct S16Video* v, const struct S16Rom* rom, unsigned which, unsigned y, bool solid, uint16_t* out, uint8_t* over);  // System 16A's
 void s16aText(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uint8_t low, uint16_t* out, uint8_t* over);
-const uint16_t* s16Dots(unsigned y);  // bits 0-3 the dot, 4-9 the palette, 10-11 the priority; 0xFFFF for none
+const uint16_t* s16Dots(unsigned y);  // bits 0-3 the dot, 4-9 the palette, 10-11 the priority (and 12-15 the Y Board's); 0xFFFF for none
+// arcPicture from color numbers: from count on in a shadow, 0xFFFF for black
+void s16Show(const uint16_t* picture, const uint16_t* color, unsigned count);
 
 #endif

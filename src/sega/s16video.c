@@ -7,12 +7,14 @@
 
 #include "s16video.h"
 
+#include "../board.h"
+
 #include <stdlib.h>
 #include <string.h>
 
 enum { EMPTY = 0xFFFF };
 
-// The sprites' dots of one picture: bits 0-3 the dot, 4-9 the palette, 10-11 the priority
+// The sprites' dots of one picture: bits 0-3 the dot, 4-9 the palette, 10-11 the priority, 12-15 the one the Y Board goes by
 static uint16_t dots[S16_HEIGHT][S16_WIDTH];
 
 bool s16Tiles(struct S16Rom* rom, const uint8_t* planes, uint32_t size) {
@@ -59,7 +61,7 @@ void s16Sprites(struct S16Video* v, const struct S16Rom* rom) {
 		int const left = (s[1] & 0x1FF) + rom->spriteLeft;
 		bool const backward = s[2] & 0x100;
 		int const pitch = (int8_t) (s[2] & 0xFF);
-		uint16_t const look = (uint16_t) ((s[4] & 0xFF) << 4);
+		uint16_t const look = (uint16_t) ((s[4] & 0xFF) << 4 | (s[1] >> 9 & 15) << 12);
 		unsigned const shrinkDown = s[5] >> 5 & 31, shrink = s[5] & 31;
 		uint16_t at = s[3];
 		s[7] = at;  // (where it has got to, which the chip keeps here)
@@ -350,5 +352,13 @@ void s16Colors(const uint16_t* color, unsigned count, uint32_t* rgb) {
 		const uint8_t* const other = level[c & 0x8000 ? 2 : 1];
 		rgb[i] = (uint32_t) plain[r] << 16 | (uint32_t) plain[g] << 8 | plain[b];
 		rgb[i + count] = (uint32_t) other[r] << 16 | (uint32_t) other[g] << 8 | other[b];
+	}
+}
+
+void s16Show(const uint16_t* picture, const uint16_t* color, unsigned count) {
+	static uint32_t rgb[2 * 0x2000];
+	s16Colors(color, count, rgb);
+	for (unsigned i = 0; i < S16_WIDTH * S16_HEIGHT; i++) {
+		arcPicture[i] = picture[i] == 0xFFFF ? 0 : rgb[picture[i] & (2 * count - 1)];
 	}
 }

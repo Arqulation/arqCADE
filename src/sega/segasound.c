@@ -104,7 +104,7 @@ static void out(uint16_t port, uint8_t data) {
 void segaSoundLoad(unsigned which, const struct SegaSoundRom* rom, uint64_t ticksSecond) {
 	struct ArcZ80Bus* const b = &buses[which];
 	parts[which].rom = *rom, parts[which].base = ticksSecond;
-	parts[which].pcm = (struct SegaPcmRom) { .data = rom->samples, .mask = rom->samplesMask, .voices = 16, .bankShift = 12, .bankMask = 0x70 };
+	parts[which].pcm = (struct SegaPcmRom) { .data = rom->samples, .mask = rom->samplesMask, .voices = 16, .bankShift = rom->bankShift, .bankMask = rom->bankMask };
 	memset(b, 0, sizeof(*b));
 	b->readOther = readOther, b->writeOther = writeOther, b->in = in, b->out = out;
 	arcZ80Map(b, 0, 0xEFFF, rom->program, NULL);
@@ -117,12 +117,13 @@ void segaSoundLoad(unsigned which, const struct SegaSoundRom* rom, uint64_t tick
 void segaSoundPower(unsigned which) {
 	struct SegaSound* const s = &sides[which];
 	memset(s, 0, sizeof(*s));
-	arcClockSet(&s->clock, SEGA_SOUND_HERTZ, parts[which].base);
+	arcClockSet(&s->clock, parts[which].rom.hertz8, 8 * parts[which].base);
 	segaPcmPower(&s->pcm);
 	segaSoundOpmPower(&s->opm);
 	segaSoundOpmReset(&s->opm);
-	arcStreamSet(&streams[which][0], SEGA_SOUND_RATE, SEGA_SOUND_RATE, parts[which].rom.fmGain);
-	arcStreamSet(&streams[which][1], (double) SEGA_SOUND_HERTZ / segaPcmDivider(&parts[which].pcm), SEGA_SOUND_RATE, parts[which].rom.samplesGain);
+	double const rate = segaSoundRate(&parts[which].rom);
+	arcStreamSet(&streams[which][0], rate, rate, parts[which].rom.fmGain);
+	arcStreamSet(&streams[which][1], rate * 64 / segaPcmDivider(&parts[which].pcm), rate, parts[which].rom.samplesGain);
 	arcZ80Power(&s->z80);
 	s->z80.vector = 0xFF;
 	s->z80.event = INT64_MAX;
@@ -138,7 +139,7 @@ void segaSoundLoaded(unsigned which) {
 	segaSoundOpmLoaded(&s->opm);
 	arcStreamLoaded(&streams[which][0]);
 	arcStreamLoaded(&streams[which][1]);
-	s->clock.hertz = SEGA_SOUND_HERTZ, s->clock.base = parts[which].base, s->clock.rest %= parts[which].base;
+	s->clock.hertz = parts[which].rom.hertz8, s->clock.base = 8 * parts[which].base, s->clock.rest %= s->clock.base;
 	s->opmAt = s->opmAt < -100000 || s->opmAt > 100000 ? 0 : s->opmAt;
 	s->pcmAt = s->pcmAt < -100000 || s->pcmAt > 100000 ? 0 : s->pcmAt;
 }

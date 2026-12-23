@@ -71,7 +71,8 @@ bool s16CipherLoad(enum S16Cipher which, struct ArcMemory* program, struct Arc68
 	if (which == S16_PLAIN) {
 		return true;
 	}
-	const struct ArcMemory* const table = arcMemory(program == arcMemory("subcpu") ? "subcpu:key" : "maincpu:key");
+	const struct ArcMemory* table = arcMemory(program == arcMemory("subcpu") ? "subcpu:key" : "maincpu:key");
+	table = table ? table : arcMemory("subcpu:key");
 	struct ArcMemory* const apart = arcMemory("maincpux");
 	if (which == S16_APART ? !apart : which != S16_SWAPPED && which != S16_MOVED && (!table || table->size < 0x2000)) {
 		snprintf(problem, size, "This set's %s is missing", which == S16_APART ? "second program" : "decryption key");
@@ -115,6 +116,14 @@ void s16CipherMap(void) {
 	if (cipher.which != S16_PLAIN) {
 		memcpy(cipher.bus->fetch, cipher.bus->read, sizeof(cipher.bus->fetch));
 		mapProgram();
+	}
+}
+
+void s16CipherForget(void) {
+	if (cipher.which == S16_FD1094) {
+		struct Fd1094 const f = cipher.fd1094;
+		fd1094Free(&cipher.fd1094);
+		fd1094Load(&cipher.fd1094, f.rom, f.pages * FD1094_PAGE, f.key);
 	}
 }
 
