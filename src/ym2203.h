@@ -26,6 +26,9 @@ struct Ym2203 {        // part of a board's state
 
 void ym2203Power(struct Ym2203* y);
 void ym2203To(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg);  // a PSG channel at its loudest is 16,384
+// The same on a board that sets how loud each of the PSG's channels and the FM are, on the left and the right, in percent. `rest` is two
+// levels as the one above.
+void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, const uint8_t (*percent)[2], int64_t* rest);
 void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now);  // after ym2203To, as the two below
 uint8_t ym2203Read(struct Ym2203* y, unsigned port, int64_t now);
 bool ym2203Irq(const struct Ym2203* y);

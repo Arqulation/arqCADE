@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/taito_f2.cpp (BSD-3-Clause). */
+ * After MAME's taito/taito_f2.cpp and slapshot.cpp (BSD-3-Clause). */
 
 // Taito's F2 boards: a 68000, Taito's sound side (taitosound.c), and one or another of its picture chips (f2video.c). Every game has
 // its chips at addresses of its own, so what is where is a list for each.
@@ -12,6 +12,8 @@
 #include "../rp5c01.h"
 #include "cchip.h"
 #include "f2video.h"
+#include "../adc0808.h"
+#include "../m48t35.h"
 #include "taitosound.h"
 
 #include <stdio.h>
@@ -22,20 +24,24 @@ enum {
 	BASE_HERTZ = 24000000, FRAMES_SECOND = 60, TICKS_FRAME = BASE_HERTZ / FRAMES_SECOND,  // a tick: a clock of the board's one crystal
 	TICKS_SECOND_ASK = 1000,  // from the blank's interrupt to the other: 500 of the 68000's clocks
 	LEVEL_BLANK = 5, LEVEL_LATER = 6,
+	LEVEL_GUNS = 3, ADC_TICKS = ADC0808_CLOCKS * (BASE_HERTZ / 500000),
 	RAM = 0x20000, AREAS = 24,
 };
 enum Kind {
-	END, ROM, EXTRA, WORK, WORK_MORE, COLORS, SPRITES, EXTENSION, BANKS, BANK_PAIRS,
+	END, ROM, EXTRA, WORK, WORK_MORE, COLORS, SPRITES, EXTENSION, EXTENSION_RAM, BANKS, BANK_PAIRS,
 	TILES, TILES_REGS, TILES2, TILES2_REGS, TILE_BANK, BIG, BIG_REGS, TURNING, TURNING_REGS, PRIORITY,
 	PALETTE,                        // the TC0110PCR
 	SOUND, LATCH,                   // Taito's chip to the sound side, or a copy's latch
 	IO, IO_EITHER, IO_SWAPPED,      // the TC0220IOC; the TC0510NIO, which takes a byte on either half; and wired with each two registers swapped
 	IO_BIG,                         // the TE7750
+	IO_UPPER, IO_SERVICE,           // the TC0640FIO, on the upper half; and again with the service switch in
+	CLOCK_RAM, GUNS,                // an MK48T08, and an ADC0809, on the upper half
 	PORT, PADDLES, KEYS_DIPS, KEYS, KEYS_ROW, CLOCK,
 	CHIP,                           // the C-Chip
 };
 enum Lane { BOTH, HIGH, LOW };          // the half of the bus a chip is on
-enum Port { DSWA, DSWB, IN0, IN1, IN2, IN3, IN4, PADDLE1, PADDLE2, KEY0, KEY1, KEY2, KEY3, KEY4, PORTS };
+enum Port { DSWA, DSWB, IN0, IN1, IN2, IN3, IN4, PADDLE1, PADDLE2, KEY0, KEY1, KEY2, KEY3, KEY4,
+	COINS, BUTTONS, SYSTEM, JOY, SERVICE, GUN1X, GUN1Y, GUN2X, GUN2Y, PORTS };
 struct Place {
 	uint8_t kind, lane, port;
 	uint32_t first, last;
@@ -47,8 +53,10 @@ struct Look {
 	enum F2Colors format;
 	int8_t edge, edgeTurned;
 	int8_t x, y, turnedX, textX, textY;  // the tiles': of the TC0100SCN's text, only turned over
+	int8_t turnedY;
 	int8_t turningX, turningY, turningScale;
 	bool oneBit;
+	uint32_t hertz, later;               // the 68000's, and from the blank's interrupt to the other in ticks; 0 for what most have
 };
 struct Machine {
 	const char* name;
@@ -79,13 +87,21 @@ struct Machine {
 	{ TILES_REGS, 0, 0, 0x820000, 0x82000F }, { SPRITES, 0, 0, 0x900000, 0x90FFFF }, { PRIORITY, HIGH, 0, 0xA00000, 0xA0001F }, \
 	{ IO_EITHER, 0, 0, 0xB00000, 0xB0000F }, { PORT, 0, PADDLE1, 0xB00018, 0xB00019 }, { PORT, 0, PADDLE2, 0xB0001A, 0xB0001B }
 
+#define PLACES_SLAPSHOT(rom) { ROM, 0, 0, 0x000000, rom }, { WORK, 0, 0, 0x500000, 0x50FFFF }, { SPRITES, 0, 0, 0x600000, 0x60FFFF }, \
+	{ EXTENSION_RAM, 0, 0, 0x700000, 0x701FFF }, { BIG, 0, 0, 0x800000, 0x80FFFF }, { BIG_REGS, 0, 0, 0x830000, 0x83002F }, \
+	{ COLORS, 0, 0, 0x900000, 0x907FFF }, { CLOCK_RAM, HIGH, 0, 0xA00000, 0xA03FFF }, { PRIORITY, HIGH, 0, 0xB00000, 0xB0001F }, \
+	{ IO_UPPER, 0, 0, 0xC00000, 0xC0000F }, { IO_SERVICE, HIGH, 0, 0xC00020, 0xC0002F }, { SOUND, HIGH, 0, 0xD00000, 0xD00003 }
+
 #define LOOK_FINALB { F2_MIX_PLAIN, F2_DELAY_PLACES, F2_CODES_BANKS, F2_COLORS_BGR, .edge = 1, .edgeTurned = 1, .x = 1 }
 #define LOOK_DONDOKOD { F2_MIX_TURNING, F2_DELAY_PLACES, F2_CODES_BANKS, F2_COLORS_444, .edge = 3, .edgeTurned = 3, .x = 3, .turningX = -16, .turningScale = 2 }
 #define LOOK_QTORIMON { F2_MIX_PLAIN, F2_DELAY_PLACES, F2_CODES_BANKS, F2_COLORS_BGR, .oneBit = true }
 #define LOOK_PRIORITY(delay, codes, format) { F2_MIX_PRIORITY, delay, codes, format, .edge = 3, .edgeTurned = 3, .x = 3 }
 #define LOOK_FOOTCHMP(a, b) { F2_MIX_480, F2_DELAY_ALL, F2_CODES_BANKS, F2_COLORS_444, .edge = 3, .edgeTurned = 3, .x = (a) + 3, .y = b, .turnedX = -1, .textX = -1 }
 #define LOOK_DEADCONX(a, b) { F2_MIX_480, F2_DELAY_NONE, F2_CODES_BANKS, F2_COLORS_4441, .edge = 3, .edgeTurned = 3, .x = (a) + 3, .y = b, .turnedX = -1, .textX = -1 }
-#define LOOK_DRIFTOUT { F2_MIX_TURNING, F2_DELAY_NONE, F2_CODES_BANKS, F2_COLORS_555, .edge = 3, .edgeTurned = 3, .x = 3, .turningX = -16, .turningY = 16, .turningScale = 1 }
+#define LOOK_DRIFTOUT(clock) { F2_MIX_TURNING, F2_DELAY_NONE, F2_CODES_BANKS, F2_COLORS_555, .edge = 3, .edgeTurned = 3, .x = 3, .turningX = -16, .turningY = 16, .turningScale = 1, .hertz = clock }
+
+#define LOOK_SLAPSHOT { F2_MIX_480_FRONT, F2_DELAY_NONE, F2_CODES_UPPER, F2_COLORS_888, .edge = 3, .edgeTurned = 3, .x = 30 + 3, .y = 9, .textX = -1, .textY = -1, .turnedY = 2, \
+	.hertz = 16000000, .later = 199500 * 3 / 2 }  // (199,500 of the 68000's clocks)
 
 static const struct Machine machines[] = {
 	{ "finalb", LOOK_FINALB, { PLACES_FINALB(LOW) } },
@@ -171,8 +187,10 @@ static const struct Machine machines[] = {
 		{ COLORS, 0, 0, 0x300000, 0x301FFF }, { SPRITES, 0, 0, 0x400000, 0x40FFFF }, { TILES, 0, 0, 0x500000, 0x50FFFF }, { TILES_REGS, 0, 0, 0x520000, 0x52000F },
 		{ EXTRA, 0, 0, 0x600000, 0x67FFFF }, { IO_EITHER, 0, 0, 0x700000, 0x70000F }, { PRIORITY, LOW, 0, 0x900000, 0x90001F }, { SOUND, HIGH, 0, 0xA00000, 0xA00003 },
 		{ EXTENSION, 0, 0, 0xB00000, 0xB017FF } } },
-	{ "driftout", LOOK_DRIFTOUT, { PLACES_DRIFTOUT, { SOUND, HIGH, 0, 0x200000, 0x200003 } } },
-	{ "driveout", LOOK_DRIFTOUT, { PLACES_DRIFTOUT, { LATCH, HIGH, 0, 0x200000, 0x200003 } } },
+	{ "driftout", LOOK_DRIFTOUT(12000000), { PLACES_DRIFTOUT, { SOUND, HIGH, 0, 0x200000, 0x200003 } } },
+	{ "driveout", LOOK_DRIFTOUT(14000000), { PLACES_DRIFTOUT, { LATCH, HIGH, 0, 0x200000, 0x200003 } } },
+	{ "slapshot", LOOK_SLAPSHOT, { PLACES_SLAPSHOT(0x0FFFFF) } },
+	{ "opwolf3", LOOK_SLAPSHOT, { PLACES_SLAPSHOT(0x1FFFFF), { GUNS, HIGH, 0, 0xE00000, 0xE0000F } } },
 };
 
 static struct {
@@ -184,6 +202,7 @@ static struct {
 	uint16_t paddleLast[2];
 	uint16_t colorAt;          // the TC0110PCR's
 	uint8_t asks;              // for level 5 (1), and for level 6 (2)
+	struct Adc0808 guns;
 	uint8_t late;              // power came on at this frame's start, and its blank goes unnoticed
 	uint8_t keysRow;
 	uint8_t coins;             // what the I/O chip was last told of the coin slots
@@ -194,9 +213,11 @@ static struct {
 	const struct Machine* machine;
 	const uint32_t* port[PORTS];
 	struct F2Rom rom;
-	bool chip;
+	bool chip, clockRam;
 } hw;
 static struct Arc68kBus bus;
+static struct M48t35 clockChip;
+static uint8_t clockRam[MK48T08_SIZE];
 
 // --- The 68000's bus ---
 
@@ -207,6 +228,11 @@ static uint64_t nowTicks(void) {
 static uint8_t ioRead(unsigned n) {
 	static const uint8_t wires[8] = { DSWA, DSWB, IN0, IN1, PORTS, PORTS, PORTS, IN2 };
 	return n == 4 ? board.coins : wires[n] == PORTS ? 0xFF : (uint8_t) *hw.port[wires[n]];
+}
+
+static uint8_t upperIoRead(unsigned n) {
+	static const uint8_t wires[8] = { PORTS, COINS, BUTTONS, SYSTEM, PORTS, PORTS, PORTS, JOY };
+	return n == 4 ? board.coins : wires[n] == PORTS ? 0 : (uint8_t) *hw.port[wires[n]];
 }
 
 static uint8_t bigIoRead(unsigned n) {
@@ -233,6 +259,10 @@ static void bigIoWrite(unsigned n, uint8_t data) {
 		inward[1] = (uint8_t) ((data & 8 ? 0xF0 : 0) | (data & 1 ? 0x0F : 0));
 		inward[2] = data & 2 ? 0xFF : 0;
 	}
+}
+
+static void interrupts(void) {
+	arc68kIrq(&board.cpu, board.asks & 2 ? LEVEL_LATER : board.asks & 1 ? LEVEL_BLANK : board.guns.asks ? LEVEL_GUNS : 0);
 }
 
 static const struct Place* placeAt(uint32_t address) {
@@ -278,6 +308,20 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		return ioRead(n ^ 1);
 	case IO_BIG:
 		return heard ? onLane(p, bigIoRead(n)) : 0;
+	case IO_UPPER:
+		return (uint16_t) (upperIoRead(n) << 8);
+	case IO_SERVICE:
+		return (uint16_t) ((n == 3 ? (*hw.port[SYSTEM] & 0xEF) | (*hw.port[SERVICE] & 0x10) : upperIoRead(n)) << 8);
+	case CLOCK_RAM:
+		return heard ? onLane(p, m48t35Read(&clockChip, clockRam, MK48T08_SIZE, (uint16_t) n)) : 0;
+	case GUNS: {
+		if (!heard) {
+			return 0;
+		}
+		uint8_t const level = adc0808Read(&board.guns);
+		interrupts();
+		return onLane(p, level);
+	}
 	case PORT:
 		return (uint16_t) *hw.port[p->port];
 	case PADDLES: {
@@ -377,6 +421,16 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 	case IO_BIG:
 		bigIoWrite(n, byte);
 		break;
+	case IO_UPPER:
+		board.coins = n == 4 ? (uint8_t) (mask & 0xFF00 ? data >> 8 : data) : board.coins;
+		break;
+	case CLOCK_RAM:
+		m48t35Write(&clockChip, clockRam, MK48T08_SIZE, (uint16_t) n, byte);
+		break;
+	case GUNS:
+		adc0808Start(&board.guns, n, (int64_t) nowTicks(), ADC_TICKS);
+		arc68kStop();  // (for its end to be waited for)
+		break;
 	case KEYS_ROW:
 		board.keysRow = data >> 6 & 0x1F;
 		break;
@@ -390,10 +444,6 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 	default:
 		break;
 	}
-}
-
-static void interrupts(void) {
-	arc68kIrq(&board.cpu, board.asks & 2 ? LEVEL_LATER : board.asks & 1 ? LEVEL_BLANK : 0);
 }
 
 static void acknowledge(int level) {
@@ -428,6 +478,9 @@ static void mapAll(void) {
 		case SPRITES:
 			memory = board.video.sprite;
 			break;
+		case EXTENSION_RAM:
+			memory = board.video.extension;
+			break;
 		case TILES:
 			memory = board.video.tiles[0].ram;
 			break;
@@ -461,6 +514,7 @@ static void stateLoaded(void) {
 	}
 	board.colorAt &= 0xFFF;
 	board.asks &= 3, board.late &= 1;
+	board.guns.done = board.guns.done < 0 || board.guns.done > TICKS_FRAME + ADC_TICKS ? 0 : board.guns.done;
 	interrupts();
 }
 
@@ -472,7 +526,7 @@ static bool pictures(const struct Look* look, char* problem, size_t size) {
 	struct ArcMemory* const second = arcMemory("tc0100scn_2");
 	struct ArcMemory* const big = arcMemory("tc0480scp");
 	struct ArcMemory* const turning = arcMemory(look->turningScale == 2 ? "tc0280grd" : "tc0430grw");
-	bool const wide = look->mix == F2_MIX_480 || look->mix == F2_MIX_480_BLEND;
+	bool const wide = look->mix == F2_MIX_480 || look->mix == F2_MIX_480_BLEND || look->mix == F2_MIX_480_FRONT;
 	if (!sprites || (look->mix == F2_MIX_TURNING && !turning) || (look->mix == F2_MIX_TWO && !second) || (wide && !big)) {
 		snprintf(problem, size, "This set has no picture ROMs that arqCADE knows");
 		return false;
@@ -493,9 +547,9 @@ static bool pictures(const struct Look* look, char* problem, size_t size) {
 	}
 	if (wide) {
 		tc0480RomSet(&rom->big, big->data, (uint32_t) big->size);
-		rom->big.colors = look->mix == F2_MIX_480_BLEND ? 4096 : 0;
+		rom->big.colors = look->mix == F2_MIX_480 ? 0 : 4096;
 		rom->big.x = look->x, rom->big.y = look->y;
-		rom->big.textX = look->textX, rom->big.textY = look->textY, rom->big.turnedX = look->turnedX;
+		rom->big.textX = look->textX, rom->big.textY = look->textY, rom->big.turnedX = look->turnedX, rom->big.turnedY = look->turnedY;
 	}
 	if (look->mix == F2_MIX_TURNING) {
 		rom->turning = turning->data, rom->turningCount = (uint32_t) turning->size / 32;
@@ -518,6 +572,7 @@ static bool sounds(char* problem, size_t size) {
 	} else if (!strcmp(hw.machine->name, "driveout")) {
 		rom.kind = TAITO_OKI, rom.banks = 0, rom.fmHertz = 0, rom.okiHertz = 1000000, rom.okiGain = 1.0;
 	}
+	rom.six = hw.clockRam;  // (the two later boards')
 	if (!program || program->size < 0x8000 || (rom.kind == TAITO_2610 ? !a : !oki || (rom.kind == TAITO_OKI && oki->size < 0xA0000))) {
 		snprintf(problem, size, "This set has no sound ROMs that arqCADE knows");
 		return false;
@@ -547,15 +602,22 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", set->machine);
 		return false;
 	}
-	static const char* const tags[PORTS] = { "DSWA", "DSWB", "IN0", "IN1", "IN2", "IN3", "IN4", "PADDLE1", "PADDLE2", "KEY0", "KEY1", "KEY2", "KEY3", "KEY4" };
+	static const char* const tags[PORTS] = { "DSWA", "DSWB", "IN0", "IN1", "IN2", "IN3", "IN4", "PADDLE1", "PADDLE2", "KEY0", "KEY1", "KEY2", "KEY3", "KEY4",
+		"COINS", "BUTTONS", "SYSTEM", "JOY", "SERVICE", "GUN1X", "GUN1Y", "GUN2X", "GUN2Y" };
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(tags[i]);
+	}
+	for (const struct Place* p = hw.machine->places; p->kind != END; p++) {
+		hw.chip |= p->kind == CHIP;
+		hw.clockRam |= p->kind == CLOCK_RAM;
 	}
 	if (!pictures(&hw.machine->look, problem, size) || !sounds(problem, size)) {
 		return false;
 	}
-	for (const struct Place* p = hw.machine->places; p->kind != END; p++) {
-		hw.chip |= p->kind == CHIP;
+	if (hw.clockRam) {
+		memset(clockRam, 0xFF, sizeof(clockRam));
+		arcKept = (struct ArcKept) { clockRam, sizeof(clockRam) };
+		arcStatePart(&clockChip, sizeof(clockChip), NULL);
 	}
 	if (hw.chip && !cchipLoad(12000000, BASE_HERTZ, NULL, problem, size)) {
 		return false;
@@ -601,7 +663,7 @@ static void unload(void) {
 }
 
 static void clockSet(void) {
-	uint64_t const hertz = !strcmp(hw.machine->name, "driveout") ? 14000000 : 12000000;
+	uint64_t const hertz = hw.machine->look.hertz ? hw.machine->look.hertz : 12000000;
 	board.clock.hertz = hertz * arcCpuPercent / 100, board.clock.base = BASE_HERTZ;
 }
 
@@ -612,6 +674,8 @@ static void power(void) {
 	board.video.tiles[0].banked = !strcmp(hw.machine->name, "mjnquest");
 	memset(board.inward, 0xFF, sizeof(board.inward));
 	rp5c01Power(&board.calendar, arcTime());
+	m48t35Set(&clockChip, arcTime());
+	hw.rom.older = arcMameLike && hw.clockRam;
 	taitoSoundPower();
 	if (hw.chip) {
 		cchipPower();
@@ -620,7 +684,20 @@ static void power(void) {
 	board.late = arcMameLike;  // (its screens of this kind start at a blank that nobody is told of)
 }
 
+static void mainTo(uint64_t ticks) {
+	int64_t const until = arcCycles(&board.clock, ticks);
+	do {
+		uint64_t const next = board.guns.busy && board.guns.done < (int64_t) ticks ? (uint64_t) board.guns.done : ticks;
+		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, next));
+		if (board.guns.busy && board.cpu.clock >= arcCycles(&board.clock, (uint64_t) board.guns.done)) {
+			adc0808Done(&board.guns, board.guns.input < 4 ? (uint8_t) *hw.port[GUN1X + board.guns.input] : 0);
+			interrupts();
+		}
+	} while (board.cpu.clock < until);
+}
+
 static void frame(void) {
+	uint32_t const later = hw.machine->look.later ? hw.machine->look.later : TICKS_SECOND_ASK;
 	clockSet();
 	if (!board.late) {
 		f2Blank(&board.video, &hw.rom);
@@ -629,14 +706,16 @@ static void frame(void) {
 		if (hw.chip) {
 			cchipInterrupt();
 		}
-		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, TICKS_SECOND_ASK));
+		mainTo(later);
 		board.asks |= 2;
 		interrupts();
 	}
 	board.late = 0;
-	arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, TICKS_FRAME));
+	mainTo(TICKS_FRAME);
+	board.guns.done -= board.guns.busy ? TICKS_FRAME : board.guns.done;
 	f2Draw(&board.video, &hw.rom, arcPicture);
 	rp5c01Run(&board.calendar, 1, FRAMES_SECOND);
+	m48t35Run(&clockChip, 1, FRAMES_SECOND);
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	arcSoundFinish(sums, taitoSoundFrame(TICKS_FRAME, sums));

@@ -59,6 +59,30 @@ void ym2203To(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcS
 	}
 }
 
+void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, const uint8_t (*percent)[2], int64_t* rest) {
+	for (; y->fmAt + YM2203_FM <= clock; y->fmAt += YM2203_FM) {
+		int32_t out[2];
+		ym2203OpnClockWide(&y->fm, out);
+		int32_t const sound = dac(out[0] * 2);
+		arcStreamAdd(fm, sound * percent[3][0] / 100, sound * percent[3][1] / 100);
+	}
+	for (; y->psgAt + YM2203_PSG <= clock; y->psgAt += YM2203_PSG) {
+		int32_t sum[2] = { 0, 0 };
+		for (unsigned i = 0; i < YM2203_PSG / PSG_STEP; i++) {
+			uint8_t level[3];
+			ym2203AyStep(&y->psg, level);
+			for (unsigned c = 0; c < 3; c++) {
+				sum[0] += levels[level[c]] * percent[c][0], sum[1] += levels[level[c]] * percent[c][1];
+			}
+		}
+		for (unsigned s = 0; s < 2; s++) {
+			sum[s] = sum[s] / (100 * YM2203_PSG / PSG_STEP) - (int32_t) (rest[s] >> DC);
+			rest[s] += sum[s];
+		}
+		arcStreamAdd(psg, sum[0], sum[1]);
+	}
+}
+
 void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now) {
 	if (!(port & 1)) {
 		y->address = data;

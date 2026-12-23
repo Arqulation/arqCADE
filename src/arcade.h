@@ -17,7 +17,7 @@
 #define ARQ_CADE_VERSION "0.1"
 
 enum {
-	ARC_WIDTH_MAX = 832,
+	ARC_WIDTH_MAX = 864,
 	ARC_HEIGHT_MAX = 512,
 	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame
 	ARC_PLAYERS = 4,

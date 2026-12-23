@@ -16,11 +16,13 @@
 
 enum TaitoSounds {
 	TAITO_2610,
-	TAITO_2203,  // a YM2203, and an MSM6295 on some
+	TAITO_2203,  // a YM2203, and an MSM6295 or an MSM5205 on some
+	TAITO_2203_HIGH,  // a YM2203 alone, with twice the RAM, and other addresses
 	TAITO_OKI,   // a copy's: an MSM6295, and a latch for the 68000's bytes in place of Taito's chip
 	TAITO_2151,  // a YM2151, whose two pins choose the bank, and one or two MSM5205s on some
 	TAITO_2203_SWITCHES,  // a YM2203 that the cabinet's switches are on
 	TAITO_2203_PAIR,      // another copy's: two YM2203s, and the latch
+	TAITO_2203_MIXED,     // two YM2203s, whose own ports set how loud each of their voices is, and a second Z80 that feeds an MSM5205
 };
 struct TaitoSoundRom {
 	enum TaitoSounds kind;
@@ -31,13 +33,20 @@ struct TaitoSoundRom {
 	uint32_t okiSize;
 	const uint8_t* speech;  // an MSM5205's samples, or two's, or NULL
 	uint32_t speechSize;
+	const uint8_t* talker;  // the second Z80's program, of 64 KB, which is all that it has
 	uint8_t speakers;     // how many MSM5205s; two have their volumes set, and the YM2151's with them
+	const uint8_t* loop;  // or the second has samples of its own, and a Z80 CTC sets how fast it plays them; NULL without
+	uint32_t loopSize;
 	const uint32_t* switches[2];  // what a YM2203's ports A and B read
 	uint32_t z80Hertz, fmHertz, okiHertz;
 	bool six;             // the YM2610 is a YM2610B
+	bool like2610;        // a YM2151, on a board that is otherwise as the YM2610's are
+	uint8_t firstBank;    // the one that is in at the start
 	uint8_t banks;        // how many of 16 KB its program can choose from, a power of two; 0 for none
 	bool okiFast;         // a sample every 132 clocks, not 165
-	bool levels;          // there are chips that set how loud each half of the YM2610 is on each side
+	enum TaitoLevels { TAITO_LEVELS_NONE, TAITO_LEVELS_FM, TAITO_LEVELS_ALL } levels;  // there are chips that set how loud each half
+	                      // of the YM2610 is on each side; or two TC0310FAMs, which have its PSG as well, and 32 steps
+	const uint32_t* knob; // a knob inside the cabinet that the program reads, or NULL
 	bool cabinet;         // whose sides are the front and the back of a cabinet: both are heard on both
 	double fmGain, psgGain, okiGain, speechGain;
 };

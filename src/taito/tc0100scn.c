@@ -54,7 +54,8 @@ void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned la
 	}
 	bool const wide = t->control[6] & WIDE, turned = t->control[7] & TURNED, text = layer == TC0100_TEXT;
 	// The picture turned over is the same picture from its other corner, with offsets of its own.
-	int const own = 16 + rom->x + (rom->second ? 2 : 0), down = rom->y - (rom->second ? 1 : 8);
+	bool const second = rom->second && !wide;
+	int const own = 16 + rom->x + (wide ? rom->wideX : second ? 2 : 0), down = rom->y - (second ? 1 : 8);
 	int const dx = turned ? 32 - own + (text ? rom->turnedTextX + 7 : rom->turnedX) : own;
 	int const dy = turned ? -down + (text ? rom->turnedTextY : 0) : down;
 	unsigned const screenY = (unsigned) ((turned ? 255 - y : y) + dy);

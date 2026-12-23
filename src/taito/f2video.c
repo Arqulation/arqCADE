@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/taito_f2_v.cpp, tc0280grd.cpp and tc0360pri.cpp (BSD-3-Clause). */
+ * After MAME's taito/taito_f2_v.cpp, slapshot_v.cpp, tc0280grd.cpp and tc0360pri.cpp (BSD-3-Clause). */
 
 #include "f2video.h"
 
@@ -187,8 +187,9 @@ static unsigned gather(struct F2Video* v, const struct F2Rom* rom) {
 		if (large) {
 			width = height = 16;
 			if (sizeX != 0xFF || sizeY != 0xFF) {
-				x = largeX + (nx * sizeX + 15) / 16, y = largeY + (ny * sizeY + 15) / 16;
-				width = largeX + ((nx + 1) * sizeX + 15) / 16 - x, height = largeY + ((ny + 1) * sizeY + 15) / 16 - y;
+				int const wide = rom->older ? sizeX + 1 : sizeX, tall = rom->older ? sizeY + 1 : sizeY, up = rom->older ? 0 : 15;
+				x = largeX + (nx * wide + up) / 16, y = largeY + (ny * tall + up) / 16;
+				width = largeX + ((nx + 1) * wide + up) / 16 - x, height = largeY + ((ny + 1) * tall + up) / 16 - y;
 			}
 		} else {
 			width = (0x100 - (s[SIZE] & 0xFF)) / 16, height = (0x100 - (s[SIZE] >> 8)) / 16;
@@ -402,8 +403,9 @@ static void drawTwo(struct F2Video* v, const struct F2Rom* rom, struct Meet* m) 
 static void drawBig(struct F2Video* v, const struct F2Rom* rom, struct Meet* m) {
 	uint16_t const order = tc0480Order(&v->big);
 	uint8_t own[4], text[2];
+	bool const front = rom->mix == F2_MIX_480_FRONT;
 	lower4(v->priority[9], &text[0], &text[1]);
-	if (m->each) {
+	if (m->each || front) {
 		lower4(v->priority[4], &own[0], &own[1]);
 		lower4(v->priority[5], &own[2], &own[3]);
 		m->layer[4] = text[0];
@@ -420,7 +422,9 @@ static void drawBig(struct F2Video* v, const struct F2Rom* rom, struct Meet* m) 
 		}
 		bigTiles(v, rom, layer, (uint8_t) (1 << i));
 	}
-	bigTiles(v, rom, TC0480_TEXT, 16);
+	if (!front) {
+		bigTiles(v, rom, TC0480_TEXT, 16);
+	}
 }
 
 static uint32_t five(unsigned x) {
@@ -435,6 +439,7 @@ static void colors(const struct F2Video* v, const struct F2Rom* rom, uint32_t* t
 		case F2_COLORS_444: shown[i] = ((c >> 12) << 16 | (c >> 8 & 15) << 8 | (c >> 4 & 15)) * 0x11; break;
 		case F2_COLORS_555: shown[i] = five(c >> 10) << 16 | five(c >> 5) << 8 | five(c); break;
 		case F2_COLORS_4441: shown[i] = five((c >> 11 & 30) | (c >> 3 & 1)) << 16 | five((c >> 7 & 30) | (c >> 2 & 1)) << 8 | five((c >> 3 & 30) | (c >> 1 & 1)); break;
+		case F2_COLORS_888: shown[i] = (v->color[2 * i] & 0xFFu) << 16 | v->color[2 * i + 1]; break;
 		case F2_COLORS_BGR: shown[i] = five(c) << 16 | five(c >> 5) << 8 | five(c >> 10); break;
 		}
 	}
@@ -466,7 +471,8 @@ void f2Draw(struct F2Video* v, const struct F2Rom* rom, uint32_t* to) {
 	case F2_MIX_TURNING: drawTurning(v, rom, &m); break;
 	case F2_MIX_TWO: drawTwo(v, rom, &m); break;
 	case F2_MIX_480:
-	case F2_MIX_480_BLEND: drawBig(v, rom, &m); break;
+	case F2_MIX_480_BLEND:
+	case F2_MIX_480_FRONT: drawBig(v, rom, &m); break;
 	}
 	drawSprites(v, rom, &m);
 	if (rom->mix == F2_MIX_BEHIND) {
@@ -475,6 +481,8 @@ void f2Draw(struct F2Video* v, const struct F2Rom* rom, uint32_t* to) {
 	}
 	if (rom->mix == F2_MIX_BEHIND || rom->mix == F2_MIX_PLAIN) {
 		tiles(v, rom, 0, TC0100_TEXT, 0);
+	} else if (rom->mix == F2_MIX_480_FRONT) {
+		bigTiles(v, rom, TC0480_TEXT, 0);
 	}
 	colors(v, rom, to);
 }

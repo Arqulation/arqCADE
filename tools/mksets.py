@@ -25,8 +25,14 @@ DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cp
 	("OUTRUN", ["src/mame/sega/segaorun.cpp"]), ("HANGON", ["src/mame/sega/segahang.cpp"]),
 	("XBOARD", ["src/mame/sega/segaxbd.cpp"]), ("YBOARD", ["src/mame/sega/segaybd.cpp"]),
 	("SYS24", ["src/mame/sega/segas24.cpp"]), ("SYS32", ["src/mame/sega/segas32.cpp"]),
-	("TAITOF2", ["src/mame/taito/taito_f2.cpp"]), ("TAITOB", ["src/mame/taito/taito_b.cpp"]),
-	("RASTAN", ["src/mame/taito/%s.cpp" % f for f in ("rastan", "rbisland", "opwolf", "asuka", "volfied")])]
+	("TAITOF2", ["src/mame/taito/taito_f2.cpp", "src/mame/taito/slapshot.cpp"]), ("TAITOB", ["src/mame/taito/taito_b.cpp"]),
+	("RASTAN", ["src/mame/taito/%s.cpp" % f for f in ("rastan", "rbisland", "opwolf", "asuka", "volfied")]),
+	("TAITOZ", ["src/mame/taito/taito_z.cpp", "src/mame/taito/othunder.cpp", "src/mame/taito/topspeed.cpp"]),
+	("TAITOWIDE", ["src/mame/taito/ninjaw.cpp", "src/mame/taito/warriorb.cpp", "src/mame/taito/darius.cpp"]),
+	("TAITOH", ["src/mame/taito/taito_h.cpp"]),
+	("TAITOX", ["src/mame/taito/taito_x.cpp"]),
+	("TAITOL", ["src/mame/taito/taito_l.cpp"]),
+	("TAITOP0", ["src/mame/taito/tnzs.cpp"])]
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
@@ -324,6 +330,8 @@ def cabinet(name, blocks, macros, constants):
 			continue
 		out = []
 		for f in list_:
+			if len(f["settings"]) > 255:  # (a knob inside the cabinet that is set once: as it was delivered)
+				f = dict(f, kind="FIXED", name="", settings=[], number=0)
 			choices = [(s["value"], strings.add(s["name"])) for s in f["settings"]]
 			first = settings.add(choices) if choices else int(f.get("stays", False))
 			out.append((f["mask"], f["value"], strings.add(f["name"]), first, len(choices), f["kind"], f["player"], f["number"]))

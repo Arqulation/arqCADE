@@ -315,7 +315,7 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
 	if (address >= 0xFF0000 && hw.clockRam) {
 		// The calendar's RAM is the lower half of the work RAM
-		return (uint16_t) ((board.ram[low >> 1] & 0xFF00) | m48t35Read(&calendar, hw.clockRam, (uint16_t) (low >> 1)));
+		return (uint16_t) ((board.ram[low >> 1] & 0xFF00) | m48t35Read(&calendar, hw.clockRam, M48T35_SIZE, (uint16_t) (low >> 1)));
 	}
 	if (hw.protection) {
 		uint16_t value;
@@ -423,7 +423,7 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	if (address >= 0xFF0000 && hw.clockRam) {
 		board.ram[low >> 1] = (uint16_t) ((board.ram[low >> 1] & ~mask) | (data & mask));
 		if (mask & 0xFF) {
-			m48t35Write(&calendar, hw.clockRam, (uint16_t) (low >> 1), (uint8_t) data);
+			m48t35Write(&calendar, hw.clockRam, M48T35_SIZE, (uint16_t) (low >> 1), (uint8_t) data);
 		}
 		return;
 	}

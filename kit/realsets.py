@@ -86,6 +86,11 @@ def call(command, seconds, **more):
         return 127, "", str(e)
 
 
+# KIT_VIEW: of a cabinet with some screens, the name of MAME's view that has them side by side; KIT_GAP: the dots it leaves between two
+# (its picture has to be that much wider for each of them to have its own size)
+VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int(os.environ.get("KIT_GAP", "0")), HEIGHT), "-nosnapbilinear"] if os.environ.get("KIT_VIEW") else ["-snapview", "native"]
+
+
 def in_mame(name, folder, work, **more):
     os.makedirs(work + "/cfg", exist_ok=True)
     with open("%s/cfg/%s.cfg" % (work, name), "w") as f:  # (without the marks that MAME draws where a light gun points)
@@ -93,7 +98,7 @@ def in_mame(name, folder, work, **more):
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
-                 "-skip_gameinfo", "-snapview", "native", "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
+                 "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
 

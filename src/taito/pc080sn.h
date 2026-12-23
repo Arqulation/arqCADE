@@ -16,9 +16,11 @@ enum { PC080_RAM = 0x10000 };
 struct Pc080Rom {           // how one is wired up
 	const uint8_t* tiles;   // 32 bytes each, a line after another, the left dot in the upper half of a byte
 	uint32_t count;
+	uint16_t colors;        // which bits of a tile's color it has
 	uint8_t clear[2];       // the dot of each background's that shows what is behind
 	bool upward;            // it is told how far down the other way around
 	bool still;             // the second background's place down is 0 whatever it is told
+	bool wide;              // the backgrounds are of twice the width, and no line has a scroll of its own
 };
 struct Pc080 {              // part of a board's state
 	uint16_t ram[PC080_RAM / 2];

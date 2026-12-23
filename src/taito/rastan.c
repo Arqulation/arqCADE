@@ -486,7 +486,7 @@ static bool pictures(char* problem, size_t size) {
 		tc0100RomSet(&hw.tiles, back->data, (uint32_t) back->size, false);
 		hw.tiles.x = m->x;
 	} else if (hw.hasScreens) {
-		hw.screens = (struct Pc080Rom) { .tiles = back->data, .count = (uint32_t) (back->size / 32), .clear = { 0, copy ? 15 : 0 }, .upward = copy, .still = copy };
+		hw.screens = (struct Pc080Rom) { .tiles = back->data, .count = (uint32_t) (back->size / 32), .colors = 0x7F, .clear = { 0, copy ? 15 : 0 }, .upward = copy, .still = copy };
 	}
 	return true;
 }

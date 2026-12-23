@@ -44,6 +44,7 @@ static struct {
 	struct Ym2610 opnb;
 	struct Ym2203 opn;
 	struct Msm6295 oki;
+	int64_t fmRest;              // what the last frames left over of its clock, in parts of the Z80's
 	int64_t okiAt, okiRest;      // how far it has run, in the Z80's clocks, and what is over, in parts of its own
 	uint8_t ram[0x2000];
 	uint8_t toSound[4], toMain[4];
@@ -56,7 +57,7 @@ static struct {
 	uint8_t spare[2];
 } side;
 // What only the boards with these chips have
-enum { SPEECH_HERTZ = 8000, OPM_CLOCKS = 64 };
+enum { SPEECH_HERTZ = 8000, LOOP_HERTZ = 4 * SPEECH_HERTZ, OPM_CLOCKS = 64 };
 static struct {
 	struct Opm chip;
 	int64_t at;                  // how far it has run, in its clocks, which are the Z80's
@@ -74,8 +75,24 @@ static struct {
 	struct Voice voice[2];
 	int64_t next;                // the Z80's clock at the next half byte
 	uint8_t level[2];            // how loud each side is
-	uint8_t spare[6];
+	uint8_t turn;                // which of the output's samples it is of the four that a half byte is heard for
+	uint8_t odd;                 // the CTC's output, halved
+	uint8_t mode, counting;      // the CTC's first channel's, and whether it counts
+	uint16_t constant;
+	int64_t zero;                // when it next gets to 0
+	int32_t now[2];              // where each chip's output is
 } speech;
+// The second Z80 and what only its board has
+static struct {
+	struct ArcZ80 z80;           // (as fast as the other)
+	int64_t rest[2][2];          // each YM2203's levels after its capacitors
+	struct Msm5205 chip;
+	uint8_t pan[5];              // the FM's of each, the PSGs', and the MSM5205's
+	uint8_t volume[8];           // each PSG's channels', and the FM's of each, in percent
+	uint8_t command, nmiOn, data;
+	uint8_t spare[4];
+} mixed;
+static struct ArcZ80Bus mixedBus;
 static uint32_t loudness[256];   // a TC0060DCA's, in 1/65536
 static struct TaitoSoundRom rom;
 static struct Samples samples;
@@ -87,7 +104,14 @@ static uint32_t okiFrameRest;  // the pairs of a frame where no chip's rate is t
 // --- The chips, by the Z80's clock ---
 
 static int64_t fmClock(int64_t z80) {
-	return z80 * (int64_t) rom.fmHertz / rom.z80Hertz;
+	return (z80 * (int64_t) rom.fmHertz + side.fmRest) / rom.z80Hertz;
+}
+
+// The frame ends for it too.
+static int64_t fmPassed(int64_t z80) {
+	int64_t const sum = z80 * (int64_t) rom.fmHertz + side.fmRest;
+	side.fmRest = sum % rom.z80Hertz;
+	return sum / rom.z80Hertz;
 }
 
 static void quieter(struct ArcStream* s, uint32_t from) {
@@ -97,6 +121,10 @@ static void quieter(struct ArcStream* s, uint32_t from) {
 }
 
 // (What the levels take away is a lot on some boards, whose amplifiers give it back: rom.fmGain is in here.)
+static uint8_t levelOf(uint8_t data) {
+	return rom.levels == TAITO_LEVELS_ALL ? (uint8_t) ((data & 31) * 255 / 31) : data;
+}
+
 static void levelled(struct ArcStream* s, uint32_t from) {
 	int64_t const gain = (int64_t) (rom.fmGain * 65536 / 255 + 0.5);
 	for (uint32_t i = from; i < s->count; i++) {
@@ -111,8 +139,17 @@ static void levelled(struct ArcStream* s, uint32_t from) {
 	}
 }
 
+// Whose places in the Z80's memory the board has
+static enum TaitoSounds places(void) {
+	return rom.like2610 ? TAITO_2610 : rom.kind;
+}
+
 static bool isOpn(void) {
-	return rom.kind == TAITO_2203 || rom.kind == TAITO_2203_SWITCHES || rom.kind == TAITO_2203_PAIR;
+	return rom.kind == TAITO_2203 || rom.kind == TAITO_2203_HIGH || rom.kind == TAITO_2203_SWITCHES || rom.kind == TAITO_2203_PAIR || rom.kind == TAITO_2203_MIXED;
+}
+
+static bool isPair(void) {
+	return rom.kind == TAITO_2203_PAIR || rom.kind == TAITO_2203_MIXED;
 }
 
 static void opmTo(int64_t clock) {
@@ -122,7 +159,12 @@ static void opmTo(int64_t clock) {
 		unsigned const n = taitoOpmRun(&opm.chip, (uint32_t) some, out);
 		for (unsigned i = 0; i < n; i++) {
 			int32_t const both = out[2 * i] + out[2 * i + 1];
-			if (rom.speakers == 2) {
+			if (rom.like2610) {
+				arcStreamAdd(&fm, out[2 * i], out[2 * i + 1]);
+			} else if (rom.loop) {
+				arcStreamAdd(&fm, (int32_t) (((int64_t) out[2 * i] * loudness[speech.level[0]]) >> 16),
+					(int32_t) (((int64_t) out[2 * i + 1] * loudness[speech.level[1]]) >> 16));
+			} else if (rom.speakers == 2) {
 				arcStreamAdd(&fm, (int32_t) (((int64_t) both * loudness[speech.level[0]]) >> 16), (int32_t) (((int64_t) both * loudness[speech.level[1]]) >> 16));
 			} else {
 				arcStreamAdd(&fm, both, both);  // (one speaker)
@@ -132,9 +174,21 @@ static void opmTo(int64_t clock) {
 	}
 }
 
+static void mixedTo(unsigned n, struct Ym2203* y, int64_t z80, struct ArcStream* itsFm, struct ArcStream* itsPsg) {
+	uint8_t percent[4][2];
+	for (unsigned v = 0; v < 4; v++) {
+		uint32_t const pan = mixed.pan[v == 3 ? n : 2 + n], volume = mixed.volume[v == 3 ? 6 + n : 3 * n + v];
+		percent[v][0] = (uint8_t) (pan * volume >> 8), percent[v][1] = (uint8_t) ((255 - pan) * volume >> 8);
+	}
+	ym2203ToLevels(y, fmClock(z80), itsFm, itsPsg, (const uint8_t (*)[2]) percent, mixed.rest[n]);
+}
+
 static void fmTo(int64_t z80) {
 	uint32_t const fmFrom = fm.count, psgFrom = psg.count;
-	if (rom.kind == TAITO_2610) {
+	if (rom.kind == TAITO_2203_MIXED) {
+		mixedTo(0, &side.opn, z80, &fm, &psg);
+		mixedTo(1, &second, z80, &fm2, &psg2);
+	} else if (rom.kind == TAITO_2610) {
 		ym2610To(&side.opnb, &rom.samples, fmClock(z80), &fm, &psg);
 	} else if (isOpn()) {
 		ym2203To(&side.opn, fmClock(z80), &fm, &psg);
@@ -149,6 +203,10 @@ static void fmTo(int64_t z80) {
 	}
 	if (rom.levels) {
 		levelled(&fm, fmFrom);
+	}
+	for (uint32_t i = psgFrom; rom.levels == TAITO_LEVELS_ALL && i < psg.count; i++) {
+		psg.right[i] = psg.right[i] * (side.levels[0] + side.levels[2]) / 510;
+		psg.left[i] = psg.left[i] * (side.levels[1] + side.levels[3]) / 510;
 	}
 }
 
@@ -184,7 +242,7 @@ static int32_t speechNext(unsigned n) {
 	v->half ^= 1;
 	if (v->half) {
 		v->byte = speechByte(v->at);
-		v->at = (v->at + 1) & (rom.speakers == 2 ? 0x7FFFF : 0xFFFF);
+		v->at = (v->at + 1) & (rom.speakers == 2 ? 0x7FFFF : rom.speechSize > 0x10000 ? 0x1FFFF : 0xFFFF);
 	} else if (rom.speakers == 2 && v->at == v->end) {
 		v->held = 1;
 	}
@@ -195,13 +253,110 @@ static int32_t speechNext(unsigned n) {
 	return msm5205Next(&v->chip, v->half ? v->byte >> 4 : v->byte & 15);
 }
 
+// The board whose second one plays a loop of 4 KB, for an engine, as fast as a Z80 CTC says
+static int32_t loopNext(unsigned n) {
+	struct Voice* const v = &speech.voice[n];
+	if (v->held) {
+		return 0;
+	}
+	v->half ^= 1;
+	if (v->half) {
+		v->byte = n == 0 ? speechByte(v->at) : v->at < rom.loopSize ? rom.loop[v->at] : 0xFF;
+		v->at = (v->at + 1) & 0xFFFF;
+	} else if (n == 1 && v->at == 0x1000) {
+		v->at = 0;
+		msm5205Reset(&v->chip);
+		return 0;
+	}
+	return msm5205Next(&v->chip, v->half ? v->byte >> 4 : v->byte & 15);
+}
+
+enum { CTC_CONTROL = 1, CTC_RESET = 2, CTC_CONSTANT = 4, CTC_SLOW = 0x20, CTC_COUNTER = 0x40 };
+static uint32_t ctcStep(void) {
+	return speech.mode & CTC_SLOW ? 256 : 16;
+}
+
+static void loopTo(int64_t z80) {
+	for (; speech.next <= z80; speech.next += rom.z80Hertz / LOOP_HERTZ) {
+		if (!(speech.turn++ & 3)) {
+			speech.now[0] = loopNext(0);
+		}
+		while (speech.counting && speech.zero <= speech.next) {
+			speech.zero += (int64_t) ctcStep() * speech.constant;
+			speech.odd ^= 1;
+			if (speech.odd) {
+				speech.now[1] = loopNext(1);
+			}
+		}
+		int64_t const both = (int64_t) speech.now[0] * loudness[speech.voice[0].level] + (int64_t) speech.now[1] * loudness[speech.voice[1].level];
+		arcStreamAdd(&oki, (int32_t) (both >> 16), (int32_t) (both >> 16));
+	}
+}
+
+static void ctcWrite(uint16_t port, uint8_t data) {
+	if (port & 0xFF) {
+		return;
+	}
+	loopTo(arcZ80Now());
+	if (speech.mode & CTC_CONSTANT) {
+		speech.constant = data ? data : 256;
+		speech.mode &= (uint8_t) ~(CTC_CONSTANT | CTC_RESET);
+		speech.counting = !(speech.mode & CTC_COUNTER);  // (nothing is on its input)
+		speech.zero = arcZ80Now() + (int64_t) ctcStep() * speech.constant;
+	} else if (data & CTC_CONTROL) {
+		speech.counting = data & (CTC_RESET | CTC_COUNTER) ? 0 : speech.counting;
+		speech.mode = data;
+	}
+}
+
+static uint8_t ctcRead(uint16_t port) {
+	int64_t const left = speech.zero - arcZ80Now();
+	return port & 0xFF ? 0xFF : speech.counting && left > 0 ? (uint8_t) ((left - 1) / ctcStep() + 1) : (uint8_t) speech.constant;
+}
+
+// 0xB000: the first one, 0xC000: the second; in each, where to start, start, and stop
+static void loopWrite(uint16_t at, uint8_t data) {
+	struct Voice* const v = &speech.voice[at >= 0xC000];
+	loopTo(arcZ80Now());
+	switch (at >> 8 & 0x0E) {
+	case 0:
+		v->at = (uint32_t) data << 8;
+		break;
+	case 4:
+		if (v->held) {
+			msm5205Reset(&v->chip);
+		}
+		v->held = 0;
+		break;
+	case 8:
+		v->held = 1, v->half = 0;
+		speech.now[at >= 0xC000] = 0;
+		break;
+	default:
+		break;
+	}
+}
+
+static void loopLevel(unsigned n, uint8_t data) {
+	loopTo(arcZ80Now());
+	opmTo(arcZ80Now());
+	if (n < 2) {
+		speech.voice[n].level = data;
+	} else {
+		speech.level[n - 2] = data;
+	}
+}
+
 static void speechTo(int64_t z80) {
-	if (!rom.speakers) {
+	if (rom.loop) {
+		loopTo(z80);
+		return;
+	} else if (!rom.speakers) {
 		return;
 	}
 	for (; speech.next <= z80; speech.next += rom.z80Hertz / SPEECH_HERTZ) {
 		if (rom.speakers == 1) {
-			int32_t const level = speechNext(0);
+			int32_t const level = speechNext(0) * speech.voice[0].level / 255;
 			arcStreamAdd(&oki, level, level);
 		} else {
 			int64_t const both = (int64_t) speechNext(0) * loudness[speech.voice[0].level] + (int64_t) speechNext(1) * loudness[speech.voice[1].level];
@@ -220,6 +375,20 @@ static void speechWrite(unsigned what, uint8_t data) {
 	} else {
 		speech.voice[0].held = 1;
 		speech.voice[0].at &= 0xFF00;
+	}
+}
+
+// The YM2203's board: where to start in two parts, start, and stop
+static void speechPart(unsigned what, uint8_t data) {
+	struct Voice* const v = &speech.voice[0];
+	speechTo(arcZ80Now());
+	if (what == 0) {
+		v->at = (v->at & 0xFFFF) | (data & 1u) << 16;
+	} else if (what == 1) {
+		v->at = (v->at & 0x100FF) | (uint32_t) data << 8;
+	} else {
+		v->held = what == 3;
+		v->at &= v->held ? 0x1FF00 : 0x1FFFF;
 	}
 }
 
@@ -255,7 +424,53 @@ static void fmPins(void) {
 	bool const opnb = rom.kind == TAITO_2610;
 	int64_t const next = opnb ? ym2610Next(&side.opnb) : ym2203Next(&side.opn);
 	side.z80.irq = opnb ? ym2610Irq(&side.opnb) : ym2203Irq(&side.opn);
-	side.z80.event = next == INT64_MAX ? next : (next * rom.z80Hertz + rom.fmHertz - 1) / rom.fmHertz;
+	side.z80.event = next == INT64_MAX ? next : (next * rom.z80Hertz - side.fmRest + rom.fmHertz - 1) / rom.fmHertz;
+}
+
+// How loud a step of the board's sixteen is: 32 dB from the lowest to the highest
+static uint8_t mixedStep(unsigned step) {
+	return (uint8_t) (100 / pow(10, (32 - step * (32.0 / 15)) / 20));
+}
+
+// A YM2203's port A has its PSG's first channel and its FM, port B the PSG's others
+static void mixedVolume(unsigned n, bool b, uint8_t data) {
+	mixed.volume[3 * n + b] = mixedStep(data >> 4);
+	mixed.volume[b ? 3 * n + 2 : 6 + n] = mixedStep(data & 15);
+}
+
+static uint8_t mixedIn(uint16_t port) {
+	return port & 0xFF ? 0 : mixed.command;
+}
+
+static void mixedOut(uint16_t port, uint8_t data) {
+	if ((port & 0xFF) < 2) {
+		mixed.nmiOn = port & 1;
+	} else if ((port & 0xFF) == 2) {
+		mixed.data = data;
+	}
+}
+
+static uint8_t mixedRead(uint16_t at) {
+	(void) at;
+	return 0;
+}
+
+static void mixedWrite(uint16_t at, uint8_t data) {
+	(void) at, (void) data;
+}
+
+// The MSM5205 takes what it was last given and asks for more.
+static void mixedEvent(int64_t now) {
+	(void) now;
+	int32_t level = 0;
+	if (mixed.data & 0x20) {
+		level = msm5205Next(&mixed.chip, mixed.data & 15);
+	} else {
+		msm5205Reset(&mixed.chip);
+	}
+	arcStreamAdd(&oki, level * mixedStep(mixed.pan[4] & 15) / 100, level * mixedStep(mixed.pan[4] >> 4) / 100);
+	mixed.z80.nmi |= mixed.nmiOn;
+	mixed.z80.event += rom.z80Hertz / SPEECH_HERTZ;
 }
 
 static void event(int64_t now) {
@@ -292,15 +507,22 @@ static void fmWrite(unsigned port, uint8_t data) {
 		ym2610Write(&side.opnb, port, data, fmClock(now));
 	} else if (rom.kind == TAITO_2151) {
 		taitoOpmWrite(&opm.chip, data);
-		if (side.bank != (taitoOpmPins(&opm.chip) & (rom.banks - 1u))) {
+		if (!rom.like2610 && side.bank != (taitoOpmPins(&opm.chip) & (rom.banks - 1u))) {
 			side.bank = (uint8_t) (taitoOpmPins(&opm.chip) & (rom.banks - 1u));
 			bankSet();
 		}
 	} else {
 		ym2203Write(&side.opn, port, data, fmClock(now));
-		if ((port & 1) && side.opn.address == 0x0E && rom.banks) {  // (its port A)
+		if (rom.kind == TAITO_2203_MIXED) {
+			if ((port & 1) && (side.opn.address & 0xFE) == 0x0E) {
+				mixedVolume(0, side.opn.address & 1, data);
+			}
+		} else if ((port & 1) && side.opn.address == 0x0E && rom.banks) {  // (its port A)
 			side.bank = data & (rom.banks - 1);
 			bankSet();
+		} else if ((port & 1) && side.opn.address == 0x0F && rom.speakers) {
+			speechTo(now);
+			speech.voice[0].level = data;
 		}
 	}
 	fmPins();
@@ -384,9 +606,9 @@ void taitoSoundLatch(uint8_t data) {
 // --- The Z80's memory ---
 
 static uint8_t readOther(uint16_t at) {
-	switch (rom.kind) {
+	switch (places()) {
 	case TAITO_2610:
-		return at >= 0xE000 && at < 0xE004 ? fmRead(at & 3) : at == 0xE201 ? linkRead() : 0;
+		return at >= 0xE000 && at < 0xE004 ? fmRead(at & 3) : at == 0xE201 ? linkRead() : at == 0xEA00 && rom.knob ? (uint8_t) *rom.knob : 0;
 	case TAITO_2203:
 		if ((at == 0xB000 || at == 0xB001) && rom.oki) {
 			okiTo(arcZ80Now());
@@ -395,6 +617,8 @@ static uint8_t readOther(uint16_t at) {
 		return at == 0x9000 || at == 0x9001 ? fmRead(at & 1) : at == 0xA001 ? linkRead() : 0;
 	case TAITO_2151:
 		return at == 0x9000 || at == 0x9001 ? fmRead(at & 1) : at == 0xA001 ? linkRead() : 0;
+	case TAITO_2203_HIGH:
+		return at == 0xF000 || at == 0xF001 ? fmRead(at & 1) : at == 0xE001 ? linkRead() : 0;
 	case TAITO_2203_SWITCHES:
 		return at == 0x9000 || at == 0x9001 ? fmRead(at & 1) : at == 0x8801 ? linkRead() : 0;
 	case TAITO_2203_PAIR:
@@ -406,6 +630,12 @@ static uint8_t readOther(uint16_t at) {
 			return ym2203Read(&second, at & 1, fmClock(arcZ80Now()));
 		}
 		return at == 0xB000 || at == 0xB001 ? fmRead(at & 1) : 0;
+	case TAITO_2203_MIXED:
+		if (at == 0xA000 || at == 0xA001) {
+			fmTo(arcZ80Now());
+			return ym2203Read(&second, at & 1, fmClock(arcZ80Now()));
+		}
+		return at == 0x9000 || at == 0x9001 ? fmRead(at & 1) : at == 0xB001 ? linkRead() : 0;
 	default:
 		if (at == 0x9800) {
 			okiTo(arcZ80Now());
@@ -427,7 +657,7 @@ static void okiWrite(uint8_t data) {
 }
 
 static void writeOther(uint16_t at, uint8_t data) {
-	switch (rom.kind) {
+	switch (places()) {
 	case TAITO_2610:
 		if (at >= 0xE000 && at < 0xE004) {
 			fmWrite(at & 3, data);
@@ -440,7 +670,7 @@ static void writeOther(uint16_t at, uint8_t data) {
 			bankSet();
 		} else if (at >= 0xE400 && at < 0xE404 && rom.levels) {
 			fmTo(arcZ80Now());
-			side.levels[at & 3] = data;
+			side.levels[at & 3] = levelOf(data);
 		}
 		break;
 	case TAITO_2203:
@@ -450,8 +680,19 @@ static void writeOther(uint16_t at, uint8_t data) {
 			side.soundAt = data & 15;
 		} else if (at == 0xA001) {
 			linkWrite(data);
+		} else if (rom.speakers && at >= 0xB000 && at < 0xF000 && !(at & 0xFFF)) {
+			speechPart((at >> 12) - 0xB, data);
 		} else if (at == 0xB000 || at == 0xB001) {
 			okiWrite(data);
+		}
+		break;
+	case TAITO_2203_HIGH:
+		if (at == 0xF000 || at == 0xF001) {
+			fmWrite(at & 1, data);
+		} else if (at == 0xE000) {
+			side.soundAt = data & 15;
+		} else if (at == 0xE001) {
+			linkWrite(data);
 		}
 		break;
 	case TAITO_2151:
@@ -461,6 +702,10 @@ static void writeOther(uint16_t at, uint8_t data) {
 			side.soundAt = data & 15;
 		} else if (at == 0xA001) {
 			linkWrite(data);
+		} else if (rom.loop && at >= 0xB000 && at < 0xD000) {
+			loopWrite(at, data);
+		} else if (rom.loop && at >= 0xD000 && at < 0xE000 && !(at & 0x9FF)) {
+			loopLevel(at >> 9 & 3, data);
 		} else if (rom.speakers == 1 && (at == 0xB000 || at == 0xC000 || at == 0xD000)) {
 			speechWrite((at >> 12) - 0xB, data);
 		} else if (rom.speakers == 2 && at >= 0xB000 && at < 0xD000 && (at & 0xFFF) < 7) {
@@ -484,6 +729,29 @@ static void writeOther(uint16_t at, uint8_t data) {
 		} else if (at == 0xB400 || at == 0xB401) {
 			fmTo(arcZ80Now());
 			ym2203Write(&second, at & 1, data, fmClock(arcZ80Now()));
+		}
+		break;
+	case TAITO_2203_MIXED:
+		if (at == 0x9000 || at == 0x9001) {
+			fmWrite(at & 1, data);
+		} else if (at == 0xA000 || at == 0xA001) {
+			fmTo(arcZ80Now());
+			ym2203Write(&second, at & 1, data, fmClock(arcZ80Now()));
+			if ((at & 1) && (second.address & 0xFE) == 0x0E) {
+				mixedVolume(1, second.address & 1, data);
+			}
+		} else if (at == 0xB000) {
+			side.soundAt = data & 15;
+		} else if (at == 0xB001) {
+			linkWrite(data);
+		} else if (at >= 0xC000 && at <= 0xD000 && !(at & 0x3FF)) {
+			fmTo(arcZ80Now());
+			mixed.pan[(at - 0xC000) >> 10] = data;
+		} else if (at == 0xD400) {
+			mixed.command = data;
+		} else if (at == 0xDC00) {
+			side.bank = data & (rom.banks - 1);
+			bankSet();
 		}
 		break;
 	default:
@@ -515,15 +783,25 @@ void taitoSoundLoad(const struct TaitoSoundRom* r, uint64_t ticksSecond) {
 	}
 	if (!rom.program) {
 		rom.banks = 0;
-	} else if (rom.kind == TAITO_2610) {
+	} else if (places() == TAITO_2610) {
 		arcZ80Map(&bus, 0x0000, 0x3FFF, rom.program, NULL);
 		arcZ80Map(&bus, 0xC000, 0xDFFF, side.ram, side.ram);
+		if (rom.kind == TAITO_2151) {
+			arcStatePart(&opm, sizeof(opm), NULL);
+		}
 	} else {
 		bool const small = rom.kind == TAITO_OKI || rom.kind == TAITO_2203_SWITCHES;
 		arcZ80Map(&bus, 0x0000, 0x7FFF, rom.program, NULL);
-		arcZ80Map(&bus, 0x8000, small ? 0x87FF : 0x8FFF, side.ram, side.ram);
+		arcZ80Map(&bus, 0x8000, small ? 0x87FF : rom.kind == TAITO_2203_HIGH ? 0x9FFF : 0x8FFF, side.ram, side.ram);
 		if (rom.kind == TAITO_2203_PAIR) {
 			arcZ80Map(&bus, 0xC000, 0xFFFF, rom.program + 0xC000, NULL);
+		} else if (rom.kind == TAITO_2203_MIXED) {
+			memset(&mixedBus, 0, sizeof(mixedBus));
+			mixedBus.readOther = mixedRead, mixedBus.writeOther = mixedWrite, mixedBus.in = mixedIn, mixedBus.out = mixedOut, mixedBus.event = mixedEvent;
+			arcZ80Map(&mixedBus, 0x0000, 0xFFFF, rom.talker, NULL);
+			arcStatePart(&mixed, sizeof(mixed), NULL);
+		}
+		if (isPair()) {
 			arcStatePart(&second, sizeof(second), NULL);
 			arcStreamPart(&fm2);
 			arcStreamPart(&psg2);
@@ -532,6 +810,9 @@ void taitoSoundLoad(const struct TaitoSoundRom* r, uint64_t ticksSecond) {
 		}
 		if (rom.speakers) {
 			arcStatePart(&speech, sizeof(speech), NULL);
+		}
+		if (rom.loop) {
+			bus.in = ctcRead, bus.out = ctcWrite;
 		}
 	}
 	arcStatePart(&side, sizeof(side), NULL);
@@ -559,6 +840,7 @@ void taitoSoundPower(void) {
 	speech.level[0] = speech.level[1] = speech.voice[0].level = speech.voice[1].level = 0xFF;
 	speech.voice[0].held = speech.voice[1].held = 1;
 	speech.next = rom.z80Hertz * 9 / 64000;  // (its clock's first fall, and what it takes to look)
+	speech.mode = CTC_RESET, speech.constant = 256;
 	double const rate = taitoSoundRate(&rom);
 	bool const opnb = rom.kind == TAITO_2610;
 	uint32_t const hertz = rom.fmHertz ? rom.fmHertz : 1;
@@ -566,8 +848,12 @@ void taitoSoundPower(void) {
 	arcStreamSet(&psg, (double) hertz / (opnb ? YM2610_PSG : YM2203_PSG), rate, rom.psgGain);
 	arcStreamSet(&fm2, (double) hertz / YM2203_FM, rate, rom.fmGain);
 	arcStreamSet(&psg2, (double) hertz / YM2203_PSG, rate, rom.psgGain);
-	if (rom.speakers) {
-		arcStreamSet(&oki, SPEECH_HERTZ, rate, rom.speechGain * 8);  // (12 bits, signed: half the whole at its loudest)
+	memset(&mixed, 0, sizeof(mixed));
+	memset(mixed.pan, 0x80, sizeof(mixed.pan));
+	arcZ80Power(&mixed.z80);
+	mixed.z80.event = speech.next;
+	if (rom.speakers || rom.talker) {
+		arcStreamSet(&oki, rom.loop ? LOOP_HERTZ : SPEECH_HERTZ, rate, rom.speechGain * 8);  // (12 bits, signed: half the whole at its loudest)
 	} else {
 		arcStreamSet(&oki, rom.okiHertz ? (double) rom.okiHertz / taitoOkiDivider(&side.oki) : rate, rate, rom.okiGain * 16);
 	}
@@ -575,6 +861,7 @@ void taitoSoundPower(void) {
 	side.z80.vector = 0xFF;
 	side.z80.event = INT64_MAX;
 	if (rom.banks) {
+		side.bank = rom.firstBank;
 		bankSet();
 	}
 }
@@ -590,18 +877,34 @@ void taitoSoundLoaded(void) {
 	if (rom.kind == TAITO_2151) {
 		taitoOpmLoaded(&opm.chip);
 		opm.at = opm.at < -200000 || opm.at > 200000 ? 0 : opm.at;
-	} else if (rom.kind == TAITO_2203_PAIR) {
+	} else if (isPair()) {
 		ym2203Loaded(&second);
 		arcStreamLoaded(&fm2);
 		arcStreamLoaded(&psg2);
+	}
+	if (rom.kind == TAITO_2203_MIXED) {
+		arcZ80Loaded(&mixed.z80);
+		msm5205Loaded(&mixed.chip);
+		mixed.z80.event = mixed.z80.event < -1000 || mixed.z80.event > 100000 ? 0 : mixed.z80.event;
+		mixed.nmiOn &= 1;
+		for (unsigned i = 0; i < 4; i++) {
+			int64_t* const r = &mixed.rest[i >> 1][i & 1];
+			*r = *r < -((int64_t) 1 << 31) || *r > (int64_t) 1 << 31 ? 0 : *r;
+		}
+		for (unsigned i = 0; i < 8; i++) {
+			mixed.volume[i] = mixed.volume[i] > 100 ? 100 : mixed.volume[i];
+		}
 	}
 	for (unsigned i = 0; i < 2; i++) {
 		msm5205Loaded(&speech.voice[i].chip);
 		speech.voice[i].half &= 1, speech.voice[i].at &= 0xFFFFF;
 	}
 	speech.next = speech.next < -200000 || speech.next > 200000 ? 0 : speech.next;
+	speech.zero = speech.zero < -200000 || speech.zero > 200000 ? 0 : speech.zero;
+	speech.constant = speech.constant < 1 || speech.constant > 256 ? 256 : speech.constant;
 	side.clock.hertz = rom.z80Hertz, side.clock.base = base, side.clock.rest %= base;
 	side.okiAt = side.okiAt < -200000 || side.okiAt > 200000 ? 0 : side.okiAt;
+	side.fmRest = side.fmRest < 0 || side.fmRest >= rom.z80Hertz ? 0 : side.fmRest;
 	side.okiRest = side.okiRest < 0 || side.okiRest > (int64_t) 165 * rom.z80Hertz ? 0 : side.okiRest;
 	okiFrameRest %= (uint32_t) base;
 	side.bank &= rom.banks ? rom.banks - 1 : 0, side.okiBank &= 3;
@@ -622,7 +925,7 @@ void taitoSoundVolume(uint64_t ticks, uint8_t percent) {
 
 void taitoSoundLevel(uint64_t ticks, unsigned n, uint8_t data) {
 	fmTo(arcCycles(&side.clock, ticks));
-	side.levels[n & 3] = data;
+	side.levels[n & 3] = levelOf(data);
 }
 
 uint8_t taitoSoundChipRead(uint64_t ticks, unsigned port) {
@@ -638,7 +941,7 @@ void taitoSoundChipWrite(uint64_t ticks, unsigned port, uint8_t data) {
 }
 
 void taitoSoundLate(uint64_t ticks) {
-	side.z80.clock = arcCycles(&side.clock, ticks);
+	side.z80.clock = mixed.z80.clock = arcCycles(&side.clock, ticks);
 }
 
 void taitoSoundTo(uint64_t ticks) {
@@ -647,6 +950,9 @@ void taitoSoundTo(uint64_t ticks) {
 		return;
 	}
 	arcZ80Run(&side.z80, &bus, arcCycles(&side.clock, ticks));
+	if (rom.kind == TAITO_2203_MIXED) {
+		arcZ80Run(&mixed.z80, &mixedBus, arcCycles(&side.clock, ticks));
+	}
 }
 
 unsigned taitoSoundFrame(uint64_t ticks, int32_t* sums) {
@@ -669,28 +975,32 @@ unsigned taitoSoundFrame(uint64_t ticks, int32_t* sums) {
 	if (rom.kind == TAITO_2610 || isOpn()) {
 		arcStreamMix(&psg, sums, n);
 	}
-	if (rom.kind == TAITO_2203_PAIR) {
+	if (isPair()) {
 		arcStreamMix(&fm2, sums, n);
 		arcStreamMix(&psg2, sums, n);
 	}
-	if (rom.oki || rom.speakers) {
+	if (rom.oki || rom.speakers || rom.talker) {
 		arcStreamMix(&oki, sums, n);
 	}
-	// (Both clocks of the FM chips here are whole multiples of a frame's, or the Z80's times a whole number.)
 	int64_t const passed = arcClockFrame(&side.clock, ticks);
 	arcZ80Frame(&side.z80, passed);
 	if (rom.kind == TAITO_2610) {
-		ym2610Frame(&side.opnb, fmClock(passed));
+		ym2610Frame(&side.opnb, fmPassed(passed));
 	} else if (isOpn()) {
-		ym2203Frame(&side.opn, fmClock(passed));
-		if (rom.kind == TAITO_2203_PAIR) {
-			ym2203Frame(&second, fmClock(passed));
+		int64_t const itsOwn = fmPassed(passed);
+		ym2203Frame(&side.opn, itsOwn);
+		if (isPair()) {
+			ym2203Frame(&second, itsOwn);
+		}
+		if (rom.kind == TAITO_2203_MIXED) {
+			arcZ80Frame(&mixed.z80, passed);
 		}
 	} else if (rom.kind == TAITO_2151) {
 		opm.at -= passed;
 	}
 	side.okiAt -= rom.oki ? passed : 0;
 	speech.next -= rom.speakers ? passed : 0;
+	speech.zero -= speech.counting ? passed : speech.zero;
 	fmPins();
 	return n;
 }

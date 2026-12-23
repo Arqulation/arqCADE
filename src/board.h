@@ -112,7 +112,7 @@ struct ArcZ80 {
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write);
 void arcZ80Power(struct ArcZ80* p);
 void arcZ80Reset(struct ArcZ80* p);
-void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);
+void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles);
 void arcZ80Loaded(struct ArcZ80* p);

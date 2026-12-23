@@ -19,7 +19,13 @@
 #include "sega/s32.h"
 #include "sega/s16b.h"
 #include "taito/b.h"
+#include "taito/l.h"
+#include "taito/p0.h"
 #include "taito/rastan.h"
+#include "taito/h.h"
+#include "taito/wide.h"
+#include "taito/x.h"
+#include "taito/z.h"
 #include "taito/f2.h"
 
 #include <stdio.h>
@@ -29,7 +35,10 @@ const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1B
 	[ARC_BOARD_SYS16B] = &s16bBoard, [ARC_BOARD_SYS16A] = &s16aBoard,
 	[ARC_BOARD_SYS18] = &s18Board, [ARC_BOARD_OUTRUN] = &outrunBoard, [ARC_BOARD_HANGON] = &hangonBoard,
 	[ARC_BOARD_XBOARD] = &xBoard, [ARC_BOARD_YBOARD] = &yBoard, [ARC_BOARD_SYS24] = &s24Board, [ARC_BOARD_SYS32] = &s32Board,
-	[ARC_BOARD_TAITOF2] = &f2Board, [ARC_BOARD_TAITOB] = &bBoard, [ARC_BOARD_RASTAN] = &rastanBoard };
+	[ARC_BOARD_TAITOF2] = &f2Board, [ARC_BOARD_TAITOB] = &bBoard, [ARC_BOARD_RASTAN] = &rastanBoard,
+	[ARC_BOARD_TAITOZ] = &zBoard, [ARC_BOARD_TAITOWIDE] = &wideBoard, [ARC_BOARD_TAITOH] = &hBoard,
+	[ARC_BOARD_TAITOX] = &xBoardTaito, [ARC_BOARD_TAITOL] = &lBoard,
+	[ARC_BOARD_TAITOP0] = &p0Board };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];

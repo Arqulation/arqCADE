@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-enum { CALENDAR = M48T35_SIZE - 8, CONTROL = 0, SECOND, MINUTE, HOUR, DAY, DATE, MONTH, YEAR };
+enum { CONTROL, SECOND, MINUTE, HOUR, DAY, DATE, MONTH, YEAR };
 enum { WRITE = 0x80, READ = 0x40, STOP = 0x80 };
 
 static uint8_t bcd(int v) {
@@ -77,16 +77,18 @@ void m48t35Run(struct M48t35* t, uint32_t passed, uint32_t second) {
 	}
 }
 
-uint8_t m48t35Read(const struct M48t35* t, const uint8_t* ram, uint16_t address) {
-	return address >= CALENDAR && address < M48T35_SIZE ? t->shown[address - CALENDAR] : ram[address & (M48T35_SIZE - 1)];
+uint8_t m48t35Read(const struct M48t35* t, const uint8_t* ram, uint16_t size, uint16_t address) {
+	address &= size - 1;
+	return address >= size - 8 ? t->shown[address & 7] : ram[address];
 }
 
-void m48t35Write(struct M48t35* t, uint8_t* ram, uint16_t address, uint8_t data) {
-	if (address < CALENDAR || address >= M48T35_SIZE) {
-		ram[address & (M48T35_SIZE - 1)] = data;
+void m48t35Write(struct M48t35* t, uint8_t* ram, uint16_t size, uint16_t address, uint8_t data) {
+	address &= size - 1;
+	if (address < size - 8) {
+		ram[address] = data;
 		return;
 	}
-	unsigned const reg = address - CALENDAR;
+	unsigned const reg = address & 7;
 	uint8_t const was = t->shown[CONTROL];
 	if (reg == CONTROL) {
 		t->shown[CONTROL] = data;

@@ -21,6 +21,7 @@ struct Tc0100Rom {
 	uint32_t count;
 	bool oneBit;            // the ROM has a bit to a dot, not four
 	bool second;            // the second of two, whose picture is 2 dots and 7 lines from the first's
+	int8_t wideX;           // or this many dots from it, while the backgrounds are of twice the width
 	int8_t x, y;
 	int8_t turnedX, turnedTextX, turnedTextY;  // the same when the picture is turned over
 };

@@ -61,16 +61,23 @@ void arcZ80Power(struct ArcZ80* p) {
 }
 
 void arcZ80Reset(struct ArcZ80* p) {
+	struct Z80 const outer = cpu;  // (which may be one that is running)
 	cpu = p->cpu;
 	z80Reset();
 	p->cpu = cpu;
 	p->nmi = 0;
+	cpu = outer;
 }
 
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	if (p->clock >= until) {
 		return;
 	}
+	// Another may be in the middle of an access that has to see what this one has done by then.
+	struct ArcZ80* const outer = self;
+	struct ArcZ80Bus* const outerBus = bus;
+	struct Z80 const outerCpu = cpu;
+	int64_t const outerClock = clock_;
 	self = p, bus = b;
 	cpu = p->cpu, clock_ = p->clock;
 	while (clock_ < until) {
@@ -95,7 +102,10 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 		z80Instruction();
 	}
 	p->cpu = cpu, p->clock = clock_;
-	self = NULL;
+	self = outer;
+	if (outer) {
+		bus = outerBus, cpu = outerCpu, clock_ = outerClock;
+	}
 }
 
 int64_t arcZ80Now(void) {
