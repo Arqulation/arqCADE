@@ -14,7 +14,7 @@ args.add_argument("folder", nargs="*"), args.add_argument("--mame", default=""),
 args.add_argument("--frames", type=int, default=1800), args.add_argument("--only", default=""), args.add_argument("--out", default="report")
 args.add_argument("--arcrun", default="%s/arcrun-%s" % (here, platform.machine()))
 args = args.parse_args()
-WIDTH, HEIGHT = 384, 224
+WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x")]
 SIZE = WIDTH * HEIGHT * 4
 SHOTS = (args.frames // 3, 2 * args.frames // 3, args.frames - 10)
 STEP = 30  # (of the frames, one in so many is compared dot by dot)
@@ -90,7 +90,7 @@ def call(command, seconds, **more):
 def in_mame(name, folder, work, **more):
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
-                 "-skip_gameinfo", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
+                 "-skip_gameinfo", "-snapview", "native", "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
 
@@ -104,7 +104,12 @@ def part(name, path, system):
         in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")
         for stream in streams:
             stream.close()
-        return apart.compare(streams[:2], streams[2:])
+        shots = []
+        text = apart.compare(streams[:2], streams[2:], shots)
+        if shots:  # ours, MAME's, and where they differ
+            frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
+            png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
+        return text
     except Exception as e:
         return ["the comparison failed: " + repr(e)[:300]]
     finally:

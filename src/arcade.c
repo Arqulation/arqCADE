@@ -9,17 +9,26 @@
 #include "capcom/cps1.h"
 #include "capcom/cps2.h"
 #include "capcom/cps3.h"
+#include "sega/s16a.h"
+#include "sega/xboard.h"
+#include "sega/hangon.h"
+#include "sega/outrun.h"
+#include "sega/s18.h"
+#include "sega/s16b.h"
 
 #include <stdio.h>
 #include <string.h>
 
-const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board, [ARC_BOARD_CPS2] = &cps2Board, [ARC_BOARD_CPS3] = &cps3Board };
+const struct ArcBoard* const arcBoards[ARC_BOARDS] = { [ARC_BOARD_CPS1] = &cps1Board, [ARC_BOARD_CPS2] = &cps2Board, [ARC_BOARD_CPS3] = &cps3Board,
+	[ARC_BOARD_SYS16B] = &s16bBoard, [ARC_BOARD_SYS16A] = &s16aBoard,
+	[ARC_BOARD_SYS18] = &s18Board, [ARC_BOARD_OUTRUN] = &outrunBoard, [ARC_BOARD_HANGON] = &hangonBoard,
+	[ARC_BOARD_XBOARD] = &xBoard };
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];
 struct ArcKept arcKept;
 struct ArcWork arcWork;
-struct ArcWork arcWatched[4];
+struct ArcWork arcWatched[ARC_WATCHED];
 int arcMode = ARC_MODE_FAST;
 bool arcThreads = true, arcMameLike;
 unsigned arcCpuPercent = 100;
@@ -142,7 +151,7 @@ struct Header {
 	char magic[8];
 	uint32_t version, set, size, spare;
 };
-enum { STATE_VERSION = 1 };
+enum { STATE_VERSION = 2 };
 
 static struct Header header(void) {
 	struct Header h = { "arqCADE", STATE_VERSION, arcGame.set ? arcNameCrc(arcGame.set->name, strlen(arcGame.set->name)) : 0, (uint32_t) arcStateSize(), 0 };

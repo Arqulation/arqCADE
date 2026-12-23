@@ -44,9 +44,13 @@ enum {
 struct ArcPlayer {
 	uint32_t buttons;
 	int16_t turn;          // how far a dial turned since the last frame, right is more
+	int16_t mouse[2];      // how far a mouse moved since the last frame, right and down are more
+	int16_t stick[2][2];   // the left and the right analog stick, across and down, -32768 to 32767
+	int16_t trigger[2];    // the left and the right analog trigger, 0 to 32767
 };
 struct ArcInput {
 	struct ArcPlayer player[ARC_PLAYERS];
+	uint32_t keys;         // a mahjong panel's, a bit for each of enum ArcKey (sets.h)
 	bool service, test;    // the coin door's service coin and test switch
 };
 extern struct ArcInput arcInput;
@@ -89,5 +93,6 @@ void arcSwitchSet(int n, uint32_t value);
 const char* arcButtonName(int player, int number);
 int arcPlayers(void);
 bool arcHasDial(void);
+bool arcHasField(int kind, int player);  // whether the set has a control of enum ArcFieldKind (sets.h)
 
 #endif

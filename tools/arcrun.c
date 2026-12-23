@@ -26,7 +26,8 @@
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
-//                   test, and turn=n for a dial, joined by +
+//                   test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
+//                   triggers and key=n for a mahjong panel's key (sets.h), joined by +
 //
 // It prints hashes of the last picture, of all of them and of all the sound, and exits with 1 when a set doesn't load and 2 when a
 // state doesn't replay the same.
@@ -43,6 +44,8 @@ struct Press {
 	long from, to;
 	uint32_t buttons[ARC_PLAYERS];
 	int16_t turn[ARC_PLAYERS];
+	int16_t stick[ARC_PLAYERS][4], trigger[ARC_PLAYERS][2];
+	uint32_t keys;
 	bool service, test;
 };
 enum { PRESSES = 64 };
@@ -86,6 +89,11 @@ static bool parsePress(char* text) {
 		p->buttons[player] |= bit;
 		if (!strncmp(key, "turn=", 5)) {
 			p->turn[player] = (int16_t) atoi(key + 5);
+		} else if (strchr("lr", key[0]) && key[1] && strchr("xyt", key[1]) && key[2] == '=') {  // lx=, ly=, rx=, ry= (a stick), lt=, rt= (a trigger)
+			int16_t const to = (int16_t) atoi(key + 3);
+			*(key[1] == 't' ? &p->trigger[player][key[0] == 'r'] : &p->stick[player][2 * (key[0] == 'r') + (key[1] == 'y')]) = to;
+		} else if (!strncmp(key, "key=", 4)) {
+			p->keys |= 1u << (atoi(key + 4) & 31);
 		} else if (!strcmp(key, "service")) {
 			p->service = true;
 		} else if (!strcmp(key, "test")) {
@@ -106,7 +114,12 @@ static void play(long frame) {
 			for (int k = 0; k < ARC_PLAYERS; k++) {
 				arcInput.player[k].buttons |= p->buttons[k];
 				arcInput.player[k].turn = (int16_t) (arcInput.player[k].turn + p->turn[k]);
+				for (int i = 0; i < 4; i++) {
+					arcInput.player[k].stick[i / 2][i % 2] = p->stick[k][i] ? p->stick[k][i] : arcInput.player[k].stick[i / 2][i % 2];
+				}
+				arcInput.player[k].trigger[0] |= p->trigger[k][0], arcInput.player[k].trigger[1] |= p->trigger[k][1];
 			}
+			arcInput.keys |= p->keys;
 			arcInput.service |= p->service;
 			arcInput.test |= p->test;
 		}
@@ -320,7 +333,7 @@ int main(int argc, char** argv) {
 		if (rawFile) {
 			fwrite(arcPicture, 4, (size_t) arcOutput.width * arcOutput.height, rawFile);
 		}
-		for (int k = 0; memoryFile && k < 4; k++) {
+		for (int k = 0; memoryFile && k < ARC_WATCHED; k++) {
 			const uint16_t* const word = (const uint16_t*) (const void*) arcWatched[k].data;
 			for (size_t i = 0; i < arcWatched[k].size / 2; i++) {
 				putc_unlocked(word[i] >> 8, memoryFile), putc_unlocked(word[i] & 0xFF, memoryFile);

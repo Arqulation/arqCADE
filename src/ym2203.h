@@ -1,0 +1,36 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// Yamaha's YM2203: three FM channels and two timers of the OPN family, and a PSG as General Instrument's, on Arqulators'
+// parts for both. Times are in its clocks from the frame's start.
+
+#ifndef ARQCADE_YM2203_H
+#define ARQCADE_YM2203_H
+
+#include "board.h"
+
+#include "ay8910.h"
+#include "opn.h"
+
+enum { YM2203_FM = 72, YM2203_PSG = 64 };  // clocks to a sample in each stream
+struct Ym2203 {        // part of a board's state
+	struct Opn fm;
+	struct Ay8910 psg;
+	int64_t fmAt, psgAt; // how far each has run
+	int64_t busy;        // until when it says it is
+	int64_t rest;        // the level the capacitor after the PSG is at
+	uint8_t address;
+	uint8_t spare[7];
+};
+
+void ym2203Power(struct Ym2203* y);
+void ym2203To(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg);  // a PSG channel at its loudest is 16,384
+void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now);  // after ym2203To, as the two below
+uint8_t ym2203Read(struct Ym2203* y, unsigned port, int64_t now);
+bool ym2203Irq(const struct Ym2203* y);
+int64_t ym2203Next(const struct Ym2203* y);  // the first time a timer can ask for an interrupt, or an earlier one; INT64_MAX for none
+void ym2203Frame(struct Ym2203* y, int64_t cycles);
+void ym2203Loaded(struct Ym2203* y);
+
+#endif

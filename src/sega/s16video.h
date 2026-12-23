@@ -1,0 +1,73 @@
+/* Copyright (c) Aaron Giles, Olivier Galibert
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's sega/segaic16.cpp, sega16sp.cpp and segas16b_v.cpp (BSD-3-Clause). */
+
+// The picture of Sega's System 16B: two scrolling layers of 16 pages of tiles, a text layer, and sprites that shrink.
+// And of System 16A, which has 8 pages and sprites of one size; and of System 18, whose tiles are in smaller banks, with a
+// picture of the Mega Drive's chip among the layers.
+
+#ifndef ARQCADE_S16VIDEO_H
+#define ARQCADE_S16VIDEO_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+enum {
+	S16_WIDTH = 320, S16_HEIGHT = 224,
+	S16_TILE_WORDS = 0x8000, S16_TEXT_WORDS = 0x800, S16_SPRITE_WORDS = 0x800, S16_COLORS = 0x800,
+};
+
+// What the drawing reads that doesn't change under a frame
+struct S16Rom {
+	bool shortCodes;  // the text's codes have 8 bits and the colors stand a bit lower
+	bool fourPages;   // of the 8 that System 16A's layers choose from there are 4
+	uint8_t* tiles;           // 8 rows of 8 dots for each tile, a byte a dot
+	uint32_t tileCount;
+	const uint16_t* sprites;  // in the host's order
+	uint32_t spriteBanks;     // of 64K words, or of 32K on System 16A
+	uint32_t spriteWords;     // of sprite RAM: 0x400, or 0x800 on some copied boards
+	int spriteLeft, spriteTop;  // where a sprite at 0, 0 is
+	unsigned bankShift;         // a tile bank has 1 << this many
+	uint16_t colors;            // where the layers' and the text's begin (System 16B's boards)
+};
+
+struct S16Video {
+	uint16_t tile[S16_TILE_WORDS], text[S16_TEXT_WORDS], sprite[S16_SPRITE_WORDS], color[S16_COLORS];
+	uint16_t pages[4], down[4], across[4];  // the scroll registers, as they were in line 261: front, back, and the two's others
+	uint8_t tileBank[8];      // 2 of them, or 8 on System 18
+	uint8_t spriteBank[16];
+	uint8_t shown, flip;
+	uint8_t rows, columns;    // System 16A: each 8 lines, or 16 dots, of the layers have their own place
+};
+
+bool s16Tiles(struct S16Rom* rom, const uint8_t* planes, uint32_t size);  // makes rom->tiles (malloc)
+void s16VideoPower(struct S16Video* v);
+// The other chip's picture on System 18: a line of it, which of the four places from the back it has among the layers,
+// and what sprites it is before (bits as in the layers' own)
+struct S16Overlay {
+	void (*line)(unsigned y, uint8_t* out);  // 320 dots: a color of 64, and 0x40 for one that is there
+	uint8_t place, over;
+};
+enum { S16_OVERLAY = 0x1000 };  // its colors' numbers
+void s16VideoLatch(struct S16Video* v);
+void s16VideoLoaded(struct S16Video* v);
+// Lines from..to-1 of the picture as color numbers, 0x800 more for one in a shadow, 0xFFFF for black. s16Sprites comes first in
+// each picture: it draws them all, and does what the chip does to its RAM.
+void s16Sprites(struct S16Video* v, const struct S16Rom* rom);
+void s16Lines(const struct S16Video* v, const struct S16Rom* rom, const struct S16Overlay* other, unsigned from, unsigned to, uint16_t* out);
+void s16aSprites(struct S16Video* v, const struct S16Rom* rom);
+void s16aLines(const struct S16Video* v, const struct S16Rom* rom, unsigned from, unsigned to, uint16_t* out);
+// The colors of count words, and after them each one in a shadow, or lit where its highest bit is set
+void s16Colors(const uint16_t* color, unsigned count, uint32_t* rgb);
+// The parts of a line, for boards that mix them otherwise: a layer (0 in front, 1 behind; solid has its empty dots drawn in their
+// tile's first color), the text (low: the mark of a tile without priority), and the dots s16Sprites made. over: which are there.
+void s16Layer(const struct S16Video* v, const struct S16Rom* rom, unsigned which, unsigned y, bool solid, uint16_t* out, uint8_t* over);
+void s16Text(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uint8_t low, uint16_t* out, uint8_t* over);
+void s16aLayer(const struct S16Video* v, const struct S16Rom* rom, unsigned which, unsigned y, bool solid, uint16_t* out, uint8_t* over);  // System 16A's
+void s16aText(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uint8_t low, uint16_t* out, uint8_t* over);
+const uint16_t* s16Dots(unsigned y);  // bits 0-3 the dot, 4-9 the palette, 10-11 the priority; 0xFFFF for none
+
+#endif

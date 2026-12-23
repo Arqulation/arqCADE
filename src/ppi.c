@@ -1,0 +1,89 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#include "ppi.h"
+
+#include <string.h>
+
+enum { A_MODE = 0x60, A_IN = 0x10, C_UPPER_IN = 0x08, B_MODE = 0x04, B_IN = 0x02, C_LOWER_IN = 0x01 };
+
+static bool strobed(const struct ArcPpi* p, unsigned n) {
+	return n ? (p->control & (B_MODE | B_IN)) == B_MODE : (p->control & (A_MODE | A_IN)) == 0x20;
+}
+
+static bool input(const struct ArcPpi* p, unsigned n) {
+	return p->control & (n ? B_IN : A_IN);
+}
+
+void arcPpiReset(struct ArcPpi* p) {
+	arcPpiWrite(p, 3, 0x9B);
+}
+
+void arcPpiWrite(struct ArcPpi* p, unsigned n, uint8_t data) {
+	switch (n & 3) {
+	case 0: case 1:
+		p->latch[n & 3] = data;
+		p->empty[n & 3] = 0;
+		break;
+	case 2:
+		p->latch[2] = data;
+		break;
+	case 3:
+		if (data & 0x80) {
+			memset(p, 0, sizeof(*p));
+			p->control = data;
+			p->empty[0] = p->empty[1] = 1;
+		} else {
+			unsigned const bit = data >> 1 & 7;
+			p->latch[2] = (uint8_t) ((p->latch[2] & ~(1u << bit)) | (data & 1u) << bit);
+			if (bit == 6 && strobed(p, 0)) {
+				p->enabled[0] = data & 1;
+			} else if (bit == 2 && strobed(p, 1)) {
+				p->enabled[1] = data & 1;
+			}
+		}
+		break;
+	}
+}
+
+void arcPpiTaken(struct ArcPpi* p, unsigned n) {
+	p->empty[n & 1] = 1;
+}
+
+// Port C's lines that the other two have in mode 1, and which those are
+static uint8_t handshakes(const struct ArcPpi* p, bool reading, uint8_t* which) {
+	uint8_t lines = 0;
+	*which = 0;
+	if (strobed(p, 0)) {
+		*which |= reading ? 0xC8 : 0x88;
+		lines |= (uint8_t) (p->empty[0] << 7 | p->enabled[0] << 6 | (p->empty[0] & p->enabled[0]) << 3);
+	}
+	if (strobed(p, 1)) {
+		*which |= reading ? 0x07 : 0x03;
+		lines |= (uint8_t) (p->enabled[1] << 2 | p->empty[1] << 1 | (p->empty[1] & p->enabled[1]));
+	}
+	return lines & *which;
+}
+
+static uint8_t portC(const struct ArcPpi* p, uint8_t outside, bool reading) {
+	uint8_t which;
+	uint8_t const lines = handshakes(p, reading, &which);
+	uint8_t const in = (uint8_t) ((p->control & C_UPPER_IN ? 0xF0 : 0) | (p->control & C_LOWER_IN ? 0x0F : 0) | (strobed(p, 0) ? 0x40 : 0) | (strobed(p, 1) ? 0x04 : 0));
+	return (uint8_t) (lines | (((outside & in) | (p->latch[2] & ~in)) & ~which));
+}
+
+uint8_t arcPpiRead(const struct ArcPpi* p, unsigned n, uint8_t outside) {
+	switch (n & 3) {
+	case 0: case 1:
+		return input(p, n & 3) ? outside : p->latch[n & 3];
+	case 2:
+		return portC(p, outside, true);
+	default:
+		return p->control;
+	}
+}
+
+uint8_t arcPpiPins(const struct ArcPpi* p, unsigned n, uint8_t floating) {
+	return n == 2 ? portC(p, floating, false) : input(p, n) ? floating : p->latch[n];
+}

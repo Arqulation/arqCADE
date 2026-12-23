@@ -269,8 +269,10 @@ static const unsigned* layout(void) {
 	return arcButtonName(0, 5) && arcButtonName(0, 6) && !arcButtonName(0, 7) ? twoRows : faceFirst;
 }
 
+static bool levers, panel;  // whether the set has any
+
 static void setDescriptors(void) {
-	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 7) + 3];
+	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + 3];
 	static char names[ARC_PLAYERS][ARC_BUTTONS][48];
 	int n = 0;
 	for (int p = 0; p < arcPlayers(); p++) {
@@ -299,6 +301,20 @@ static void setDescriptors(void) {
 			list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
 				RETRO_DEVICE_ID_ANALOG_X, "Dial (or the mouse)" };
 		}
+		if (levers) {
+			static const struct {
+				unsigned index, id;
+				const char* name;
+			} sticks[] = {
+				{ RETRO_DEVICE_INDEX_ANALOG_LEFT, 0, "Left Stick Across" }, { RETRO_DEVICE_INDEX_ANALOG_LEFT, 1, "Left Stick Up and Down" },
+				{ RETRO_DEVICE_INDEX_ANALOG_RIGHT, 0, "Right Stick Across" }, { RETRO_DEVICE_INDEX_ANALOG_RIGHT, 1, "Right Stick Up and Down" },
+				{ RETRO_DEVICE_INDEX_ANALOG_BUTTON, RETRO_DEVICE_ID_JOYPAD_L2, "Left Trigger" },
+				{ RETRO_DEVICE_INDEX_ANALOG_BUTTON, RETRO_DEVICE_ID_JOYPAD_R2, "Right Trigger" },
+			};
+			for (size_t i = 0; i < sizeof(sticks) / sizeof(sticks[0]); i++) {
+				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, sticks[i].index, sticks[i].id, sticks[i].name };
+			}
+		}
 	}
 	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3, "Service Coin" };
 	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3, "Test Switch" };
@@ -318,6 +334,11 @@ static bool start(const char* set) {
 	readOptions();
 	showOptions();
 	arcPower();  // with the switches as they're set
+	levers = panel = false;
+	for (int p = 0; p < 2 * ARC_PLAYERS; p++) {
+		levers |= arcHasField(ARC_FIELD_TRACK, p) || arcHasField(ARC_FIELD_STICK, p) || arcHasField(ARC_FIELD_UP2, p) || arcHasField(ARC_FIELD_LEFT2, p);
+		panel |= arcHasField(ARC_FIELD_KEY, p);
+	}
 	setDescriptors();
 	unsigned turns = upright() ? (unsigned) arcOutput.rotate & 3 : 0;
 	environ_cb(RETRO_ENVIRONMENT_SET_ROTATION, &turns);
@@ -389,6 +410,17 @@ unsigned retro_get_region(void) {
 	return RETRO_REGION_NTSC;
 }
 
+// A mahjong panel on a keyboard, where MAME has it
+static const struct {
+	unsigned key;
+	const char* name;
+} panelKeys[ARC_KEYS] = {
+	{ RETROK_a, "A" }, { RETROK_b, "B" }, { RETROK_c, "C" }, { RETROK_d, "D" }, { RETROK_e, "E" }, { RETROK_f, "F" }, { RETROK_g, "G" }, { RETROK_h, "H" },
+	{ RETROK_i, "I" }, { RETROK_j, "J" }, { RETROK_k, "K" }, { RETROK_l, "L" }, { RETROK_m, "M" }, { RETROK_n, "N" }, { RETROK_LCTRL, "Kan" },
+	{ RETROK_LALT, "Pon" }, { RETROK_SPACE, "Chi" }, { RETROK_LSHIFT, "Reach" }, { RETROK_z, "Ron" }, { RETROK_3, "Bet" }, { RETROK_RALT, "Last Chance" },
+	{ RETROK_RCTRL, "Score" }, { RETROK_RSHIFT, "Double Up" }, { RETROK_y, "Flip Flop" }, { RETROK_RETURN, "Big" }, { RETROK_BACKSPACE, "Small" },
+};
+
 static void readInput(void) {
 	memset(&arcInput, 0, sizeof(arcInput));
 	const unsigned* const buttons = layout();
@@ -409,6 +441,20 @@ static void readInput(void) {
 			turn += p ? 0 : input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
 			arcInput.player[p].turn = (int16_t) turn;
 		}
+		for (unsigned i = 0; levers && i < 2; i++) {
+			struct ArcPlayer* const to = &arcInput.player[p];
+			to->mouse[i] = input_state_cb(p, RETRO_DEVICE_MOUSE, 0, i ? RETRO_DEVICE_ID_MOUSE_Y : RETRO_DEVICE_ID_MOUSE_X);
+			to->stick[0][i] = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, i);
+			to->stick[1][i] = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, i);
+			unsigned const trigger = i ? RETRO_DEVICE_ID_JOYPAD_R2 : RETRO_DEVICE_ID_JOYPAD_L2;
+			to->trigger[i] = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_BUTTON, trigger);
+			if (!to->trigger[i] && input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, trigger)) {
+				to->trigger[i] = 32767;  // (a trigger that is only a button)
+			}
+		}
+	}
+	for (unsigned k = 0; panel && k < ARC_KEYS; k++) {
+		arcInput.keys |= input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, panelKeys[k].key) ? 1u << k : 0;
 	}
 	arcInput.service = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
 	arcInput.test = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3);

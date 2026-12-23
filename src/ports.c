@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { PORTS = 32, SWITCHES = 48 };
+enum { PORTS = 32, SWITCHES = 48, PUSHED = 12000, ROLL = 10 };  // ROLL: a trackball's counts a frame at a stick's end
 static const struct ArcInputList* list;
 static uint32_t values[PORTS];
 static const uint32_t open_ = 0xFFFFFFFF;
@@ -20,6 +20,10 @@ static struct {
 } switches[SWITCHES];
 static int switchCount;
 static uint32_t turns[ARC_PLAYERS];
+static int32_t rolled[ARC_PLAYERS][2];   // the trackballs, in 1/256 of a count
+static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches besides
+static enum ArcHands hands;
+static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
 
 struct ArcInput arcInput;
 
@@ -36,11 +40,27 @@ const uint32_t* arcPort(const char* tag) {
 	return &open_;
 }
 
+void arcPortsHands(enum ArcHands which) {
+	hands = which;
+}
+
+static const struct ArcField* fieldOf(int kind, int player, int number);
+
 void arcPortsLoad(const struct ArcInputList* l) {
 	list = l;
+	hands = ARC_HANDS_OWN;
 	switchCount = 0;
 	memset(turns, 0, sizeof(turns));
+	memset(rolled, 0, sizeof(rolled));
+	memset(in, 0, sizeof(in));
+	memset(before, 0, sizeof(before));
+	arcStatePart(in, sizeof(in), NULL);
+	arcStatePart(before, sizeof(before), NULL);
 	arcStatePart(turns, sizeof(turns), NULL);
+	arcStatePart(rolled, sizeof(rolled), NULL);
+	for (int p = 0; p < ARC_PLAYERS; p++) {
+		hasStick[p] = fieldOf(ARC_FIELD_LEFT, p, 0) || fieldOf(ARC_FIELD_UP, p, 0);
+	}
 	for (int i = 0; i < l->count; i++) {
 		for (int k = 0; k < port(i)->count; k++) {
 			const struct ArcField* const f = &arcFields[port(i)->first + k];
@@ -62,17 +82,78 @@ static bool pressed(const struct ArcField* f) {
 	uint32_t const held = f->player < ARC_PLAYERS ? arcInput.player[f->player].buttons : 0;
 	switch (f->kind) {
 	case ARC_FIELD_BUTTON:
-		return held & (uint32_t) ARC_BUTTON1 << (f->number - 1);
+		return (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
 	case ARC_FIELD_SERVICE:
 		return arcInput.service;
 	case ARC_FIELD_TEST:
 		return arcInput.test;
+	case ARC_FIELD_KEY:
+		return arcInput.keys >> f->number & 1;
+	case ARC_FIELD_UP2: case ARC_FIELD_DOWN2: case ARC_FIELD_LEFT2: case ARC_FIELD_RIGHT2: {
+		if (f->player >= ARC_PLAYERS) {
+			return false;
+		}
+		bool const down = f->kind == ARC_FIELD_UP2 || f->kind == ARC_FIELD_DOWN2;
+		int const at = arcInput.player[f->player].stick[1][down];
+		return f->kind == ARC_FIELD_UP2 || f->kind == ARC_FIELD_LEFT2 ? at < -PUSHED : at > PUSHED;
+	}
 	case ARC_FIELD_UP: case ARC_FIELD_DOWN: case ARC_FIELD_LEFT: case ARC_FIELD_RIGHT: case ARC_FIELD_START: case ARC_FIELD_COIN:
 	case ARC_FIELD_SELECT:
 		return held & bits[f->kind];
 	default:
 		return false;
 	}
+}
+
+// Which pad, and which of its sticks, a field of the list's player is on
+static const struct ArcPlayer* padOf(const struct ArcField* f, unsigned* side) {
+	unsigned const p = f->player;
+	*side = hands == ARC_HANDS_OWN ? p < ARC_PLAYERS && hasStick[p] : p & 1;
+	unsigned const pad = hands == ARC_HANDS_OWN ? p : p / 2;
+	return pad < ARC_PLAYERS ? &arcInput.player[pad] : NULL;
+}
+
+// How far a stick is pushed. The pad's directions push the left one all the way, where they do nothing else.
+static int pushed(const struct ArcPlayer* p, unsigned side, unsigned down) {
+	uint32_t const less = down ? ARC_UP : ARC_LEFT, more = down ? ARC_DOWN : ARC_RIGHT;
+	if (!side && (p->buttons & (less | more)) && !hasStick[p - arcInput.player]) {
+		return p->buttons & less ? -32767 : 32767;
+	}
+	int const at = p->stick[side][down];
+	return at > -2500 && at < 2500 ? 0 : at < -32767 ? -32767 : at;
+}
+
+static void roll(void) {
+	for (int i = 0; list && i < list->count && i < PORTS; i++) {
+		for (int k = 0; k < port(i)->count; k++) {
+			const struct ArcField* const f = &arcFields[port(i)->first + k];
+			unsigned side;
+			const struct ArcPlayer* const p = f->kind == ARC_FIELD_TRACK && f->player < ARC_PLAYERS ? padOf(f, &side) : NULL;
+			if (p) {
+				unsigned const down = f->number & 1;
+				rolled[f->player][down] += pushed(p, side, down) * ROLL / 128 + p->mouse[down] * 256;
+			}
+		}
+	}
+}
+
+static uint32_t placeOf(const struct ArcField* f) {
+	int64_t const least = arcSettings[f->first].value, most = arcSettings[f->first + 1].value, rest = f->value >> __builtin_ctz(f->mask);
+	unsigned side;
+	const struct ArcPlayer* const p = padOf(f, &side);
+	int64_t at = 0;
+	switch (p ? f->number & ~ARC_AXIS_REVERSE : -1) {
+	case ARC_AXIS_X: at = pushed(p, side, 0); break;
+	case ARC_AXIS_Y: at = pushed(p, side, 1); break;
+	case ARC_AXIS_PEDAL: at = p->trigger[1]; break;
+	case ARC_AXIS_PEDAL2: at = p->trigger[0]; break;
+	case ARC_AXIS_Z: at = p->trigger[side]; break;
+	default: break;
+	}
+	at = f->number & ARC_AXIS_REVERSE ? -at : at;
+	// (One that rests at its end goes the other way whichever way it is said to.)
+	at = (at < 0 && rest <= least) || (at > 0 && rest >= most) ? -at : at;
+	return (uint32_t) (rest + (at < 0 ? at * (rest - least) : at * (most - rest)) / 32767);
 }
 
 // Two opposite directions at once can't come from a stick, and some games go wrong on them: neither counts.
@@ -82,7 +163,10 @@ static void straighten(void) {
 		*b &= (*b & (ARC_UP | ARC_DOWN)) == (ARC_UP | ARC_DOWN) ? ~(uint32_t) (ARC_UP | ARC_DOWN) : ~0u;
 		*b &= (*b & (ARC_LEFT | ARC_RIGHT)) == (ARC_LEFT | ARC_RIGHT) ? ~(uint32_t) (ARC_LEFT | ARC_RIGHT) : ~0u;
 		turns[p] += (uint32_t) arcInput.player[p].turn;
+		in[p] ^= *b & ~before[p];
+		before[p] = *b;
 	}
+	roll();
 }
 
 void arcPortsUpdate(void) {
@@ -93,8 +177,14 @@ void arcPortsUpdate(void) {
 			const struct ArcField* const f = &arcFields[port(i)->first + k];
 			uint32_t v = f->value;
 			if (f->kind == ARC_FIELD_DIAL || f->kind == ARC_FIELD_POSITION) {
-				uint32_t const turn = f->player < ARC_PLAYERS ? turns[f->player] : 0;
+				uint32_t turn = f->player < ARC_PLAYERS ? turns[f->player] : 0;
+				turn = f->settings ? arcSettings[f->first + turn % f->settings].value : turn;
 				v = (turn << __builtin_ctz(f->mask)) & f->mask;
+			} else if (f->kind == ARC_FIELD_TRACK) {
+				int32_t const count = f->player < ARC_PLAYERS ? rolled[f->player][f->number & 1] >> 8 : 0;
+				v = ((uint32_t) (f->number & ARC_AXIS_REVERSE ? -count : count) << __builtin_ctz(f->mask)) & f->mask;
+			} else if (f->kind == ARC_FIELD_STICK) {
+				v = (placeOf(f) << __builtin_ctz(f->mask)) & f->mask;
 			} else if (pressed(f)) {
 				v = ~f->value & f->mask;
 			}
@@ -151,6 +241,10 @@ int arcPlayers(void) {
 		}
 	}
 	return n;
+}
+
+bool arcHasField(int kind, int player) {
+	return fieldOf(kind, player, 0) != NULL;
 }
 
 bool arcHasDial(void) {

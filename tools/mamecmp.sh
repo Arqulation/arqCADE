@@ -16,7 +16,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 ARC_FRAMES="$work/mame.raw" ARC_COUNT=$frames "${MAME:-mame}" "$set" -rompath "$folder" -video none -sound none -nothrottle \
-	-skip_gameinfo -seconds_to_run $((frames / 59 + 5)) -autoboot_delay 0 -autoboot_script "$here/mameframes.lua" \
+	-skip_gameinfo -snapview native -norotate -seconds_to_run $((frames / 59 + 5)) -autoboot_delay 0 -autoboot_script "$here/mameframes.lua" \
 	-cfg_directory "$work/cfg" -nvram_directory "$work/nvram" > "$work/mame.log" 2>&1 || { tail -5 "$work/mame.log"; exit 1; }
 "${ARCRUN:-$here/../build/arcrun}" -mame -f "$frames" -raw "$work/ours.raw" "$folder/$set.zip"
 python3 "$here/framecmp.py" "$work/ours.raw" "$work/mame.raw" ${WIDTH:-384} ${HEIGHT:-224}

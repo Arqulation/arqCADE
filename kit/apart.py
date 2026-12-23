@@ -5,12 +5,28 @@
 The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
 import threading, os, zlib
 
-WIDTH, HEIGHT = 384, 224
+WIDTH, HEIGHT = [int(n) for n in os.environ.get("KIT_SIZE", "384x224").split("x")]
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
+BOARD = os.environ.get("KIT_BOARD", "")
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard"))
+if SEGA:
+    PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
+if BOARD == "s16a":
+    PARTS[:2] = [("work RAM", 0xC70000, 0x4000), ("tile RAM", 0x400000, 0x8000)]
+if BOARD == "s16c":  # (System 16B's with more work RAM)
+    PARTS[0] = ("work RAM", 0xFC0000, 0x40000)
+if BOARD == "hangon":
+    PARTS = [("work RAM", 0x20C000, 0x4000), ("tile RAM", 0x400000, 0x4000), ("text RAM", 0x410000, 0x1000), ("colors", 0xA00000, 0x1000), ("sprites", 0x600000, 0x800)]
+if BOARD == "harrier":
+    PARTS = [("work RAM", 0x40000, 0x4000), ("tile RAM", 0x100000, 0x8000), ("text RAM", 0x108000, 0x1000), ("colors", 0x110000, 0x1000), ("sprites", 0x130000, 0x1000)]
+if BOARD == "xboard":
+    PARTS = [("work RAM", 0x80000, 0x8000), ("tile RAM", 0xC0000, 0x10000), ("text RAM", 0xD0000, 0x1000), ("colors", 0x120000, 0x4000), ("sprites", 0x100000, 0x1000)]
+if BOARD == "outrun":
+    PARTS = [("work RAM", 0x500000, 0x8000), ("tile RAM", 0x300000, 0x10000), ("text RAM", 0x400000, 0x1000), ("colors", 0x200000, 0x2000), ("sprites", 0x100000, 0x1000)]
 MEMORY = sum(size for _, _, size in PARTS)
 PAGE = 0x400
-SHIFTS = sorted(range(-4, 5), key=abs)
+SHIFTS = sorted(range(-20, 21) if SEGA else range(-4, 5), key=abs)
 
 
 class Stream(threading.Thread):
@@ -71,13 +87,29 @@ def sprites(memory, start, registers, fixed):
     return "%d sprites of %d blocks, %d with the color table" % (entries, blocks, table)
 
 
-def compare(pictures, memories):
-    """pictures and memories are (ours, MAME's) streams"""
+def places(a, b):
+    """Where two pictures differ, and whether one is the other moved"""
+    dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
+    if not dots:
+        return "the same"
+    across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
+    text = "%d dots, %d-%d across and %d-%d down" % (len(dots), min(across), max(across), min(down), max(down))
+    row = WIDTH * 4
+    for y in range(-3, 4):
+        for x in range(-3, 4):
+            if (x or y) and all(a[(d + y) * row + (32 + x) * 4:(d + y) * row + (32 + x) * 4 + 1024] == b[d * row + 128:d * row + 128 + 1024] for d in range(8, HEIGHT - 8, 9)):
+                return text + "; the same moved by %d, %d" % (x, y)
+    return text
+
+
+def compare(pictures, memories, shots=None):
+    """pictures and memories are (ours, MAME's) streams; shots gets some that differ, with their numbers"""
     ours, theirs = memories
     n = min(len(ours.crcs), len(theirs.crcs))
-    if n < 20:
+    room = max(abs(s) for s in SHIFTS) + 4
+    if n < 2 * room + 40:
         return ["only %d frames came" % n]
-    good = lambda s: sum(sum(x == y for x, y in zip(ours.crcs[i], theirs.crcs[i + s])) for i in range(8, n - 8, 7))
+    good = lambda s: sum(sum(x == y for x, y in zip(ours.crcs[i], theirs.crcs[i + s])) for i in range(room, n - room, 7))
     shift = max(SHIFTS, key=good)
     span = range(max(0, -shift), n - max(0, shift))
     pages, starts = [], {}
@@ -109,6 +141,16 @@ def compare(pictures, memories):
         for i in sorted(shown):
             at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
             out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))
+    if SEGA:
+        sources = set().union(*(differs[name] for name in list(starts)[1:]))
+        drawn = [i for i in both if 3 < i and i not in set(same) and not sources & {i, i - 1, i - 2}]
+        out.append("pictures that differ though their memories don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
+        for i in sorted({drawn[0], drawn[len(drawn) // 4], drawn[len(drawn) // 2]}) if drawn else []:
+            a, b = pictures[0][i], pictures[1][i + shift]
+            out.append("  frame %d: %s" % (i + 1, places(a, b)))
+            if shots is not None:
+                shots.append((i + 1, a, b))
+        return out
     # Pictures that differ though all that they are drawn from was the same in that frame and the two before
     known, seen = set(same), set(both)
     sources = set(differs["graphics RAM"]) | set(differs["CPS-A"]) | set(differs["CPS-B"])

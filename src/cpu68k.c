@@ -31,6 +31,13 @@ static inline uint16_t pageRead(const uint8_t* const* pages, unsigned upper, uns
 	return last = data;
 }
 
+static inline uint16_t programRead(uint32_t address) {
+	if (__builtin_expect(program_[address >> ARC_68K_PAGE] == NULL, 0) && bus->encrypted && bus->opcodes) {
+		bus->fetch[address >> ARC_68K_PAGE] = bus->opcodes(address >> ARC_68K_PAGE);
+	}
+	return pageRead(program_, 1, 1, address);
+}
+
 static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address) {
 	return pageRead(data_, upper, lower, address);
 }
@@ -69,7 +76,7 @@ static inline void acknowledge(int level) {
 #define M68K_WAIT(clocks) (clock_ += (clocks))
 #define M68K_READ(upper, lower, address, data) busRead((upper), (lower), (address) & 0xFFFFFF)
 #define M68K_WRITE(upper, lower, address, data) busWrite((upper), (lower), (address) & 0xFFFFFF, (data))
-#define M68K_FETCH(address) pageRead(program_, 1, 1, (address))
+#define M68K_FETCH(address) programRead(address)
 #define M68K_LOCKABLE 1
 #define M68K_ADDRESS_ERROR() longjmp(fault, 1)
 #define M68K_SPLIT
@@ -120,8 +127,8 @@ void arc68kReset(struct Arc68k* p, struct Arc68kBus* b) {
 	cpu.r.s = 1, cpu.r.t = 0, cpu.r.i = 7;
 	cpu.r.stop = cpu.r.reset = cpu.r.fault = cpu.r.faulting = cpu.r.halt = false;
 	// (The reset's vectors are read as the program is, all the others as data.)
-	cpu.r.a[7] = (uint32_t) pageRead(program_, 1, 1, 0) << 16 | pageRead(program_, 1, 1, 2);
-	cpu.r.pc = (uint32_t) pageRead(program_, 1, 1, 4) << 16 | pageRead(program_, 1, 1, 6);
+	cpu.r.a[7] = (uint32_t) programRead(0) << 16 | programRead(2);
+	cpu.r.pc = (uint32_t) programRead(4) << 16 | programRead(6);
 	clock_ += 40;  // (the manual's table 8-14: 40 cycles to the first instruction)
 	if (!setjmp(fault)) {
 		m_prefetch();
@@ -135,6 +142,25 @@ void arc68kReset(struct Arc68k* p, struct Arc68kBus* b) {
 // the instructions without an operand there read nothing but their exceptions' vectors.)
 static inline bool readsProgram(uint16_t opcode) {
 	return (opcode & 0x3E) == 0x3A && 0x7B3F >> (opcode >> 12) & 1;
+}
+
+// An instruction of an FD1094, whose key some change as they run: returning from an interrupt before it fetches anything,
+// and comparing D0 with a long word that ends in ffff between that word and what comes next, both words of which are
+// read again here with the new key.
+static void keyedInstruction(void) {
+	bool const compare = cpu.r.ir == 0x0C80;
+	uint16_t const word = cpu.r.irc;
+	if (compare && programRead(cpu.r.pc & 0xFFFFFE) == 0xFFFF) {
+		m68kInstruction();
+		bus->key(word);
+		cpu.r.ir = programRead((cpu.r.pc - 4) & 0xFFFFFE);
+		cpu.r.irc = programRead((cpu.r.pc - 2) & 0xFFFFFE);
+		return;
+	}
+	if (cpu.r.ir == 0x4E73 && cpu.r.s) {
+		bus->key(ARC_68K_KEY_RETURN);
+	}
+	m68kInstruction();
 }
 
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
@@ -152,6 +178,9 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	while (clock_ < until_) {
 		if (self->irq > cpu.r.i && !cpu.r.halt) {
 			int const level = self->irq;
+			if (bus->key) {
+				bus->key(ARC_68K_KEY_INTERRUPT);
+			}
 			m68kInterrupt(Vector_Level1 + (uint32_t) level - 1, (uint32_t) level);
 			continue;
 		}
@@ -159,7 +188,12 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 			clock_ = until_;
 			break;
 		}
-		if (__builtin_expect(bus->encrypted, 0)) {
+		if (__builtin_expect(bus->resets != NULL, 0) && cpu.r.ir == 0x4E70 && cpu.r.s) {
+			bus->resets();
+		}
+		if (__builtin_expect(bus->key != NULL, 0)) {
+			keyedInstruction();  // (it won't run an instruction that reads its program as data)
+		} else if (__builtin_expect(bus->encrypted, 0)) {
 			data_ = readsProgram(cpu.r.ir) ? bus->fetch : bus->read;
 			m68kInstruction();
 			data_ = bus->read;
@@ -195,4 +229,28 @@ void arc68kLoaded(struct Arc68k* p) {
 	p->phase %= 10;
 	p->irq &= 7;
 	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+}
+
+uint8_t arc68kByteRead(struct Arc68kBus* b, uint32_t address) {
+	const uint8_t* const page = b->read[address >> ARC_68K_PAGE];
+	uint16_t word;
+	if (page) {
+		memcpy(&word, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
+	} else {
+		word = b->readOther(address & ~1u, address & 1 ? 0x00FF : 0xFF00);
+	}
+	return (uint8_t) (address & 1 ? word : word >> 8);
+}
+
+void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data) {
+	uint8_t* const page = b->write[address >> ARC_68K_PAGE];
+	if (page) {
+		uint8_t* const at = page + (address & ((1 << ARC_68K_PAGE) - 2));
+		uint16_t word;
+		memcpy(&word, at, 2);
+		word = (uint16_t) (address & 1 ? (word & 0xFF00) | data : (word & 0x00FF) | data << 8);
+		memcpy(at, &word, 2);
+	} else {
+		b->writeOther(address & ~1u, (uint16_t) (data << 8 | data), address & 1 ? 0x00FF : 0xFF00);
+	}
 }

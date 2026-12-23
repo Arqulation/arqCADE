@@ -352,6 +352,9 @@ static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Mi
 		at += rom->length;
 	}
 	free(file);
+	for (uint32_t i = 0; region->inverted && i < to->size; i++) {
+		to->data[i] ^= 0xFF;
+	}
 	return true;
 }
 

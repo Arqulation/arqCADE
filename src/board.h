@@ -54,7 +54,12 @@ struct Arc68kBus {
 	void (*acknowledge)(int level);     // an interrupt is taken (autovectored); NULL for nothing to do
 	bool encrypted;                     // the program is read from other pages than data (arc68kEncrypted)
 	const uint8_t* fetch[ARC_68K_PAGES];
+	const uint8_t* (*opcodes)(uint32_t page);  // a page of the encrypted program that fetch has NULL for; may be NULL
+	void (*key)(int change);            // an FD1094's key changes; NULL for another processor
+	void (*resets)(void);               // its RESET instruction is about to run, which resets what is around it; may be NULL.
+	                                    // (No processor of this kind may be run or reset from here: arc68kStop, and do it after.)
 };
+enum { ARC_68K_KEY_RETURN = -1, ARC_68K_KEY_INTERRUPT = -2 };  // or the word its program gave
 struct Arc68k {
 	struct M68000 cpu;
 	int64_t clock;      // the cycles it has run from the frame's start
@@ -71,6 +76,8 @@ void arc68kEncrypted(struct Arc68kBus* b, const void* opcodes, uint32_t size);
 void arc68kPower(struct Arc68k* p, struct Arc68kBus* b);
 void arc68kReset(struct Arc68k* p, struct Arc68kBus* b);
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until);
+uint8_t arc68kByteRead(struct Arc68kBus* b, uint32_t address);  // for another processor on its bus
+void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data);
 // While one runs, for the board's functions: its time, its IRQ level changed, and its run ended after this
 // instruction.
 int64_t arc68kNow(void);
@@ -140,6 +147,10 @@ void arcSoundFinish(const int32_t* sums, unsigned n);  // clipped into arcSound
 // Where this frame's value of a port is kept, or a place that always reads as ones for a tag the cabinet
 // hasn't. Good until the game is unloaded.
 const uint32_t* arcPort(const char* tag);
+// Whose hands a list's trackballs and levers are in: each player's own; or two players of the list to a pad, its left
+// stick (and trigger) the first's and its right the second's.
+enum ArcHands { ARC_HANDS_OWN, ARC_HANDS_PAIRS };
+void arcPortsHands(enum ArcHands which);
 void arcPortsLoad(const struct ArcInputList* list);
 void arcPortsUpdate(void);
 
@@ -166,7 +177,8 @@ int64_t arcTime(void);
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
 // 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
-extern struct ArcWork arcWatched[4];
+enum { ARC_WATCHED = 5 };
+extern struct ArcWork arcWatched[ARC_WATCHED];
 
 void arcWordsToHost(uint8_t* data, size_t size);  // big-endian words turned into the host's
 
