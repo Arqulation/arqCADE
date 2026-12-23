@@ -3,7 +3,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Runs real sets in arqCADE and in MAME and reports on each: realsets.py [folder ...] [--mame mame] [--jobs n]
-[--frames n] [--only a,b] [--out folder]. With no folder it looks for one. README.md says what the report means."""
+[--frames n] [--only a,b] [--out folder] [--keys [keys@from-to ...]]. With no folder it looks for one. README.md says what the report means.
+--keys has both press the same, by arcrun's -press; alone, it plays a game for two with everything that a cabinet may have."""
 import argparse, glob, os, platform, shutil, struct, subprocess, sys, tempfile, threading, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 import apart
@@ -12,12 +13,23 @@ here = os.path.dirname(os.path.abspath(__file__))
 args = argparse.ArgumentParser()
 args.add_argument("folder", nargs="*"), args.add_argument("--mame", default=""), args.add_argument("--jobs", type=int, default=2)
 args.add_argument("--frames", type=int, default=1800), args.add_argument("--only", default=""), args.add_argument("--out", default="report")
-args.add_argument("--arcrun", default="%s/arcrun-%s" % (here, platform.machine()))
+args.add_argument("--arcrun", default="%s/arcrun-%s" % (here, platform.machine())), args.add_argument("--keys", nargs="?", const="play", default="")
 args = args.parse_args()
 WIDTH, HEIGHT, SIZE = apart.WIDTH, apart.HEIGHT, apart.SIZE
 SHOTS = (args.frames // 3, 2 * args.frames // 3, args.frames - 10)
 STEP = 30  # (of the frames, one in so many is compared dot by dot)
 PRESS = ["-press", "coin@900-906", "-press", "start@1000-1006", "-press", "start@1200-1206", "-press", "b1@1300-1306"]
+# Coins and starts for two, again for games that are slow to start, and then all the controls. (It takes 2,100 frames.)
+PLAY = """coin@600-605 coin:2@610-615 coin@640-645 coin:2@650-655 coin@680-685 coin:2@690-695 start@760-765 b1@800-805 start@840-845 b1@880-885
+    coin@1000-1005 coin:2@1010-1015 coin@1040-1045 coin:2@1050-1055 start@1120-1125 start:2@1160-1165 b1@1200-1205 b1:2@1210-1215 start@1240-1245
+    start:2@1250-1255 rt=32767+rt=32767:2@1300-2050 gx=-16000+gy=8000@1300-1600 gx=12000+gy=-9000@1601-2050 gx=8000:2+gy=4000:2@1300-2050
+    right@1310-1340 left@1350-1380 up@1390-1410 down@1420-1440 b1@1320-1323 b1@1350-1353 b2@1380-1383 b3@1410-1413 b4@1440-1443 b5@1450-1453
+    b6@1460-1463 right@1480-1560 b1@1490-1493 turn=2+turn=-2:2@1480-1520 turn=-2+turn=2:2@1530-1560 right:2@1500-1530 left:2@1540-1570
+    up:2@1580-1600 down:2@1610-1640 b1:2@1510-1513 b2:2@1540-1543 b3:2@1570-1573 rx=32767+rx=32767:2@1600-1620 ry=-32767+ry=-32767:2@1630-1650
+    lt=32767+lt=32767:2@1660-1690 up@1700-1720 b1@1700-1703 b1@1720-1723 b1@1740-1743 b1:2@1750-1753 left@1760-1800 b1@1780-1783 b2@1800-1803
+    down@1820-1850 b1@1830-1833 b1:2@1840-1843 right@1860-1900 b1@1870-1873 b3@1890-1893"""
+KEYS = (PLAY if args.keys == "play" else args.keys).split()
+PRESSED = [word for key in KEYS for word in ("-press", key)]
 HOPES = ["/var/media/*/roms", "/storage/roms", "/storage/games-*/roms", "/userdata/roms", "/roms", "/home/*/roms", "/home/*/ROMs",
          "/mnt/*/roms", "/media/*/*/roms"] + os.environ.get("ROMS", "").split()
 MAMES = ["mame", "/usr/games/mame", "/usr/bin/mame", "/usr/local/bin/mame", "/usr/lib/mame/mame", "/opt/mame/mame"]
@@ -93,6 +105,7 @@ VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int
 
 def in_mame(name, folder, work, **more):
     os.makedirs(work + "/cfg", exist_ok=True)
+    shutil.rmtree(work + "/nvram", ignore_errors=True)  # (of a run before)
     with open("%s/cfg/%s.cfg" % (work, name), "w") as f:  # (without the marks that MAME draws where a light gun points)
         f.write('<?xml version="1.0"?><mameconfig version="10"><system name="%s"><crosshairs>%s</crosshairs></system></mameconfig>'
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
@@ -102,15 +115,15 @@ def in_mame(name, folder, work, **more):
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
 
-def part(name, path, system):
+def part(name, path, system, more):
     """Both again, with their memories: where they part, as text"""
     work = tempfile.mkdtemp(prefix="arqcade-")
     try:
         kept = {}
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
-        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", path], 600)
-        in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")
+        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, path], 600)
+        in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
         shots = []
@@ -135,7 +148,7 @@ def one(job):
     try:
         ours = Watch(work + "/ours")
         system = next((["-system", p] for p in [folder] + folders if os.path.exists(p + "/qsound.zip")), [])
-        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", path], 600)
+        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, path], 600)
         ours.close()
         if code:
             out["verdict"] = "doesn't load" if code == 1 else "arqCADE stopped (%d)" % code
@@ -145,7 +158,7 @@ def one(job):
         pictures = len(set(ours.crcs))
         out["pictures"] = str(pictures)
         code, text, error = call([args.arcrun, *system, "-set", name, "-mode", "fast", "-f", "1800", "-state", "1500", "-statemode", "exact", "-ppm", work + "/played",
-                                  *PRESS, path], 600)
+                                  *(PRESSED or PRESS), path], 600)
         out["state"] = "good" if code == 0 else (text.strip().split("\n")[-1] or error.strip() or "stopped (%d)" % code)[:200]
         played = None
         if os.path.exists(work + "/played.ppm"):
@@ -156,21 +169,28 @@ def one(job):
                 rgb = b"".join(rows).ljust(WIDTH * HEIGHT * 3, b"\0")
             played = bytearray(SIZE)
             played[2::4], played[1::4], played[0::4] = rgb[0::3], rgb[1::3], rgb[2::3]
-        theirs = None
-        if mame:
-            theirs = Watch(work + "/mame")
-            code, text, error = in_mame(name, folder, work, ARC_FRAMES=work + "/mame")
-            theirs.close()
-        if theirs and theirs.crcs:
+        theirs, share = None, -1
+        # (What is pressed reaches a program in the same frame or the one after, by when in the frame it looks.)
+        for lag in (0, 1, -1)[:3 if KEYS else 1] if mame else ():
+            watch, more = Watch("%s/mame%d" % (work, lag)), dict(ARC_KEYS=" ".join(KEYS), ARC_KEYS_LAG=str(lag))
+            code, text, error = in_mame(name, folder, work, ARC_FRAMES=watch.path, **more)
+            watch.close()
+            if not watch.crcs:
+                theirs = theirs or watch
+                break
             when = {}
-            for i, c in enumerate(theirs.crcs):
+            for i, c in enumerate(watch.crcs):
                 when.setdefault(c, []).append(i)
             # MAME can start later, as while it decrypts a program: the last pictures of ours that it then never came to don't count
             nearest = [min((k - i for k in when.get(c, ()) if abs(k - i) < 120), key=abs, default=None) for i, c in enumerate(ours.crcs)]
             late = sorted(n for n in nearest[len(nearest) // 2:] if n is not None)
             late = max(0, late[len(late) // 2]) if late else 0
-            same = [n is not None for n in nearest[:len(nearest) - late]]
-            share = 100 * sum(same) / len(same)
+            as_theirs = [n is not None for n in nearest[:len(nearest) - late]]
+            if 100 * sum(as_theirs) / len(as_theirs) > share:
+                theirs, same, share, best = watch, as_theirs, 100 * sum(as_theirs) / len(as_theirs), more
+            if share >= 95:
+                break
+        if theirs and theirs.crcs:
             out["same"] = "%.1f" % share
             out["first_apart"] = "" if all(same) else str(same.index(False) + 1)
             dots_apart = []
@@ -184,7 +204,7 @@ def one(job):
             out["verdict"] = ("stands still" if len(set(theirs.crcs)) > 10 else "still in both") if still else "as MAME" if share >= 95 else "near MAME" if share >= 50 or sum(dots_apart) / len(dots_apart) < 0.05 else "differs"
             if (share < 95 and not still) or os.environ.get("KIT_ALL"):
                 with open("%s/%s.txt" % (args.out, name), "w") as f:
-                    f.write("%s: %s, %s%% as MAME\n%s\n" % (name, out["verdict"], out["same"], "\n".join(part(name, path, system))))
+                    f.write("%s: %s, %s%% as MAME\n%s\n" % (name, out["verdict"], out["same"], "\n".join(part(name, path, system, best))))
         else:
             out["mame"] = "not here" if not mame else "didn't run it: " + (error.strip().split("\n")[-1] or "no picture")[:200]
             out["verdict"] = "stands still" if pictures <= 3 else "runs"

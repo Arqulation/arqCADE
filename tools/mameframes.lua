@@ -91,6 +91,142 @@ local function fitted(pixels, width, height)
 	end
 	return table.concat(rows)
 end
+-- $ARC_KEYS: what is pressed when, just as arcrun's -press has it, with spaces between: it is put on MAME's own ports, by its own word for
+-- which way round each is. $ARC_KEYS_LAG: how many frames later than arcrun, or sooner.
+local keys, lag, wires = {}, tonumber(os.getenv("ARC_KEYS_LAG") or "") or 0, nil
+for what, from, to in (os.getenv("ARC_KEYS") or ""):gmatch("(%S+)@(%d+)-(%d+)") do
+	keys[#keys + 1] = { what = what, from = tonumber(from) + lag, to = tonumber(to) + lag }
+end
+local function held(at)  -- by player, what is pressed in arcrun's frame `at`
+	local all = {}
+	for player = 1, 8 do
+		all[player] = { lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0, turn = 0 }
+	end
+	for _, k in ipairs(keys) do
+		if at >= k.from and at <= k.to then
+			for key in k.what:gmatch("[^+]+") do
+				local name, player = key:match("^([^:]+):(%d)$")
+				name, player = name or key, all[tonumber(player or 1)]
+				local what, n = name:match("^(%a+)=(%-?%d+)$")
+				if what then
+					player[what] = tonumber(n)
+				else
+					player[name] = true
+				end
+			end
+		end
+	end
+	return all
+end
+-- Sets whose guns are sticks to MAME
+local GUNS = { "^alien3", "^jpark", "^othunder", "^spacegun" }
+local function gunned()
+	for _, name in ipairs(GUNS) do
+		if manager.machine.system.name:match(name) then
+			return true
+		end
+	end
+	return false
+end
+local AXES = { AD_STICK_X = "x", PADDLE = "x", AD_STICK_Y = "y", PADDLE_V = "y", AD_STICK_Z = "z", PEDAL = "rt", PEDAL2 = "lt",
+	TRACKBALL_X = "x", TRACKBALL_Y = "y", LIGHTGUN_X = "x", LIGHTGUN_Y = "y" }
+local WAYS = { UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right" }
+local function wire()  -- every field that something is pressed on: a function from what is held to its value, nil to leave it alone
+	local io, stick = manager.machine.ioport, {}
+	wires = {}
+	for _, port in pairs(io.ports) do
+		for _, f in pairs(port.fields) do
+			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
+			if ok and token:match("JOYSTICK") and not token:match("JOYSTICKRIGHT") then
+				stick[f.player + 1] = true
+			end
+		end
+	end
+	for _, port in pairs(io.ports) do
+		for _, f in pairs(port.fields) do
+			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
+			local player, value, analog = f.player + 1, nil, false
+			local kind = ok and token:gsub("^P%d+_", "") or ""
+			local number = tonumber(kind:match("%d+$") or "")
+			if kind:match("^COIN%d") or kind:match("^START%d") then
+				local key = kind:match("^COIN") and "coin" or "start"
+				value = function(all) return all[number] and all[number][key] end
+			elseif kind:match("^BUTTON%d") then
+				value = function(all) return all[player]["b" .. number] end
+			elseif kind == "SELECT" then
+				value = function(all) return all[player].select end
+			elseif kind:match("^JOYSTICKRIGHT_") then
+				local down, less = kind:match("UP") or kind:match("DOWN"), kind:match("UP") or kind:match("LEFT")
+				value = function(all)
+					local at = all[player][down and "ry" or "rx"]
+					return less and at < -12000 or not less and at > 12000
+				end
+			elseif kind:match("^JOYSTICK") then
+				local key = WAYS[kind:match("_(%a+)$")]
+				value = function(all) return all[player][key] end
+			elseif AXES[kind] or kind == "DIAL" then
+				analog = true
+				local least, most_, rest, back = f.minvalue, f.maxvalue, f.defvalue, f.analog_reverse
+				local gun = kind:match("^LIGHTGUN") or (kind:match("^AD_STICK") and gunned())
+				local rolled, last, axis = 0, 0, AXES[kind]
+				local function pushed(p)
+					local less, more, side = axis == "x" and "left" or "up", axis == "x" and "right" or "down", stick[player] and "r" or "l"
+					return side == "l" and (p[less] and -32767 or p[more] and 32767) or p[side .. axis]
+				end
+				value = function(all)
+					local p = all[player]
+					if not p then
+						return nil
+					elseif gun then
+						local at = p["g" .. axis]
+						if not at then
+							return nil
+						end
+						at = (at + 32767) / 65534
+						at = (back and most_ - (most_ - least) * at or least + (most_ - least) * at) - (f.crosshair_offset or 0) * (most_ - least)
+						return math.max(0, math.min(f.mask, math.floor(at + 0.5)))
+					elseif kind == "DIAL" or kind:match("^TRACKBALL") then
+						rolled = rolled + (kind == "DIAL" and p.turn * 256 or pushed(p) * 10 // 128)
+						local n = rolled >> 8
+						n = f.analog_reset and (back and last - n or n - last) or back and ~n or n
+						last = rolled >> 8
+						return n & f.mask
+					end
+					local at = (axis == "rt" or axis == "lt") and p[axis] or axis == "z" and p[stick[player] and "rt" or "lt"] or pushed(p)
+					if at == 0 then
+						return nil
+					elseif axis == "rt" or axis == "lt" then
+						return back and most_ - (most_ - least) * at // 32767 or least + (most_ - least) * at // 32767
+					end
+					rest = (rest == least or rest == most_) and least + (most_ - least + 1) // 2 or rest
+					at = back and -at or at
+					return math.floor(rest + (at < 0 and at * (rest - least) or at * (most_ - rest)) / 32767 + 0.5)
+				end
+			end
+			if value then
+				wires[#wires + 1] = { field = f, value = value, analog = analog }
+			end
+		end
+	end
+end
+local function press()  -- after picture `count`: MAME has a switch's change a frame later than an analog value's
+	if #keys == 0 then
+		return
+	elseif not wires then
+		wire()
+	end
+	local soon, later = held(count + 1), held(count + 2)
+	for _, w in ipairs(wires) do
+		local v = w.value(w.analog and soon or later)
+		if w.analog and v then
+			w.field:set_value(v)
+		elseif w.analog then
+			w.field:clear_value()
+		else
+			w.field:set_value(v and 1 or 0)
+		end
+	end
+end
 local function frame()
 	if count < most then
 		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"]
@@ -109,13 +245,14 @@ local function frame()
 		out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
 		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"] or shares[":mainpcb:videoram"] or os.getenv("KIT_PLACES")) then
 			for _, s in ipairs(sega) do
-				memory:write(words(s[1], s[2]))
+				memory:write(words(s[1], s[2]), string.rep("\0", (s.all or s[2]) - s[2]))
 			end
 		elseif memory then
 			local space = manager.machine.devices[":maincpu"].spaces["program"]
 			memory:write(space:read_range(0xFF0000, 0xFFFFFF, 8), space:read_range(0x900000, 0x92FFFF, 8), registers("cps_a_regs"), registers("cps_b_regs"))
 		end
 		count = count + 1
+		press()
 		if count == most then
 			out:close()
 			if memory then

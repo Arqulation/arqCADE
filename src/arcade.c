@@ -175,7 +175,7 @@ struct Header {
 	char magic[8];
 	uint32_t version, set, size, spare;
 };
-enum { STATE_VERSION = 2 };
+enum { STATE_VERSION = 3 };
 
 static struct Header header(void) {
 	struct Header h = { "arqCADE", STATE_VERSION, arcGame.set ? arcNameCrc(arcGame.set->name, strlen(arcGame.set->name)) : 0, (uint32_t) arcStateSize(), 0 };

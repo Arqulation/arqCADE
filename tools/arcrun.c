@@ -28,7 +28,8 @@
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
-//                   triggers and key=n for a mahjong panel's key (sets.h), joined by +
+//                   triggers, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
+//                   key=n for a mahjong panel's key (sets.h), joined by +
 //
 // It prints hashes of the last picture, of all of them and of all the sound, and exits with 1 when a set doesn't load and 2 when a
 // state doesn't replay the same.
@@ -45,7 +46,8 @@ struct Press {
 	long from, to;
 	uint32_t buttons[ARC_PLAYERS];
 	int16_t turn[ARC_PLAYERS];
-	int16_t stick[ARC_PLAYERS][4], trigger[ARC_PLAYERS][2];
+	int16_t stick[ARC_PLAYERS][4], trigger[ARC_PLAYERS][2], aim[ARC_PLAYERS][2];
+	bool aimed[ARC_PLAYERS];
 	uint32_t keys;
 	bool service, test;
 };
@@ -93,6 +95,9 @@ static bool parsePress(char* text) {
 		} else if (strchr("lr", key[0]) && key[1] && strchr("xyt", key[1]) && key[2] == '=') {  // lx=, ly=, rx=, ry= (a stick), lt=, rt= (a trigger)
 			int16_t const to = (int16_t) atoi(key + 3);
 			*(key[1] == 't' ? &p->trigger[player][key[0] == 'r'] : &p->stick[player][2 * (key[0] == 'r') + (key[1] == 'y')]) = to;
+		} else if (key[0] == 'g' && key[1] && strchr("xy", key[1]) && key[2] == '=') {
+			p->aim[player][key[1] == 'y'] = (int16_t) atoi(key + 3);
+			p->aimed[player] = true;
 		} else if (!strncmp(key, "key=", 4)) {
 			p->keys |= 1u << (atoi(key + 4) & 31);
 		} else if (!strcmp(key, "service")) {
@@ -119,6 +124,10 @@ static void play(long frame) {
 					arcInput.player[k].stick[i / 2][i % 2] = p->stick[k][i] ? p->stick[k][i] : arcInput.player[k].stick[i / 2][i % 2];
 				}
 				arcInput.player[k].trigger[0] |= p->trigger[k][0], arcInput.player[k].trigger[1] |= p->trigger[k][1];
+				if (p->aimed[k]) {
+					memcpy(arcInput.player[k].aim, p->aim[k], sizeof(p->aim[k]));
+					arcInput.player[k].aimed = true;
+				}
 			}
 			arcInput.keys |= p->keys;
 			arcInput.service |= p->service;

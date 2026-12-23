@@ -32,7 +32,7 @@ static char gamePath[4096], systemFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
 
-enum { SWITCHES = 48, OWN = 6 };
+enum { SWITCHES = 48, OWN = 9 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -60,12 +60,24 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_screens", "Screens", NULL,
 		"For cabinets with two screens: both side by side, or one of them larger.",
 		NULL, "video", { { "both", "Both" }, { "left", "Left" }, { "right", "Right" }, { NULL, NULL } }, "both" },
+	{ "arq_cade_gun_aim", "Light Gun Aim", NULL,
+		"How a pad aims. Stick Moves: the left stick or the d-pad moves the aim. Stick Points: the stick's place "
+		"is the place on the screen. Touching the screen aims and fires, and a port can be a light gun instead.",
+		NULL, "input", { { "moves", "Stick Moves" }, { "points", "Stick Points" }, { NULL, NULL } }, "moves" },
+	{ "arq_cade_gun_speed", "Light Gun Aim Speed", NULL,
+		"How fast the stick and the d-pad move the aim.",
+		NULL, "input", { { "25", "25%" }, { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" },
+			{ "300", "300%" }, { NULL, NULL } }, "100" },
+	{ "arq_cade_crosshair", "Light Gun Crosshair", NULL,
+		"A crosshair where each gun points, in its player's color, in games that don't show one.",
+		NULL, "input", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 };
 static struct retro_core_option_v2_category categories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
 	{ "switches", "DIP Switches", "The switches on this game's board." },
 	{ "video", "Video", "Vertical games, and cabinets with two screens." },
+	{ "input", "Input", "Light guns." },
 	{ NULL, NULL, NULL },
 };
 static struct retro_core_option_v2_definition optionDefinitions[OWN + SWITCHES + 1];
@@ -133,11 +145,20 @@ static void giveOptions(void) {
 	optionsForget();
 }
 
+static bool guns;  // whether the set has any
+
 static bool showOptions(void) {
 	struct retro_core_option_display display = { "arq_cade_threads", optionIs(environ_cb, "arq_cade_mode", "fast") };
 	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
 	display = (struct retro_core_option_display) { "arq_cade_screens", loaded && arcOutput.screens > 1 };
 	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
+	bool const gun = loaded && guns;
+	struct retro_core_option_display const aims[] = { { "arq_cade_gun_aim", gun }, { "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") },
+		{ "arq_cade_crosshair", gun } };
+	for (size_t i = 0; i < sizeof(aims) / sizeof(aims[0]); i++) {
+		display = aims[i];
+		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
+	}
 	return true;
 }
 
@@ -182,8 +203,8 @@ void retro_set_environment(retro_environment_t cb) {
 	}
 	bool noGame = false;
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &noGame);
-	static const struct retro_controller_description pads[] = { { "Joystick", RETRO_DEVICE_JOYPAD } };
-	static const struct retro_controller_info controllers[] = { { pads, 1 }, { pads, 1 }, { pads, 1 }, { pads, 1 }, { NULL, 0 } };
+	static const struct retro_controller_description pads[] = { { "Joystick", RETRO_DEVICE_JOYPAD }, { "Light Gun", RETRO_DEVICE_LIGHTGUN } };
+	static const struct retro_controller_info controllers[] = { { pads, 2 }, { pads, 2 }, { pads, 2 }, { pads, 2 }, { NULL, 0 } };
 	cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*) controllers);
 	giveOptions();
 	static struct retro_core_options_update_display_callback update = { showOptions };
@@ -249,9 +270,12 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
 	info->timing.sample_rate = arcOutput.soundRate;
 }
 
+static bool lightGun[ARC_PLAYERS];  // the ports that are one
+
 void retro_set_controller_port_device(unsigned port, unsigned device) {
-	(void) port;
-	(void) device;
+	if (port < ARC_PLAYERS) {
+		lightGun[port] = device == RETRO_DEVICE_LIGHTGUN;
+	}
 }
 
 // A board's calendar starts at the host's local time, as its battery would have kept it.
@@ -315,7 +339,11 @@ static void setDescriptors(void) {
 				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_JOYPAD, 0, layout()[b], names[p][b] };
 			}
 		}
-		if (arcHasDial()) {
+		if (guns && arcHasField(ARC_FIELD_GUN, p)) {
+			for (unsigned i = 0; i < 2; i++) {
+				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, i, i ? "Aim Up and Down" : "Aim Across" };
+			}
+		} else if (arcHasDial()) {
 			list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
 				RETRO_DEVICE_ID_ANALOG_X, "Dial (or the mouse)" };
 		}
@@ -347,16 +375,17 @@ static bool start(const char* set) {
 		return false;
 	}
 	loaded = true;
+	levers = panel = guns = false;
+	for (int p = 0; p < 2 * ARC_PLAYERS; p++) {
+		levers |= arcHasField(ARC_FIELD_TRACK, p) || arcHasField(ARC_FIELD_STICK, p) || arcHasField(ARC_FIELD_UP2, p) || arcHasField(ARC_FIELD_LEFT2, p);
+		panel |= arcHasField(ARC_FIELD_KEY, p);
+		guns |= arcHasField(ARC_FIELD_GUN, p);
+	}
 	setTime();
 	giveOptions();
 	readOptions();
 	showOptions();
 	arcPower();  // with the switches as they're set
-	levers = panel = false;
-	for (int p = 0; p < 2 * ARC_PLAYERS; p++) {
-		levers |= arcHasField(ARC_FIELD_TRACK, p) || arcHasField(ARC_FIELD_STICK, p) || arcHasField(ARC_FIELD_UP2, p) || arcHasField(ARC_FIELD_LEFT2, p);
-		panel |= arcHasField(ARC_FIELD_KEY, p);
-	}
 	setDescriptors();
 	unsigned turns = upright() ? (unsigned) arcOutput.rotate & 3 : 0;
 	environ_cb(RETRO_ENVIRONMENT_SET_ROTATION, &turns);
@@ -439,6 +468,79 @@ static const struct {
 	{ RETROK_RCTRL, "Score" }, { RETROK_RSHIFT, "Double Up" }, { RETROK_y, "Flip Flop" }, { RETROK_RETURN, "Big" }, { RETROK_BACKSPACE, "Small" },
 };
 
+static int state(unsigned p, unsigned device, unsigned id) {
+	return input_state_cb(p, device, 0, id);
+}
+
+// Where a player's gun points: a light gun, a touch on the screen, or the left stick, which moves the aim (a third of a
+// second across the picture when it's pushed all the way, slower the less it is) or whose place is the place aimed at.
+static void readGun(unsigned p) {
+	struct ArcPlayer* const to = &arcInput.player[p];
+	if (lightGun[p]) {
+		static const struct {
+			unsigned id;
+			uint32_t bit;
+		} buttons[] = {
+			{ RETRO_DEVICE_ID_LIGHTGUN_TRIGGER, ARC_BUTTON1 }, { RETRO_DEVICE_ID_LIGHTGUN_AUX_A, ARC_BUTTON1 << 1 }, { RETRO_DEVICE_ID_LIGHTGUN_AUX_B, ARC_BUTTON1 << 2 },
+			{ RETRO_DEVICE_ID_LIGHTGUN_AUX_C, ARC_BUTTON1 << 3 }, { RETRO_DEVICE_ID_LIGHTGUN_RELOAD, ARC_BUTTON1 },
+			{ RETRO_DEVICE_ID_LIGHTGUN_START, ARC_START }, { RETRO_DEVICE_ID_LIGHTGUN_SELECT, ARC_COIN },
+		};
+		for (size_t i = 0; i < sizeof(buttons) / sizeof(buttons[0]); i++) {
+			to->buttons |= state(p, RETRO_DEVICE_LIGHTGUN, buttons[i].id) ? buttons[i].bit : 0;
+		}
+		// (A shot off the screen is one at its corner.)
+		bool const off = state(p, RETRO_DEVICE_LIGHTGUN, RETRO_DEVICE_ID_LIGHTGUN_RELOAD) || state(p, RETRO_DEVICE_LIGHTGUN, RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN);
+		to->aim[0] = off ? -32767 : (int16_t) state(p, RETRO_DEVICE_LIGHTGUN, RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X);
+		to->aim[1] = off ? -32767 : (int16_t) state(p, RETRO_DEVICE_LIGHTGUN, RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y);
+		to->aimed = true;
+		return;
+	}
+	if (!p && state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_PRESSED)) {
+		to->aim[0] = (int16_t) state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_X);
+		to->aim[1] = (int16_t) state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_Y);
+		to->buttons |= ARC_BUTTON1;
+		to->aimed = true;
+		return;
+	}
+	enum { DEAD = 0x1000, STEP = 3072, PAD = 20000 };  // PAD: how far the d-pad pushes the stick
+	bool const points = optionIs(environ_cb, "arq_cade_gun_aim", "points");
+	const char* const percent = optionValue(environ_cb, "arq_cade_gun_speed");
+	int const speed = percent ? atoi(percent) : 100;
+	for (unsigned i = 0; i < 2; i++) {
+		int push = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, i);
+		if (points) {
+			to->aim[i] = (int16_t) (push < -32767 ? -32767 : push);
+			continue;
+		}
+		uint32_t const less = i ? ARC_UP : ARC_LEFT, more = i ? ARC_DOWN : ARC_RIGHT;
+		push = to->buttons & less ? -PAD : to->buttons & more ? PAD : push;
+		int const past = abs(push) - DEAD;
+		int64_t const step = past <= 0 ? 0 : (int64_t) past * past * STEP * speed / 100 / ((int64_t) (32767 - DEAD) * (32767 - DEAD));
+		to->aim[i] = (int16_t) (push < 0 ? -step : step);
+	}
+	to->aimed = points;
+}
+
+// The guns' crosshairs, over the picture that was just made
+static void drawCrosshairs(void) {
+	static const uint32_t colors[ARC_PLAYERS] = { 0xFF2020, 0x2060FF, 0x20E020, 0xFFE020 };
+	int const width = arcOutput.width, height = arcOutput.height, arm = height / 40 + 2;
+	for (int p = 0; p < ARC_PLAYERS; p++) {
+		int x, y;
+		if (!arcGunAt(p, &x, &y)) {
+			continue;
+		}
+		for (int k = -arm; k <= arm; k++) {
+			if (x + k >= 0 && x + k < width) {
+				arcPicture[y * width + x + k] = colors[p];
+			}
+			if (y + k >= 0 && y + k < height) {
+				arcPicture[(y + k) * width + x] = colors[p];
+			}
+		}
+	}
+}
+
 static void readInput(void) {
 	memset(&arcInput, 0, sizeof(arcInput));
 	const unsigned* const buttons = layout();
@@ -452,6 +554,9 @@ static void readInput(void) {
 			if (buttons[b] < 16 && input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, buttons[b])) {
 				arcInput.player[p].buttons |= (uint32_t) ARC_BUTTON1 << b;
 			}
+		}
+		if (guns && arcHasField(ARC_FIELD_GUN, (int) p)) {
+			readGun(p);
 		}
 		if (arcHasDial()) {
 			int const stick = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
@@ -518,6 +623,9 @@ void retro_run(void) {
 	readOptions();
 	readInput();
 	arcRunFrame();
+	if (guns && !optionIs(environ_cb, "arq_cade_crosshair", "disabled")) {
+		drawCrosshairs();
+	}
 	video_cb(arcPicture, (unsigned) arcOutput.width, (unsigned) arcOutput.height, (size_t) arcOutput.width * sizeof(uint32_t));
 	if (arcSoundCount) {
 		audio_batch_cb(arcSound, arcSoundCount);

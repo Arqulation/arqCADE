@@ -59,11 +59,15 @@ KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIG
 AXES = {
 	"TRACKBALL_X": ("TRACK", 0), "TRACKBALL_Y": ("TRACK", 1), "AD_STICK_X": ("STICK", 0), "AD_STICK_Y": ("STICK", 1), "AD_STICK_Z": ("STICK", 2),
 	"PEDAL": ("STICK", 3), "PEDAL2": ("STICK", 4), "PADDLE": ("STICK", 0), "PADDLE_V": ("STICK", 1),
+	"LIGHTGUN_X": ("GUN", 0), "LIGHTGUN_Y": ("GUN", 1),
 }
 REVERSE = 0x80
+STEP = 0x40    # a trackball that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
+UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
+GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
-AT_REST = re.compile(r"LIGHTGUN_[XYZ]$|POSITIONAL_V$|OTHER$|TILT$")
+AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|OTHER$|TILT$")
 
 # (A screen seen in a mirror is its board's to turn over.)
 ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0}
@@ -103,14 +107,20 @@ def arguments(text, start):
 		i += 1
 
 
-def macros_of(text):
-	"""The file's own macros: those with arguments, and those without that stand for ports or a name (their arguments are None)."""
-	found = {}
+def macros_of(text, known={}):
+	"""The file's own macros: those with arguments, and those without that stand for ports or a name (their arguments are None), if only by way of
+	another, which may be one of the known."""
+	found, plain = {}, {}
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
-		if "PORT_" in m.group(2) or re.fullmatch(r'\s*"\w+"\s*', m.group(2)):
-			found[m.group(1)] = (None, m.group(2).replace("\\\n", "\n"))
+		plain[m.group(1)] = m.group(2).replace("\\\n", "\n")
+	grew = True
+	while grew:
+		grew = False
+		for name, body in plain.items():
+			if name not in found and ("PORT_" in body or "ROM_" in body or re.fullmatch(r'\s*"\w+"\s*', body) or any(w in found or w in known for w in re.findall(r"\w+", body))):
+				found[name], grew = (None, body), True
 	return found
 
 
@@ -120,7 +130,19 @@ def calls(text, macros):
 	while bare and re.search(r"\b(%s)\b" % "|".join(bare), text):
 		text = re.sub(r"\b(%s)\b" % "|".join(bare), lambda m: macros[m.group(1)][1], text)
 	at = 0
-	for m in iter(lambda: re.compile(r"\b([A-Z][A-Z0-9_]*(?:_x\d+)?)\s*\(").search(text, at), None):
+
+	def nothing_left(until):
+		if re.search(r"\w", text[at:until]):
+			sys.exit("mksets: something it can't read: " + text[at:until].strip())
+
+	# (What says something about a port without having anything to add, PORT_REVERSE for one, has no brackets.)
+	call = re.compile(r"\b(?:([A-Z][A-Z0-9_]*(?:_x\d+)?)\s*\(|(PORT_\w+))")
+	for m in iter(lambda: call.search(text, at), None):
+		nothing_left(m.start())
+		if m.group(2):
+			at = m.end()
+			yield m.group(2), []
+			continue
 		args, at = arguments(text, m.end())
 		if m.group(1) in macros:
 			names, body = macros[m.group(1)]
@@ -129,6 +151,7 @@ def calls(text, macros):
 			yield from calls(re.sub(r"\s*##\s*", "", body), macros)
 		else:
 			yield m.group(1), args
+	nothing_left(len(text))
 
 
 def number(text, constants):
@@ -228,8 +251,6 @@ def ports_of(name, blocks, macros, constants, have=None):
 
 	def put(mask, rest, kind, number_=0, label=""):
 		nonlocal dip
-		# A field takes the place of what an earlier list had on its bits
-		have[port] = [f for f in have[port] if not f["mask"] & mask or (f.get("when") and kind == "DIP")]
 		have[port].append(dict(mask=mask, value=rest & mask, kind=kind, player=0, number=number_, name=label, settings=[]))
 		dip = have[port][-1]
 
@@ -256,7 +277,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			if word in AXES:
 				kind, axis = AXES[word]
 				put(mask, rest_of(mask, args[1]), kind, axis)
-				if kind == "STICK":
+				if kind in ("STICK", "GUN"):
 					dip["settings"] = [dict(value=0, name=""), dict(value=mask // (mask & -mask), name="")]
 			elif key:
 				put(mask, rest_of(mask, args[1]), "KEY", MAHJONG.index(key))
@@ -269,13 +290,22 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["player"] = number(args[0], constants) - 1
 		elif macro == "PORT_NAME":
 			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
+		elif macro == "PORT_COCKTAIL":  # (the other side of a table's)
+			dip["player"] = 1
 		elif macro == "PORT_TOGGLE":
 			dip["stays"] = dip["kind"] == "BUTTON"
 		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
 			dip["stays"] = int(args[0])
-		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK"):
+		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
+			dip["kind"], dip["above"] = "GUN", float(args[2])
+			dip["number"] |= UNSEEN
+		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
-		elif macro == "PORT_MINMAX" and dip["kind"] == "STICK":
+		elif macro == "PORT_RESET" and dip["kind"] == "TRACK":
+			dip["number"] |= STEP
+		elif macro in ("PORT_WRAPS", "PORT_INVERT") and dip["kind"] == "POSITION":
+			dip[macro] = True
+		elif macro == "PORT_MINMAX" and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
 		elif macro == "PORT_POSITIONS":
 			dip["number"] = int(args[0])
@@ -300,11 +330,21 @@ def ports_of(name, blocks, macros, constants, have=None):
 			target = dip
 		elif macro == "PORT_CONDITION":
 			target["when"] = (text_of(args[0]), number(args[1], constants), args[2], number(args[3], constants))
-		elif macro not in ("PORT_8WAY", "PORT_4WAY", "PORT_CROSSHAIR", "PORT_CODE", "PORT_DIPLOCATION", "PORT_SENSITIVITY", "PORT_KEYDELTA", "PORT_CENTERDELTA",
+		elif macro not in ("PORT_16WAY", "PORT_8WAY", "PORT_4WAY", "PORT_2WAY", "PORT_CROSSHAIR", "PORT_CODE", "PORT_DIPLOCATION", "PORT_SENSITIVITY", "PORT_KEYDELTA", "PORT_CENTERDELTA",
 				"PORT_CODE_DEC", "PORT_CODE_INC", "PORT_WRITE_LINE_DEVICE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_REMAP_TABLE",
-				"PORT_WRAPS", "PORT_REVERSE", "PORT_COCKTAIL", "PORT_MINMAX", "PORT_INVERT", "PORT_FULL_TURN_COUNT", "PORT_CUSTOM_MEMBER",
+				"PORT_WRAPS", "PORT_REVERSE", "PORT_RESET", "PORT_MINMAX", "PORT_INVERT", "PORT_FULL_TURN_COUNT", "PORT_CUSTOM_MEMBER",
 				"PORT_CHANGED_MEMBER", "DEF_STR", "FUNC"):
 			sys.exit("mksets: a port macro it doesn't know: " + macro)
+	return have
+
+
+def settled(have):
+	"""A field takes the place of an earlier one on its bits, unless they hang on another switch in different ways."""
+	for tag, all_ in have.items():
+		kept = []
+		for new in all_:
+			kept = [f for f in kept if not f["mask"] & new["mask"] or (f.get("when") and new.get("when") and f["when"] != new["when"])] + [new]
+		have[tag] = kept
 	return have
 
 
@@ -322,14 +362,38 @@ def as_delivered(have):
 	return have
 
 
+def at_rest(f):
+	"""A lever or pedal where MAME has it untouched (emu/ioport.cpp's analog_field): a pedal at its least, or its most if it's reversed, and a lever
+	that its list puts at one end halfway."""
+	step = f["mask"] & -f["mask"]
+	least, most = (s["value"] for s in f["settings"])
+	if f["number"] & ~REVERSE >= 3:
+		return dict(f, value=(most if f["number"] & REVERSE else least) * step, number=f["number"] & ~REVERSE)
+	return dict(f, value=(least + (most - least + 1) // 2) * step) if f["value"] // step in (least, most) else f
+
+
 def cabinet(name, blocks, macros, constants):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
-	for tag, list_ in as_delivered(ports_of(name, blocks, macros, constants)).items():
+	for tag, list_ in as_delivered(settled(ports_of(name, blocks, macros, constants))).items():
 		if tag == NOT_WIRED:
 			continue
 		out = []
 		for f in list_:
+			if name in GUN_CABINETS and f["kind"] == "STICK" and f["number"] & ~REVERSE < 2:
+				f["kind"] = "GUN"
+			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
+				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
+				off = round(f.get("above", 0) * (ends[1] - ends[0]))
+				f = dict(f, number=f["number"] & ~REVERSE, settings=[dict(value=e - off & 0xFFFFFFFF, name="") for e in ends])
+			if f["kind"] == "STICK":
+				f = at_rest(f)
+			if f["kind"] == "POSITION":
+				if not f.get("PORT_WRAPS"):
+					sys.exit("mksets: a switch that doesn't go round: " + name)
+				if f.get("PORT_INVERT"):
+					most = f["mask"] // (f["mask"] & -f["mask"])
+					f = dict(f, settings=[dict(value=v ^ most, name="") for v in [s["value"] for s in f["settings"]] or range(f["number"])])
 			if len(f["settings"]) > 255:  # (a knob inside the cabinet that is set once: as it was delivered)
 				f = dict(f, kind="FIXED", name="", settings=[], number=0)
 			choices = [(s["value"], strings.add(s["name"])) for s in f["settings"]]
@@ -353,7 +417,7 @@ def main():
 			macros = {}
 			for shared in SHARED:  # (what drivers of one family have in common)
 				macros |= macros_of(without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()))
-			macros |= macros_of(text)
+			macros |= macros_of(text, macros)
 			constants = {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
 			for m in re.finditer(r"\bioport_value\s+(\w+)\[\d*\]\s*=\s*\{([^}]*)\}", text):
 				constants[m.group(1)] = [v for v in map(str.strip, m.group(2).split(",")) if v]

@@ -48,6 +48,8 @@ struct ArcPlayer {
 	int16_t mouse[2];      // how far a mouse moved since the last frame, right and down are more
 	int16_t stick[2][2];   // the left and the right analog stick, across and down, -32768 to 32767
 	int16_t trigger[2];    // the left and the right analog trigger, 0 to 32767
+	int16_t aim[2];        // where a gun points in the picture, across and down, -32767 to 32767; how much further than before unless `aimed`
+	bool aimed;
 };
 struct ArcInput {
 	struct ArcPlayer player[ARC_PLAYERS];
@@ -97,6 +99,8 @@ void arcSwitchSet(int n, uint32_t value);
 const char* arcButtonName(int player, int number);
 int arcPlayers(void);
 bool arcHasDial(void);
+// Where a player's gun points in the picture, false when there's nothing to show: no gun, or the game shows it
+bool arcGunAt(int player, int* x, int* y);
 bool arcHasField(int kind, int player);  // whether the set has a control of enum ArcFieldKind (sets.h)
 
 #endif

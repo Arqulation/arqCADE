@@ -20,7 +20,10 @@ static struct {
 } switches[SWITCHES];
 static int switchCount;
 static uint32_t turns[ARC_PLAYERS];
-static int32_t rolled[ARC_PLAYERS][2];   // the trackballs, in 1/256 of a count
+static int32_t rolled[ARC_PLAYERS][2];   // the trackballs, in 1/256 of a count, and where they were a frame ago
+static int32_t rolledLast[ARC_PLAYERS][2];
+static int32_t aims[ARC_PLAYERS][2];     // where the guns point in the picture, -32767 to 32767, and where they start
+static int32_t aimsFirst[ARC_PLAYERS][2];
 static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches besides
 static enum ArcHands hands;
 static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
@@ -47,12 +50,31 @@ void arcPortsHands(enum ArcHands which) {
 
 static const struct ArcField* fieldOf(int kind, int player, int number);
 
+// What a gun reads for the place it points at
+static uint32_t aimed(const struct ArcField* f) {
+	int64_t const from = (int32_t) arcSettings[f->first].value, to = (int32_t) arcSettings[f->first + 1].value, most = f->mask >> __builtin_ctz(f->mask);
+	int64_t const along = (to - from) * ((f->player < ARC_PLAYERS ? aims[f->player][f->number & 1] : 0) + 32767);
+	int64_t const at = from + (along + (along < 0 ? -32767 : 32767)) / 65534;
+	return (uint32_t) (at < 0 ? 0 : at > most ? most : at);
+}
+
+// The place it points at when it reads what it does at rest
+static void aimFirst(const struct ArcField* f) {
+	int64_t const from = (int32_t) arcSettings[f->first].value, to = (int32_t) arcSettings[f->first + 1].value;
+	if (f->player < ARC_PLAYERS) {
+		aims[f->player][f->number & 1] = aimsFirst[f->player][f->number & 1] =
+			(int32_t) (((f->value >> __builtin_ctz(f->mask)) - from) * 65534 / (to - from)) - 32767;
+	}
+}
+
 void arcPortsLoad(const struct ArcInputList* l) {
 	list = l;
 	hands = ARC_HANDS_OWN;
 	switchCount = 0;
 	memset(turns, 0, sizeof(turns));
 	memset(rolled, 0, sizeof(rolled));
+	memset(rolledLast, 0, sizeof(rolledLast));
+	memset(aims, 0, sizeof(aims));
 	memset(in, 0, sizeof(in));
 	memset(before, 0, sizeof(before));
 	memset(dropped, 0, sizeof(dropped));
@@ -61,6 +83,8 @@ void arcPortsLoad(const struct ArcInputList* l) {
 	arcStatePart(dropped, sizeof(dropped), NULL);
 	arcStatePart(turns, sizeof(turns), NULL);
 	arcStatePart(rolled, sizeof(rolled), NULL);
+	arcStatePart(rolledLast, sizeof(rolledLast), NULL);
+	arcStatePart(aims, sizeof(aims), NULL);
 	for (int p = 0; p < ARC_PLAYERS; p++) {
 		hasStick[p] = fieldOf(ARC_FIELD_LEFT, p, 0) || fieldOf(ARC_FIELD_UP, p, 0);
 	}
@@ -71,6 +95,9 @@ void arcPortsLoad(const struct ArcInputList* l) {
 				switches[switchCount].field = f;
 				switches[switchCount].port = i;
 				switches[switchCount++].value = f->value;
+			}
+			if (f->kind == ARC_FIELD_GUN) {
+				aimFirst(f);
 			}
 		}
 	}
@@ -129,6 +156,7 @@ static int pushed(const struct ArcPlayer* p, unsigned side, unsigned down) {
 }
 
 static void roll(void) {
+	memcpy(rolledLast, rolled, sizeof(rolled));
 	for (int i = 0; list && i < list->count && i < PORTS; i++) {
 		for (int k = 0; k < port(i)->count; k++) {
 			const struct ArcField* const f = &arcFields[port(i)->first + k];
@@ -171,6 +199,10 @@ static void straighten(void) {
 		in[p] ^= *b & ~before[p];
 		dropped[p] = *b & ~before[p] & ARC_COIN ? 1 : dropped[p] ? (uint8_t) (dropped[p] + 1) : 0;
 		before[p] = *b;
+		for (int i = 0; i < 2; i++) {
+			int32_t const at = arcInput.player[p].aim[i] + (arcInput.player[p].aimed ? 0 : aims[p][i]);
+			aims[p][i] = at < -32767 ? -32767 : at > 32767 ? 32767 : at;
+		}
 	}
 	roll();
 }
@@ -184,13 +216,18 @@ void arcPortsUpdate(void) {
 			uint32_t v = f->value;
 			if (f->kind == ARC_FIELD_DIAL || f->kind == ARC_FIELD_POSITION) {
 				uint32_t turn = f->player < ARC_PLAYERS ? turns[f->player] : 0;
-				turn = f->settings ? arcSettings[f->first + turn % f->settings].value : turn;
+				turn = f->settings ? arcSettings[f->first + turn % f->settings].value : f->number & ARC_AXIS_REVERSE ? ~turn : turn;
 				v = (turn << __builtin_ctz(f->mask)) & f->mask;
 			} else if (f->kind == ARC_FIELD_TRACK) {
 				int32_t const count = f->player < ARC_PLAYERS ? rolled[f->player][f->number & 1] >> 8 : 0;
-				v = ((uint32_t) (f->number & ARC_AXIS_REVERSE ? -count : count) << __builtin_ctz(f->mask)) & f->mask;
+				int32_t const from = f->number & ARC_TRACK_STEP && f->player < ARC_PLAYERS ? rolledLast[f->player][f->number & 1] >> 8 : 0;
+				// (One the other way round starts at its last count, as MAME's do, and a step of it is just the opposite.)
+				int32_t const at = !(f->number & ARC_AXIS_REVERSE) ? count - from : f->number & ARC_TRACK_STEP ? from - count : ~count;
+				v = ((uint32_t) at << __builtin_ctz(f->mask)) & f->mask;
 			} else if (f->kind == ARC_FIELD_STICK) {
 				v = (placeOf(f) << __builtin_ctz(f->mask)) & f->mask;
+			} else if (f->kind == ARC_FIELD_GUN) {
+				v = aimed(f) << __builtin_ctz(f->mask);
 			} else if (pressed(f)) {
 				v = ~f->value & f->mask;
 			}
@@ -247,6 +284,17 @@ int arcPlayers(void) {
 		}
 	}
 	return n;
+}
+
+bool arcGunAt(int player, int* x, int* y) {
+	const struct ArcField* const across = player < ARC_PLAYERS ? fieldOf(ARC_FIELD_GUN, player, 0) : NULL;
+	// (Another player's than the first is there once it has moved.)
+	if (!across || !(across->number & ARC_GUN_UNSEEN) || (player && !memcmp(aims[player], aimsFirst[player], sizeof(aims[player])))) {
+		return false;
+	}
+	*x = (int) ((int64_t) (aims[player][0] + 32767) * (arcOutput.width - 1) / 65534);
+	*y = (int) ((int64_t) (aims[player][1] + 32767) * (arcOutput.height - 1) / 65534);
+	return true;
 }
 
 bool arcHasField(int kind, int player) {
