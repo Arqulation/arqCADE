@@ -363,7 +363,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	if (!*set && !optionIs(environ_cb, "arq_cade_version_picker", "disabled")) {
 		static const struct ArcSet* found[PICKER_MOST];
-		int const n = arcSetsIn(gamePath, found, PICKER_MOST);
+		int const n = arcSetsIn(gamePath, systemFolder, found, PICKER_MOST);
 		if (n > 1) {
 			pickerStart(found, n);
 			picking = true;

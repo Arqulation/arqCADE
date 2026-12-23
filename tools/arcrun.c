@@ -258,7 +258,7 @@ int main(int argc, char** argv) {
 	}
 	if (list) {
 		static const struct ArcSet* found[64];
-		int const n = arcSetsIn(path, found, 64);
+		int const n = arcSetsIn(path, folder, found, 64);
 		for (int i = 0; i < n; i++) {
 			printf("%-14s %s\n", found[i]->name, found[i]->title);
 		}

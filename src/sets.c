@@ -23,7 +23,7 @@
 
 struct ArcGame arcGame;
 
-enum { ARCHIVES = 8 };
+enum { ARCHIVES = 8, CANDIDATES = 128 };
 static struct ArcArchive archives[ARCHIVES];
 static int archiveCount;
 static char gamePath[4096], systemPath[4096];
@@ -134,51 +134,6 @@ static int root(const struct ArcSet* set) {
 	return (int) (set - arcSets);
 }
 
-int arcSetsIn(const char* path, const struct ArcSet** found, int most) {
-	char name[256];
-	nameOf(path, name, sizeof(name));
-	const struct ArcSet* const named = arcSetNamed(name);
-	int count = 0;
-	if (isDisc(path)) {  // the set its folder is called, then the others with this disc
-		char folder[4096], in[256];
-		folderOf(path, folder, sizeof(folder));
-		nameOf(folder, in, sizeof(in));
-		const struct ArcSet* const first = arcSetNamed(in);
-		for (int pass = 0; pass < 2; pass++) {
-			for (int i = 0; i < arcSetCount && count < most; i++) {
-				const char* const disc = discOf(&arcSets[i]);
-				if (disc && (&arcSets[i] == first) == !pass && !strcasecmp(disc, name)) {
-					found[count++] = &arcSets[i];
-				}
-			}
-		}
-		return count;
-	}
-	if (named && most) {
-		found[count++] = named;
-	}
-	// A clone's own zip is that clone, whatever else it happens to complete.
-	if (named && named->parent >= 0) {
-		return count;
-	}
-	struct ArcArchive a;
-	if (!arcArchiveOpen(&a, path)) {
-		return count;
-	}
-	for (int i = 0; i < arcSetCount && count < most; i++) {
-		const struct ArcSet* const set = &arcSets[i];
-		if (set != named && (!named || root(set) == root(named)) && complete(set, &a, 1)) {
-			found[count++] = set;
-		}
-	}
-	// (A zip named after a set but holding only other versions of it offers just those.)
-	if (named && count > 1 && !complete(named, &a, 1)) {
-		memmove(found, found + 1, sizeof(*found) * (size_t) --count);
-	}
-	arcArchiveClose(&a);
-	return count;
-}
-
 static void openBeside(const char* name) {
 	char folder[4096], path[4096 + 512];
 	folderOf(gamePath, folder, sizeof(folder));
@@ -193,6 +148,94 @@ static void closeAll(void) {
 	while (archiveCount) {
 		arcArchiveClose(&archives[--archiveCount]);
 	}
+}
+
+// The zips of a set whose disc was opened: a folder up from it, or else beside it. gamePath is left so that
+// openBeside looks there.
+static void openForDisc(const struct ArcSet* set, const char* path) {
+	folderOf(path, gamePath, sizeof(gamePath));
+	for (int pass = 0; pass < 2 && !archiveCount; pass++) {
+		if (pass) {
+			snprintf(gamePath, sizeof(gamePath), "%s", path);
+		}
+		for (const struct ArcSet* s = set; s; s = s->parent >= 0 ? &arcSets[s->parent] : NULL) {
+			openBeside(s->name);
+		}
+	}
+}
+
+// Of the sets found, those that can be played: a set and its disc come in files of their own, and either may not be
+// here. When none can, the first is left, for its loading to say what's missing.
+static int playable(const char* path, const struct ArcSet** found, int count, const struct ArcSet** to, int most) {
+	int kept = 0;
+	for (int i = 0; i < count && kept < most; i++) {
+		const char* const disc = discOf(found[i]);
+		bool here = true;
+		if (disc && isDisc(path)) {
+			openForDisc(found[i], path);
+			here = complete(found[i], archives, archiveCount);
+			closeAll();
+		} else if (disc) {
+			char at[4096];
+			here = findDisc(found[i], disc, at, sizeof(at));
+		}
+		if (here) {
+			to[kept++] = found[i];
+		}
+	}
+	if (!kept && count && most) {
+		to[kept++] = found[0];
+	}
+	return kept;
+}
+
+int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** to, int most) {
+	const struct ArcSet* found[CANDIDATES];
+	closeAll();
+	snprintf(gamePath, sizeof(gamePath), "%s", path);
+	snprintf(systemPath, sizeof(systemPath), "%s", systemFolder ? systemFolder : "");
+	char name[256];
+	nameOf(path, name, sizeof(name));
+	const struct ArcSet* const named = arcSetNamed(name);
+	int count = 0;
+	if (isDisc(path)) {  // the set its folder is called, then the others with this disc
+		char folder[4096], in[256];
+		folderOf(path, folder, sizeof(folder));
+		nameOf(folder, in, sizeof(in));
+		const struct ArcSet* const first = arcSetNamed(in);
+		for (int pass = 0; pass < 2; pass++) {
+			for (int i = 0; i < arcSetCount && count < CANDIDATES; i++) {
+				const char* const disc = discOf(&arcSets[i]);
+				if (disc && (&arcSets[i] == first) == !pass && !strcasecmp(disc, name)) {
+					found[count++] = &arcSets[i];
+				}
+			}
+		}
+		return playable(path, found, count, to, most);
+	}
+	if (named) {
+		found[count++] = named;
+	}
+	// A clone's own zip is that clone, whatever else it happens to complete.
+	if (named && named->parent >= 0) {
+		return playable(path, found, count, to, most);
+	}
+	struct ArcArchive a;
+	if (!arcArchiveOpen(&a, path)) {
+		return playable(path, found, count, to, most);
+	}
+	for (int i = 0; i < arcSetCount && count < CANDIDATES; i++) {
+		const struct ArcSet* const set = &arcSets[i];
+		if (set != named && (!named || root(set) == root(named)) && complete(set, &a, 1)) {
+			found[count++] = set;
+		}
+	}
+	// (A zip named after a set but holding only other versions of it offers just those.)
+	if (named && count > 1 && !complete(named, &a, 1)) {
+		memmove(found, found + 1, sizeof(*found) * (size_t) --count);
+	}
+	arcArchiveClose(&a);
+	return playable(path, found, count, to, most);
 }
 
 void arcGameUnload(void) {
@@ -329,25 +372,14 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	arcGame.set = set;
 	if (isDisc(path)) {
 		snprintf(arcGame.disc, sizeof(arcGame.disc), "%s", path);
-		folderOf(path, gamePath, sizeof(gamePath));  // (so that the zips are looked for a folder up)
-		openBeside(set->name);
-		bool any = archiveCount;
-		for (int p = set->parent; p >= 0 && !any; p = arcSets[p].parent) {
-			openBeside(arcSets[p].name);
-			any = archiveCount;
-			closeAll();
-		}
-		if (!any) {
-			snprintf(gamePath, sizeof(gamePath), "%s", path);
-			openBeside(set->name);
-		}
+		openForDisc(set, path);
 	} else if (arcArchiveOpen(&archives[0], path)) {
 		archiveCount = 1;
 	} else {
 		return fail(problem, size, "the file couldn't be read as a zip or a 7z");
 	}
-	bool parentThere = set->parent < 0;
-	for (int p = set->parent; p >= 0; p = arcSets[p].parent) {
+	bool parentThere = set->parent < 0 || (isDisc(path) && archiveCount);
+	for (int p = set->parent; p >= 0 && !isDisc(path); p = arcSets[p].parent) {
 		int const before = archiveCount;
 		openBeside(arcSets[p].name);
 		parentThere |= archiveCount > before;

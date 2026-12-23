@@ -58,7 +58,7 @@ bool arcLoad(const char* path, const char* name, const char* systemFolder, char*
 			snprintf(problem, size, "arqCADE doesn't know a set called \"%s\"", name);
 			return false;
 		}
-	} else if (!arcSetsIn(path, &set, 1)) {
+	} else if (!arcSetsIn(path, systemFolder, &set, 1)) {
 		snprintf(problem, size, "neither the file's name nor what is in it is a set that arqCADE knows");
 		return false;
 	}

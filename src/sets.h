@@ -142,8 +142,9 @@ extern struct ArcGame arcGame;
 
 // The sets a file could be: those whose files are all in it, or in the zips its set shares. `path` is a
 // zip, a 7z or a disc image. Fills found with up to most of them, the one the file is named after first, and gives how
-// many there are.
-int arcSetsIn(const char* path, const struct ArcSet** found, int most);
+// many there are. A set with a disc counts only when both its zip and its disc are found, unless none does: then the
+// first is given, whose loading says what's missing. Not to be called while a game is loaded.
+int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** found, int most);
 // The set with this name, NULL for none.
 const struct ArcSet* arcSetNamed(const char* name);
 // Loads a set from path, with the zips of its parents and of shared chips beside it or in systemFolder.

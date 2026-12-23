@@ -114,7 +114,7 @@ static void family(const char* parentName, const char* cloneName) {
 	one(at("full", parentName), &ofParent, NULL);
 	one(at("full", cloneName), &ofClone, NULL);
 	const struct ArcSet* found[64];
-	int n = arcSetsIn(at("full", cloneName), found, 64);
+	int n = arcSetsIn(at("full", cloneName), NULL, found, 64);
 	CHECK(n == 1 && found[0] == clone);
 	CHECK(arcGameLoad(parent, at("full", parentName), NULL, problem, sizeof(problem)) && !*problem);
 	uint64_t const parentHash = gameHash();
@@ -133,9 +133,9 @@ static void family(const char* parentName, const char* cloneName) {
 	CHECK(arcGameLoad(clone, at("split", cloneName), system, problem, sizeof(problem)) && gameHash() == cloneHash);
 	one(at("split", parentName), &ofParent, NULL);
 	CHECK(arcGameLoad(clone, at("split", cloneName), NULL, problem, sizeof(problem)) && gameHash() == cloneHash);
-	n = arcSetsIn(at("split", cloneName), found, 64);
+	n = arcSetsIn(at("split", cloneName), NULL, found, 64);
 	CHECK(n == 1 && found[0] == clone);
-	n = arcSetsIn(at("split", parentName), found, 64);
+	n = arcSetsIn(at("split", parentName), NULL, found, 64);
 	CHECK(n >= 1 && found[0] == parent);
 
 	// Merged: all in the parent's zip, each clone's in a folder, or all together
@@ -147,7 +147,7 @@ static void family(const char* parentName, const char* cloneName) {
 			madeZipAdd(&z, &ofClone, flat ? "" : cloneName, &ofParent);
 			madeZipClose(&z);
 		}
-		n = arcSetsIn(path, found, 64);
+		n = arcSetsIn(path, NULL, found, 64);
 		bool has = false;
 		for (int i = 0; i < n; i++) {
 			has |= found[i] == clone;
@@ -162,7 +162,7 @@ static void family(const char* parentName, const char* cloneName) {
 
 	// A zip under another name still says what is in it
 	one(at("full", "renamed"), &ofClone, NULL);
-	n = arcSetsIn(at("full", "renamed"), found, 64);
+	n = arcSetsIn(at("full", "renamed"), NULL, found, 64);
 	CHECK(n == 1 && found[0] == clone);
 
 	// A file missing: said, by its checksum
@@ -218,6 +218,55 @@ static bool installed(void) {
 		}
 	}
 	return true;
+}
+
+// Versions of a CPS3 game that share their one ROM file and differ in their disc, and versions that share a disc and
+// differ in their ROM file: only those whose zip and disc are both here are offered.
+static void discs(void) {
+	const struct ArcSet *const first = arcSetNamed("sfiii3"), *const other = arcSetNamed("sfiii3r1"), *const clone = arcSetNamed("sfiii3u");
+	if (!CHECK(first && other && clone && !strcmp(discOf(first), discOf(clone)) && strcmp(discOf(first), discOf(other)))) {
+		return;
+	}
+	struct MadeFiles f = { 0 }, ofClone = { 0 };
+	madeSet(&f, first, NULL), madeSet(&ofClone, clone, NULL);
+	const struct ArcSet* found[64];
+	char zip[1024], own[1024], disc[1024], otherDisc[1024];
+	snprintf(zip, sizeof(zip), "%s", at("discs", "sfiii3"));
+	snprintf(own, sizeof(own), "%s", at("discs", "sfiii3u"));
+	snprintf(disc, sizeof(disc), "%s/discs/sfiii3", folder), mkdir(disc, 0777);
+	snprintf(otherDisc, sizeof(otherDisc), "%s/discs/sfiii3r1", folder), mkdir(otherDisc, 0777);
+	snprintf(disc, sizeof(disc), "%s/discs/sfiii3/%s.chd", folder, discOf(first));
+	snprintf(otherDisc, sizeof(otherDisc), "%s/discs/sfiii3r1/%s.chd", folder, discOf(other));
+	unlink(own), unlink(disc), unlink(otherDisc);
+	one(zip, &f, NULL);
+
+	// No disc: one set, and its loading names what's missing
+	CHECK(arcSetsIn(zip, NULL, found, 64) == 1 && found[0] == first);
+	CHECK(!arcLoad(zip, "", NULL, problem, sizeof(problem)) && strstr(problem, discOf(first)));
+	// Its disc; the other's alone; both
+	CHECK(madeDisc(disc) && arcSetsIn(zip, NULL, found, 64) == 1 && found[0] == first);
+	CHECK(arcLoad(zip, "", NULL, problem, sizeof(problem)) && arcGame.set == first && installed());
+	arcUnload();
+	unlink(disc);
+	CHECK(madeDisc(otherDisc) && arcSetsIn(zip, NULL, found, 64) == 1 && found[0] == other);
+	CHECK(arcLoad(zip, "", NULL, problem, sizeof(problem)) && arcGame.set == other && installed());
+	arcUnload();
+	CHECK(madeDisc(disc) && arcSetsIn(zip, NULL, found, 64) == 2 && found[0] == first && found[1] == other);
+
+	// The disc itself opened: the versions whose zips are here
+	CHECK(arcSetsIn(disc, NULL, found, 64) == 1 && found[0] == first);
+	CHECK(arcLoad(disc, "", NULL, problem, sizeof(problem)) && arcGame.set == first && installed());
+	arcUnload();
+	one(own, &ofClone, NULL);
+	int const n = arcSetsIn(disc, NULL, found, 64);
+	CHECK(n == 2 && found[0] == first && found[1] == clone);
+	CHECK(arcLoad(disc, "sfiii3u", NULL, problem, sizeof(problem)) && arcGame.set == clone && installed());
+	arcUnload();
+	unlink(zip), unlink(own);
+	CHECK(arcSetsIn(disc, NULL, found, 64) == 1 && !arcLoad(disc, "", NULL, problem, sizeof(problem)) && *problem);
+	arcUnload();
+	unlink(disc), unlink(otherDisc);
+	madeFree(&f), madeFree(&ofClone);
 }
 
 static void every(int part, int of) {
@@ -291,6 +340,7 @@ int main(int argc, char** argv) {
 		family("ffight", "ffightj");
 		family("dino", "dinoj");
 		byName();
+		discs();
 	}
 	printf("%d checks, %d failed\n", checks, failures);
 	return failures != 0;
