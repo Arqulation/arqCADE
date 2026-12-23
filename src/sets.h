@@ -23,6 +23,7 @@ enum ArcRomOp {
 	ARC_ROM_IGNORE,    // the same file's next `length` bytes passed over
 	ARC_ROM_FILL,      // `length` bytes set to `crc`
 	ARC_ROM_COPY,      // `length` bytes from offset `crc` of the memory whose tag is `name`
+	ARC_ROM_DISC,      // a disc image instead: `name` is its name in arcStrings, `crc` the start of its SHA-1
 };
 
 enum {
@@ -107,7 +108,7 @@ struct ArcInputList {
 	uint8_t count;
 };
 
-enum ArcBoardId { ARC_BOARD_CPS1, ARC_BOARD_CPS2, ARC_BOARDS };
+enum ArcBoardId { ARC_BOARD_CPS1, ARC_BOARD_CPS2, ARC_BOARD_CPS3, ARC_BOARDS };
 
 extern const struct ArcSet arcSets[];
 extern const int arcSetCount;
@@ -126,7 +127,7 @@ struct ArcMemory {
 	uint8_t tag;
 };
 
-enum { ARC_MEMORIES = 24 };
+enum { ARC_MEMORIES = 48 };
 
 struct ArcGame {
 	const struct ArcSet* set;
@@ -134,12 +135,13 @@ struct ArcGame {
 	int memories;
 	int renamed;    // files found by their name whose checksum isn't the listed one
 	int badDumps;
+	char disc[4096];  // the path of its disc image, "" for none
 };
 
 extern struct ArcGame arcGame;
 
 // The sets a file could be: those whose files are all in it, or in the zips its set shares. `path` is a
-// zip or a 7z. Fills found with up to most of them, the one the file is named after first, and gives how
+// zip, a 7z or a disc image. Fills found with up to most of them, the one the file is named after first, and gives how
 // many there are.
 int arcSetsIn(const char* path, const struct ArcSet** found, int most);
 // The set with this name, NULL for none.

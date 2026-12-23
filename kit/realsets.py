@@ -101,7 +101,7 @@ def part(name, path, system):
         streams = [apart.Stream(work + "/" + n, size, page, page == 0) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
         call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", path], 600)
-        in_mame(name, os.path.dirname(path), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")
+        in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory")
         for stream in streams:
             stream.close()
         return apart.compare(streams[:2], streams[2:])
@@ -117,6 +117,7 @@ def one(job):
     out.update(set=name, file=path)
     work = tempfile.mkdtemp(prefix="arqcade-")
     folder = os.path.dirname(path)
+    folder = os.path.dirname(folder) if path.lower().endswith(".chd") else folder
     try:
         ours = Watch(work + "/ours")
         system = next((["-system", p] for p in [folder] + folders if os.path.exists(p + "/qsound.zip")), [])
@@ -183,7 +184,9 @@ def one(job):
 
 def files(folder):
     try:
-        return sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith((".zip", ".7z")) and not f.startswith("."))
+        inside = [e for e in os.scandir(folder) if not e.name.startswith(".")]
+        discs = [os.path.join(e.path, f) for e in inside if e.is_dir() for f in os.listdir(e.path) if f.lower().endswith(".chd")]
+        return sorted(e.path for e in inside if e.name.lower().endswith((".zip", ".7z"))) + sorted(discs)
     except OSError:
         return []
 
@@ -220,6 +223,9 @@ with ThreadPoolExecutor(max(args.jobs, 1)) as pool:
         sets = [line.split()[0] for line in text.splitlines() if line.strip()] if code == 0 else []
         others += not sets
         stem = os.path.basename(path).rsplit(".", 1)[0]
+        if path.lower().endswith(".chd"):  # (a disc's list has every set that uses it; the one its folder is called is what it is here)
+            stem = os.path.basename(os.path.dirname(path))
+            sets = [name for name in sets if name == stem and name not in jobs]
         for name in sets:  # (a set's own file before one that only holds it too, and an earlier folder before a later one)
             if (not only or name in only) and (name not in jobs or (stem == name and os.path.basename(jobs[name]).rsplit(".", 1)[0] != name)):
                 jobs[name] = path

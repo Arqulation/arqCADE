@@ -7,7 +7,8 @@
 //   split       a clone's zip holds only what differs, and its parent's the rest
 //   merged      the parent's zip holds every clone's files too, in folders or not
 //   non-merged  each zip holds everything
-// None of these is asked about: whatever a zip holds is what is found in it.
+// None of these is asked about: whatever a zip holds is what is found in it. A disc is a CHD in a folder with its set's name,
+// or beside the zip; it can be opened itself, with the zips a folder up or beside it.
 
 #include "archive.h"
 #include "sets.h"
@@ -80,6 +81,52 @@ static bool complete(const struct ArcSet* set, const struct ArcArchive* a, int c
 	return files > 0;
 }
 
+static const char* discOf(const struct ArcSet* set) {
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		if (region->count && arcRoms[region->first].op == ARC_ROM_DISC) {
+			return arcStrings[arcRoms[region->first].name];
+		}
+	}
+	return NULL;
+}
+
+static bool isDisc(const char* path) {
+	const char* const dot = strrchr(path, '.');
+	return dot && !strcasecmp(dot, ".chd");
+}
+
+static bool exists(const char* path) {
+	FILE* const f = fopen(path, "rb");
+	if (f) {
+		fclose(f);
+	}
+	return f;
+}
+
+// A set's disc: in a folder of its own or of a set it comes from, or among the zips
+static bool findDisc(const struct ArcSet* set, const char* disc, char* path, size_t size) {
+	char folder[4096];
+	folderOf(gamePath, folder, sizeof(folder));
+	for (int pass = 0; pass < 2; pass++) {
+		const char* const in = pass ? systemPath : folder;
+		const char* const slash = *in ? "/" : "";
+		if (pass && !*in) {
+			break;
+		}
+		for (const struct ArcSet* s = set; s; s = s->parent >= 0 ? &arcSets[s->parent] : NULL) {
+			if (snprintf(path, size, "%s%s%s/%s.chd", in, slash, s->name, disc) < (int) size && exists(path)) {
+				return true;
+			}
+		}
+		if (snprintf(path, size, "%s%s%s.chd", in, slash, disc) < (int) size && exists(path)) {
+			return true;
+		}
+	}
+	*path = 0;
+	return false;
+}
+
 static int root(const struct ArcSet* set) {
 	while (set->parent >= 0) {
 		set = &arcSets[set->parent];
@@ -92,6 +139,21 @@ int arcSetsIn(const char* path, const struct ArcSet** found, int most) {
 	nameOf(path, name, sizeof(name));
 	const struct ArcSet* const named = arcSetNamed(name);
 	int count = 0;
+	if (isDisc(path)) {  // the set its folder is called, then the others with this disc
+		char folder[4096], in[256];
+		folderOf(path, folder, sizeof(folder));
+		nameOf(folder, in, sizeof(in));
+		const struct ArcSet* const first = arcSetNamed(in);
+		for (int pass = 0; pass < 2; pass++) {
+			for (int i = 0; i < arcSetCount && count < most; i++) {
+				const char* const disc = discOf(&arcSets[i]);
+				if (disc && (&arcSets[i] == first) == !pass && !strcasecmp(disc, name)) {
+					found[count++] = &arcSets[i];
+				}
+			}
+		}
+		return count;
+	}
 	if (named && most) {
 		found[count++] = named;
 	}
@@ -264,11 +326,26 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	*problem = 0;
 	snprintf(gamePath, sizeof(gamePath), "%s", path);
 	snprintf(systemPath, sizeof(systemPath), "%s", systemFolder ? systemFolder : "");
-	if (!arcArchiveOpen(&archives[0], path)) {
+	arcGame.set = set;
+	if (isDisc(path)) {
+		snprintf(arcGame.disc, sizeof(arcGame.disc), "%s", path);
+		folderOf(path, gamePath, sizeof(gamePath));  // (so that the zips are looked for a folder up)
+		openBeside(set->name);
+		bool any = archiveCount;
+		for (int p = set->parent; p >= 0 && !any; p = arcSets[p].parent) {
+			openBeside(arcSets[p].name);
+			any = archiveCount;
+			closeAll();
+		}
+		if (!any) {
+			snprintf(gamePath, sizeof(gamePath), "%s", path);
+			openBeside(set->name);
+		}
+	} else if (arcArchiveOpen(&archives[0], path)) {
+		archiveCount = 1;
+	} else {
 		return fail(problem, size, "the file couldn't be read as a zip or a 7z");
 	}
-	archiveCount = 1;
-	arcGame.set = set;
 	bool parentThere = set->parent < 0;
 	for (int p = set->parent; p >= 0; p = arcSets[p].parent) {
 		int const before = archiveCount;
@@ -279,6 +356,13 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	for (unsigned r = 0; r < set->regions; r++) {
 		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
 		if (region->optional) {
+			continue;
+		}
+		if (region->count && arcRoms[region->first].op == ARC_ROM_DISC) {
+			const char* const disc = arcStrings[arcRoms[region->first].name];
+			if (!*arcGame.disc && !findDisc(set, disc, arcGame.disc, sizeof(arcGame.disc))) {
+				return fail(problem, size, "the disc of \"%s\" is missing: %s.chd, in a folder called %s beside the zip", set->title, disc, set->name);
+			}
 			continue;
 		}
 		if (arcGame.memories == ARC_MEMORIES || !fill(region, &arcGame.memory[arcGame.memories], &missing)) {

@@ -20,7 +20,7 @@ import zlib
 MAME = "0.289"
 
 # The boards: arqCADE's name for each (enum ArcBoardId) and the MAME files that list its sets.
-DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cps2.cpp"])]
+DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cps2.cpp"]), ("CPS3", ["src/mame/capcom/cps3.cpp"])]
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
@@ -157,9 +157,14 @@ def memories(body, macros, constants):
 		return number(text, constants)
 
 	for name, args in calls(body, macros):
-		if name == "ROM_REGION" or name == "ROM_REGION16_BE":
+		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION32_BE"):
 			tag, rows = text_of(args[1]), []
 			out.append([tag, value(args[0]), 255 if "ERASEFF" in args[2] else 0, bool(OPTIONAL.search(tag)), rows])
+		elif name == "DISK_REGION":
+			rows = []
+			out.append([text_of(args[0]), 0, 0, False, rows])
+		elif name == "DISK_IMAGE_READONLY":
+			rows.append([int(re.search(r"SHA1\((\w{8})", args[2]).group(1), 16), strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0"])
 		elif name in LOADS:
 			group, swap, skip = LOADS[name]
 			check, flags = hash_of(args[3])
@@ -284,12 +289,12 @@ def main():
 			macros = macros_of(text)
 			constants = {m.group(1): m.group(2) for m in re.finditer(r"^#define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
-			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
-			blocks = {m.group(1): m.group(2) for m in re.finditer(r"INPUT_PORTS_START\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", body, re.S)}
-			for m in re.finditer(r"^(GAME|CONS)\(", body, re.M):
+			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\s*\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
+			blocks = {m.group(1): m.group(2) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", body, re.S)}
+			for m in re.finditer(r"^(GAMEL?|CONS)\(", body, re.M):
 				a, _ = arguments(body, m.end())
-				if m.group(1) == "GAME":
-					year, name, parent, machine, inputs, _, init, turn, maker, title, flags = a
+				if m.group(1) != "CONS":
+					year, name, parent, machine, inputs, _, init, turn, maker, title, flags = a[:11]
 				else:
 					year, name, parent, _, machine, inputs, _, init, maker, title, flags = a
 					turn = "ROT0"
