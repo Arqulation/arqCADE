@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Magnominus
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Builds the CPS1 test program: build.py folder [cps1|qsound|stars]
+"""Builds the CPS1 and CPS2 test program: build.py folder [cps1|qsound|stars|cps2]
 
 Needs m68k-linux-gnu-gcc and sdcc. Writes maincpu.bin, audiocpu.bin, gfx.bin and oki.bin (or qsound.bin) to the folder, each
 as the board's memory holds it, for mkset to pack. The programs it compiles are kept in tests/rom/ready too, so that the tests
@@ -32,6 +32,11 @@ elif kind == "stars":
     unit = {"font": 0x4000, "scroll2": 0xD000, "scroll3": 0xA000, "sprites": 0}
     tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
     gfx_size = 0x400000
+elif kind == "cps2":
+    # The layers read the second 8 MiB, the sprites from the start (ssf2 has 12 MiB in all)
+    unit = {"font": 0x24000, "scroll2": 0x25000, "scroll3": 0x22000, "sprites": 0}
+    tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
+    gfx_size = 0xC00000
 else:
     unit = {"font": 0x4000, "scroll2": 0x5000, "scroll3": 0x2000, "sprites": 0}
     tile = {"font": 0x4000, "scroll2": 0x2800, "scroll3": 0x400, "sprites": 0}
@@ -41,9 +46,10 @@ with open(here + "/tiles.h", "w") as f:
     f.write("// Made by build.py.\nenum { TILE_FONT = 0x%x, TILE_SCROLL2 = 0x%x, TILE_SCROLL3 = 0x%x, TILE_SPRITES = 0x%x, ENABLE_A = 0x0E };\n" %
             (tile["font"], tile["scroll2"], tile["scroll3"], tile["sprites"]))
 
-names = {"main": here + "/ready/%s-main.bin" % kind, "sound": here + "/ready/%s-sound.bin" % kind}
+q = kind in ("qsound", "cps2")  # its sound board has QSound
+names = {"main": here + "/ready/%s-main.bin" % kind, "sound": here + "/ready/%s-sound.bin" % ("qsound" if q else kind)}
 if not ready:
-    flags = {"qsound": ["-DQSOUND"], "stars": ["-DSTARS"]}.get(kind, [])
+    flags = {"qsound": ["-DQSOUND"], "stars": ["-DSTARS"], "cps2": ["-DQSOUND", "-DCPS2"]}.get(kind, [])
     # (No libgcc: the one that comes with it is for the 68020)
     run("m68k-linux-gnu-gcc", "-m68000", "-Os", "-ffreestanding", "-nostdlib", "-fno-builtin", "-fomit-frame-pointer", "-fno-pic", "-Wall", "-Wno-parentheses",
         *flags, "-T", here + "/cps1.ld", "-Wl,--build-id=none", here + "/main.c", "-o", out + "/main.elf")
@@ -69,11 +75,11 @@ def region(name, size, parts, fill=0xFF):
 
 
 region("maincpu", 0x400000, [(0, open(names["main"], "rb").read())])
-if kind != "qsound":
+if not q:
     region("audiocpu", 0x18000, [(0, open(names["sound"], "rb").read())])
 else:
-    # The Kabuki's own 32 KB only jumps to the first bank, which is not encrypted
-    region("audiocpu", 0x28000, [(0, bytes.fromhex("c30080")), (0x38, bytes.fromhex("c30380")), (0x10000, open(names["sound"], "rb").read()[0x8000:])])
+    # The Kabuki's own 32 KB only jumps to the first bank, which is not encrypted (the CPS2's has nothing encrypted)
+    region("audiocpu", 0x28000 if kind == "qsound" else 0x50000, [(0, bytes.fromhex("c30080")), (0x38, bytes.fromhex("c30380")), (0x10000, open(names["sound"], "rb").read()[0x8000:])])
 
 # The graphics: noise everywhere, so that a wrong tile shows, and our tiles where the program looks
 random.seed(1)
@@ -114,13 +120,21 @@ for n in range(0x60):
 if kind == "stars":
     # The star fields' lower 256 lines like the upper: MAME has no more than those (docs/OPEN-QUESTIONS.md)
     gfx[0x208000:0x210000] = gfx[0x200000:0x208000]
+if kind == "cps2":
+    # Each 2 MiB as the ROMs have it: its halves' 8-byte units in turn
+    for at in range(0, gfx_size, 0x200000):
+        half = [memoryview(gfx[at + i:at + i + 0x100000]).cast("Q") for i in (0, 0x100000)]
+        both = memoryview(bytearray(0x200000)).cast("Q")
+        both[0::2], both[1::2] = half
+        gfx[at:at + 0x200000] = both.tobytes()
+    region("key", 20, [(0, bytes(range(0x31, 0x45)))])
 region("gfx", gfx_size, [(0, gfx)])
 
-if kind == "qsound":
+if q:
     # Two loops, of 64 samples each: a soft tone, and a bright one. The chip's own ROM is made up too: its volumes for a
     # place from left to right (the echo's side silent), then filters that pass the sound on as it is.
     loop = [int(100 * math.sin(i * math.pi / 32)) & 255 for i in range(64)] + [(i * 3 - 96) & 255 for i in range(64)]
-    region("qsound", 0x200000, [(0x100, bytes(loop))], 0)
+    region("qsound", 0x200000 if kind == "qsound" else 0x400000, [(0x100, bytes(loop))], 0)
     chip = [0] * 0x1000
     for place in range(33):
         chip[0x110 + place] = 0x3FFF * (32 - place) // 32

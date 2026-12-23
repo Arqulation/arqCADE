@@ -8,8 +8,12 @@
 //
 // For a board with a Kabuki, audiocpu's first 32 KB are encrypted for it, with the bytes at 0 and 0x38 taken as
 // opcodes and the rest as data: the program there can be no more than jumps out of it. dl-1425=file adds QSound's chip.
+//
+// For a CPS2, key is any 20 bytes, of which the last 4 come out otherwise. maincpu is encrypted with it from 0x100 to where
+// the last of the vectors, at 0xfc, says, and its first two vectors: what the 68000 reads as program.
 
 #include "madeset.h"
+#include "capcom/cps2crypt.h"
 #include "capcom/kabuki.h"
 
 #include <stdio.h>
@@ -47,6 +51,35 @@ static void encrypt(const struct KabukiKey* key, uint8_t* program) {
 	}
 }
 
+// The key's file as madeSet will make it
+static bool forgeKey(const struct ArcSet* set, uint8_t* key) {
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		if (!strcmp(arcTags[region->tag], "key") && region->count == 1 && arcRoms[region->first].size == 20) {
+			madeForge(key, 20, arcRoms[region->first].crc);
+			return true;
+		}
+	}
+	return false;
+}
+
+static void encrypt2(const uint8_t key[20], uint8_t* program, uint32_t size) {
+	uint32_t const end = (uint32_t) program[0xFC] << 24 | program[0xFD] << 16 | program[0xFE] << 8 | program[0xFF];
+	uint32_t const words = (end <= size ? end : size) / 2;
+	uint16_t* const from = malloc(words * 4 + 4);
+	uint16_t* const to = from + words;
+	for (uint32_t i = 0; i < words; i++) {
+		from[i] = (uint16_t) (program[2 * i] << 8 | program[2 * i + 1]);
+	}
+	cps2Encrypt(key, from, to, words);
+	for (uint32_t i = 0; i < words; i++) {
+		if (i < 4 || i >= 0x80) {
+			program[2 * i] = (uint8_t) (to[i] >> 8), program[2 * i + 1] = (uint8_t) to[i];
+		}
+	}
+	free(from);
+}
+
 int main(int argc, char** argv) {
 	const struct ArcSet* const set = argc > 2 ? arcSetNamed(argv[1]) : NULL;
 	if (!set) {
@@ -77,6 +110,10 @@ int main(int argc, char** argv) {
 	uint8_t* const program = (uint8_t*) image("audiocpu", &size);
 	if (program && kabukiKey(set->init) && size >= 0x8000) {
 		encrypt(kabukiKey(set->init), program);
+	}
+	uint8_t* const key = (uint8_t*) image("key", &size);
+	if (key && size == 20 && forgeKey(set, key) && image("maincpu", &size)) {
+		encrypt2(key, (uint8_t*) image("maincpu", &size), size);
 	}
 	madeSet(&files, set, image);
 	uint8_t* const chip = (uint8_t*) image("dl-1425", &size);

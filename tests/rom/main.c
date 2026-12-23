@@ -2,9 +2,10 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// A test program for the CPS1 board, by us and free of anything of a game's: all three tile layers, sprites, row
+// A test program for the CPS1 board and the CPS2, by us and free of anything of a game's: all three tile layers, sprites, row
 // scroll, both ways of ordering the layers, the palette's brightness, the CPS-B's multiplier, the inputs, and the
 // sound board asked for a tune. Built by build.py for the wiring of the CPS-B-21's own defaults (or QSound's).
+// On the CPS2, its own sprites with their priorities too, and both raster interrupts.
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -14,7 +15,16 @@ typedef unsigned long u32;
 #define B(address) (*(volatile u8*) (address))
 #define A(offset) W(0x800100 + (offset))
 
-#ifdef QSOUND
+#ifdef CPS2
+#define INPUTS 0x804000
+#define SHARED 0x618000
+#define SPRITES(offset) W(0x400000 + (offset))
+#else
+#define INPUTS 0x800000
+#define SHARED 0xF18000
+#endif
+
+#if defined(QSOUND) && !defined(CPS2)
 #define CPSB(offset) W(0x800140 + (offset))
 enum { LAYERS = 0x0A, PRIORITY0 = 0x0C, PRIORITY1 = 0x0E, PRIORITY2 = 0x00, PRIORITY3 = 0x02, PALETTE = 0x04, ENABLE = 0x16 };
 #else
@@ -31,7 +41,11 @@ enum { LAYERS = 0x26, PRIORITY0 = 0x28, PRIORITY1 = 0x2A, PRIORITY2 = 0x2C, PRIO
 #define SCROLL1 ((volatile u16*) 0x900000)
 #define SCROLL2 ((volatile u16*) 0x904000)
 #define SCROLL3 ((volatile u16*) 0x908000)
+#ifdef CPS2
+#define OBJECTS ((volatile u16*) 0x708000)
+#else
 #define OBJECTS ((volatile u16*) 0x910000)
+#endif
 #define COLORS ((volatile u16*) 0x914000)
 #define ROWS ((volatile u16*) 0x920000)
 
@@ -44,9 +58,20 @@ static u16 inputsWere;
 void start(void);
 void vblank(void);
 void other(void);
+#ifdef CPS2
+void raster(void);
+extern u8 textEnd[];
+#else
+#define raster vblank
+#endif
 
 __attribute__((section(".vectors"), used)) static void* const vectors[64] = {
-	(void*) 0xFFFFF0, start, [2 ... 25] = other, vblank, other, vblank, [29 ... 63] = other,
+	(void*) 0xFFFFF0, start, [2 ... 25] = other, vblank, other, raster, [29 ... 62] = other,
+#ifdef CPS2
+	textEnd,  // (for mkset, which encrypts up to there)
+#else
+	other,
+#endif
 };
 
 __asm__(".globl start\nstart: move.w #0x2700,%sr\n\tmove.l #0xFFFFF0,%sp\n\tjmp body");
@@ -59,6 +84,14 @@ __attribute__((interrupt)) void vblank(void) {
 	frames++;
 	waited = 1;
 }
+
+#ifdef CPS2
+// Twice a frame, at lines the counters were given: the middle of the picture scrolls by itself
+static volatile u16 rasters;
+__attribute__((interrupt)) void raster(void) {
+	A(0x10) = (u16) (rasters++ & 1 ? frames : -frames);
+}
+#endif
 
 static void letter(int column, int row, char c, int color) {
 	volatile u16* const at = SCROLL1 + 2 * ((column & 0x3F) << 5 | (row & 0x20) << 6 | (row & 0x1F));
@@ -123,11 +156,24 @@ void body(void) {
 	colors();
 	CPSB(PRIORITY0) = 0, CPSB(PRIORITY1) = 0xFF00, CPSB(PRIORITY2) = 0, CPSB(PRIORITY3) = 0;
 	CPSB(PALETTE) = 0x3F;
+#ifdef CPS2
+	print(10, 4, "ARQCADE CPS2 TEST BOARD", 0);
+#else
 	print(10, 4, "ARQCADE CPS1 TEST BOARD", 0);
+#endif
 	print(10, 6, "Hello from the 68000, at", 1);
+#ifdef CPS2
+	W(0x804040) = 8;  // the Z80 runs
+	SPRITES(0) = 0x7080, SPRITES(2) = 0x807D, SPRITES(6) = 0, SPRITES(8) = 0x40, SPRITES(10) = 0x10;
+	CPSB(0x0E) = 0x40, CPSB(0x10) = 100, CPSB(0x12) = 170;
+#endif
 #ifdef QSOUND
+#ifdef CPS2
+	print(35, 6, "16 MHz", 1);
+#else
 	print(35, 6, "12 MHz", 1);
-	W(0xF18000 + 0x1FFE) = 0;
+#endif
+	W(SHARED + 0x1FFE) = 0;
 #else
 	print(35, 6, "10 or 12", 1);
 #ifndef STARS
@@ -153,6 +199,9 @@ void body(void) {
 		}
 		u16 const f = frames;
 		int const x = f, scene = f >> 8 & 3;
+#ifdef CPS2
+		rasters = 0;
+#endif
 		A(0x0C) = 0xFFC0, A(0x0E) = 0;
 		A(0x10) = (u16) x, A(0x12) = (u16) (f >> 1);
 		A(0x14) = (u16) -x, A(0x16) = (u16) (wave[f >> 2 & 31] * 2);
@@ -173,20 +222,34 @@ void body(void) {
 #endif
 		for (int i = 0; i < 24; i++) {
 			int const phase = f + i * 11;
+#ifdef CPS2
+			// Each eight of them with priorities of their own, and some placed without the offsets
+			int const at = (200 + 5 * i + wave[phase >> 1 & 31] * 6 - (i & 16 ? 64 : 0)) & 0x3FF;
+			OBJECTS[4 * i] = (u16) (at | (i & 7) << 13);
+			OBJECTS[4 * i + 1] = (u16) ((100 + wave[(phase >> 1) + 8 & 31] * 5 + i - (i & 16 ? 16 : 0)) & 0x3FF);
+			OBJECTS[4 * i + 2] = (u16) (TILE_SPRITES + (i & 7)), OBJECTS[4 * i + 3] = (u16) ((i & 31) | (i & 3) << 5 | (i & 16) << 3);
+			continue;
+#endif
 			sprite(i, 200 + 5 * i + wave[phase >> 1 & 31] * 6, 100 + wave[(phase >> 1) + 8 & 31] * 5 + i, (u16) (TILE_SPRITES + (i & 7)),
 				(u16) ((i & 31) | (i & 3) << 5));
 		}
 		sprite(24, 80 + (f & 0xFF), 190, TILE_SPRITES, (u16) (0x3305 | (f & 0x40)));  // one of 4 by 4 blocks
 		OBJECTS[4 * 25 + 3] = 0xFF00;
+#ifdef CPS2
+		static const u16 fronts[4] = { 0x4210, 0x1350, 0x7770, 0x2460 };
+		OBJECTS[4 * 24] |= 0xE000;
+		SPRITES(4) = fronts[f >> 6 & 3];
+		W(0x8040E0) = f & 1;  // this list is shown, and the next goes into the other RAM
+#endif
 		COLORS[512 * 2 + 16 * 8 + 5] = (u16) (0xF000 | (f & 0xFFF));
 		A(0x0A) = 0x9140;  // (this is what asks for the palette to be copied)
 		hex(22, 10, f, 4, 1);
 #ifdef QSOUND
-		u16 const pressed = (u16) ~W(0x800000);
+		u16 const pressed = (u16) ~W(INPUTS);
 		hex(22, 12, pressed, 4, 1);
-		hex(22, 14, W(0xF18000 + 0x1FFC) & 0xFF, 2, 1);
+		hex(22, 14, W(SHARED + 0x1FFC) & 0xFF, 2, 1);
 		if (!(f & 31)) {
-			W(0xF18000 + 0x1FFE) = (u16) (f >> 5);
+			W(SHARED + 0x1FFE) = (u16) (f >> 5);
 		}
 #else
 		u16 const pressed = (u16) ~W(0x800000);

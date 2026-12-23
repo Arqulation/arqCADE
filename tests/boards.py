@@ -14,7 +14,8 @@ import os, re, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
 build, work = sys.argv[1:3]
 kinds = {"cps1": ("sf2ce", "maincpu audiocpu gfx oki"), "stars": ("forgottn", "maincpu audiocpu gfx oki"),
-         "qsound": ("dino", "maincpu audiocpu gfx qsound dl-1425")}
+         "qsound": ("dino", "maincpu audiocpu gfx qsound dl-1425"),
+         "cps2": ("ssf2", "maincpu audiocpu gfx qsound dl-1425 key")}
 listed = dict(line.split(" ", 1) for line in open(here + "/boards.txt")) if os.path.exists(here + "/boards.txt") else {}
 os.makedirs(work, exist_ok=True)
 good, found = True, {}
