@@ -193,10 +193,17 @@ static uint8_t ownIn(unsigned port) {
 	return port == 0 ? input(IN0) : port == 2 ? board.from : 0xFF;
 }
 
+static void coinLock(bool locked) {  // (there is one, for both slots)
+	arcCoinLocks(3, locked ? 3 : 0);
+}
+
 static void ownOut(unsigned port, uint8_t data, uint8_t driven) {
 	uint8_t const was = board.port[port];
 	(void) driven;
 	board.port[port] = data;
+	if (port == 0) {
+		coinLock(!(data & 0x10));
+	}
 	if (port == 0 && (was & ~data & 0x40)) {
 		mainAsk();
 	} else if (port == 1 && (data & ~was & 0x10)) {
@@ -323,6 +330,7 @@ static void firstWrite(uint16_t at, uint8_t data) {
 		break;
 	case 0xFB00:
 		board.turned = data >> 7;
+		coinLock(!(data & 0x10));
 		break;
 	case 0xFB80:
 		secondTo(mainTicks());
@@ -610,6 +618,7 @@ static void reset(void) {
 	board.quiet = 0, board.shown = 0, board.turned = 0;
 	if (hw.machine->board == FIRST) {
 		board.bank = 0;
+		coinLock(true);
 	} else {  // (the latch is cleared: that holds the second Z80, and the guard)
 		board.bank = 4, board.second.held = board.own.held = board.copy.held = 1;
 		memset(board.port, 0, sizeof(board.port));

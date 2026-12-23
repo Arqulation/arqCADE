@@ -179,6 +179,8 @@ int64_t arcTime(void);
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
 // 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
+// The coin slots' locks, a bit a slot from the first on: those of `slots` are now as `locked` says. A locked one gives its coins back.
+void arcCoinLocks(unsigned slots, unsigned locked);
 enum { ARC_WATCHED = 5 };
 extern struct ArcWork arcWatched[ARC_WATCHED];
 

@@ -37,6 +37,11 @@ local function words(name, size)
 		local ok, bytes = pcall(function() return emu.item((manager.machine.devices[":tc0110pcr"] or manager.machine.devices[":tc0110pcr_1"]).items["0/m_ram"]):read_block(0, size) end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
+	local tag, item = tostring(name):match("^(.*)#(.*)$")
+	if tag then  -- (what a chip keeps to itself, in words)
+		local ok, bytes = pcall(function() return emu.item(manager.machine.devices[tag].items["0/" .. item]):read_block(0, size) end)
+		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
+	end
 	if type(name) == "number" then
 		local space = manager.machine.devices[device .. ":maincpu"].spaces["program"]
 		local bytes = space:read_range(name, name + size - 1, 8)
@@ -131,11 +136,26 @@ end
 local AXES = { AD_STICK_X = "x", PADDLE = "x", AD_STICK_Y = "y", PADDLE_V = "y", AD_STICK_Z = "z", PEDAL = "rt", PEDAL2 = "lt",
 	TRACKBALL_X = "x", TRACKBALL_Y = "y", LIGHTGUN_X = "x", LIGHTGUN_Y = "y" }
 local WAYS = { UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right" }
+local function fields(port)  -- those in use, a bit at a time: port.fields is by name, and has one of two that share theirs
+	local all, seen = {}, {}
+	for n = 0, 31 do
+		local f = port:field(1 << n)
+		local key = f and f.mask .. " " .. f.type .. " " .. f.player
+		if f and not seen[key] then
+			seen[key] = true
+			all[#all + 1] = f
+		end
+	end
+	return all
+end
 local function wire()  -- every field that something is pressed on: a function from what is held to its value, nil to leave it alone
-	local io, stick = manager.machine.ioport, {}
+	local io, stick, counted = manager.machine.ioport, {}, false
 	wires = {}
+	for _, chip in pairs(manager.machine.devices) do  -- (this one looks at its balls and dials between frames, so that they come a frame later)
+		counted = counted or chip.shortname:match("^upd4701") ~= nil
+	end
 	for _, port in pairs(io.ports) do
-		for _, f in pairs(port.fields) do
+		for _, f in ipairs(fields(port)) do
 			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
 			if ok and token:match("JOYSTICK") and not token:match("JOYSTICKRIGHT") then
 				stick[f.player + 1] = true
@@ -143,7 +163,7 @@ local function wire()  -- every field that something is pressed on: a function f
 		end
 	end
 	for _, port in pairs(io.ports) do
-		for _, f in pairs(port.fields) do
+		for _, f in ipairs(fields(port)) do
 			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
 			local player, value, analog = f.player + 1, nil, false
 			local kind = ok and token:gsub("^P%d+_", "") or ""
@@ -186,7 +206,8 @@ local function wire()  -- every field that something is pressed on: a function f
 						at = (back and most_ - (most_ - least) * at or least + (most_ - least) * at) - (f.crosshair_offset or 0) * (most_ - least)
 						return math.max(0, math.min(f.mask, math.floor(at + 0.5)))
 					elseif kind == "DIAL" or kind:match("^TRACKBALL") then
-						rolled = rolled + (kind == "DIAL" and p.turn * 256 or pushed(p) * 10 // 128)
+						local far = kind == "DIAL" and p.turn * 256 or pushed(p) * 10
+						rolled = rolled + (kind == "DIAL" and far or far < 0 and -(-far // 128) or far // 128)
 						local n = rolled >> 8
 						n = f.analog_reset and (back and last - n or n - last) or back and ~n or n
 						last = rolled >> 8
@@ -204,7 +225,7 @@ local function wire()  -- every field that something is pressed on: a function f
 				end
 			end
 			if value then
-				wires[#wires + 1] = { field = f, value = value, analog = analog }
+				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind == "DIAL" or kind:match("^TRACKBALL")) }
 			end
 		end
 	end
@@ -217,7 +238,7 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 	end
 	local soon, later = held(count + 1), held(count + 2)
 	for _, w in ipairs(wires) do
-		local v = w.value(w.analog and soon or later)
+		local v = w.value(w.late and later or soon)
 		if w.analog and v then
 			w.field:set_value(v)
 		elseif w.analog then

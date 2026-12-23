@@ -660,8 +660,10 @@ static void write32(uint32_t A, uint32_t data, uint32_t bits) {
 	case 0x500:
 		if (low >= 0x1080 && low < 0x1100) {
 			put(&eeprom[(low & 0x7F) >> 2], data, bits);
+		} else if (low == 8 && bits & 0x00FF0000) {
+			arcCoinLocks(3, ~data >> 16);  // (and two coin counters)
 		}
-		return;  // (0x05000008: the coin counters and lockouts)
+		return;
 	case 0x504:
 		if (bits & 0x00FF0000) {
 			board.text[lane(A, false)] = (uint8_t) (data >> 16);

@@ -103,9 +103,8 @@ void cpsVideoWriteA(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t m
 void cpsVideoWriteB(struct CpsVideo*, unsigned offset, uint16_t data, uint16_t mask);
 // With likeMame, after a write to the CPS-A: the palette copied if that asked for it.
 void cpsVideoAtOnce(struct CpsVideo*, const uint16_t* ram);
-// With likeMame, after a frame: MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the
-// colors of now.
-void cpsVideoLate(const struct CpsVideo*, uint32_t* picture);
+// With likeMame, after a frame, whose lines were drawn as the colors' numbers: MAME gives them the colors that they have now.
+void cpsVideoColored(const struct CpsVideo*, uint32_t* picture);
 // (The C-board's extra inputs are the board's to answer before it asks here.)
 uint16_t cpsVideoReadB(const struct CpsVideo*, unsigned offset);
 

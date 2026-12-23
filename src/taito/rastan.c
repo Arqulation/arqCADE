@@ -135,6 +135,7 @@ static struct {
 	struct Pc080Rom screens;
 	struct Pc090Rom sprites;
 	bool hasTiles, hasScreens, hasDots, hasShared, hasSub;
+	bool locksThere;             // the coin slots' locks are in the sprites' register
 	int gunX, gunY;
 } hw;
 static struct Arc68kBus bus;
@@ -152,6 +153,12 @@ static uint8_t wired(enum Port p) {  // (a port of the C-Chip's with nothing on 
 
 static uint8_t chipIn(unsigned n) {
 	return wired(CHIP_A + n);
+}
+
+static void chipOut(unsigned n, uint8_t data) {
+	if (n == 1) {
+		arcCoinLocks(3, data >> 6);  // (and two coin counters)
+	}
 }
 
 static uint8_t ioRead(unsigned n) {
@@ -269,6 +276,9 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		break;
 	case SPRITES_LOOK:
 		board.look = p->lane == LOW ? byte : data;
+		if (hw.locksThere) {
+			arcCoinLocks(3, (~data & 1) << 1 | (~data >> 1 & 1));
+		}
 		break;
 	case SOUND:
 		taitoSoundTo(nowTicks());
@@ -283,7 +293,10 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		taitoSoundLatch(byte);
 		break;
 	case IO:
-		board.coins = n == 4 ? byte : board.coins;
+		if (n == 4) {
+			board.coins = byte;
+			arcCoinLocks(3, ~byte);  // (and two coin counters)
+		}
 		break;
 	case CHIP:
 		cchipTo(nowTicks());
@@ -502,6 +515,7 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", set->machine);
 		return false;
 	}
+	hw.locksThere = !strcmp(hw.machine->name, "rastan");
 	static const char* const tags[PORTS][3] = {
 		{ "DSWA" }, { "DSWB" }, { "IN0", "P1", "401001" }, { "IN1", "P2", "401003" }, { "IN2", "SPECIAL" }, { "IN3", "SYSTEM" },
 		{ "800007", "F00007" }, { "800009", "F00009", "IN0" }, { "80000B", "F0000B", "IN1" }, { "80000D", "F0000D" }, { "P1X" }, { "P1Y" },
@@ -509,7 +523,7 @@ static bool load(char* problem, size_t size) {
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = portOf(tags[i]);
 	}
-	static const struct CchipWires wires = { chipIn, NULL };
+	static const struct CchipWires wires = { chipIn, chipOut };
 	if (!sounds(problem, size) || (hw.machine->chipHertz && !cchipLoad(hw.machine->chipHertz, BASE_HERTZ, &wires, problem, size))) {
 		return false;
 	}

@@ -27,13 +27,14 @@ struct Machine {
 	bool chip, fm2151;            // a C-Chip; a YM2151, with no samples
 	uint8_t top, height;
 	int8_t downTurned;
+	bool openLow;                 // the coin slots' locks are open at 0, where the others' are at 1
 };
 static const struct Machine machines[] = {
-	{ "superman", 835800, 6, true, false, 8, 240, -0x12 },  // 57.43 Hz
-	{ "daisenpu", 800000, 2, false, true, 16, 224, -0x12 },
-	{ "gigandes", 800000, 2, false, false, 8, 240, -0x0A },
-	{ "ballbros", 800000, 2, false, false, 8, 240, -0x0A },
-	{ "kyustrkr", 800000, 2, false, false, 8, 240, -0x0A },
+	{ "superman", 835800, 6, true, false, 8, 240, -0x12, true },  // 57.43 Hz
+	{ "daisenpu", 800000, 2, false, true, 16, 224, -0x12, false },
+	{ "gigandes", 800000, 2, false, false, 8, 240, -0x0A, false },
+	{ "ballbros", 800000, 2, false, false, 8, 240, -0x0A, false },
+	{ "kyustrkr", 800000, 2, false, false, 8, 240, -0x0A, true },
 };
 
 static struct {
@@ -92,6 +93,11 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	}
 }
 
+// Bits 0 and 1 are the coin counters, 2 and 3 the coin slots' locks.
+static void coinsWrite(uint8_t data) {
+	arcCoinLocks(3, (hw.machine->openLow ? data : ~data) >> 2);
+}
+
 static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 	unsigned const n = (address & 0xFFF) >> 1;
 	if (!(mask & 0xFF)) {
@@ -113,10 +119,12 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 			taitoSoundWrite((uint8_t) data);
 		}
 		break;
-	case X_INPUTS:  // (without a C-Chip: the coin counters)
+	case X_INPUTS:
 		if (hw.machine->chip) {
 			cchipTo(nowTicks());
 			cchipWrite(n, (uint8_t) data);
+		} else if (n == 4) {
+			coinsWrite((uint8_t) data);
 		}
 		break;
 	default:
@@ -126,6 +134,12 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 
 static uint8_t chipIn(unsigned n) {
 	return n < 2 ? (uint8_t) *hw.port[IN0 + n] : n == 3 ? (uint8_t) *hw.port[IN2] : 0xFF;
+}
+
+static void chipOut(unsigned n, uint8_t data) {
+	if (n == 2) {
+		coinsWrite(data);
+	}
 }
 
 // --- Loading ---
@@ -196,7 +210,7 @@ static bool load(char* problem, size_t size) {
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(tags[i]);
 	}
-	static const struct CchipWires wires = { chipIn, NULL };
+	static const struct CchipWires wires = { chipIn, chipOut };
 	if (!sounds(problem, size) || (m->chip && !cchipLoad(8000000, BASE_HERTZ, &wires, problem, size))) {
 		return false;
 	}

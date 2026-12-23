@@ -34,6 +34,7 @@ enum Kind {
 	SOUND, LATCH,                   // Taito's chip to the sound side, or a copy's latch
 	IO, IO_EITHER, IO_SWAPPED,      // the TC0220IOC; the TC0510NIO, which takes a byte on either half; and wired with each two registers swapped
 	IO_BIG,                         // the TE7750
+	COIN_LOCKS,                     // a latch for them, where there is no such chip
 	IO_UPPER, IO_SERVICE,           // the TC0640FIO, on the upper half; and again with the service switch in
 	CLOCK_RAM, GUNS,                // an MK48T08, and an ADC0809, on the upper half
 	PORT, PADDLES, KEYS_DIPS, KEYS, KEYS_ROW, CLOCK,
@@ -72,7 +73,7 @@ struct Machine {
 	{ SPRITES, 0, 0, 0x900000, 0x90FFFF }, { TURNING, 0, 0, 0xA00000, 0xA01FFF }, { TURNING_REGS, 0, 0, 0xA02000, 0xA0200F }, \
 	{ PRIORITY, LOW, 0, 0xD00000, 0xD0001F }
 #define PLACES_GROWL { WORK, 0, 0, 0x100000, 0x10FFFF }, { COLORS, 0, 0, 0x200000, 0x201FFF }, { PORT, 0, DSWA, 0x300000, 0x300001 }, \
-	{ PORT, 0, DSWB, 0x300002, 0x300003 }, { PORT, 0, IN0, 0x320000, 0x320001 }, { PORT, 0, IN1, 0x320002, 0x320003 }, \
+	{ PORT, 0, DSWB, 0x300002, 0x300003 }, { COIN_LOCKS, LOW, 0, 0x300004, 0x300005 }, { PORT, 0, IN0, 0x320000, 0x320001 }, { PORT, 0, IN1, 0x320002, 0x320003 }, \
 	{ PORT, 0, IN2, 0x320004, 0x320005 }, { SOUND, HIGH, 0, 0x400000, 0x400003 }, { BANKS, 0, 0, 0x500000, 0x50000F }, \
 	{ TILES, 0, 0, 0x800000, 0x80FFFF }, { TILES_REGS, 0, 0, 0x820000, 0x82000F }, { SPRITES, 0, 0, 0x900000, 0x90FFFF }, \
 	{ PRIORITY, LOW, 0, 0xB00000, 0xB0001F }
@@ -100,7 +101,7 @@ struct Machine {
 #define LOOK_DEADCONX(a, b) { F2_MIX_480, F2_DELAY_NONE, F2_CODES_BANKS, F2_COLORS_4441, .edge = 3, .edgeTurned = 3, .x = (a) + 3, .y = b, .turnedX = -1, .textX = -1 }
 #define LOOK_DRIFTOUT(clock) { F2_MIX_TURNING, F2_DELAY_NONE, F2_CODES_BANKS, F2_COLORS_555, .edge = 3, .edgeTurned = 3, .x = 3, .turningX = -16, .turningY = 16, .turningScale = 1, .hertz = clock }
 
-#define LOOK_SLAPSHOT { F2_MIX_480_FRONT, F2_DELAY_NONE, F2_CODES_UPPER, F2_COLORS_888, .edge = 3, .edgeTurned = 3, .x = 30 + 3, .y = 9, .textX = -1, .textY = -1, .turnedY = 2, \
+#define LOOK_SLAPSHOT { F2_MIX_480_FRONT, F2_DELAY_NONE, F2_CODES_UPPER, F2_COLORS_888, .edge = 3, .edgeTurned = 4, .x = 30 + 3, .y = 9, .textX = -1, .textY = -1, .turnedY = 2, \
 	.hertz = 16000000, .later = 199500 * 3 / 2 }  // (199,500 of the 68000's clocks)
 
 static const struct Machine machines[] = {
@@ -127,7 +128,7 @@ static const struct Machine machines[] = {
 		{ COLORS, 0, 0, 0x200000, 0x201FFF }, { IO, LOW, 0, 0x300000, 0x30000F }, { SOUND, LOW, 0, 0x320000, 0x320003 }, { TILES, 0, 0, 0x800000, 0x80FFFF },
 		{ TILES_REGS, 0, 0, 0x820000, 0x82000F }, { SPRITES, 0, 0, 0x900000, 0x90FFFF }, { PRIORITY, LOW, 0, 0xB00000, 0xB0001F } } },
 	{ "quizhq", LOOK_QTORIMON, { { ROM, 0, 0, 0x000000, 0x0BFFFF }, { WORK, 0, 0, 0x100000, 0x10FFFF }, { PALETTE, 0, 0, 0x200000, 0x200007 },
-		{ PORT, 0, DSWB, 0x500000, 0x500001 }, { PORT, 0, IN0, 0x500002, 0x500003 }, { PORT, 0, DSWA, 0x580000, 0x580001 }, { PORT, 0, IN1, 0x580002, 0x580003 },
+		{ PORT, 0, DSWB, 0x500000, 0x500001 }, { PORT, 0, IN0, 0x500002, 0x500003 }, { COIN_LOCKS, LOW, 0, 0x500004, 0x500005 }, { PORT, 0, DSWA, 0x580000, 0x580001 }, { PORT, 0, IN1, 0x580002, 0x580003 },
 		{ PORT, 0, IN2, 0x580004, 0x580005 }, { SOUND, LOW, 0, 0x600000, 0x600003 }, { TILES, 0, 0, 0x800000, 0x80FFFF }, { TILES_REGS, 0, 0, 0x820000, 0x82000F },
 		{ SPRITES, 0, 0, 0x900000, 0x90FFFF } } },
 	{ "ssi", { F2_MIX_SPRITES, F2_DELAY_PLACES_NOT_SIZES, F2_CODES_BANKS, F2_COLORS_444, .edge = 3, .edgeTurned = 3, .x = 3 },
@@ -248,7 +249,13 @@ static uint8_t bigIoRead(unsigned n) {
 	return (uint8_t) ((board.latch[n] & ~board.inward[n]) | (in & board.inward[n]));
 }
 
+static void coinsWrite(uint8_t data) {
+	board.coins = data;
+	arcCoinLocks(3, ~data);  // (and two coin counters)
+}
+
 static void bigIoWrite(unsigned n, uint8_t data) {
+	unsigned const coins = strcmp(hw.machine->name, "ninjak") ? 3 : 7;
 	if (n < 9) {
 		board.latch[n] = data;
 	} else if (n == 9) {
@@ -259,6 +266,7 @@ static void bigIoWrite(unsigned n, uint8_t data) {
 		inward[1] = (uint8_t) ((data & 8 ? 0xF0 : 0) | (data & 1 ? 0x0F : 0));
 		inward[2] = data & 2 ? 0xFF : 0;
 	}
+	arcCoinLocks(15, ~(unsigned) (board.latch[coins] | board.inward[coins]));
 }
 
 static void interrupts(void) {
@@ -411,18 +419,25 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		taitoSoundHalf(n, byte);
 		break;
 	case IO:
-		board.coins = n == 4 ? byte : board.coins;
+		if (n == 4) {
+			coinsWrite(byte);
+		}
+		break;
+	case COIN_LOCKS:
+		coinsWrite(byte);
 		break;
 	case IO_EITHER: case IO_SWAPPED:
 		if ((p->kind == IO_SWAPPED ? n ^ 1 : n) == 4) {
-			board.coins = (uint8_t) (mask & 0xFF ? data : data >> 8);
+			coinsWrite((uint8_t) (mask & 0xFF ? data : data >> 8));
 		}
 		break;
 	case IO_BIG:
 		bigIoWrite(n, byte);
 		break;
 	case IO_UPPER:
-		board.coins = n == 4 ? (uint8_t) (mask & 0xFF00 ? data >> 8 : data) : board.coins;
+		if (n == 4) {
+			coinsWrite((uint8_t) (mask & 0xFF00 ? data >> 8 : data));
+		}
 		break;
 	case CLOCK_RAM:
 		m48t35Write(&clockChip, clockRam, MK48T08_SIZE, (uint16_t) n, byte);

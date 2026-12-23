@@ -5,7 +5,8 @@
 """Usage: taitoplaces.py > places.lua (from the repository's root)
 
 Lists where each set of Taito's boards has its work RAM, tiles, colors and sprites, and how much of each to compare,
-from their files and src/sets.inc, for tools/mameframes.lua. Colors behind a chip's registers are "pcr".
+from their files and src/sets.inc, for tools/mameframes.lua. Colors behind a chip's registers are "pcr", and "device#name" is
+what MAME's device of that tag saves under that name (zeros where a set has no such device).
 """
 import re
 
@@ -49,7 +50,7 @@ for board, (source, kinds) in BOARDS.items():
 					where[name] = "{ 0x%X, 0x%X, all = 0x%X }" % (int(first, 16), int(last, 16) + 1 - int(first, 16), size)
 				if kind == "PICTURE":  # (one chip has both)
 					where["SPRITES"] = "{ 0x%X, 0x%X }" % ((int(first, 16) + 0x20400, 0x800) if board == "TAITOH" else (int(first, 16) + 0x10000, 0x4000))
-		machines[m.group(1)] = "{ %s }" % ", ".join(where[k] for k in ("WORK", "TILES", "COLORS", "SPRITES"))
+		machines[m.group(1)] = "{ %s%s }" % (", ".join(where[k] for k in ("WORK", "TILES", "COLORS", "SPRITES")), ', { ":tc0150rod#m_ram", 0x2000 }' if board == "TAITOZ" else "")
 	for name, machine in re.findall(r'^\t\{"(\w+)", "(?:[^"\\]|\\.)*", "(?:[^"\\]|\\.)*", "(\w+)".*ARC_BOARD_%s' % board, sets, re.M):
 		if machine in machines:
 			print("\t%s = %s," % (name, machines[machine]))

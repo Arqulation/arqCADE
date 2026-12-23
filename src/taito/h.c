@@ -84,7 +84,10 @@ static uint8_t ioRead(unsigned n) {
 }
 
 static void ioWrite(unsigned n, uint8_t data) {
-	board.coins = n == 4 ? data : board.coins;
+	if (n == 4) {
+		board.coins = data;
+		arcCoinLocks(3, ~data);  // (and two coin counters)
+	}
 }
 
 static const struct Place* placeAt(uint32_t address) {

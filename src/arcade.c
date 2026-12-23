@@ -127,6 +127,7 @@ void arcUnload(void) {
 void arcPower(void) {
 	if (board) {
 		memset(arcPicture, 0, sizeof(arcPicture));
+		arcCoinLocks(~0u, 0);
 		board->power();
 	}
 }

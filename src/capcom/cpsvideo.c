@@ -478,12 +478,9 @@ void cpsVideoAtOnce(struct CpsVideo* v, const uint16_t* ram) {
 	}
 }
 
-void cpsVideoLate(const struct CpsVideo* v, uint32_t* picture) {
-	static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
+void cpsVideoColored(const struct CpsVideo* v, uint32_t* picture) {
 	for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {
-		uint32_t const color = picture[i];
-		picture[i] = v->color[drawn[i]];
-		drawn[i] = color;
+		picture[i] = v->color[picture[i]];
 	}
 }
 

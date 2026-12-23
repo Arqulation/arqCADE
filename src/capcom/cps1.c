@@ -296,6 +296,9 @@ static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
 	if (hw.pins && offset == 0x30) {
 		data = 0x3F, mask = 0xFFFF;
 	}
+	if (hw.game->out2 && offset == hw.game->out2 && mask & 0xFF) {  // (on the C-board: lamps and coin locks, wired in one of two ways)
+		arcCoinLocks(12, video.config.idValue == 0x0402 ? (~data & 1) << 2 : (~data & 2) << 1 | (~data & 8));
+	}
 	cpsVideoWriteB(&video, offset, data, mask);
 	if (hw.threaded) {
 		cpsThreadPut(CPSDRAW_B, offset, data, mask);
@@ -418,6 +421,10 @@ static void writeA(unsigned offset, uint16_t data, uint16_t mask) {
 	}
 }
 
+static void coinLocks34(uint16_t data) {
+	arcCoinLocks(12, (~data & 2) << 1 | (~data & 8));
+}
+
 static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	uint32_t const low = address & 0xFFFF;
 	if (address >= 0xFF0000 && hw.clockRam) {
@@ -465,7 +472,10 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 			unsigned const n = low == 0x48;
 			board.dialBase[n] = (uint16_t) *hw.dial[n];
 		}
-		return;  // (0x30: the coin counters and lockouts)
+		if (low >= 0x30 && low < 0x38 && mask & 0xFF00) {
+			arcCoinLocks(3, ~data >> 10);  // (and two coin counters)
+		}
+		return;
 	}
 	if (address >> 16 == 0xF1 && hw.map == MAP_QSOUND) {
 		if ((low >= 0x8000 && low < 0xA000) || low >= 0xE000) {
@@ -475,6 +485,8 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 			}
 		} else if (low == 0xC006 && mask & 0xFF) {
 			eepromWrite(data);
+		} else if (low == 0xC004 && mask & 0xFF) {
+			coinLocks34(data);
 		}
 		return;
 	}
@@ -904,7 +916,7 @@ static void frame(void) {
 		// (A board that copies its palette every frame does so in MAME as the picture is drawn.)
 		video.copy |= hw.video.everyFrame;
 		cpsVideoAtOnce(&video, board.gfxRam);
-		cpsVideoLate(&video, arcPicture);
+		cpsVideoColored(&video, arcPicture);
 	}
 
 	// The sound side to the frame's end, and every part's time counted from the next one's start

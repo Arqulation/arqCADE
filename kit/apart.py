@@ -38,7 +38,7 @@ if BOARD == "f2":
 if BOARD == "taitob":
     PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites and scroll", 0, 0x4000)]
 if BOARD == "taitoz":
-    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x1000)]
+    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x1000), ("road RAM", 0, 0x2000)]
 if BOARD == "taitox":
     PARTS = [("work RAM", 0, 0x4000), ("sprites", 0, 0x4000), ("colors", 0, 0x1000)]
 if BOARD == "taitol":  # (its sprites are in the tiles' RAM, from B000)
@@ -213,6 +213,8 @@ def compare(pictures, memories, shots=None):
         dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
         across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
         out.append("  frame %d: %d dots, %d-%d across and %d-%d down" % (i + 1, len(dots), min(across), max(across), min(down), max(down)))
+        if shots is not None:
+            shots.append((i + 1, a, b))
         for back in 1, 2:
             m = ours[i - back]
             out.append("    registers %d before: A %s B %s" % (back, m[starts["CPS-A"]:starts["CPS-A"] + 0x24].hex(), m[starts["CPS-B"]:].hex()))

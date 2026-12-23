@@ -28,6 +28,7 @@ static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches bes
 static enum ArcHands hands;
 static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
 static uint8_t dropped[ARC_PLAYERS];     // the frames since a coin went in, with this one; 0 once it is long ago
+static uint8_t locks;                    // the coin slots that are locked, a bit each
 
 struct ArcInput arcInput;
 
@@ -42,6 +43,10 @@ const uint32_t* arcPort(const char* tag) {
 		}
 	}
 	return &open_;
+}
+
+void arcCoinLocks(unsigned slots, unsigned locked) {
+	locks = (uint8_t) ((locks & ~slots) | (locked & slots));
 }
 
 void arcPortsHands(enum ArcHands which) {
@@ -81,6 +86,7 @@ void arcPortsLoad(const struct ArcInputList* l) {
 	arcStatePart(in, sizeof(in), NULL);
 	arcStatePart(before, sizeof(before), NULL);
 	arcStatePart(dropped, sizeof(dropped), NULL);
+	arcStatePart(&locks, sizeof(locks), NULL);
 	arcStatePart(turns, sizeof(turns), NULL);
 	arcStatePart(rolled, sizeof(rolled), NULL);
 	arcStatePart(rolledLast, sizeof(rolledLast), NULL);
@@ -114,6 +120,9 @@ static bool pressed(const struct ArcField* f) {
 	case ARC_FIELD_BUTTON:
 		return (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
 	case ARC_FIELD_COIN:
+		if (f->player < 8 && locks >> f->player & 1) {
+			return false;
+		}
 		return f->first && f->player < ARC_PLAYERS ? dropped[f->player] && dropped[f->player] <= f->first : (held & ARC_COIN) != 0;
 	case ARC_FIELD_SERVICE:
 		return arcInput.service;

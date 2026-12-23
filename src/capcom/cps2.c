@@ -41,6 +41,7 @@ static struct {
 	bool silent;            // a bootleg without QSound, whose sound processor's program was never read out
 	uint16_t volume;        // what the volume's place reads
 	int dial;
+	bool openLow;           // the coin slots' locks are open at 0, where the others' are at 1
 	bool threaded, stale;   // Fast's thread draws, and what it draws from has to be copied to it first
 	const uint32_t* in[3];
 	const uint32_t* dsw[3];
@@ -255,7 +256,7 @@ static void portWrite(uint32_t low, uint16_t data, uint16_t mask) {
 			board.sticks = hw.dial == DIAL_SPINNERS ? data >> 8 & 1 : board.sticks;
 		}
 		if (mask & 0xFF) {
-			// (The rest: the coin counters and lockouts)
+			arcCoinLocks(15, (hw.openLow ? data : ~data) >> 4);  // (and two coin counters)
 			if (!hw.silent) {
 				cpsqTo(now());
 				cpsqHold(!(data & 8));
@@ -391,6 +392,7 @@ static bool load(char* problem, size_t size) {
 	hw.link = strstr(set->machine, "comm") != NULL;
 	hw.silent = !strcmp(set->machine, "gigaman2");
 	hw.dial = !strcmp(set->init, "pzloop2") ? DIAL_PADDLES : !strcmp(set->init, "ecofghtr") ? DIAL_SPINNERS : DIAL_NONE;
+	hw.openLow = !strncmp(set->name, "mmatrix", 7);
 	// Bit 15 is 0 with the communication board connected, bit 14 with the extra RAM; the rest is the volume, here at
 	// its loudest. The single boards have no such volume.
 	hw.volume = !strcmp(set->init, "singbrd") ? 0xD000 : 0xE021;
@@ -546,7 +548,7 @@ static void frame(void) {
 		for (; next < CPSVIDEO_VBLANK; next++) {
 			drawLine(next);
 		}
-		cpsVideoLate(&video, arcPicture);
+		cpsVideoColored(&video, arcPicture);
 	}
 	if (hw.silent) {
 		static const int32_t none[2 * ARC_SOUND_MAX];

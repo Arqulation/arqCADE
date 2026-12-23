@@ -45,17 +45,19 @@ struct Machine {
 	uint16_t colorsAt, colorsSize;
 	bool dials;                   // a µPD4701 counts two dials
 	double psgGain, fmGain;
+	uint8_t locksAt;              // the first coin slot's lock is this bit of the 8742's port, or of the second Z80's register; 0 for none
+	bool openLow, oneLock;        // it is open at 0, where the others' are at 1; it is both slots'
 };
 static const struct Machine machines[] = {
-	{ "plumppop", FRAME_60, GUARD, ON_PROM, 0, 0, true, 0.3, 0.3 },
-	{ "jpopnics", FRAME_60, COPY, ON_FIRST, 0xF800, 0x800, true, 0, 0.3 },
-	{ "extrmatn", FRAME_60, GUARD, ON_PROM, 0, 0, false, 0.3, 0.3 },
-	{ "arknoid2", FRAME_60, GUARD_LOST, ON_PROM, 0, 0, true, 0.3, 0.3 },
-	{ "kageki", FRAME_60, SAMPLES, ON_FIRST, 0xF800, 0x400, false, 0.15, 0.35 },
-	{ "tnzs", FRAME_59, GUARD, ON_FIRST, 0xF800, 0x400, false, 0.3, 0.3 },
-	{ "tnzsb", FRAME_59, SOUND, ON_SECOND, 0xF000, 0x400, false, 1.0, 2.0 },
-	{ "kabukiz", FRAME_59, SOUND_BANKED, ON_SECOND, 0xF800, 0x400, false, 1.0, 2.0 },
-	{ "insectx", FRAME_60, PLAIN, ON_FIRST, 0xF800, 0x400, false, 0.3, 0.3 },
+	{ "plumppop", FRAME_60, GUARD, ON_PROM, 0, 0, true, 0.3, 0.3, 6, false, false },
+	{ "jpopnics", FRAME_60, COPY, ON_FIRST, 0xF800, 0x800, true, 0, 0.3, 0, false, false },
+	{ "extrmatn", FRAME_60, GUARD, ON_PROM, 0, 0, false, 0.3, 0.3, 6, false, false },
+	{ "arknoid2", FRAME_60, GUARD_LOST, ON_PROM, 0, 0, true, 0.3, 0.3, 0, false, false },
+	{ "kageki", FRAME_60, SAMPLES, ON_FIRST, 0xF800, 0x400, false, 0.15, 0.35, 5, false, true },
+	{ "tnzs", FRAME_59, GUARD, ON_FIRST, 0xF800, 0x400, false, 0.3, 0.3, 6, true, false },
+	{ "tnzsb", FRAME_59, SOUND, ON_SECOND, 0xF000, 0x400, false, 1.0, 2.0, 4, false, false },
+	{ "kabukiz", FRAME_59, SOUND_BANKED, ON_SECOND, 0xF800, 0x400, false, 1.0, 2.0, 4, false, false },
+	{ "insectx", FRAME_60, PLAIN, ON_FIRST, 0xF800, 0x400, false, 0.3, 0.3, 2, false, false },
 };
 
 // What answers for the 8742 that was never read out, from what the program expects of it: it counts coins and credits.
@@ -194,8 +196,19 @@ static uint8_t guardIn(unsigned port) {
 	return port == 2 ? input(IN2) : board.select == 0x0A ? input(IN2) : board.select == 0x0C ? input(IN0) : board.select == 0x0D ? input(IN1) : 0xFF;
 }
 
+static void locksWrite(uint8_t data) {
+	const struct Machine* const m = hw.machine;
+	if (m->locksAt) {
+		unsigned const closed = (unsigned) (m->openLow ? data : ~data) >> m->locksAt;
+		arcCoinLocks(3, m->oneLock ? closed & 1 ? 3 : 0 : closed);
+	}
+}
+
 static void guardOut(unsigned port, uint8_t data) {
-	board.select = port == 2 ? data & 15 : board.select;  // (its upper half is the coin slots' locks and counters)
+	if (port == 2) {
+		board.select = data & 15;
+		locksWrite(data);  // (and two coin counters)
+	}
 }
 
 static bool guardTest(unsigned n) {
@@ -227,6 +240,7 @@ static void lostCoins(void) {
 		l->report = 0;
 	}
 	l->seen = now;
+	arcCoinLocks(3, l->credits < 9 ? 0 : 3);
 }
 
 static uint8_t lostRead(unsigned a0) {
@@ -427,6 +441,9 @@ static void secondWrite(uint16_t at, uint8_t data) {
 	if (at == 0xA000) {
 		board.secondBank = data & 3;
 		secondBankSet();
+		if (kind != GUARD) {
+			locksWrite(data);
+		}
 		if (hw.machine->dials) {
 			dialsReset(data & 0x20);
 		}

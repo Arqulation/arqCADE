@@ -140,7 +140,10 @@ static uint8_t ioRead(unsigned n) {
 }
 
 static void ioWrite(unsigned n, uint8_t data) {
-	board.coins = n == 4 ? data : board.coins;
+	if (n == 4) {
+		board.coins = data;
+		arcCoinLocks(3, ~data);  // (and two coin counters)
+	}
 }
 
 static uint16_t merged(uint16_t old, uint16_t data, uint16_t mask) {
@@ -260,6 +263,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		break;
 	case COINS:
 		old.coins = merged(old.coins, data, mask);
+		arcCoinLocks(3, ~(unsigned) old.coins >> 1);
 		break;
 	case DOWN: case ACROSS: case TURN:
 		pc080Write(&old.backs, n + (p->kind == ACROSS ? 0 : p->kind == DOWN ? 2 : 4), data, mask);

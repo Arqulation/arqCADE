@@ -262,6 +262,7 @@ static uint8_t ioRead(unsigned n) {
 static void ioWrite(unsigned n, uint8_t data) {
 	if (n == 4) {
 		board.coins = data;
+		arcCoinLocks(3, ~data);  // (and two coin counters)
 	} else if (n == 3 && hw.machine->save) {
 		eepromSet(&eeprom, data & 0x10, data & 0x20, data & 0x40, microseconds());
 	}
@@ -644,6 +645,7 @@ static bool load(char* problem, size_t size) {
 		}
 	}
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, CHIP_COLORS * 2, 0 };
+	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.road, sizeof(board.road), 0 };
 	arcStatePart(&board, sizeof(board), NULL);
 	if (hw.big.tiles) {
 		arcStatePart(&big, sizeof(big), NULL);

@@ -123,6 +123,11 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, arc68kNow());
 }
 
+static void coinsWrite(uint8_t data) {
+	board.coins = data;
+	arcCoinLocks(3, ~data);  // (and two coin counters)
+}
+
 static int32_t microseconds(void) {
 	return (int32_t) (nowTicks() * 1000000 / BASE_HERTZ);
 }
@@ -235,18 +240,20 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		}
 		break;
 	case IO:
-		board.coins = heard && n == 4 ? byte : board.coins;
+		if (heard && n == 4) {
+			coinsWrite(byte);
+		}
 		break;
 	case IO_EITHER: case IO_SWAPPED:
 		if ((p->kind == IO_SWAPPED ? n ^ 1 : n) == 4) {
-			board.coins = heard && p->lane != BOTH ? byte : (uint8_t) (mask & 0xFF ? data : data >> 8);
+			coinsWrite(heard && p->lane != BOTH ? byte : (uint8_t) (mask & 0xFF ? data : data >> 8));
 		}
 		break;
 	case IO_BEHIND:
 		if (heard && n == 1) {
 			board.ioAt = byte;
 		} else if (heard && board.ioAt == 4) {
-			board.coins = byte;
+			coinsWrite(byte);
 		}
 		break;
 	case SAVE:
@@ -257,6 +264,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		break;
 	case COINS34:
 		board.coins34 = merged(board.coins34, data, mask);
+		arcCoinLocks(12, ~(unsigned) board.coins34 >> 6);
 		break;
 	case VOLUME:
 		if (heard) {
