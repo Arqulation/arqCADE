@@ -701,6 +701,9 @@ static void configureVideo(void) {
 	v->backToFront = quirk >> 6 & 1;
 	v->everyFrame = quirk >> 7;
 	hw.pins = quirk == 0x88;
+	// One bootleg sets the sprites' bit 7 and leaves nothing where the CPS-A would look for their colors: with the
+	// table its title is in the wrong ones, so its board's own chips can't have had it.
+	v->noColorTable = strstr(arcGame.set->maker, "bootleg") != NULL;
 	v->likeMame = arcMameLike;
 }
 
@@ -976,6 +979,9 @@ static void frame(void) {
 		for (unsigned line = CPSVIDEO_FIRST; !hw.raster && line < CPSVIDEO_VBLANK; line++) {
 			cpsVideoLine(&video, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
 		}
+		// (A board that copies its palette every frame does so in MAME as the picture is drawn.)
+		video.copy |= hw.video.everyFrame;
+		cpsVideoAtOnce(&video, board.gfxRam);
 		// MAME's script (tools/mameframes.lua) gets the picture before the one just drawn, in the colors of now
 		static uint32_t drawn[CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT];
 		for (unsigned i = 0; i < CPSVIDEO_WIDTH * CPSVIDEO_HEIGHT; i++) {

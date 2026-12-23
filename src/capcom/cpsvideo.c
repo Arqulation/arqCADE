@@ -303,7 +303,7 @@ static void spriteList(struct CpsVideo* v, const uint16_t* ram) {
 				b->tile = (uint16_t) ((tile & 0xFF00) | tileY << 4 | tileX);
 				b->flip = attribute >> 5 & 3;
 				b->color = attribute & 31;
-				if (attribute & 0x80) {  // each block's color is in a table, the CB value's part of it
+				if (attribute & 0x80 && !v->config.noColorTable) {  // each block's color is in a table, the CB value's part of it
 					uint32_t const table = (list ^ 0x4000) + ((attribute & 31) << 9);
 					b->color = word(ram, table + (tileY << 5) + (tileX << 1)) & 31;
 				}

@@ -56,6 +56,7 @@ struct CpsVideoConfig {
 	uint8_t backToFront;       // the last sprite in the list is in front
 	uint8_t endInY;            // the list's end is a Y with its top bit set
 	uint8_t everyFrame;        // the palette is copied every frame, asked for or not
+	uint8_t noColorTable;      // the sprites' attribute bit 7 does nothing: a bootleg's own chips, not the CPS-A
 	uint8_t likeMame;          // for comparing: a palette copy happens at once, and with MAME's brightness, and
 	                           // cpsVideoLine gives numbers of colors in place of colors
 };

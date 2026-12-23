@@ -96,7 +96,9 @@ def compare(pictures, memories):
                     a, b = ours[i], theirs[i + shift]
                     if a[starts[name]:starts[name] + size] != b[starts[name]:starts[name] + size]:
                         differs[name].append(i)
-    same = [i for i in range(min(len(pictures[0].crcs), len(pictures[1].crcs))) if pictures[0].crcs[i] == pictures[1].crcs[i]]
+    # (The pictures are as far apart as the memories.)
+    both = [i for i in range(len(pictures[0].crcs)) if 0 <= i + shift < len(pictures[1].crcs)]
+    same = [i for i in both if pictures[0].crcs[i] == pictures[1].crcs[i + shift]]
     out = ["%d frames compared, MAME's memory %d later; %d pictures are the same" % (len(span), shift, len(same))]
     for name, address, size in PARTS:
         if not differs[name]:
@@ -108,12 +110,12 @@ def compare(pictures, memories):
             at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
             out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))
     # Pictures that differ though all that they are drawn from was the same in that frame and the two before
-    known = set(same)
+    known, seen = set(same), set(both)
     sources = set(differs["graphics RAM"]) | set(differs["CPS-A"]) | set(differs["CPS-B"])
-    drawn = [i for i in span if 3 < i < min(len(pictures[0].crcs), len(pictures[1].crcs)) and i not in known and not sources & {i, i - 1, i - 2, i - 3}]
+    drawn = [i for i in span if 3 < i and i in seen and i not in known and not sources & {i, i - 1, i - 2, i - 3}]
     out.append("pictures that differ though their registers and graphics RAM don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
     for i in [drawn[0], drawn[len(drawn) // 2]] if drawn else []:
-        a, b = pictures[0][i], pictures[1][i]
+        a, b = pictures[0][i], pictures[1][i + shift]
         dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
         across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
         out.append("  frame %d: %d dots, %d-%d across and %d-%d down" % (i + 1, len(dots), min(across), max(across), min(down), max(down)))
