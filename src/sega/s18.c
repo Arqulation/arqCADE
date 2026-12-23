@@ -246,13 +246,16 @@ static void drawTo(unsigned line) {
 static void drawColors(void) {
 	static uint32_t rgb[2 * S16_COLORS], other[2][64];
 	s16Colors(board.video.color, S16_COLORS, rgb);
+	// What the VDP's own converter puts out, as measured on one: plain, and in a shadow
+	static const uint8_t levels[2][8] = { { 0, 52, 87, 116, 144, 172, 206, 255 }, { 0, 29, 52, 70, 87, 101, 116, 130 } };
 	for (unsigned i = 0; i < 64; i++) {
-		uint32_t color = 0;
-		for (unsigned part = 0; part < 3; part++) {  // red in the lowest bits
-			unsigned const c = board.vdp.cram[i] >> (4 * part + 1) & 7;
-			color = color << 8 | (c << 5 | c << 2 | c >> 1);
+		for (unsigned dark = 0; dark < 2; dark++) {
+			uint32_t color = 0;
+			for (unsigned part = 0; part < 3; part++) {  // red in the lowest bits
+				color = color << 8 | levels[dark][board.vdp.cram[i] >> (4 * part + 1) & 7];
+			}
+			other[dark][i] = color;
 		}
-		other[0][i] = color, other[1][i] = color >> 1 & 0x7F7F7F;
 	}
 	for (unsigned i = 0; i < S16_WIDTH * S16_HEIGHT; i++) {
 		uint16_t const n = hw.picture[i];
