@@ -272,7 +272,7 @@ static uint16_t scaled(unsigned a, unsigned b, unsigned by, unsigned more) {  //
 }
 
 static uint8_t anything(void) {                    // as MAME gives numbers by chance
-	board.seed = board.seed ? 1664525 * board.seed + 1013904223 : 0x9D14ABD7;
+	board.seed = 1664525 * (board.seed ? board.seed : 0x9D14ABD7) + 1013904223;
 	return (uint8_t) (board.seed >> 16 | board.seed << 16);
 }
 
