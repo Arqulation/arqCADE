@@ -277,4 +277,16 @@ BOARDS = {
 		"watch": [("work RAM", 0x2000), ("colors", 0x4000), ("sprite RAM", 0x800), ("tile RAM", 0x20000)],
 		"places": [0x2000, ":palette", SCALED, PAGES],
 	},
+	"mystwarr": {
+		"size": "288x224",
+		"sizes": {"viostorm": "384x224", "viostormbl": "384x224", "martchmp": "384x224", "gaiapols": "376x224"},
+		"watch": [("work RAM", 0x10000), ("colors", 0x2000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("road", 0x4000), ("turned map's lines", 0x1000),
+			("turned map's registers", 0x20)],
+		"places": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, None, None],
+		"machines": {
+			"metamrph": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", ":k053250_1#m_ram", None, None],
+			"dadandrn": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, ":k053936_0_li16", ":k053936_0_ct16"],
+			"gaiapols": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, ":k053936_0_li16", ":k053936_0_ct16"],
+		},
+	},
 }
