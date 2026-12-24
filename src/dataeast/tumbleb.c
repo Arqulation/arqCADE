@@ -64,6 +64,8 @@ struct Machine {
 	int8_t down[2];
 	uint16_t hiddenAt;        // where in the RAM the second processor puts what it hides
 	bool answers;             // the inputs' word has bits that the program waits for
+	bool fourCoins;           // the inputs' fourth bit is a coin, not the blank
+	uint16_t undumped;        // a ROM of so many bytes that nobody has read: MAME fills it with the first of its random numbers
 	void (*prepare)(void);
 	const struct DecoSound* sound;
 	uint32_t opm;             // the YM2151's clock, if it isn't the one in there
@@ -174,7 +176,15 @@ static uint16_t systemRead(void) {
 	if (hw.machine->backwards) {
 		return (uint16_t) ((word & ~(uint32_t) ANSWERS) | (uint32_t) board.answer << 4);
 	}
+	if (hw.machine->fourCoins) {
+		return (uint16_t) word;
+	}
 	return (uint16_t) ((word & ~(uint32_t) BLANK) | (nowTicks() < hw.blank ? BLANK : 0));
+}
+
+static uint16_t noise(void) {  // (MAME's numbers, in MAME's order)
+	board.noise = board.noise * 1664525 + 1013904223;
+	return (uint16_t) (board.noise >> 16);
 }
 
 static uint16_t wordRead(uint32_t address, uint16_t mask) {
@@ -195,8 +205,7 @@ static uint16_t wordRead(uint32_t address, uint16_t mask) {
 	case SYSTEM: return systemRead();
 	case ONES: return 0xFFFF;
 	case NOISE:
-		board.noise = board.noise * 1664525 + 1013904223;    // (MAME's numbers, in MAME's order)
-		return (uint16_t) (board.noise >> 16);
+		return noise();
 	case SAMPLES_LOW: return mask & 0xFF ? decoSoundOkiRead(nowTicks(), 0) : 0;
 	case OPM: return mask & 0xFF ? decoSoundOpmRead(nowTicks(), word & 1) : 0;
 	default: {
@@ -422,7 +431,7 @@ static const struct Machine machines[] = {
 	{ .name = "cookbib_mcu", SEMICOM, .colors = FIVE_BITS, MOVED_DOWN, .hiddenAt = 0x200 },
 	{ .name = "metlsavr", SEMICOM, .colors = BLUE_FIRST, .banks = DOUBLED, MOVED_DOWN, .opm = 3579545 },
 	{ .name = "bcstory", SEMICOM, .colors = FIVE_BITS, .right = { { 8, -3 }, { 8, 1 } }, .answers = true },
-	{ .name = "semibase", SEMICOM, .colors = FIVE_BITS, .right = { { -2, -2 }, { -1, -1 } }, .answers = true },
+	{ .name = "semibase", SEMICOM, .colors = FIVE_BITS, .right = { { -2, -2 }, { -1, -1 } }, .answers = true, .fourCoins = true, .undumped = 0x2000 },
 	{ .name = "sdfight", SEMICOM, .colors = FIVE_BITS, .right = { { -5, -5 }, { -1, -1 } }, .down = { -16, 0 }, .tall = true },
 	// (Three boards of one machine that differ in what the set's own start does)
 	{ .name = "carket", SEMICOM, .colors = FIVE_BITS, .banks = DOUBLED, MOVED },
@@ -655,6 +664,9 @@ static void power(void) {
 	memset(&board, 0, sizeof(board));
 	clocksSet();
 	board.noise = 0x9D14ABD7;
+	for (unsigned i = 0; i < hw.machine->undumped; i++) {
+		noise();
+	}
 	const struct ArcMemory* const shown = arcMemory("user1");  // what the second processor would write, where only that is known
 	for (unsigned i = 0; shown && i < HIDDEN_BYTES / 2 && 2 * i + 1 < shown->size; i++) {
 		board.ram[i] = (uint16_t) (shown->data[2 * i] << 8 | shown->data[2 * i + 1]);
