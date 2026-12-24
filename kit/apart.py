@@ -221,6 +221,22 @@ def places(a, b):
     return text
 
 
+def drift(ours, theirs):
+    """How far apart in time the two are, wherever that changes: what comes new into ours at a frame, and by how much sooner or later into MAME's"""
+    first, seen, out, last = {}, set(), [], None
+    for i, crcs in enumerate(theirs.crcs):
+        for page in enumerate(crcs):
+            first.setdefault(page, i)
+    for i, crcs in enumerate(ours.crcs):
+        new = {page for page in enumerate(crcs)} - seen
+        seen |= new
+        by = sorted(first[page] - i for page in new if page in first)
+        if by and by[len(by) // 2] != last:
+            last = by[len(by) // 2]
+            out.append("%d%+d" % (i + 1, last))
+    return " ".join(out[:50])
+
+
 def compare(pictures, memories, shots=None, restarts=()):
     """pictures and memories are (ours, MAME's) streams; shots gets some that differ, with their numbers; restarts: the frames at which MAME began anew, and by how many it is late"""
     ours, theirs = memories
@@ -252,6 +268,7 @@ def compare(pictures, memories, shots=None, restarts=()):
     both = [i for i in range(len(pictures[0].crcs)) if 0 <= i + shift < len(pictures[1].crcs)]
     same = [i for i in both if pictures[0].crcs[i] == pictures[1].crcs[i + shift]]
     out = ["%d frames compared, MAME's memory %d later; %d pictures are the same" % (len(span), shift, len(same))]
+    out.append("what is new in ours, and how much later it is in MAME's: " + drift(ours, theirs))
     for name, address, size in PARTS:
         if not differs[name]:
             out.append("%s: always the same" % name)

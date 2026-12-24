@@ -32,7 +32,7 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 

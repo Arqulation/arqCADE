@@ -70,10 +70,13 @@ local function words(name, size)
 		local bytes = space:read_range(name, name + size - 1, 8)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
-	local share, w = shares[name], {}
+	local whole, from = tostring(name):match("^(.*)%+(%x+)$")  -- (a part of one, from that byte on)
+	from = tonumber(from or "0", 16)
+	local share, w = shares[whole or name], {}
 	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
 	for i = 0, size // 8 - 1 do
-		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
+		w[i + 1] = string.pack(order, share:read_u16(from + i * 8), share:read_u16(from + i * 8 + 2), share:read_u16(from + i * 8 + 4),
+			share:read_u16(from + i * 8 + 6))
 	end
 	return table.concat(w)
 end
@@ -289,6 +292,9 @@ local function frame()
 			if (os.getenv("KIT_VIEW") or "") ~= "" then  -- (all of the screens: the size is what MAME was asked for)
 				screen = { width = width, height = height }
 				views = screen
+			end
+			if not views then  -- (some of MAME's machines stretch their picture over black edges)
+				screen.container.xscale, screen.container.yscale, screen.container.xoffset, screen.container.yoffset = 1, 1, 0, 0
 			end
 			snap = ok and width == screen.width and height == screen.height
 			if not snap then
