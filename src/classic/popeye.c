@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's nintendo/popeye.cpp, popeye_v.cpp and nl_popeye.cpp (BSD-3-Clause). */
+ * After MAME's nintendo/popeye.cpp, popeye_v.cpp and nl_popeye.cpp, and sound/ay8910.cpp (BSD-3-Clause). */
 
 // Nintendo's boards of 1981 and 1982 with a picture of 448 lines (TNX1, TPP1, TPP2): a Z80 and an AY-3-8910, sprites of thin lines that are copied at
 // each blank, characters twice as large, and behind them a map of plain blocks. Whether a blank interrupts the program is a line of its I register,
@@ -18,6 +18,7 @@
 #include "../psg.h"
 #include "../tiles.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -187,11 +188,17 @@ static void psgUpTo(uint64_t ticks) {
 }
 
 static void filterLoad(void) {
-	static const uint16_t ohms[LEVELS] = { 15950, 15350, 15090, 14760, 14275, 13620, 12890, 11370, 10600, 8590, 7190, 5985, 4820, 3945, 3017, 2345 };
+	// Each level opens a transistor of its own between the supply and the output: how much current one lets through, in microamperes for a volt squared
+	static const double opens[LEVELS] = { 0.00076, 0.80536, 1.13106, 1.65952, 2.42261, 3.60536, 5.34893, 8.96871, 10.97202, 19.3237, 29.01935, 38.82026,
+		55.50539, 78.44395, 109.49257, 153.72985 };
+	double const above = 4.9 - 1.465385778;
 	double const step = (double) PSG_CLOCKS / PSG_HERTZ, farads = 47e-9, follower = 0.975, load = 1.0 / 120000 + 1.0 / 156000;
 	double volts[LEVELS], behind[LEVELS];  // each output with the 2,000 ohms to ground beside it, and the 2,000 after it
 	for (unsigned n = 0; n < LEVELS; n++) {
-		volts[n] = 5.0 * 2000 / (2000 + ohms[n]), behind[n] = 2000.0 * ohms[n] / (2000 + ohms[n]) + 2000;
+		double const half = 1 / (2 * opens[n] * 1e-6 * 2000) + above;
+		volts[n] = half - sqrt(half * half - above * above);
+		double const ohms = 2000 * (5 / volts[n] - 1);
+		behind[n] = 2000 * ohms / (2000 + ohms) + 2000;
 		hw.target[n] = ARC_VOLTS(volts[n] * follower);
 		hw.part[n] = (int32_t) (step / (farads * behind[n]) * (1 << 30) + 0.5);
 	}
