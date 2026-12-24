@@ -136,7 +136,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 	uint16_t* const word = smallAt(address);
 	if (word) {
 		*word = (uint16_t) ((*word & ~mask) | (data & mask));
-	} else if (address == SWAP_AT + 2) {
+	} else if (address == SWAP_AT) {
 		// The program has written a list: from now on it is drawn, while the program has the other half
 		board.half ^= 1;
 		memcpy(board.taken, board.video + (LISTS + board.half * LIST) / 2, sizeof(board.taken));
@@ -335,7 +335,7 @@ static void power(void) {
 	memset(ram, 0, sizeof(ram));
 	arcClockSet(&board.clock, (uint64_t) CLOCK * arcCpuPercent / 100, TICKS);
 	arcClockSet(&board.mcuClock, MCU, TICKS);
-	board.lines = 0xFF;
+	board.lines = 0xFF, board.half = 1;
 	eepromPower(&kept.chip, EEPROM_WORDS);
 	arc8051Reset(&board.mcu);
 	sidePower();

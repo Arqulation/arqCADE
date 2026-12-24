@@ -382,7 +382,8 @@ static bool load(char* problem, size_t size) {
 	memset(settings.data, 0xFF, sizeof(settings.data));
 	if (first && first->size == KEPT) {
 		for (size_t i = 0; i < KEPT / 2; i++) {
-			board.kept[i] = (uint16_t) (first->data[2 * i] << 8 | first->data[2 * i + 1]);
+			const uint8_t* const two = first->data + ((2 * i) ^ 2);  // (each four bytes the other way round)
+			board.kept[i] = (uint16_t) (two[1] << 8 | two[0]);
 		}
 	}
 	arcKept = m->kind == GSTREAM ? (struct ArcKept) { (uint8_t*) board.kept, KEPT } : m->kind == MOSAIC ? (struct ArcKept) { settings.data, sizeof(settings.data) } : (struct ArcKept) { NULL, 0 };
