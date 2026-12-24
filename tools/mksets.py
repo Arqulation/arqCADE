@@ -160,6 +160,13 @@ def number(text, constants):
 	return int(eval(text.replace("/", "//")))
 
 
+def ratio(text):
+	"""A number with a fraction, or a sum of them: 1.0, -8.0/256"""
+	if not re.fullmatch(r"[0-9a-fx.+*/() \-]+", text):
+		sys.exit("mksets: not a number: " + text)
+	return float(eval(text))
+
+
 def text_of(argument):
 	"""A string argument: literals side by side, or a DEF_STR. (A board that MAME has as a device puts its name before its tags.)"""
 	m = re.fullmatch(r"DEF_STR\(\s*(\w+)\s*\)", argument)
@@ -301,7 +308,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])
 			dip["name"] = "%s%s" % (text_of(args[0]) + ":" if len(args) > 1 and args[0].startswith('"') else "", who.group(1)) if who else ""
 		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
-			dip["kind"], dip["above"] = "GUN", float(args[2])
+			dip["kind"], dip["scale"], dip["above"] = "GUN", ratio(args[1]), ratio(args[2])
 			dip["number"] |= UNSEEN
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
@@ -388,7 +395,10 @@ def cabinet(name, blocks, macros, constants):
 				f["kind"] = "GUN"
 			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
 				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
-				off = round(f.get("above", 0) * (ends[1] - ends[0]))
+				off, size = round(f.get("above", 0) * (ends[1] - ends[0])), abs(f.get("scale", 1))
+				if size not in (0, 1):  # (the picture shows less than all that it can read, or more)
+					ends[1] = ends[0] + round((ends[1] - ends[0]) / size)
+					off = round(off / size)
 				f = dict(f, number=f["number"] & ~REVERSE, settings=[dict(value=e - off & 0xFFFFFFFF, name="") for e in ends])
 			if f["kind"] == "STICK":
 				f = at_rest(f)
