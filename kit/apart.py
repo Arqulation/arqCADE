@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where a set parts from MAME, in words: both sides' pictures and memories, frame by frame (realsets.py uses it).
-The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
+The report has addresses and register values, and no pictures and nothing of the game's ROMs.
+KIT_SHOW=812,1200 adds these frames to those whose words it prints, KIT_SHIFT=0 lays the two beside each other without looking for a frame of lag."""
 import array, json, os, threading, zlib
 
 BOARD = os.environ.get("KIT_BOARD", "")
@@ -258,6 +259,7 @@ def compare(pictures, memories, shots=None, restarts=()):
             continue
         out.append("%s at %06x: differs in %d frames: %s" % (name, address, len(differs[name]), runs([i + 1 for i in differs[name]])))
         shown = {differs[name][0], next((i for i in differs[name] if i + 3 in differs[name] and i + 9 in differs[name]), differs[name][-1]), differs[name][len(differs[name]) // 2]}
+        shown |= {int(f) - 1 for f in os.environ.get("KIT_SHOW", "").split(",") if f and int(f) - 1 in differs[name]}
         for i in sorted(shown):
             at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
             out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))

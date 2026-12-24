@@ -57,7 +57,7 @@ for path in sorted(glob.glob("src/**/*.[ch]", recursive=True) + glob.glob("src/*
 	note, extra = ALSO.get(stem, ("", []))
 	names, near = list(extra), None
 	if "MAME" in head:
-		for name in re.findall(r"[\w/]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
+		for name in re.findall(r"[\w/-]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
 			if os.path.basename(name) in ours and os.path.basename(name) not in index:
 				continue
 			full = look(name, near, path)
