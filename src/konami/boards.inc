@@ -2,3 +2,4 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+ARC_BOARD(NEMESIS, nemesisBoard, "konami/nemesis.cpp")

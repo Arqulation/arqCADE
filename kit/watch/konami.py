@@ -3,5 +3,240 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
+TILES, SPRITES = ":k052109#m_ram", ":k051960#m_ram"
+HIGH = [":maincpu#4000-5fff", (":palette", 0x800), TILES, SPRITES, None, None]  # work RAM at 4000, with colors over its last quarter
+LOW = [":maincpu#0-1fff", (":palette", 0x400), TILES, SPRITES, None, None]
+
+OLDEST = [(0x60000, 0x8000), 0x40000, 0x52000, 0x50000, 0x56000, (0x5A000, 0x1000), ":audiocpu@4000"]  # (nemesis and konamigt)
+HYPER = [(0x1000, 0x100), 0x2000, 0x2800, 0x3000, 0x3800]  # (hyperspt and those after it)
+BASKET = [(0x3800, 0x400), 0x3000, None, 0x2000, 0x2800]
+
 BOARDS = {
+	"konami88": {
+		"size": "320x224",
+		"sizes": {"aliens": "288x224", "blockhl": "288x224", "ajax": "312x224", "bottom9": "288x224", "mainevt": "288x224", "devstors": "288x224",
+			"chqflag": "304x224", "spy": "304x224"},
+		"watch": [("work RAM", 0x2000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x400), ("turning map", 0x800), ("other shared RAM", 0x2000)],
+		"places": HIGH,
+		"machines": {
+			"thunderx": HIGH[:5] + [(":pmcram", 0x800)],
+			"aliens": LOW,
+			"crimfght": LOW,
+			"ajax": [":maincpu#4000-5fff", ":palette", TILES, SPRITES, ":k051316#m_ram", ":main_sub_ram"],
+			"_88games": [":maincpu#2000-2fff", ":palette", TILES, SPRITES, ":k051316#m_ram", None],
+			"bottom9": HIGH[:4] + [":k051316#m_ram", None],
+			"mainevt": [(":maincpu#4000-5dff", 0x1E00), (":palette", 0x200)] + HIGH[2:],
+			"devstors": [(":maincpu#4000-5dff", 0x1E00), (":palette", 0x200)] + HIGH[2:],
+			"chqflag": [(":maincpu#0-fff", 0x1000), (":palette", 0x800), None, SPRITES, ":k051316_1#m_ram", None],
+			"spy": [(":maincpu#0-1aff", 0x1B00), (":palette", 0x800), TILES, SPRITES, None, (":pmcram", 0x800)],
+		},
+	},
+	"konami90": {
+		"size": "320x224",
+		"sizes": {"parodius": "288x224", "rollerg": "288x224", "vendetta": "304x224", "esckids": "320x240"},
+		"watch": [("work RAM", 0x2000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x1000), ("turning map", 0x800)],
+		"places": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (":k053245#m_ram", 0x800), None],  # (the 2 KB below are a bank's)
+		"machines": {
+			"surpratk": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (":k053244#m_ram", 0x800), None],
+			"rollerg": [(":maincpu#2000-3aff", 0x1B00), (":palette", 0x800), None, (":k053244#m_ram", 0x800), ":k051316#m_ram"],
+			"simpsons": [":maincpu#4000-5fff", ":palette", TILES, ":k053246#m_ram", None],
+			"vendetta": [":maincpu#2000-3fff", ":palette", TILES, ":k053246#m_ram", None],
+			"esckids": [":maincpu#0-1fff", ":palette", TILES, ":k053246#m_ram", None],
+		},
+	},
+	"tmnt": {
+		"size": "320x224",
+		"sizes": {"cuebrick": "304x224", "mia": "304x224"},
+		"watch": [("work RAM", 0x4000), ("more work RAM", 0x4000), ("colors", 0x800), ("tile RAM", 0x6000), ("sprites", 0x400)],
+		"places": [":maincpu#60000-63fff", None, (":palette", 0x800), TILES, SPRITES],
+		"machines": {
+			"cuebrick": [":maincpu#60000-63fff", ":maincpu#40000-43fff", (":palette", 0x800), TILES, SPRITES],
+			"mia": [":maincpu#60000-63fff", ":maincpu#40000-43fff", (":palette", 0x800), TILES, SPRITES],
+		},
+	},
+	"tmnt2": {
+		"size": "288x224",
+		"sizes": {"lgtnfght": "320x224", "blswhstl": "320x224", "tmnt2": "304x224"},
+		"watch": [("work RAM", 0x4000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x400), ("sprites and more", 0x4000), ("turning map's lines", 0x1000)],
+		"places": [":maincpu#104000-107fff", ":palette", TILES, None, ":spriteram", None],
+		"machines": {
+			"punkshot": [":maincpu#80000-83fff", ":palette", TILES, SPRITES, None, None],
+			"lgtnfght": [":maincpu#90000-93fff", ":palette", TILES, None, ":spriteram", None],
+			"blswhstl": [":maincpu#204000-207fff", ":palette", TILES, None, ":spriteram", None],
+			"glfgreat": [":maincpu#100000-103fff", ":palette", TILES, None, ":spriteram", ":k053936#m_linectrl"],
+			"prmrsocr": [":maincpu#100000-103fff", ":palette", TILES, None, ":spriteram", ":k053936#m_linectrl"],
+			"thndrx2": [":maincpu#100000-103fff", ":palette", TILES, SPRITES, None, None],
+		},
+	},
+	"gradius3": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x4000), ("the second's RAM", 0x4000), ("shared RAM", 0x4000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x400),
+			("tiles' shapes", 0x20000)],
+		"places": [":maincpu#40000-43fff", ":sub#100000-103fff", ":sharedram", ":palette", TILES, SPRITES, ":k052109"],
+	},
+	"ultraman": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("sprites", 0x400), ("turning map 1", 0x800), ("turning map 2", 0x800), ("turning map 3", 0x800)],
+		"places": [":maincpu#80000-8ffff", ":palette", SPRITES, ":k051316_1#m_ram", ":k051316_2#m_ram", ":k051316_3#m_ram"],
+	},
+	"xmen": {
+		"size": "304x224",
+		"sizes": {"xmen6p": "576x224"},
+		"watch": [("work RAM", 0x4000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x1000)],
+		"places": [":maincpu#110000-113fff", ":palette", TILES, ":k053246#m_ram"],
+	},
+	"konami121": {
+		"size": "280x224",
+		"sizes": {"combatsc": "256x224", "hcastle": "256x224"},
+		"watch": [("work RAM", 0x2000), ("colors", 0x800), ("maps", 0x1000), ("sprites", 0x1000), ("second maps", 0x1000), ("second sprites", 0x1000),
+			("registers", 8), ("second registers", 8)],
+		"places": [None] * 8,
+		"machines": {
+			"contra": [(":maincpu#1000-1fff", 0x1000), (":palette", 0x100), 0x2000, 0x3000, 0x4000, 0x5000, ":k007121_1#m_ctrlram", ":k007121_2#m_ctrlram"],
+			"combatsc": [(":maincpu#800-1fff", 0x1800), (":palette", 0x100), ":videoram0+0", ":videoram0+1000", ":videoram1+0", ":videoram1+1000",
+				":k007121_1#m_ctrlram", ":k007121_2#m_ctrlram"],
+			"flkatck": [(":maincpu#3000-3fff", 0x1000), (":palette", 0x400), 0x2000, 0x1000, None, None, ":k007121#m_ctrlram", None],
+			"fastlane": [(":maincpu#1800-1fff", 0x800), ":palette", 0x2000, 0x3000, None, None, ":k007121#m_ctrlram", None],
+			"labyrunr": [(":maincpu#1800-1fff", 0x800), (":palette", 0x100), 0x3000, 0x2000, None, None, ":k007121#m_ctrlram", None],
+			"hcastle": [(":maincpu#1000-1fff", 0x1000), (":palette", 0x100), 0x2000, 0x3000, 0x4000, 0x5000, ":k007121_1#m_ctrlram", ":k007121_2#m_ctrlram"],
+		},
+	},
+	"konami342": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x2000), ("colors", 0x100), ("maps", 0x2000), ("sprites", 0x200), ("scrolls", 0x200), ("registers", 8)],
+		"places": [":maincpu#4000-5fff", (":palette", 0x60), 0x0000, 0x2000, 0x2200, ":k007342#m_regs"],
+		"machines": {
+			"battlnts": [None, ":palette", 0x0000, 0x2000, 0x2200, ":k007342#m_regs"],
+			"rockrage": [":maincpu#4000-5fff", (":palette", 0x80), 0x0000, 0x2000, 0x2200, ":k007342#m_regs"],
+		},
+	},
+	"konami5885": {
+		"size": "240x224",
+		"sizes": {"ddribble": "256x224", "finalizr": "288x224"},
+		"watch": [("shared RAM", 0x2000), ("colors", 0x400), ("maps", 0x1000), ("sprites", 0x1000), ("second maps", 0x1000), ("second sprites", 0x1000)],
+		"places": [None, None, 0x2000, 0x3000, None, None],
+		"machines": {
+			"jackal": [(":mainsub", 0x1FA0), ":palette", ":videoram0", ":spriteram0", ":videoram1", ":spriteram1"],
+			"ddribble": [":sharedram", (":palette", 0x80), 0x2000, 0x3000, 0x6000, 0x7000],
+			"farwest": [None, None, 0x2000, 0x3000, None, (0x1C00, 0x300)],
+		},
+	},
+	"konami5849": {
+		"size": "240x224",
+		"sizes": {"scotrsht": "256x224"},
+		"watch": [("how", 0x800), ("numbers", 0x800), ("RAM", 0x1000), ("scrolls", 0x40)],
+		"places": [0x0000, 0x0800, 0x1000, 0x2000],
+		"machines": {
+			"gberet": [0xC000, 0xC800, 0xD000, 0xE000],
+			"gberetb": [0xC000, 0xC800, 0xD000, 0xE000],
+			"scotrsht": [0x0000, 0x0800, 0x1000, (0x2000, 0x20)],
+		},
+	},
+	"hexion": {
+		"size": "512x256",
+		"watch": [("RAM", 0x2000), ("front", 0x2000), ("back", 0x2000)],
+		"places": [0xA000, ":vram0", ":vram1"],
+	},
+	"timeplt": {
+		"size": "256x224",
+		"watch": [("how", 0x400), ("numbers", 0x400), ("sprites", 0x40), ("second sprites", 0x40)],
+		"places": [0xA000, 0xA400, 0xB000, 0xB400],
+		"machines": {
+			"pooyan": [0x8000, 0x8400, 0x9000, 0x9400],
+			"rocnrope": [0x4800, 0x4C00, 0x4400, 0x4000],
+		},
+	},
+	"tutankhm": {
+		"size": "768x224",
+		"watch": [("picture", 0x8000), ("colors", 0x10), ("other RAM", 0x800)],
+		"places": [0x0000, 0x8000, 0x8800],
+	},
+	"gyruss": {
+		"size": "256x224",
+		"watch": [("how", 0x400), ("numbers", 0x400), ("sprites", 0xC0), ("shared RAM", 0x800)],
+		"places": [0x8000, 0x8400, ":spriteram", 0xA000],
+	},
+	"megazone": {
+		"size": "288x224",
+		"sizes": {"pandoras": "256x224"},
+		"watch": [("maps", 0x1000), ("sprites", 0x400), ("shared RAM", 0x800), ("other RAM", 0x800)],
+		"places": [0x2000, 0x3000, 0x3800, None],
+		"machines": {"pandoras": [(0x1000, 0x800), 0x0800, 0x6000, 0x0000]},
+	},
+	"trackfld": {
+		"size": "256x224",
+		"watch": [("sprites and scrolls", 0x800), ("numbers", 0x800), ("how", 0x800), ("other RAM", 0x800), ("other RAM 2", 0x800)],
+		"places": [0x1800, 0x3000, 0x3800, 0x2800, None],
+		"machines": {
+			"mastkin": [0x1800, 0x3000, 0x3800, 0x2800, 0x2000],
+			"reaktor": [0x9800, 0xB000, 0xB800, 0xA800, None],
+			"hyperspt": HYPER,
+			"hypersptb": HYPER,
+			"roadf": HYPER,
+			"roadfu": HYPER,
+			"sbasketb": BASKET,
+			"sbasketbu": BASKET,
+		},
+	},
+	"circusc": {
+		"size": "256x224",
+		"watch": [("sprites", 0x400), ("how", 0x400), ("numbers", 0x400), ("RAM", 0x1000)],
+		"places": [0x3800, 0x3000, 0x3400, 0x2000],
+		"machines": {
+			"mikie": [0x2800, 0x3800, 0x3C00, 0x2800],
+			"shaolins": [0x2800, 0x3800, 0x3C00, 0x3000],
+			"yiear": [0x5000, 0x5800, 0x5C00, 0x5000],
+		},
+	},
+	"tp84": {
+		"size": "256x224",
+		"watch": [("numbers", 0x800), ("how", 0x800), ("sprites", 0x60), ("shared RAM", 0x800)],
+		"places": [":cpu1@4000", ":cpu1@4800", ":spriteram", ":cpu1@5000"],
+		"machines": {"tp84b": [":cpu1@0", ":cpu1@800", ":spriteram", ":cpu1@1000"]},
+	},
+	"pingpong": {
+		"size": "256x224",
+		"watch": [("how", 0x400), ("numbers", 0x400), ("sprites and RAM", 0x800), ("other RAM", 0x800)],
+		"places": [0x8000, 0x8400, 0x9000, None],
+		"machines": {"merlinmm": [0x8000, 0x8400, 0x9000, 0x5000]},
+	},
+	"mogura": {
+		"size": "320x224",
+		"watch": [("other RAM", 0x2000), ("tiles", 0x1000), ("map", 0x1000)],
+		"places": [0xC000, 0xE000, 0xF000],
+	},
+	"nemesis": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x10000), ("tiles' shapes", 0x10000), ("maps", 0x4000), ("scrolls", 0x1000), ("sprites", 0x1000), ("colors", 0x2000),
+			("other sound RAM", 0x800)],
+		"places": [0x10000, 0x30000, 0x52000, 0x50000, 0x56000, (0x5A000, 0x1000), ":audiocpu@8000"],
+		"machines": {
+			"nemesis": OLDEST,
+			"konamigt": OLDEST,
+			"salamand": [(0x80000, 0x8000), 0x120000, 0x100000, 0x190000, 0x180000, 0x90000, ":audiocpu@8000"],
+			"blkpnthr": [(0x90000, 0x8000), 0x120000, 0x100000, 0x180000, 0x190000, 0x80000, ":audiocpu@8000"],
+			"hcrash": [(0x80000, 0x4000), 0x120000, 0x100000, 0x190000, 0x180000, 0x90000, ":audiocpu@8000"],
+			"citybomb": [(0x80000, 0x8000), 0x200000, 0x210000, 0x300000, 0x310000, 0xE0000, ":audiocpu@8000"],
+			"nyanpani": [(0x40000, 0x8000), 0x210000, 0x200000, 0x310000, 0x300000, 0x60000, ":audiocpu@8000"],
+		},
+	},
+	"twin16": {
+		"size": "320x224",
+		"sizes": {"miaj": "304x224", "cuebrickj": "304x224"},
+		"watch": [("work RAM", 0x4000), ("other shared RAM", 0x4000), ("other RAM of the second", 0x4000), ("colors", 0x1000), ("maps", 0x4000), ("front map", 0x4000),
+			("sprites", 0x4000)],
+		"places": [0x60000, 0x40000, ":sub@60000", 0x80000, 0x120000, 0x100000, 0x140000],
+		"machines": {"fround": [0x60000, 0x40000, None, 0x80000, 0x120000, 0x100000, 0x140000]},
+	},
+	"wecleman": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x4000), ("other shared RAM", 0x4000), ("road", 0x1000), ("sprites", 0x1000), ("colors", 0x2000), ("maps", 0x4000), ("text", 0x1000)],
+		"places": [0x40000, 0x124000, ":sub@60000", 0x130000, (0x110000, 0x1000), 0x100000, 0x108000],
+		"machines": {"hotchase": [0x60000, 0x120000, ":sub@20000", 0x130000, 0x110000, (":k051316_1#m_ram", 0x800), (":k051316_2#m_ram", 0x800)]},
+	},
+	"divebomb": {
+		"size": "256x224",
+		"watch": [("front map", 0x800), ("sprites", 0x800), ("first turning map", 0x800), ("second turning map", 0x800), ("other RAM", 0x2000)],
+		"places": [":fgram", ":spriteram", ":k051316_1#m_ram", ":k051316_2#m_ram", ":fgcpu@E000"],
+	},
 }
