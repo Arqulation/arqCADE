@@ -81,8 +81,12 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 	}
 }
 
-// The opcodes that the CPU16's logic takes for itself: two bytes each. False for one of the 6502's.
+// The opcodes that the CPU16's logic takes for itself: two bytes each. The others that a 6502 hasn't got pass in one cycle each, as MAME has it (one
+// board's program starts among some). False for one of the 6502's.
 static bool own(struct Lines* l) {
+	static const uint16_t empty[16] = {  // for each upper half, a bit for each lower one
+		0x909C, 0x9C94, 0x8884, 0x1C9C, 0x809C, 0x9C9C, 0x881C, 0x9C9C, 0x0A0D, 0xD88C, 0x8880, 0x808C, 0x888C, 0x9C9C, 0x888C, 0x9C9C,
+	};
 	struct M6502* const c = &l->chip->cpu;
 	const uint8_t* const apart = l->bus->opcodes[c->pc >> 8];
 	const uint8_t* const page = apart ? apart : l->bus->read[c->pc >> 8];
@@ -92,6 +96,10 @@ static bool own(struct Lines* l) {
 	case 0x0B: case 0x13: case 0x23: case 0x3F: case 0x87: case 0xA3: case 0xBB:
 		break;
 	default:
+		if (empty[opcode >> 4] >> (opcode & 15) & 1) {
+			arc6502CpuFetch(l, c, c->pc++);
+			return true;
+		}
 		return false;
 	}
 	arc6502CpuFetch(l, c, c->pc++);
@@ -130,6 +138,7 @@ void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {
 		arc65C02CpuReset(&lines, &p->cpu);
 	} else {
 		arc6502CpuReset(&lines, &p->cpu);
+		p->cpu.s += b->kind == ARC_DECO_CPU16 ? 3 : 0;  // (MAME's leaves its stack as it was)
 	}
 	p->clock = now;  // (it takes seven cycles, in which nothing on these boards can happen)
 	p->wrote = 0;
