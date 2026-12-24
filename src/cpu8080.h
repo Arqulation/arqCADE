@@ -26,7 +26,7 @@ struct Arc8080 {                 // part of a board's state
 	uint8_t lines, waits, masks; // its other interrupts: the lines, TRAP and RST 7.5 since their edges, and those its program masks (the first three)
 	uint8_t before;              // what INTE was when TRAP came, for the next RIM to tell: 0 or 1, or 2 for no TRAP
 	uint8_t serial;              // its SOD output
-	uint8_t spare;
+	uint8_t everEnabled;         // INTE has been high since the power came on
 };
 struct Arc8080Bus {
 	const uint8_t* read[256];    // memory, in pages of 256 bytes; where there is none, the calls below

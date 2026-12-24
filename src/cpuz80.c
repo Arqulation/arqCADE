@@ -11,7 +11,7 @@
 static struct Z80 cpu;
 static struct ArcZ80* self;
 static struct ArcZ80Bus* bus;
-static int64_t clock_;
+static int64_t clock_, until_;
 
 static inline uint8_t busRead(uint16_t address) {
 	const uint8_t* const page = bus->read[address >> 8];
@@ -83,6 +83,17 @@ void arcZ80Reset(struct ArcZ80* p) {
 	cpu = outer;
 }
 
+// Zilog's chips watch the bus for a RETI, which is told of here once it is done.
+static bool returnsNext(void) {
+	uint8_t bytes[2];
+	for (unsigned i = 0; i < 2; i++) {
+		uint16_t const at = (uint16_t) (cpu.pc + i);
+		const uint8_t* const page = bus->fetch[at >> 8] ? bus->fetch[at >> 8] : bus->read[at >> 8];
+		bytes[i] = page ? page[at & 255] : 0;
+	}
+	return bytes[0] == 0xED && bytes[1] == 0x4D;
+}
+
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	if (p->clock >= until) {
 		return;
@@ -91,15 +102,15 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	struct ArcZ80* const outer = self;
 	struct ArcZ80Bus* const outerBus = bus;
 	struct Z80 const outerCpu = cpu;
-	int64_t const outerClock = clock_;
+	int64_t const outerClock = clock_, outerUntil = until_;
 	self = p, bus = b;
-	cpu = p->cpu, clock_ = p->clock;
-	while (clock_ < until) {
+	cpu = p->cpu, clock_ = p->clock, until_ = until;
+	while (clock_ < until_) {
 		if (clock_ >= p->event) {
 			bus->event(clock_);
 		}
 		if (p->held) {
-			clock_ = p->event < until ? (p->event > clock_ ? p->event : clock_ + 1) : until;
+			clock_ = p->event < until_ ? (p->event > clock_ ? p->event : clock_ + 1) : until_;
 			continue;
 		}
 		if (p->nmi) {
@@ -116,12 +127,17 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 		if (cpu.halt) {
 			busFetch(cpu.pc);          // (a halted one goes on fetching, with whatever holds that up)
 		}
+		if (bus->returned && returnsNext()) {
+			z80Instruction();
+			bus->returned();
+			continue;
+		}
 		z80Instruction();
 	}
 	p->cpu = cpu, p->clock = clock_;
 	self = outer;
 	if (outer) {
-		bus = outerBus, cpu = outerCpu, clock_ = outerClock;
+		bus = outerBus, cpu = outerCpu, clock_ = outerClock, until_ = outerUntil;
 	}
 }
 
@@ -131,6 +147,10 @@ int64_t arcZ80Now(void) {
 
 uint16_t arcZ80Pc(void) {
 	return cpu.pc;
+}
+
+void arcZ80Stop(void) {
+	until_ = clock_;
 }
 
 void arcZ80Wait(int64_t cycles) {

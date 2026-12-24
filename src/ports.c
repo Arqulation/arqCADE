@@ -27,7 +27,11 @@ static int32_t aimsFirst[ARC_PLAYERS][2];
 static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches besides
 static enum ArcHands hands;
 static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
-static uint8_t dropped[ARC_PLAYERS];     // the frames since a coin went in, with this one; 0 once it is long ago
+enum { SWITCHES_A_PLAYER = 7 + ARC_BUTTONS };
+static struct {                          // for switches that count for a few frames only, as a coin that drops through or a trigger that fires once:
+	uint8_t player[ARC_PLAYERS][SWITCHES_A_PLAYER], service[ARC_SERVICES];  // the frames since one was closed, with this one; 0 once it is long ago
+	uint8_t serviceBefore, spare[3];
+} since;
 static uint8_t locks;                    // the coin slots that are locked, a bit each
 
 struct ArcInput arcInput;
@@ -95,10 +99,10 @@ void arcPortsLoad(const struct ArcInputList* l) {
 	memset(aims, 0, sizeof(aims));
 	memset(in, 0, sizeof(in));
 	memset(before, 0, sizeof(before));
-	memset(dropped, 0, sizeof(dropped));
+	memset(&since, 0, sizeof(since));
 	arcStatePart(in, sizeof(in), NULL);
 	arcStatePart(before, sizeof(before), NULL);
-	arcStatePart(dropped, sizeof(dropped), NULL);
+	arcStatePart(&since, sizeof(since), NULL);
 	arcStatePart(&locks, sizeof(locks), NULL);
 	arcStatePart(turns, sizeof(turns), NULL);
 	arcStatePart(rolled, sizeof(rolled), NULL);
@@ -123,22 +127,34 @@ void arcPortsLoad(const struct ArcInputList* l) {
 	arcPortsUpdate();
 }
 
+// Whether a switch that counts for f's number of frames still does
+static bool counts(const uint8_t* frames, const struct ArcField* f) {
+	return *frames && *frames <= f->first;
+}
+
 static bool pressed(const struct ArcField* f) {
 	static const uint8_t bits[] = {
 		[ARC_FIELD_UP] = ARC_UP, [ARC_FIELD_DOWN] = ARC_DOWN, [ARC_FIELD_LEFT] = ARC_LEFT, [ARC_FIELD_RIGHT] = ARC_RIGHT,
-		[ARC_FIELD_START] = ARC_START, [ARC_FIELD_SELECT] = ARC_SELECT,
+		[ARC_FIELD_SELECT] = ARC_SELECT,
 	};
 	uint32_t const held = f->player < ARC_PLAYERS ? arcInput.player[f->player].buttons : 0;
+	bool const brief = f->first && f->first != ARC_STAYS && f->player < ARC_PLAYERS;
+	const uint8_t* const frames = since.player[f->player < ARC_PLAYERS ? f->player : 0];
 	switch (f->kind) {
 	case ARC_FIELD_BUTTON:
-		return (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
+		return brief && f->number <= ARC_BUTTONS ? counts(&frames[__builtin_ctz(ARC_BUTTON1) + f->number - 1], f)
+			: (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
 	case ARC_FIELD_COIN:
 		if (f->player < 8 && locks >> f->player & 1) {
 			return false;
 		}
-		return f->first && f->player < ARC_PLAYERS ? dropped[f->player] && dropped[f->player] <= f->first : (held & ARC_COIN) != 0;
-	case ARC_FIELD_SERVICE:
-		return arcInput.service >> (f->name && f->number <= ARC_SERVICES ? f->number - 1 : 0) & 1;
+		return brief ? counts(&frames[__builtin_ctz(ARC_COIN)], f) : (held & ARC_COIN) != 0;
+	case ARC_FIELD_START:
+		return brief ? counts(&frames[__builtin_ctz(ARC_START)], f) : (held & ARC_START) != 0;
+	case ARC_FIELD_SERVICE: {
+		unsigned const which = f->name && f->number <= ARC_SERVICES ? f->number - 1u : 0;
+		return f->first ? counts(&since.service[which], f) : arcInput.service >> which & 1;
+	}
 	case ARC_FIELD_TEST:
 		return arcInput.test;
 	case ARC_FIELD_KEY:
@@ -151,8 +167,7 @@ static bool pressed(const struct ArcField* f) {
 		int const at = arcInput.player[f->player].stick[1][down];
 		return f->kind == ARC_FIELD_UP2 || f->kind == ARC_FIELD_LEFT2 ? at < -PUSHED : at > PUSHED;
 	}
-	case ARC_FIELD_UP: case ARC_FIELD_DOWN: case ARC_FIELD_LEFT: case ARC_FIELD_RIGHT: case ARC_FIELD_START:
-	case ARC_FIELD_SELECT:
+	case ARC_FIELD_UP: case ARC_FIELD_DOWN: case ARC_FIELD_LEFT: case ARC_FIELD_RIGHT: case ARC_FIELD_SELECT:
 		return held & bits[f->kind];
 	default:
 		return false;
@@ -211,6 +226,12 @@ static uint32_t placeOf(const struct ArcField* f) {
 	return (uint32_t) (rest + (at < 0 ? at * (rest - least) : at * (most - rest)) / 32767);
 }
 
+static void closed(uint8_t* frames, unsigned count, uint32_t now, uint32_t last) {
+	for (unsigned i = 0; i < count; i++) {
+		frames[i] = (now & ~last) >> i & 1 ? 1 : frames[i] ? (uint8_t) (frames[i] + 1) : 0;
+	}
+}
+
 // Two opposite directions at once can't come from a stick, and some games go wrong on them: neither counts.
 static void straighten(void) {
 	for (int p = 0; p < ARC_PLAYERS; p++) {
@@ -219,13 +240,15 @@ static void straighten(void) {
 		*b &= (*b & (ARC_LEFT | ARC_RIGHT)) == (ARC_LEFT | ARC_RIGHT) ? ~(uint32_t) (ARC_LEFT | ARC_RIGHT) : ~0u;
 		turns[p] += (uint32_t) arcInput.player[p].turn;
 		in[p] ^= *b & ~before[p];
-		dropped[p] = *b & ~before[p] & ARC_COIN ? 1 : dropped[p] ? (uint8_t) (dropped[p] + 1) : 0;
+		closed(since.player[p], SWITCHES_A_PLAYER, *b, before[p]);
 		before[p] = *b;
 		for (int i = 0; i < 2; i++) {
 			int32_t const at = arcInput.player[p].aim[i] + (arcInput.player[p].aimed ? 0 : aims[p][i]);
 			aims[p][i] = at < -32767 ? -32767 : at > 32767 ? 32767 : at;
 		}
 	}
+	closed(since.service, ARC_SERVICES, arcInput.service, since.serviceBefore);
+	since.serviceBefore = (uint8_t) arcInput.service;
 	roll();
 }
 

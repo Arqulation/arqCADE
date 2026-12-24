@@ -89,6 +89,14 @@ local function words(name, size)
 		local ok, bytes = pcall(function() return emu.item((manager.machine.devices[":tc0110pcr"] or manager.machine.devices[":tc0110pcr_1"]).items["0/m_ram"]):read_block(0, size) end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
+	if tostring(name):find("+:", 1, true) then  -- (several shares, one after the other)
+		local all = {}
+		for one in name:gmatch("[^+]+") do
+			all[#all + 1] = shares[one] and words(one, shares[one].size) or ""
+		end
+		local bytes = table.concat(all):sub(1, size)
+		return bytes .. string.rep("\0", size - #bytes)
+	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
 	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
 		local width, count, which = item:match("^(%d)x(%x+)%.?(%d*)$")
@@ -299,6 +307,9 @@ local function wire()  -- every field that something is pressed on: a function f
 					elseif kind == "DIAL" or kind:match("^TRACKBALL") then
 						local far = kind == "DIAL" and p.turn * 256 or pushed(p) * 10
 						rolled = rolled + (kind == "DIAL" and far or far < 0 and -(-far // 128) or far // 128)
+						if rolled == 0 then  -- (once a value is set MAME gives it as the whole port's, and the switches beside it read as zeros)
+							return nil
+						end
 						local n = rolled >> 8
 						n = f.analog_reset and (back and last - n or n - last) or back and ~n or n
 						last = rolled >> 8
@@ -327,6 +338,11 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 	elseif not wires then
 		wire()
 	end
+	for _, k in ipairs(keys) do
+		if k.what == "reset" and k.from == count + 1 then
+			manager.machine:soft_reset()
+		end
+	end
 	local soon, later = held(count + 1), held(count + 2)
 	for _, w in ipairs(wires) do
 		local v = w.value(w.late and later or soon)
@@ -341,7 +357,7 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 end
 local function frame()
 	if count < most then
-		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"]
+		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"] or manager.machine.screens:at(1)
 		if snap == nil then
 			local ok, width, height = pcall(function() return video:snapshot_size() end)
 			if (os.getenv("KIT_VIEW") or "") ~= "" or screen.screen_type == "vector" then  -- (all of the screens: the size is what MAME was asked for; or lines, which it draws at 640x480)

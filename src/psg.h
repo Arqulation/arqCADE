@@ -40,6 +40,9 @@ typedef int32_t PsgThrough(void* of, const int32_t level[3]);
 void psgToThrough(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s, PsgThrough* through, void* of);
 // How high each of its levels is, 32,768 being the supply, on an output by itself with so many ohms to ground (1,000 is usual)
 void psgLevelsAt(int32_t levels[32], bool yamaha, uint32_t ohms);
+// The same for a board with parts of its own after each output: the levels of the three (0 to 15), and for how many steps they stay. It runs
+// on by a multiple of `whole` steps.
+void psgLevels(struct Psg* p, unsigned whole, int64_t step, void (*take)(const uint8_t level[3], unsigned steps));
 void psgAddress(struct Psg* p, uint8_t data);
 void psgWrite(struct Psg* p, const struct PsgWiring* w, uint8_t data);  // after psgTo
 uint8_t psgRead(struct Psg* p, const struct PsgWiring* w);

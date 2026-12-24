@@ -2,3 +2,14 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+ARC_BOARD(PACMAN, pacmanBoard, "pacman/pacman.cpp pacman/pengo.cpp pacman/jrpacman.cpp")
+ARC_BOARD(FASTFRED, fastfredBoard, "galaxian/fastfred.cpp")
+ARC_BOARD(PHOENIX, phoenixBoard, "phoenix/phoenix.cpp phoenix/safarir.cpp")
+ARC_BOARD(NAUGHTYB, naughtybBoard, "phoenix/naughtyb.cpp")
+ARC_BOARD(DKONG, dkongBoard, "nintendo/dkong.cpp")
+ARC_BOARD(MARIO, marioBoard, "nintendo/mario.cpp")
+ARC_BOARD(POPEYE, popeyeBoard, "nintendo/popeye.cpp")
+ARC_BOARD(PUNCHOUT, punchoutBoard, "nintendo/punchout.cpp")
+ARC_BOARD(SPACEFB, spacefbBoard, "nintendo/spacefb.cpp")
+ARC_BOARD(MMAGIC, mmagicBoard, "nintendo/mmagic.cpp")
+ARC_BOARD(INVADERS, invadersBoard, "midw8080/8080bw.cpp")

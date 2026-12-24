@@ -12,6 +12,7 @@
 // recordings, and the scores are on digits of lamps beside the screen, behind an 8279 that also reads eight switches.
 
 #include "turbo.h"
+#include "../panel.h"
 #include "../ppi.h"
 #include "../samples.h"
 #include "../tiles.h"
@@ -788,6 +789,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) BASE_HERTZ / TICKS_FRAME;
 	arcOutput.soundRate = MIX_HERTZ;
 	arcOutput.aspect = 4.0 / 3.0;
+	arcOutput.panel = true;
 	arcWork = arcWatched[0] = (struct ArcWork) { board.ram, sizeof(board.ram), ram };
 	arcWatched[1] = (struct ArcWork) { board.map, sizeof(board.map), map };
 	arcWatched[2] = (struct ArcWork) { board.places, sizeof(board.places), places };
@@ -825,6 +827,8 @@ static void power(void) {
 	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
+static void panelShow(void);
+
 // From one blank's start to the next
 static void frame(void) {
 	static int32_t sums[2 * ARC_SOUND_MAX];
@@ -852,6 +856,51 @@ static void frame(void) {
 	}
 	arcClockFrame(&board.mixClock, TICKS_FRAME);
 	board.sampled = 0;
+	panelShow();
+}
+
+// The digits beside the screen, two to a byte of the 8279's, and the road's two gauges
+static void panelShow(void) {
+	enum { INK = 0xE0E0E0, LIT = 0xFF2028, BACK = 0x101418, TOP = 3, LABEL = 7, NONE = 0xFF };
+	struct Best { uint8_t score[6]; uint8_t bests, best[5][6]; };
+	static const struct Best places[] = {              // which digit is where, from the left
+		[ROAD] = { { 31, 30, 29, 28, 27, NONE }, 5, { { 26, 25, 24, 23, 22, NONE }, { 21, 20, 19, 18, 17, NONE }, { 16, 15, 14, 13, 12, NONE },
+			{ 11, 10, 9, 8, 7, NONE }, { 6, 5, 4, 3, 2, NONE } } },
+		[SEA] = { { 4, 5, 2, 3, 0, 1 }, 3, { { 10, 11, 8, 9, 6, 7 }, { 16, 17, 14, 15, 12, 13 }, { 22, 23, 20, 21, 18, 19 } } },
+		[SPACE] = { { 4, 3, 2, 1, 0, NONE }, 5, { { 9, 8, 7, 6, 5, NONE }, { 14, 13, 12, 11, 10, NONE }, { 19, 18, 17, 16, 15, NONE },
+			{ 24, 23, 22, 21, 20, NONE }, { 29, 28, 27, 26, 25, NONE } } },
+	};
+	static const uint8_t segments[16] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7C, 0x07, 0x7F, 0x67, 0x58, 0x4C, 0x62, 0x69, 0x78, 0x00 };  // (a 74LS48's)
+	const struct Best* const at = &places[hw.kind];
+	struct { uint8_t digits[DIGITS], revs, speed; } is;
+	memset(&is, 0, sizeof(is));
+	memcpy(is.digits, board.panel.digits, DIGITS);
+	if (hw.kind == ROAD) {
+		is.revs = board.pins[1] & 0x3F, is.speed = board.pins[2] >> 4;
+	}
+	if (arcPanelOpen(56, BACK, &is, sizeof(is))) {
+		arcPanelText(8, TOP, LABEL, "SCORE", INK);
+		for (unsigned i = 0; i < 6 && at->score[i] != NONE; i++) {
+			arcPanelDigit(8 + 14 * i, 13, 17, segments[is.digits[at->score[i] >> 1] >> (at->score[i] & 1 ? 4 : 0) & 15], LIT);
+		}
+		double const step = 304.0 / at->bests;
+		for (unsigned n = 0; n < at->bests; n++) {
+			char const place[2] = { (char) ('1' + n), 0 };
+			arcPanelText(8 + step * n, 41, LABEL, place, INK);
+			for (unsigned i = 0; i < 6 && at->best[n][i] != NONE; i++) {
+				arcPanelDigit(17 + step * n + 8 * i, 38, 11, segments[is.digits[at->best[n][i] >> 1] >> (at->best[n][i] & 1 ? 4 : 0) & 15], LIT);
+			}
+		}
+		for (unsigned i = 0; hw.kind == ROAD && i < 20; i++) {  // (as many lamps as MAME's layout has)
+			uint32_t const revs = i < 14 ? 0x28E020 : i < 18 ? 0xE0E028 : LIT;
+			arcPanelBox(150 + 8 * i, 13, 7, 4, 3 * i < is.revs ? revs : 0x202428);
+			arcPanelBox(150 + 8 * i, 27, 7, 4, 3 * i < 4u * is.speed ? 0xE0E0E0 : 0x202428);
+		}
+		if (hw.kind == ROAD) {
+			arcPanelText(150, 5, 6, "RPM", INK), arcPanelText(150, 19, 6, "SPEED", INK);
+		}
+	}
+	arcPanelShow();
 }
 
 static void mode(void) {
