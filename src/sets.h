@@ -176,5 +176,8 @@ struct ArcMemory* arcMemory(const char* tag);
 // A file that a chip on the board brings (not in the set's list): from the set's zips, or from `zip` beside
 // them or in the system folder. malloc'd, NULL when it isn't there.
 uint8_t* arcChipFile(const char* zip, uint32_t crc, uint32_t size);
+// Where the pack of recorded sounds with this name is (src/samples.h): in a folder "samples" beside the game, or in the system
+// folder's own or that of another emulator there.
+bool arcSoundPack(const char* name, char* path, size_t size);
 
 #endif
