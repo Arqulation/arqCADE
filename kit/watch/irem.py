@@ -41,6 +41,12 @@ BOARDS = {
 	"m80": {
 		"size": "512x256", "watch": [("work RAM", 0x2000), ("map", 0x1000), ("colors", 0x300)], "places": [0xE000, 0xD000, 0xC800],
 	},
+	"m92": {
+		"size": "320x240", "watch": [("work RAM", 0x10000), ("maps", 0x10000), ("sprites", 0x800), ("colors", 0x4000), ("control", 8)],
+		"places": [0xE0000, 0xD0000, ":spriteram_buffer", ":#m_paletteram_buffer", ":#m_pf_master_control"],
+		"machines": {"lethalth": [0xE0000, 0x80000, ":spriteram_buffer", ":#m_paletteram_buffer", ":#m_pf_master_control"],
+			"ppan": [0xE0000, 0xD0000, (":spriteram", 0x800), ":#m_paletteram_buffer", ":#m_pf_master_control"]},
+	},
 	"m107": {
 		"size": "320x240", "watch": [("work RAM", 0x10000), ("maps", 0x10000), ("sprites", 0x1000), ("colors", 0x1000), ("control", 0x20)],
 		"places": [0xE0000, 0xD0000, 0xF8000, 0xF9000, ":#m_control"],
