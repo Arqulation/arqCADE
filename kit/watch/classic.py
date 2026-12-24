@@ -327,4 +327,101 @@ BOARDS = {
 		"watch": [("RAM", 0x1000), ("map", 0x1000), ("palette", 0x100)],
 		"places": [0, 0x1000, 0x2000],
 	},
+	"vindictr": {
+		"size": "336x240",
+		"watch": [("RAM", 0x3000), ("map", 0x2000), ("objects", 0x2000), ("letters", 0x1000), ("palette", 0x1000)],
+		"places": [0x3F5000, 0x3F0000, 0x3F2000, 0x3F4000, 0x3E0000],
+	},
+	"klax": {
+		"size": "336x240",
+		"watch": [("RAM", 0x1800), ("map", 0x1000), ("map's colors", 0x1000), ("objects", 0x800)],
+		"places": [0x3F2800, 0x3F0000, 0x3F1000, 0x3F2000],
+	},
+	"blstroid": {
+		"size": "640x240",
+		"watch": [("RAM", 0x2000), ("map", 0x1000), ("objects", 0x1000), ("palette", 0x400)],
+		"places": [0x806000, 0x804000, 0x805000, 0x802000],
+	},
+	"xybots": {
+		"size": "336x240",
+		"watch": [("RAM", 0x1E00), ("letters", 0x1000), ("objects", 0x200), ("map", 0x1000), ("palette", 0x800)],
+		"places": [0x801000, 0x800000, 0x802E00, 0x803000, 0x804000],
+	},
+	"toobin": {
+		"size": "512x384",
+		"watch": [("RAM", 0x4000), ("map", 0x8000), ("letters", 0x1800), ("objects", 0x800), ("palette", 0x800)],
+		"places": [0x82C000, 0xC00000, 0xC08000, 0xC09800, 0xC10000],
+	},
+	"eprom": {
+		"size": "336x240",
+		"watch": [("shared RAM", 0x10000), ("map", 0x2000), ("objects", 0x2000), ("letters", 0x1000), ("other RAM", 0x3000), ("map's colors", 0x2000),
+			("palette", 0x1000)],
+		"places": [0x160000, 0x3F0000, 0x3F2000, 0x3F4000, 0x3F5000, 0x3F8000, 0x3E0000],
+		"machines": {"guts": [0x160000, 0xFF8000, 0xFFA000, 0xFFC000, 0xFFD000, 0xFF0000, 0x3E0000]},
+	},
+	"thunderj": {
+		"size": "336x240",
+		"watch": [("shared RAM", 0x10000), ("maps", 0x6000), ("objects", 0x2000), ("letters", 0x1000), ("other RAM", 0x7000), ("palette", 0x1000)],
+		"places": [0x160000, 0x3F0000, 0x3F6000, 0x3F8000, 0x3F9000, 0x3E0000],
+	},
+	"batman": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x10000), ("maps", 0x6000), ("objects", 0x2000), ("letters", 0x1000), ("other RAM", 0x7000), ("palette", 0x1000)],
+		"places": [0x100000, 0x2F0000, 0x2F6000, 0x2F8000, 0x2F9000, 0x2E0000],
+	},
+	"relief": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x7000), ("maps", 0x6000), ("objects", 0x800), ("other RAM", 0x2800), ("palette", 0x1000)],
+		"places": [0x3F9000, 0x3F0000, 0x3F6000, 0x3F6800, 0x3E0000],
+	},
+	"shuuz": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x2800), ("map", 0x4000), ("other RAM", 0x5000), ("objects", 0x800), ("palette", 0x800)],
+		"places": [0x3FD800, 0x3F4000, 0x3F8000, 0x3FD000, 0x3E0000],
+	},
+	"offtwall": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x2800), ("map", 0x4000), ("other RAM", 0x5000), ("objects", 0x800), ("palette", 0x1000)],
+		"places": [":mainram", 0x3F4000, 0x3F8000, 0x3FD000, 0x3E0000],  # (MAME answers two of its words otherwise at some places of the program)
+	},
+	"gauntlet": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x2000), ("map", 0x2000), ("objects", 0x2000), ("letters and other RAM", 0x2000), ("palette", 0x800)],
+		"places": [0x800000, 0x900000, 0x902000, 0x904000, 0x910000],
+	},
+	"atarisy1": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x2000), ("map", 0x2000), ("objects", 0x1000), ("letters", 0x1000), ("palette", 0x800)],
+		"places": [0x400000, 0xA00000, 0xA02000, 0xA03000, 0xB00000],
+	},
+	"skullxbo": {
+		"size": "672x240",
+		"watch": [("work RAM", 0x2000), ("map", 0x4000), ("objects", 0x1000), ("letters", 0x1000), ("palette", 0x1000)],
+		"places": [0xFFE000, 0xFF8000, 0xFFD000, 0xFFC000, 0xFF2000],
+	},
+	"badlands": {
+		"size": "336x240",
+		"watch": [("work RAM", 0xE00), ("map", 0x1000), ("objects", 0x200), ("palette", 0x400)],
+		"places": [0xFFF200, 0xFFE000, 0xFFF000, 0xFFC000],
+	},
+	"rampart": {
+		"size": "336x240",
+		"watch": [("work RAM", 0xF800), ("objects", 0x800), ("picture", 0x20000), ("palette", 0x800)],
+		"places": [0x3E0800, 0x3E0000, 0x200000, 0x3C0000],
+	},
+	"arcadecl": {
+		"size": "336x240",
+		"watch": [("work RAM", 0xF800), ("objects", 0x800), ("picture", 0x20000), ("palette", 0x800)],
+		"places": [0x3E0800, 0x3E0000, 0x200000, 0x3C0000],
+	},
+	"marblmd2": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x4000), ("second RAM", 0x8000), ("map", 0x2000), ("objects", 0x2000), ("palette", 0x400)],
+		"places": [0x7F8000, 0x7D0000, 0x7D8000, 0x7DA000, 0x7C0000],
+	},
+	"atarig1": {
+		"size": "336x240",
+		"watch": [("work RAM", 0x9000), ("objects", 0x1000), ("other RAM", 0x3000), ("map", 0x2000), ("letters", 0x1000), ("palette", 0xA00)],
+		"places": [0xFF7000, 0xFF0000, 0xFF1000, 0xFF4000, 0xFF6000, 0xFE8000],
+	},
 }
