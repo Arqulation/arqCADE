@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS and many smaller makers, of 1976 to 2016: 4,303 sets so far, which are versions of about 1,200 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,732 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -22,20 +22,20 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 **CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Arqulators' recompiler runs the CPS3's processor. An earlier build with an interpreter ran at 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast.
 
-**The others**, December 2026. Each board was put beside MAME as it was written, at rest and with coins, start and the controls pressed, and its sound against MAME's. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md` and `docs/boards`.
+**The others**, December 2026. **Not all of them have been checked.** The boards written first were put beside MAME at rest and with coins, start and the controls pressed, and their sound against MAME's. Those that came last have been compared at rest only, or not at all: most of the classics after the maze, space and ladder games, Seibu's, Jaleco's, Nichibutsu's, UPL's and Video System's, the Korean makers', Metro's and Seta's, and Namco's System 2, which has never been run. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md` and `docs/boards`.
 
 | Boards of | Sets | Games | Which |
 |---|---|---|---|
+| The classics | 1,728 | 507 | Makers of 1978 to 1986 such as Namco, Nintendo, Midway, Williams and Atari, with Atari's later boards and Namco's System 2 |
+| Irem, Jaleco, Seibu and others | 855 | 274 | Irem from the M27 to the M107; Jaleco, Seibu, Nichibutsu, Video System, UPL and small makers |
 | Capcom | 844 | 137 | The CPS1, CPS2 and CPS3; copies of the CPS1; everything before it, from 1984 on; a cabinet with moles |
+| Data East, Technos, Tecmo, SNK and Alpha | 800 | 247 | Data East from its cassette system of 1980 to the ARM boards; SNK before the Neo Geo |
+| Toaplan, Psikyo, Kaneko, NMK and Korean makers | 700 | 263 | With a 68000, a Z80, an SH-2 or a Hyperstone |
 | Taito | 694 | 242 | The F2, B, Z, H, X, L, SZ and F3 systems, the boards with several screens, and most of the smaller ones from 1980 on |
 | Sega | 690 | 203 | System 16A, 16B, 18, 24, 32 and Multi 32, the boards with scaled sprites and copies of them; System 1 and 2, VIC Dual, the G-80 with dots and with lines, and others from 1976 on |
-| Makers of 1978 to 1986 | 460 | 140 | Boards like those of the first maze, space and ladder games, and what ran on copies of them |
-| Data East | 428 | 124 | From its cassette system of 1980 to the ARM boards |
-| Konami | 333 | 92 | From 1982 to its last boards for sprites |
-| IGS and Cave | 275 | 45 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3 |
-| Toaplan and Psikyo | 198 | 56 | With a 68000, a Z80 or an SH-2 |
-| Irem | 191 | 62 | From the M27 to the M107 |
-| Small makers | 261 | 140 | 63 boards of 1971 to 2002 |
+| Konami and others | 540 | 161 | From 1982 to its last boards for sprites, and boards of American makers |
+| IGS, Cave, Metro and Seta | 486 | 157 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3, the SSV |
+| Small makers | 395 | 175 | 70 boards of 1971 to 2002 |
 
 Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
 
