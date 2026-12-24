@@ -241,4 +241,10 @@ BOARDS = {
 			"spyhunt": [0xF000, 0xE000, 0xF800], "mcrscroll": [0xF000, 0xE000, 0xF800], "turbotag": [0xF000, 0xE000, 0xF800],
 		},
 	},
+	"exidy": {
+		"size": "256x256",
+		"watch": [("RAM", 0x400), ("map", 0x400), ("characters", 0x800)],
+		"places": [0, 0x4000, 0x4800],
+		"machines": {"pepper2": [0, 0x4000, 0x6000], "fax": [0, 0x4000, 0x6000]},
+	},
 }
