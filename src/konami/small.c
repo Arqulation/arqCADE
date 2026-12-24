@@ -13,10 +13,12 @@ struct SmallHw smallHw;
 
 enum { HELD_BY_BOARD = 1, HELD_ONCE = 2 };  // a line
 enum { MCS_CLOCKS = 15, MCS_RAM = 0x80 };   // an 8039: a cycle is so many of its crystal's
-enum { WAITS_3_SECONDS = 180 };             // blanks: MAME's guess where nobody has measured the watchdog
+enum { WAITS = 3 };                         // seconds: MAME's guess where nobody has measured the watchdog
 
 static int running = -1;     // the processor whose instruction is being done
 static uint8_t busy;         // those that are in the middle of one: that, and the ones that it was brought up by
+static uint8_t wakes;        // the 68000s that another one has let out of reset, which they come out of when its turn is over
+static uint64_t letGo;       // when it did
 static uint64_t present;     // the time while there is none
 static unsigned drawn;       // how many of the lines that are seen are drawn in this frame
 
@@ -145,6 +147,10 @@ static void runTo(unsigned cpu, uint64_t ticks) {
 	if (!kindOf(cpu) || isBusy(cpu)) {
 		return;
 	}
+	if (wakes >> cpu & 1) {
+		m68000Of(cpu)->clock = arcCycles(&small.clock[cpu], letGo);
+		smallHold(cpu, false);
+	}
 	int const outer = running;
 	int64_t const until = arcCycles(&small.clock[cpu], ticks);
 	running = (int) cpu, busy |= 1u << cpu;
@@ -243,7 +249,12 @@ static uint8_t* heldOf(unsigned cpu) {               // whether it is in reset; 
 
 void smallHold(unsigned cpu, bool held) {
 	uint8_t* const now = heldOf(cpu);
+	wakes &= (uint8_t) ~(1u << cpu);
 	if (*now && !held) {
+		if (isBusy(cpu)) {                       // (nor can one be reset from inside another)
+			wakes |= (uint8_t) (1u << cpu), letGo = smallNow();
+			return;
+		}
 		*now = 0;
 		cpuReset(cpu);
 	}
@@ -555,7 +566,8 @@ void smallChange(void) {
 
 static bool bites(void) {
 	const struct SmallMachine* const m = smallHw.machine;
-	return small.watched && (m->dog ? (int64_t) present - small.kicked >= (int64_t) m->dog : small.blanks >= (m->dogBlanks ? m->dogBlanks : WAITS_3_SECONDS));
+	int64_t const waits = m->dog ? (int64_t) m->dog : WAITS * (int64_t) smallHw.hertz;
+	return small.watched && (m->dogBlanks ? small.blanks >= m->dogBlanks : (int64_t) present - small.kicked >= waits);
 }
 
 static void allTo(uint64_t until) {

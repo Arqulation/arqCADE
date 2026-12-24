@@ -107,6 +107,42 @@ def without_comments(text):
 	return keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text)
 
 
+def compiled(text):
+	"""The text without the branches that a compiler leaves out: #if 0, and #if, #ifdef and #ifndef of names that the file itself defines (all others
+	count as 0). The lines that say so are left where they are."""
+	names, open_, out = {}, [], []            # of each #if: whether the lines are seen now, whether they are outside, whether one of its branches was
+
+	def holds(what, rest):
+		if what != "if":
+			return (rest.split()[0] in names) == (what == "ifdef")
+		words = re.sub(r"\bdefined\s*\(?\s*(\w+)\s*\)?", lambda m: str(int(m.group(1) in names)), rest)
+		for _ in range(8):
+			words = re.sub(r"\b[A-Za-z_]\w*\b", lambda m: "(%s)" % (names.get(m.group(0), "").strip() or "0"), words)
+		if not re.fullmatch(r"[0-9a-fA-Fx\s()!&|<>=+*-]+", words):
+			sys.exit("mksets: a condition it can't read: " + rest)
+		return bool(eval(re.sub(r"!(?!=)", " not ", words.replace("&&", " and ").replace("||", " or ")), {"__builtins__": {}}))
+
+	for line in text.split("\n"):
+		m = re.match(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif|define|undef)\b\s*(.*)", line)
+		what, rest = m.groups() if m else ("", "")
+		seen = not open_ or open_[-1][0]
+		if what in ("if", "ifdef", "ifndef"):
+			now = seen and holds(what, rest)
+			open_.append([now, seen, now])
+		elif what in ("else", "elif") and open_:
+			now, outside, before = open_[-1]
+			now = outside and not before and (what == "else" or holds("if", rest))
+			open_[-1] = [now, outside, before or now]
+		elif what == "endif" and open_:
+			open_.pop()
+		elif what == "define" and seen and (d := re.match(r"(\w+)(?!\()\s*(.*)", rest)):
+			names[d.group(1)] = d.group(2)
+		elif what == "undef" and seen:
+			names.pop(rest.strip(), None)
+		out.append(line if m or seen else "")
+	return "\n".join(out)
+
+
 def arguments(text, start):
 	"""The arguments of the call whose opening parenthesis is just before start, and where it ends."""
 	out, depth, quoted, begin, i = [], 0, False, start, start
@@ -466,7 +502,7 @@ def main():
 	sets, regions, cabinets, cabinet_rows = [], Pool(), {}, []
 	for board, files in DRIVERS:
 		for path in files:
-			text = without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read())
+			text = compiled(without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read()))
 			macros = {}
 			for shared in SHARED:  # (what drivers of one family have in common)
 				macros |= macros_of(without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()))
