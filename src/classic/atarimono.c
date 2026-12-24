@@ -148,7 +148,8 @@ static uint8_t copsnrobRead(uint16_t at) {
 	if (at == 0x1000) {
 		return isBlank() ? 0 : 0x80;
 	} else if (at > 0x1000 && at <= 0x101A && (at & 3) == 2) {
-		return port((at - 0x1002u) >> 2);
+		unsigned const from = (at - 0x1002u) >> 2, value = port(from), place = value & 0x7F;
+		return (uint8_t) (from < COPSNROB_SWITCHES ? (value & 0x80) | (0x7F ^ 0x40 >> (place < 6 ? place : 6)) : value);  // a gun has a line for each of its 7 places
 	}
 	return at >= 0x0800 && at < 0x0900 ? board.objects[at & 0xFF] : 0;
 }

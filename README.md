@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,891 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,978 sets so far, which are versions of about 2,450 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -26,7 +26,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 | Boards of | Sets | Games | Which |
 |---|---|---|---|
-| The classics | 1,728 | 507 | Makers of 1978 to 1986 such as Namco, Nintendo, Midway, Williams and Atari, with Atari's later boards and Namco's System 2 |
+| The classics | 1,815 | 557 | Makers of 1978 to 1986 such as Namco, Nintendo, Midway, Williams and Atari, with Atari's later boards and Namco's System 2 |
 | Irem, Jaleco, Seibu and others | 855 | 274 | Irem from the M27 to the M107; Jaleco, Seibu, Nichibutsu, Video System, UPL and small makers |
 | Capcom | 844 | 137 | The CPS1, CPS2 and CPS3; copies of the CPS1; everything before it, from 1984 on; a cabinet with moles |
 | Data East, Technos, Tecmo, SNK and Alpha | 800 | 247 | Data East from its cassette system of 1980 to the ARM boards; SNK before the Neo Geo |

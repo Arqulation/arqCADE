@@ -159,6 +159,11 @@ BOARDS = {
 			"shuttlei": [(":main_ram", 0x1800), None],
 		},
 	},
+	"mw8080": {
+		"size": "260x224",
+		"watch": [("RAM", 0x2000)],
+		"places": [":main_ram"],
+	},
 	"rallyx": {
 		"size": "288x224", "sizes": {"locomotn": "256x224", "commsega": "256x224"},
 		"watch": [("work RAM", 0x800), ("video RAM", 0x1000), ("shots", 0x10)],

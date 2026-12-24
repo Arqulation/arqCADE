@@ -47,6 +47,8 @@ MORE_INPUTS = {
 }
 # A file's machines that aren't boards of ours: drivedge draws in three dimensions, with two TMS320C31s
 NOT_OURS = {("src/mame/itech/itech32.cpp", "drivedge")}
+# And those that another of our boards runs than the rest of their file
+OTHER_BOARD = {("src/mame/midw8080/mw8080bw.cpp", "invaders"): "INVADERS"}
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
 	("src/mame/igs/pgm2.cpp", "pgm2"): """
@@ -103,7 +105,7 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
 	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL", "DIAL_V": "DIAL",
-	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED", "DOOR": "FIXED",
+	"POSITIONAL": "POSITION", "POSITIONAL_V": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED", "DOOR": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
 # What moves on an axis: the kind and the axis (sets.h enum ArcAxis)
@@ -121,7 +123,7 @@ MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", 
 # A rare one, as what it is used like: a slot for bank notes
 LIKE = {"BILL1": "COIN2", "START": "START1"}
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
-AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|TILT$")
+AT_REST = re.compile(r"LIGHTGUN_Z$|TILT$")
 # A gambling cabinet's keys: the player's next free buttons, and those of who runs it: the next free service switches. Each has this name unless
 # the list gives it one.
 PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "Key Out", "GAMBLE_BET": "Bet", "GAMBLE_DEAL": "Deal", "GAMBLE_TAKE": "Take Score",
@@ -279,7 +281,7 @@ def number(text, constants):
 
 def ratio(text, constants={}):
 	"""A number with a fraction, or a sum of them: 1.0, -8.0/256"""
-	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
+	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text).replace("(float)", "")
 	if not re.fullmatch(r"[0-9a-fx.+*/() \-]+", text):
 		sys.exit("mksets: not a number: " + text)
 	return float(eval(text))
@@ -442,6 +444,7 @@ def ports_of(name, blocks, constants, have=None):
 			else:
 				put(mask, rest_of(mask, args[1]), m.group(1) if m else KINDS[word], int(m.group(2)) if m else 0)
 				dip["idle"] = args[2] in ("IPT_UNUSED", "IPT_UNKNOWN")
+				dip["upright"] = word == "POSITIONAL_V"
 			target = dip
 			if m and m.group(1) in ("START", "COIN"):
 				dip["player"] = int(m.group(2)) - 1
@@ -476,9 +479,11 @@ def ports_of(name, blocks, constants, have=None):
 		elif macro == "PORT_POSITIONS":
 			dip["number"], dip["place"] = int(args[0]), dip["value"]
 		elif macro == "PORT_REMAP_TABLE" and dip["kind"] == "POSITION":  # what each position reads as, from the one at rest on
-			table = [number(v, constants) for v in constants[args[0]]]
+			name_, _, from_ = args[0].partition("+")  # (some start further on in a table)
+			table = [number(v, constants) for v in constants[name_.strip()][int(from_ or 0):]]
+			table = table[:dip.get("number", len(table))]
 			at, step = dip["value"] // (dip["mask"] & -dip["mask"]), dip["mask"] & -dip["mask"]
-			first = table.index(at) if at in table else at % len(table)  # (the value it has at rest, or which position that is)
+			first = at % len(table)  # (its value at rest is which position that is, not what it reads as)
 			dip["value"] = table[first] * step & dip["mask"]
 			dip["settings"] = [dict(value=v, name="") for v in table[first:] + table[:first]]
 		elif macro in ("PORT_DIPNAME", "PORT_CONFNAME"):
@@ -568,17 +573,23 @@ def numbered(have, others):
 def cabinet(name, blocks, constants, others):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
-	for tag, list_ in numbered(as_delivered(settled(ports_of(name, blocks, constants))), others).items():
+	have = numbered(as_delivered(settled(ports_of(name, blocks, constants))), others)
+	levers = [f["player"] for list_ in have.values() for f in list_ if f.get("upright")]
+	for tag, list_ in have.items():
 		if tag == NOT_WIRED:
 			continue
 		out = []
 		for f in list_:
 			if name in GUN_CABINETS and f["kind"] == "STICK" and f["number"] & ~REVERSE < 2:
 				f["kind"] = "GUN"
+			if f.get("upright") and levers.count(f["player"]) > 1:  # (several levers that one player moves up and down: there is no stick for each, so they rest halfway)
+				half = f["settings"][f["number"] // 2]["value"] if f["settings"] else f["number"] // 2
+				f = dict(f, kind="FIXED", value=half * (f["mask"] & -f["mask"]) & f["mask"], settings=[], number=0)
 			if f["kind"] == "POSITION" and not f.get("PORT_WRAPS"):  # a handle that doesn't go round: a lever, or a gun. (The board knows what a place reads as.)
 				sighted = "scale" in f
-				f = dict(f, kind="GUN" if sighted else "STICK", value=f["place"], number=UNSEEN if sighted else 0,
-					settings=[dict(value=v, name="") for v in (0, f["number"] - 1)])
+				places = f["number"] if "place" in f else f["mask"] // (f["mask"] & -f["mask"]) + 1
+				f = dict(f, kind="GUN" if sighted else "STICK", value=f.get("place", f["value"]), settings=[dict(value=v, name="") for v in (0, places - 1)],
+					number=UNSEEN if sighted else int(f["upright"]) | (REVERSE if f.get("PORT_REVERSE") else 0))
 			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
 				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
 				off, size = round(f.get("above", 0) * (ends[1] - ends[0])), abs(f.get("scale", 1))
@@ -623,7 +634,7 @@ def main():
 					if all(re.fullmatch(r"0x[0-9a-fA-F]+|\d+", w) or w in common for w in re.findall(r"\w+", m.group(2))):
 						common[m.group(1)] = "(%s)" % re.sub(r"[A-Za-z_]\w*", lambda w: common.get(w.group(0), w.group(0)), m.group(2).replace("0x", "0X")).replace("0X", "0x")
 			macros |= macros_of(text, macros)
-			constants = common | {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
+			constants = common | {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+|\(\d+\))[ \t]*$", text, re.M)}
 			for m in re.finditer(r"\bioport_value\s+(\w+)\[\d*\]\s*=\s*\{([^}]*)\}", text):
 				constants[m.group(1)] = [v for v in map(str.strip, m.group(2).split(",")) if v]
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
@@ -651,7 +662,7 @@ def main():
 				marks = [w for w, word in (("NOT_WORKING", "MACHINE_NOT_WORKING"), ("IMPERFECT", "MACHINE_IMPERFECT_GRAPHICS")) if word in flags]
 				sets.append(dict(name=name, title=text_of(title), maker=text_of(maker), machine=machine,
 					init="" if init == "empty_init" else init.replace("init_", ""), first=regions.add(rows), regions=len(rows), parent=parent,
-					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=board, turn=ROTATIONS[turn],
+					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=OTHER_BOARD.get((path, machine), board), turn=ROTATIONS[turn],
 					flags="|".join("ARC_SET_" + w for w in marks) or "0"))
 	index = {s["name"]: i for i, s in enumerate(sets)}
 	if len(index) != len(sets):
