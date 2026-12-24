@@ -59,6 +59,8 @@ void arcWordsToHost(uint8_t* data, size_t size) {
 	}
 }
 
+void (*arcMemoriesReady)(void);
+
 bool arcLoad(const char* path, const char* name, const char* systemFolder, char* problem, size_t size) {
 	arcUnload();
 	const struct ArcSet* set = NULL;
@@ -81,6 +83,9 @@ bool arcLoad(const char* path, const char* name, const char* systemFolder, char*
 	memset(&arcOutput, 0, sizeof(arcOutput));
 	arcOutput.rotate = set->rotate;
 	arcPortsLoad(&arcInputs[set->inputs]);
+	if (arcMemoriesReady) {
+		arcMemoriesReady();
+	}
 	char why[512] = "";
 	if (!board->load(why, sizeof(why))) {
 		snprintf(problem, size, "%s", why);

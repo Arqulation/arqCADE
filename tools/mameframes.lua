@@ -13,6 +13,17 @@ local count, most = 0, tonumber(os.getenv("ARC_COUNT"))
 function arcReset()
 	print("MAME reset the machine after picture " .. count)
 end
+if os.getenv("KIT_PATCHES") then  -- (kit/patches.txt: bytes that both emulators put into a set's memories before it starts)
+	for line in io.lines(os.getenv("KIT_PATCHES")) do
+		if line:match("^(%S+)") == manager.machine.system.name then
+			for region, at, bytes in line:gmatch("(%S+):(%x+)=(%x+)") do
+				for n = 0, #bytes / 2 - 1 do
+					manager.machine.memory.regions[":" .. region]:write_u8(tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
+				end
+			end
+		end
+	end
+end
 local memory = os.getenv("ARC_MEMORY") and assert(io.open(os.getenv("ARC_MEMORY"), "wb"))
 local shares = manager.machine.memory.shares
 -- System 16B's and System 16A's, and of the boards after them with the same names
