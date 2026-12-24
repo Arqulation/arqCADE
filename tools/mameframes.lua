@@ -54,7 +54,7 @@ if shares[":segaic16road:roadram"] then
 	sega[#sega + 1] = { ":segaic16road:roadram", 0x1000 }
 	sega[#sega + 1] = os.getenv("KIT_BOARD") == "outrun" and { ":sprites#m_buffer", 0x1000 } or nil
 end
-for _, part in ipairs(sega) do  -- (other boards of the family have more of some)
+for _, part in ipairs(places and {} or sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
 local function words(name, size)
@@ -78,10 +78,11 @@ local function words(name, size)
 	end
 	local share, w = shares[name], {}
 	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
-	for i = 0, size // 8 - 1 do
+	local there = math.min(size, share.size)  -- (as much as is asked for, whatever the memory's own size)
+	for i = 0, there // 8 - 1 do
 		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
 	end
-	return table.concat(w)
+	return table.concat(w) .. string.rep("\0", size - there // 8 * 8)
 end
 local function registers(name)
 	local share, words = shares[":" .. name], {}
