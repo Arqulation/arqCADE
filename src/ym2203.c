@@ -85,7 +85,7 @@ void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now) {
 		// (It has none of the family's later registers: no LFO, no DAC and nothing left or right.)
 		if ((y->address >= 0x24 && y->address <= 0x28) || (y->address >= 0x30 && y->address < 0xB4)) {
 			ym2203OpnWriteAddress(&y->fm, y->address);
-			ym2203OpnWriteData(&y->fm, data);
+			ym2203OpnWriteData(&y->fm, y->address == 0x28 ? data & ~0x04 : data);  // (it has three voices: the bit for the YM2608's others means nothing)
 		}
 		y->busy = now + BUSY / (y->divider + 1);
 	}
