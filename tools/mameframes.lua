@@ -159,6 +159,7 @@ local function gunned()
 end
 local AXES = { AD_STICK_X = "x", PADDLE = "x", AD_STICK_Y = "y", PADDLE_V = "y", AD_STICK_Z = "z", PEDAL = "rt", PEDAL2 = "lt",
 	TRACKBALL_X = "x", TRACKBALL_Y = "y", LIGHTGUN_X = "x", LIGHTGUN_Y = "y" }
+local CARDS = { POKER_CANCEL = "BUTTON6", GAMBLE_BET = "BUTTON7", GAMBLE_TAKE = "BUTTON8" }  -- (as tools/mksets.py has a card game's keys)
 local WAYS = { UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right" }
 local function fields(port)  -- those in use, a bit at a time: port.fields is by name, and has one of two that share theirs
 	local all, seen = {}, {}
@@ -195,6 +196,7 @@ local function wire()  -- every field that something is pressed on: a function f
 			end
 			local player, value, analog = f.player + 1, nil, false
 			local kind = ok and token:gsub("^P%d+_", "") or ""
+			kind = CARDS[kind] or kind:gsub("^POKER_HOLD", "BUTTON")
 			local number = tonumber(kind:match("%d+$") or "")
 			if kind:match("^COIN%d") or kind:match("^START%d") then
 				local key = kind:match("^COIN") and "coin" or "start"

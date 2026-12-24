@@ -4,6 +4,7 @@
 
 #include "cpu6280.h"
 
+#include <stddef.h>
 #include <string.h>
 
 struct Lines {
@@ -46,12 +47,25 @@ static inline void taken(struct Lines* l, unsigned vector) {
 	}
 }
 
+static inline uint8_t portIn(const struct Lines* l) {
+	return l->bus->in ? l->bus->in() : 0xFF;
+}
+
+static inline void portOut(const struct Lines* l, uint8_t data) {
+	if (l->bus->out) {
+		l->bus->out(data);
+	}
+}
+
 #define HUC6280_NAME(x) arc6280Cpu##x
 #define HUC6280_BUS struct Lines
 #define HUC6280_RD(m, c, b, a) readAt(m, b, a)
 #define HUC6280_WR(m, c, b, a, v) writeAt(m, b, a, v)
 #define HUC6280_ST(m, c, n, v) storeAt(m, n, v)
 #define HUC6280_TAKEN(m, c, a) taken(m, a)
+#define HUC6280_IN(m, c) portIn(m)
+#define HUC6280_OUT(m, c, b, v) portOut(m, v)
+#define HUC6280_TIMER_STEP (3 * 1024 * ((const struct Arc6280*) (const void*) ((const char*) c - offsetof(struct Arc6280, cpu)))->slow)
 #include "huc6280.inc"
 
 void arc6280Map(struct Arc6280Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
@@ -92,6 +106,7 @@ void arc6280Reset(struct Arc6280* p, const struct Arc6280Bus* b) {
 void arc6280Power(struct Arc6280* p, const struct Arc6280Bus* b) {
 	memset(p, 0, sizeof(*p));
 	p->event = INT64_MAX;
+	p->slow = 1;
 	p->cpu.s = 0xFF;  // (As MAME's. What the registers hold at power isn't defined.)
 	arc6280Reset(p, b);
 }
@@ -103,6 +118,8 @@ void arc6280Frame(struct Arc6280* p, int64_t ticks) {
 
 void arc6280Loaded(struct Arc6280* p) {
 	p->cpu.clock = p->cpu.clock < 0 || p->cpu.clock > 10000000 ? 0 : p->cpu.clock;
+	p->held = p->held != 0, p->slow = p->slow == 2 ? 2 : 1;
+	uint8_t const changed = p->cpu.changed & 7;
 	arc6280CpuLoaded(&p->cpu);
-	p->held = p->held != 0;
+	p->cpu.changed = changed;  // (nothing has to be looked at again, and a state saved again is the same)
 }

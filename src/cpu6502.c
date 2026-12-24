@@ -37,6 +37,7 @@ static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
 
 static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
 	uint8_t const data = readAt(l, at);
+	const uint8_t* const page = l->bus->opcodes[at >> 8];
 	bool const wrote = l->chip->wrote;
 	l->chip->wrote = 0;
 	switch (l->bus->kind) {
@@ -48,7 +49,7 @@ static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
 		return wrote && (at & 0x0104) == 0x0104
 			? (uint8_t) ((data & 0x13) | (data & 0x64) << 1 | (data & 0x08) << 2 | (data & 0x80) >> 5) : data;
 	default:
-		return data;
+		return page ? page[at & 0xFF] : data;
 	}
 }
 
@@ -83,7 +84,8 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 // The opcodes that the CPU16's logic takes for itself: two bytes each. False for one of the 6502's.
 static bool own(struct Lines* l) {
 	struct M6502* const c = &l->chip->cpu;
-	const uint8_t* const page = l->bus->read[c->pc >> 8];
+	const uint8_t* const apart = l->bus->opcodes[c->pc >> 8];
+	const uint8_t* const page = apart ? apart : l->bus->read[c->pc >> 8];
 	uint8_t const opcode = page ? page[c->pc & 0xFF] : 0xEA;
 	switch (opcode) {
 	case FROM_PORT_0: case FROM_PORT_1: case TO_PORT_0:

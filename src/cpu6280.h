@@ -18,7 +18,8 @@ struct Arc6280 {       // part of a board's state; its clock, from the frame's s
 	int64_t event;
 	struct HuC6280 cpu;
 	uint8_t held;      // in reset
-	uint8_t spare[3];
+	uint8_t slow;      // its timer takes so many times 1,024 cycles to a step: 1, but for a comparison with MAME, which has 2 on some boards
+	uint8_t spare[2];
 };
 struct Arc6280Bus {
 	const uint8_t* read[256];  // memory, in banks of 8 KiB; where there is none, the calls below
@@ -26,6 +27,8 @@ struct Arc6280Bus {
 	uint8_t (*readOther)(uint32_t address);  // 21 bits of it
 	void (*writeOther)(uint32_t address, uint8_t data);
 	void (*store)(unsigned n, uint8_t data);  // ST0, ST1 and ST2, which write to a chip that the PC Engine has; may be NULL
+	uint8_t (*in)(void);                      // the pins of its port; may be NULL
+	void (*out)(uint8_t data);
 	void (*event)(int64_t now);               // called when the clock gets to Arc6280.event, which it sets anew
 	void (*acknowledge)(unsigned line);       // the interrupt is taken: HUC6280_IRQ1, HUC6280_IRQ2; may be NULL
 };

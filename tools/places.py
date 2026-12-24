@@ -17,7 +17,8 @@ BOARDS = {
 }
 
 A place is an address of the first processor's, a memory share's tag (":spriteram") or ":device#item" for what MAME's device of that tag saves under
-that name (":#m_ram" for the driver itself); with a size of its own, as (place, size), the rest counts as zeros. None is a memory that isn't there.
+that name (":#m_ram" for the driver itself); with a size of its own, as (place, size), no more than that is read of a larger one, and the rest of what
+is watched counts as zeros. None is a memory that isn't there.
 A part whose name begins with "other " isn't what a picture is drawn from, and neither is the first if its name has "RAM" in it.
 "view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens.
 """
@@ -52,9 +53,10 @@ def places(board, name, machine):
 		sys.exit("%s: %d places for %d parts" % (name, len(where), len(board["watch"])))
 	out = []
 	for place, (_, size) in zip(where, board["watch"]):
-		place, own = place if isinstance(place, tuple) else (place, size)
+		own = place[1] if isinstance(place, tuple) else None
+		place = place[0] if isinstance(place, tuple) else place
 		place = '":none#"' if place is None else '"%s"' % place if isinstance(place, str) else "0x%X" % place
-		out.append("{ %s, 0x%X%s }" % (place, own, ", all = 0x%X" % size if own < size else ""))
+		out.append("{ %s, 0x%X%s%s }" % (place, own or size, ", true" if own else "", ", all = 0x%X" % size if own and own < size else ""))
 	return "{ %s }" % ", ".join(out)
 
 

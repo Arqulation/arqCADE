@@ -54,7 +54,9 @@
 #endif
 
 // The timer's prescaler: 1024 of the clock divided by three
+#ifndef HUC6280_TIMER_STEP
 #define HUC6280_TIMER_STEP (3 * 1024)
+#endif
 // Longer than any instruction: a block transfer of 64 KiB at low speed, each byte held up by the display.
 // The timer may be that late, since what it does waits for the instruction to end.
 #define HUC6280_LONGEST (65536 * 6 * 12 * 2)
