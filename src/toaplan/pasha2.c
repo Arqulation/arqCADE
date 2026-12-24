@@ -46,8 +46,19 @@ static void pagesSet(void) {
 	e132Map(&bus, FRONT_AT, FRONT_AT + (PICTURE - 1), front[board.written], NULL);
 }
 
+// Where the program waits for the count of blanks. MAME sends its processor to sleep until the next one after each look, also after the one that saw the
+// count it waited for, and so shows a picture for three blanks instead of two. For the comparison with it only
+enum { BLANKS = 0x95744, WAITS = 0x8302 };
+
 static uint16_t readOther(uint32_t address, uint16_t mask) {
 	(void) mask;
+	if (address < RAM) {
+		int64_t const left = arcCycles(&board.clock, FRAME) - e132Now();
+		if (address == BLANKS && e132Pc() == WAITS && left > 0) {
+			e132Wait((unsigned) left);
+		}
+		return ram[address / 2];
+	}
 	return address - COLORS_AT < sizeof(board.color) ? board.color[(address - COLORS_AT) / 2] : 0;
 }
 
@@ -147,6 +158,10 @@ static bool load(char* problem, size_t size) {
 	hw.banked = banked->data, hw.coins = arcPort("COINS"), hw.switches = arcPort("DSW"), hw.inputs = arcPort("INPUTS");
 	bus.kind = E132_16X, bus.in = in, bus.out = out, bus.acknowledge = taken, bus.readOther = readOther, bus.writeOther = writeOther;
 	e132Map(&bus, 0, RAM - 1, ram, ram);
+	if (arcMameLike) {
+		uint32_t const page = BLANKS & ~0xFFFFu;
+		e132Map(&bus, page, page + 0xFFFF, NULL, ram + page / 2);
+	}
 	e132Map(&bus, 0u - program->size, UINT32_MAX, program->data, NULL);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.frameRate = FRAMES, arcOutput.aspect = 4.0 / 3.0;
 

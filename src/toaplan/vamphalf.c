@@ -315,7 +315,7 @@ static void out(uint32_t port, uint32_t data) {
 	}
 }
 
-// Where MAME shortens these programs' waiting for the blank: the rounds that they count there, their random numbers, are fewer then. For the comparison with it only
+// Where MAME shortens these programs' waiting for the blank, which stirs their random numbers. For the comparison with it only
 static const struct {
 	const char* init;
 	uint32_t at, pc;

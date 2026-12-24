@@ -122,7 +122,7 @@ def in_mame(name, folder, work, **more):
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-noflipx", "-noflipy", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram", "-input_directory", work,
-                 "-playback", "start"], 900, env=environment, cwd=work)
+                 "-playback", "start", *os.environ.get("KIT_MAME", "").split()], 900, env=environment, cwd=work)
 
 
 def part(name, path, system, more):
