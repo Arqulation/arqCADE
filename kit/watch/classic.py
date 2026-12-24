@@ -202,4 +202,24 @@ BOARDS = {
 		"places": [0x2000, 0x4000, 0x4800, 0x6800],
 		"machines": {"pacland": [0x0, 0x1000, 0x2000, 0x6800], "baraduke": [0x0, 0x4800, 0x2000, 0x4000]},
 	},
+	"namcos86": {
+		"size": "288x224",
+		"watch": [("maps A", 0x2000), ("maps B", 0x2000), ("RAM", 0x1400), ("sprites", 0x800), ("voices", 0x400)],
+		"places": [0x0, 0x2000, 0x4400, 0x5800, 0x4000],
+	},
+	"tankbatt": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("map", 0x400)],
+		"places": [0x0, 0x800],
+	},
+	"namcos1": {
+		"size": "288x224",
+		"watch": [("shared", 0x800), ("scratch", 0x800), ("sprites", 0x800), ("kept", 0x800)],
+		"places": [":triram", ":scratchpad", ":spritegen:spriteram", ":nvram"],
+	},
+	"tceptor": {
+		"size": "272x224",
+		"watch": [("RAM", 0x4000), ("shared", 0x2000), ("sprites", 0x200), ("sound", 0x100), ("63701", 0x100), ("kept", 0x1800), ("voices", 0x400)],
+		"places": [0x0, 0x6000, ":sprite_ram", ":soundshared", ":mcushared", ":nvram", 0x4000],
+	},
 }
