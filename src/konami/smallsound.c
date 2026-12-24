@@ -376,7 +376,12 @@ void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 		}
 		break;
 	case SMALL_S_OPL: ym3812Write(&c->u.opl, port, data); break;
-	case SMALL_S_PCM: k007232Write(&c->u.pcm, &hw.pcm[n], port, data); break;
+	case SMALL_S_PCM:
+		k007232Write(&c->u.pcm, &hw.pcm[n], port, data);
+		if (port == K007232_PINS && hw.row[n].out) {
+			hw.row[n].out(0, data);
+		}
+		break;
 	case SMALL_S_SPEECH: speechWrite(n, port, data); break;
 	case SMALL_S_VLM: vlmWrite(n, port, data); break;
 	case SMALL_S_DAC: dacWrite(&c->u.dac, hw.row[n].sides, port, data); break;
