@@ -437,6 +437,15 @@ static void timers(unsigned cycles) {
 	}
 }
 
+void arc8051Pulse(struct Arc8051* cpu, unsigned timer) {
+	p = cpu;
+	uint8_t const mode = (uint8_t) (S(TMOD) >> 4 * timer);
+	if ((mode & 4) && (S(TCON) & (timer ? 0x40 : 0x10)) && (!(mode & 8) || !(timer ? p->int1 : p->int0)) && (mode & 3) != 3
+			&& count(mode & 3, timer ? &S(TL1) : &S(TL0), timer ? &S(TH1) : &S(TH0), 1)) {
+		S(TCON) |= timer ? 0x80 : 0x20;
+	}
+}
+
 // The first interrupt that is due is taken. In order: INT0, timer 0, INT1, timer 1, the serial port.
 static unsigned interrupts(void) {
 	uint8_t const t = S(TCON);

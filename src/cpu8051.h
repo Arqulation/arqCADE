@@ -36,5 +36,6 @@ struct Arc8051 {
 void arc8051Reset(struct Arc8051* p);
 void arc8051Run(struct Arc8051* p, const struct Arc8051Bus* bus, int64_t until);
 void arc8051Loaded(struct Arc8051* p);
+void arc8051Pulse(struct Arc8051* p, unsigned timer);  // on pin T0 or T1, for a timer that counts them
 
 #endif
