@@ -281,4 +281,41 @@ BOARDS = {
 		"watch": [("work RAM", 0x800), ("sprites", 0x800), ("back map", 0x800), ("second sprites", 0x800), ("front map", 0x800)],
 		"places": [0xC000, 0xD000, 0xD800, 0xE000, 0xE800],
 	},
+	"playmark": {
+		"size": "320x240",
+		"sizes": {"hrdtimes": "320x224", "hotmind": "320x224", "luckboomh": "320x224"},
+		"watch": [("work RAM", 0x10000), ("back map", 0x8000), ("front map", 0x8000), ("text", 0x8000), ("sprites", 0x1000), ("colors", 0x1000), ("scrolling", 14)],
+		"places": [0xFF0000, (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, 0x200000, (0x280000, 0x800), ":#m_scroll"],
+		"machines": {
+			"bigtwin": [0xFF0000, (":fgvideoram", 0x1000), None, (":txtvideoram", 0x2000), (0x440000, 0x400), (":palette", 0x800), ":#m_scroll"],
+			"bigtwinb": [0xFF0000, (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, (0x201000, 0x400), (0x280000, 0x800), ":#m_scroll"],
+			"wbeachvl_pic": [0xFF0000, (0x500000, 0x2000), (0x504000, 0x2000), (0x508000, 0x2000), 0x440000, ":palette", ":#m_scroll"],
+			"excelsr": [0xFF0000, (0x500000, 0x1000), None, (0x501000, 0x1000), (0x440000, 0xD00), (0x780000, 0x800), ":#m_scroll"],
+			"hrdtimes": [0x080000, (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, 0x200000, (0x280000, 0x800), ":#m_scroll"],
+			"luckboomh": [(0xFF8000, 0x8000), (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, 0x200000, (":palette", 0x800), ":#m_scroll"],
+		},
+	},
+	"powerbal": {
+		"size": "320x240",
+		"sizes": {"atombjt": "384x224"},
+		"watch": [("work RAM", 0x20000), ("colors", 0x400), ("map", 0x1000), ("sprites", 0x1000)],
+		"places": [(0xF0000, 0x10000), 0x88000, ":bgvideoram", 0x101000],
+		"machines": {"magicstk": [0xE0000, 0x88000, ":bgvideoram", 0x100000]},
+	},
+	"sderby": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("kept RAM", 0x800), ("back map", 0x1000), ("middle map", 0x1000), ("front map", 0x2000), ("sprites", 0x1000), ("colors", 0x1000)],
+		"places": [(0xFFC000, 0x4000), ":nvram", 0x100000, 0x101000, 0x102000, ":spriteram", ":palette"],
+		"machines": {
+			"sderbya": [(0xCFC000, 0x4000), ":nvram", 0x100000, 0x101000, 0x102000, ":spriteram", ":palette"],
+			"spacewin": [(0x8FC000, 0x4000), ":nvram", 0x100000, 0x101000, 0x102000, ":spriteram", ":palette"],
+			"luckboom": [0xFF0000, ":nvram", 0x100000, 0x101000, 0x102000, ":spriteram", ":palette"],
+			"shinygld": [0x7F0000, ":nvram", 0x100000, 0x101000, 0x102000, ":spriteram", ":palette"],
+		},
+	},
+	"drtomy": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x4000), ("front map", 0x1000), ("back map", 0x1000), ("colors", 0x800), ("sprites", 0x1000)],
+		"places": [0xFFC000, 0x100000, 0x101000, 0x200000, 0x440000],
+	},
 }
