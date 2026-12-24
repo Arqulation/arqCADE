@@ -352,15 +352,16 @@ static void paclandShow(void) {
 }
 
 // 16 by 16 dots of a sprite of baraduke's: behind the map in front and behind the sprites before it, unless it goes before everything
+enum { TAKEN = 0x8000 };           // no color of the front map's: a sprite was here
 static void shapeDraw(unsigned tile, unsigned color, bool flipX, bool flipY, int left, int up, bool first) {
 	const uint8_t* const from = &hw.sprites.dots[(size_t) (tile % hw.sprites.count) << 8];
 	for (int y = up < 0 ? -up : 0; y < 16 && up + y < HEIGHT; y++) {
 		for (int x = left < 0 ? -left : 0; x < 16 && left + x < WIDTH; x++) {
 			uint8_t const dot = from[(flipY ? 15 - y : y) << 4 | (flipX ? 15 - x : x)];
 			unsigned const at = (unsigned) ((up + y) * WIDTH + left + x);
-			if (dot != 15) {
+			if (dot != 15 && fronts[at] != TAKEN) {        // (the sprite before stays, even one that is hidden itself)
 				dots[at] = first || fronts[at] == ARC_CLEAR ? (uint16_t) (color << 4 | dot) : dots[at];
-				fronts[at] = 0;
+				fronts[at] = TAKEN;
 			}
 		}
 	}
