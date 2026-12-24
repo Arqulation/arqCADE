@@ -227,7 +227,7 @@ static bool load(char* problem, size_t size) {
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { board.before, MAP, 0x8000 };
 	arcWatched[2] = (struct ArcWork) { board.behind, MAP, 0x8800 };
-	arcWatched[3] = (struct ArcWork) { board.scroll, 1, 0x9800 };
+	arcWatched[3] = (struct ArcWork) { board.scroll, 2, 0x9800 };
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	arcStreamPart(&notes);
 	arcStreamPart(&noises);

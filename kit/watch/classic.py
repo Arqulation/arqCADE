@@ -25,7 +25,7 @@ BOARDS = {
 	},
 	"naughtyb": {
 		"size": "288x224",
-		"watch": [("work RAM", 0x800), ("map before", 0x800), ("map behind", 0x800), ("place", 1)],
+		"watch": [("work RAM", 0x800), ("map before", 0x800), ("map behind", 0x800), ("place", 2)],
 		"places": [0x4000, 0x8000, 0x8800, 0x9800],
 	},
 	"dkong": {
