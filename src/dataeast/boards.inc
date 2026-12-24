@@ -3,3 +3,4 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 ARC_BOARD(DEC0, dec0Board, "dataeast/dec0.cpp")
+ARC_BOARD(ACTFANCR, actfancrBoard, "dataeast/actfancr.cpp dataeast/stadhero.cpp dataeast/madmotor.cpp")
