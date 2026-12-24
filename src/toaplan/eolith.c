@@ -59,6 +59,7 @@ static struct {
 	uint16_t video[2][PICTURE / 2];
 	uint16_t color[COLORS];
 	uint32_t random;
+	uint32_t looks;                          // more of them get other numbers
 	int32_t stores;                          // the AT28C16 is busy until then, in microseconds,
 	uint8_t stored;                          // with this
 	uint8_t buffer, blank, latch, bank;
@@ -129,7 +130,13 @@ static void buffersSet(void) {
 static uint32_t gradationRead(uint32_t address) {
 	switch (address >> 20) {
 	case 0xFC0:
-		e132Steady();
+		// (Two bits that nobody knows, in MAME others at each look. The sets of `asking` wait for them to change at their start; later nobody does,
+		// and there they keep still, so that waiting for the blank can be cut short)
+		if (board.looks && address & 2) {
+			board.looks--, board.random = board.random * 1664525 + 1013904223;
+		} else if (!board.looks) {
+			e132Steady();
+		}
 		return (*hw.inputs & ~0x348u) | (eepromOut(&settings.chip, microseconds()) ? 8 : 0) | (board.blank ? 0 : 0x40) | (board.random >> 16 & 0x300);
 	case 0xFCA: e132Steady(); return *hw.switches;
 	case 0xFCE: return hw.machine->pens ? pen(0) : 0;
@@ -248,7 +255,7 @@ static void draw(void) {
 		colors[i] = vega ? colorOf(board.color[i]) : threeOf(i);
 	}
 	for (unsigned i = 0; i < height * WIDTH; i += 2) {
-		arcPicture[i] = colors[from[i / 2] >> 8], arcPicture[i + 1] = colors[from[i / 2] & 0xFF];
+		arcPicture[i] = colors[from[i / 2] >> (vega ? 8 : 0) & 0xFF], arcPicture[i + 1] = colors[from[i / 2] >> (vega ? 0 : 8) & 0xFF];
 	}
 }
 
@@ -382,7 +389,7 @@ static void power(void) {
 	memset(more, 0, sizeof(more));
 	arcClockSet(&board.clock, (uint64_t) hw.machine->hertz * arcCpuPercent / 100, TICKS);
 	arcClockSet(&board.playerClock, PLAYER, TICKS);
-	board.random = 0x9D14ABD7, board.clear = arcMameLike;
+	board.random = 0x9D14ABD7, board.looks = 4096, board.clear = arcMameLike;
 	buffersSet();
 	eepromPower(&settings.chip, EEPROM_66_BYTES);
 	arc8051Reset(&board.player);
@@ -394,7 +401,6 @@ static void power(void) {
 }
 
 static void runTo(uint32_t ticks) {
-	board.random = board.random * 1664525 + 1013904223;  // (two bits of a port that nobody knows, in MAME another number at each look)
 	e132Run(&board.cpu, &bus, arcCycles(&board.clock, ticks));
 }
 

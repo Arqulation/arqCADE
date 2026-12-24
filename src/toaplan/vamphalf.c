@@ -315,9 +315,32 @@ static void out(uint32_t port, uint32_t data) {
 	}
 }
 
+// Where MAME shortens these programs' waiting for the blank: the rounds that they count there, their random numbers, are fewer then. For the comparison with it only
+static const struct {
+	const char* init;
+	uint32_t at, pc;
+} waiting[] = {
+	{ "misncrft", 0x741E8, 0xFF5A }, { "misncrft", 0x72E2C, 0xECD6 }, { "wyvernwg", 0xB4CC4, 0x10766 }, { "wyvernwg", 0xB56F4, 0x10766 }, { "wyvernwg", 0xB74F0, 0x10766 },
+	{ "poosho", 0xC8B58, 0xA8C78 },
+};
+
+static uint16_t ramRead(uint32_t address) {
+	for (size_t i = 0; i < ROWS(waiting); i++) {
+		if (address == waiting[i].at && e132Pc() == waiting[i].pc && !strcmp(arcGame.set->init, waiting[i].init)) {
+			enum { FCR = 26, INT2_OFF = 1 << 29 };
+			int64_t const left = arcCycles(&board.clock, hw.frame) - e132Now();
+			e132Wait(board.cpu.global[FCR] & INT2_OFF ? 50 : left > 0 ? (unsigned) left : 0);
+		}
+	}
+	return ram[address / 2];
+}
+
 static uint16_t readOther(uint32_t address, uint16_t mask) {
 	(void) mask;
 	uint32_t both = 0;
+	if (address < sizeof(ram)) {
+		return ramRead(address);
+	}
 	if (hw.machine->sound == MUSIC_UNICO && address >> 2 == COINS_AT >> 2) {
 		both = (*hw.coins & ~0x10u) | (settingsOut() ? 0x10 : 0);
 	} else if (hw.machine->sound == MUSIC_UNICO && address >> 2 == PLAYERS_AT >> 2) {
@@ -406,7 +429,7 @@ static void draw(void) {
 static bool memoriesLoad(void) {
 	const struct Machine* const m = hw.machine;
 	struct ArcMemory* const program = arcMemory("maincpu");
-	const struct ArcMemory* const sprites = arcMemory("gfx");
+	struct ArcMemory* const sprites = arcMemory("gfx");
 	if (!program || program->size < 0x100000 || program->size & (program->size - 1) || !sprites || sprites->size < SPRITE * SPRITE) {
 		return false;
 	}
@@ -416,6 +439,13 @@ static bool memoriesLoad(void) {
 	}
 	if (!strcmp(m->name, "yorijori") && arcMameLike) {
 		program->data[0x8FF0] = 3, program->data[0x8FF1] = 0;  // (a call that waits, which it can't get back from there)
+	}
+	if (!strcmp(m->name, "solitaire")) {     // its chips are the other way round
+		for (uint32_t i = 0; i + 4 <= sprites->size; i += 4) {
+			uint8_t* const four = sprites->data + i;
+			uint8_t const held[4] = { four[0], four[1], four[2], four[3] };
+			four[0] = held[3], four[1] = held[2], four[2] = held[1], four[3] = held[0];
+		}
 	}
 	hw.sprites = sprites->data, hw.count = sprites->size / (SPRITE * SPRITE);
 	arcWordsToHost(program->data, program->size);
@@ -481,6 +511,12 @@ static bool load(char* problem, size_t size) {
 	uint32_t const memory = m->sound == MUSIC_UNICO ? RAM : RAM / 2;
 	bus.kind = m->kind, bus.in = in, bus.out = out, bus.acknowledge = taken, bus.readOther = readOther, bus.writeOther = writeOther;
 	e132Map(&bus, 0, memory - 1, ram, ram);
+	for (size_t i = 0; arcMameLike && i < ROWS(waiting); i++) {
+		if (!strcmp(arcGame.set->init, waiting[i].init)) {
+			uint32_t const page = waiting[i].at & ~0xFFFFu;
+			e132Map(&bus, page, page + 0xFFFF, NULL, ram + page / 2);
+		}
+	}
 	e132Map(&bus, SPRITES_AT, SPRITES_AT + (SPRITES - 1), board.sprite, board.sprite);
 	e132Map(&bus, COLORS_AT, COLORS_AT + (2 * COLORS - 1), board.color, board.color);
 	arcOutput.width = m->screen->width, arcOutput.height = m->screen->height, arcOutput.aspect = 4.0 / 3.0;
