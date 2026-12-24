@@ -13,6 +13,11 @@ TEXT = "+".join(":tx_tilemap:" + part for part in ("videoram", "lineselect", "li
 SHARED = (":shared_ram", 0x2000)
 
 BOARDS = {
+	"psikyo": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x20000), ("sprite RAM", 0x2000), ("video RAM", 0x8000), ("colors", 0x2000), ("other sound RAM", 0x800)],
+		"places": [0xFE0000, 0x400000, 0x800000, 0x600000, None],
+	},
 	"twincobr": {
 		"size": "320x240",
 		"watch": [("work RAM", 0x4000), ("sprite RAM", 0x1000), ("colors", 0x1000), ("text", 0x1000), ("back", 0x4000), ("front", 0x2000), ("other shared RAM", 0x800)],
