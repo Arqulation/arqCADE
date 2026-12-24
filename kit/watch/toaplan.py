@@ -21,4 +21,19 @@ BOARDS = {
 			"wardner": [(0x7000, 0x1000), ":spriteram8", ":palette", ":#m_txvideoram16", ":#m_bgvideoram16", ":#m_fgvideoram16", ":sharedram"],
 		},
 	},
+	"toaplan1": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x8000), ("sprite RAM", 0x1000), ("sprite sizes", 0x80), ("colors", 0x1000), ("maps", 0x10000), ("other shared RAM", 0x800)],
+		"places": [(0x80000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+		"machines": {
+			"hellfire": [0x40000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"zerowing": [0x80000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"demonwld": [(0xC00000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"outzone": [(0x240000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"outzonecv": [0x80000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"rallybik": [(0x80000, 0x4000), 0xC0000, None, ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"vimana": [0x480000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"fireshrk": [(0xC0000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", None],
+		},
+	},
 }
