@@ -71,45 +71,46 @@ static inline const void* plain(uint32_t at) {
 	return arcSh2Kind[at >> 16] & ARC_SH2_PLAIN ? (const void*) SH7095_FastMap[at >> 16] : NULL;
 }
 
-static void low(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
-	if (!bus->wide || !(at & 2)) {  // (else it came along with the half before it)
-		spend(cyclesOf(0, size), write, dma);
-	}
-	unsigned const up = at & 2 ? 0 : 16;
-	if (write) {
-		if (!plain(at)) {
-			bus->write(at & ~3u, *data << up, (bitsOf(at & 1, size) >> 16) << up);
-		}
+// A write to a RAM: the recompiler hears of it where programs may have been compiled from there
+static void ramWrite(uint8_t* to, uint32_t at, uint32_t value, unsigned size, bool byDma) {
+	uint32_t const offset = at & ramMask;
+	if (!(arcSh2Kind[at >> 16] & ARC_SH2_TOLD)) {
+		// (nothing is compiled from there)
+	} else if (byDma) {
+		sh2CodeWrite(offset, size);
 	} else {
-		const void* const from = plain(at);
-		*data = (*data & 0xFFFF0000) | (from ? ne16_rbo_be16(from, at & ~1u) : (uint16_t) (bus->read(at & ~3u, (bitsOf(at & 1, size) >> 16) << up) >> up));
+		sh2CodeWriteCpu(offset, size);
+	}
+	if (size == 4) {
+		ne16_wbo_be32(to, at & (PAGE - 1), value);
+	} else if (size == 2) {
+		ne16_wbo_be16(to, at & (PAGE - 1), (uint16_t) value);
+	} else {
+		ne16_wbo_be8(to, at & (PAGE - 1), (uint8_t) value);
+	}
+}
+
+// Area 0, where it has 16 bits of the bus. (The core makes two accesses of one of 32 bits.)
+static void low(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
+	spend(cyclesOf(0, size), write, dma);
+	unsigned const up = at & 2 ? 0 : 16;
+	uint32_t const mask = (bitsOf(at & 1, size) >> 16) << up;
+	const void* const from = plain(at);
+	if (!write) {
+		*data = (*data & 0xFFFF0000) | (from ? ne16_rbo_be16(from, at & ~1u) : (uint16_t) (bus->read(at & ~3u, mask) >> up));
+	} else if (writable[at >> 16]) {
+		ramWrite(writable[at >> 16], at, size == 1 && !(at & 1) ? *data >> 8 : *data, size, dma != NULL);
+	} else if (!from) {
+		bus->write(at & ~3u, *data << up, mask);
 	}
 }
 
 static void wideAccess(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
-	uint8_t* const to = writable[at >> 16];
-	if (write && to) {
-		uint32_t const offset = at & ramMask;
-		if (!(arcSh2Kind[at >> 16] & ARC_SH2_TOLD)) {
-			// (nothing is compiled from there)
-		} else if (dma) {
-			sh2CodeWrite(offset, size);
-		} else {
-			sh2CodeWriteCpu(offset, size);
-		}
-		uint32_t const value = *data >> (((at & 3) ^ (4 - size)) << 3);
-		if (size == 4) {
-			ne16_wbo_be32(to, at & (PAGE - 1), value);
-		} else if (size == 2) {
-			ne16_wbo_be16(to, at & (PAGE - 1), (uint16_t) value);
-		} else {
-			ne16_wbo_be8(to, at & (PAGE - 1), (uint8_t) value);
-		}
-		return;
-	}
 	const void* const from = plain(at);
 	if (!write) {
 		*data = from ? ne16_rbo_be32(from, at & ~3u) : bus->read(at & ~3u, bitsOf(at, size));
+	} else if (writable[at >> 16]) {
+		ramWrite(writable[at >> 16], at, *data >> (((at & 3) ^ (4 - size)) << 3), size, dma != NULL);
 	} else if (!from) {
 		bus->write(at & ~3u, *data, bitsOf(at, size));
 	}
@@ -148,7 +149,7 @@ static void dmaEvent(int32_t at) {
 void arcSh2Load(const struct ArcSh2Bus* with) {
 	bus = with;
 	self = NULL;
-	arcSh2Hooks = (struct ArcSh2Hooks) { .low = low, .middle = middle, .high = high, .dmaEvent = dmaEvent, .ram = nothing, .ramBits = 16, .ramBase = 0x07FF0000 };
+	arcSh2Hooks = (struct ArcSh2Hooks) { .low = low, .middle = middle, .high = high, .wide = bus->wide, .dmaEvent = dmaEvent, .ram = nothing, .ramBits = 16, .ramBase = 0x07FF0000 };
 	memset(arcSh2Kind, 0, sizeof(arcSh2Kind));
 	memset(writable, 0, sizeof(writable));
 	ramMask = 0;

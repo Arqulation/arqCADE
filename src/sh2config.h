@@ -19,13 +19,14 @@ enum {                     // what each 64 KiB of the 27 bits of address that go
 };
 typedef void ArcSh2Access(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma);
 struct ArcSh2Hooks {
-	ArcSh2Access *low, *middle, *high;               // below 02000000, where the bus is 16 bits wide; up to 05FFFFFF; and above
+	ArcSh2Access *low, *middle, *high;               // below 02000000; up to 05FFFFFF; and above
 	void (*dmaEvent)(int32_t at);                    // when the processor's own DMA wants to go on (sh2DmaUpdate), or SH2_TS_DISABLED
 	uint16_t (*opcode)(uint32_t at, uint16_t word);  // for an encrypted program: what a word in the cache's own memory stands for. Or NULL
 	uint16_t* ram;                                   // up to 1 MiB that compiled code reads by itself
 	uint32_t ramBase;
 	unsigned ramBits;                                // its size
 	uint8_t timing;                                  // of the bus: one of these
+	bool wide;                                       // it has 32 bits below 02000000, too, and `middle` serves what is there. Otherwise 16
 };
 enum {
 	ARC_SH2_SYNCHRONOUS,   // a synchronous DRAM is in the area above, and the core counts its cycles, and one where the bus changes its direction or area
@@ -48,6 +49,7 @@ void arcSh2Bytes(struct ArcSh2Bytes* s, bool load, void* data, size_t size);
 
 #define SH2_RAM_SYNCHRONOUS(c) (!arcSh2Hooks.timing || (arcSh2Hooks.timing == ARC_SH2_AS_TOLD && ((c)->BSC.BCR1 & 3) == 1))
 #define SH2_BUS_IDLES (arcSh2Hooks.timing != ARC_SH2_UNTIMED)
+#define SH2_CS0_WIDE arcSh2Hooks.wide
 
 #define SH2_TS_DISABLED 0x7FFFFFFF
 #define SH2_DMA_EVENT(c, ts) ((c)->which ? (void) 0 : arcSh2Hooks.dmaEvent(ts))
