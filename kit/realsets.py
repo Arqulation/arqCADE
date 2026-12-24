@@ -30,6 +30,11 @@ PLAY = """coin@600-605 coin:2@610-615 coin@640-645 coin:2@650-655 coin@680-685 c
     down@1820-1850 b1@1830-1833 b1:2@1840-1843 right@1860-1900 b1@1870-1873 b3@1890-1893"""
 KEYS = (PLAY if args.keys == "play" else args.keys).split()
 PRESSED = [word for key in KEYS for word in ("-press", key)]
+# KIT_PATCHES: a file (kit/patches.txt) of bytes that both emulators put into some sets' memories, as where a program takes a random number from what no two emulators have alike
+PATCHES = {}
+for line in open(os.environ["KIT_PATCHES"]) if os.environ.get("KIT_PATCHES") else []:
+    if line.strip() and line[0] != "#":
+        PATCHES[line.split()[0]] = [word for place in line.split()[1:] for word in ("-patch", place)]
 HOPES = ["/var/media/*/roms", "/storage/roms", "/storage/games-*/roms", "/userdata/roms", "/roms", "/home/*/roms", "/home/*/ROMs",
          "/mnt/*/roms", "/media/*/*/roms"] + os.environ.get("ROMS", "").split()
 MAMES = ["mame", "/usr/games/mame", "/usr/bin/mame", "/usr/local/bin/mame", "/usr/lib/mame/mame", "/opt/mame/mame"]
@@ -122,7 +127,7 @@ def part(name, path, system, more):
         kept = {}
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
-        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, path], 600)
+        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, *PATCHES.get(name, []), path], 600)
         _, said, _ = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
@@ -162,7 +167,7 @@ def one(job):
     try:
         ours = Watch(work + "/ours")
         system = next((["-system", p] for p in [folder] + folders if os.path.exists(p + "/qsound.zip")), [])
-        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, path], 600)
+        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, *PATCHES.get(name, []), path], 600)
         ours.close()
         if code:
             out["verdict"] = "doesn't load" if code == 1 else "arqCADE stopped (%d)" % code
@@ -172,7 +177,7 @@ def one(job):
         pictures = len(set(ours.crcs))
         out["pictures"] = str(pictures)
         code, text, error = call([args.arcrun, *system, "-set", name, "-mode", "fast", "-f", "1800", "-state", "1500", "-statemode", "exact", "-ppm", work + "/played",
-                                  *(PRESSED or PRESS), path], 600)
+                                  *(PRESSED or PRESS), *PATCHES.get(name, []), path], 600)
         said = [line for line in text.split("\n") if "state" in line and "replays the same" not in line]
         out["state"] = "good" if code == 0 else ("; ".join(said) or error.strip() or "stopped (%d)" % code)[:200]
         played = None
