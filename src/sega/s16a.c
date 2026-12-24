@@ -558,7 +558,7 @@ static void mcuOut(unsigned port, uint8_t data) {
 	board.mcuControl = data;
 }
 
-static struct Arc8051Bus mcuBus = { NULL, 0, mcuRead, mcuWrite, NULL, mcuOut };
+static struct Arc8051Bus mcuBus = { .read = mcuRead, .write = mcuWrite, .out = mcuOut };
 
 static void mcuTo(uint64_t ticks) {
 	hw.mcuTime = true;
