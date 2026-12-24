@@ -536,6 +536,10 @@ static bool load(char* problem, size_t size) {
 		uncross(program);
 	}
 	arcWordsToHost(program->data, program->size);
+	if (!strcmp(hw.is->name, "inttoote")) {  // (its test of a protection nobody knows is left out, and its wait for a bet, as MAME has it)
+		uint16_t* const words = (uint16_t*) (void*) program->data;
+		words[0x4DE0 / 2] = words[0x4DE2 / 2] = 0x4E71, words[0x368A / 2] = 0x50F9;
+	}
 	portsLoad();
 	hw.blank = hw.is->top + hw.is->height;
 	hw.lasting = (uint8_t) ((hw.is->has & SETA_HOLDS ? 1u << hw.is->blank : 0) | (hw.timer ? 1u << TIMER_LEVEL : 0) | (hw.is->asks == SETA_TWICE_2_4 ? 0x14 : 0));

@@ -179,7 +179,7 @@ static uint16_t linesRead(void) {
 	if (hw.is->has & HAS_SETTINGS) {
 		return eepromOut(&board.settings, microseconds(now())) ? 8 : 0;
 	}
-	return hw.is->has & HAS_GUNS && !arcMameLike ? (uint16_t) *hw.switches : 0;  // (MAME has the second switches at the lines that are written)
+	return hw.is->has & HAS_GUNS && !arcMameLike ? (uint16_t) *hw.switches : 0xFFFF;  // (MAME has the second switches at the lines that are written)
 }
 
 static void linesWrite(uint16_t data) {
