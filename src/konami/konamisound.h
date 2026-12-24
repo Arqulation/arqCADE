@@ -44,6 +44,7 @@ enum KonamiSoundWhat {
 	KONAMI_S_BOTH,       // the 054321, between the two processors
 	KONAMI_S_OKI,        // the MSM6295
 	KONAMI_S_NMI_ON,     // whether konamiSoundNmi's request gets through
+	KONAMI_S_READY,      // bit 7: a processor whose program is missing could take the number of a sound
 };
 struct KonamiSoundSpot {
 	uint16_t first, last;

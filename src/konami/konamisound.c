@@ -386,6 +386,7 @@ static uint8_t readOther(uint16_t address) {
 		okiTo(now);
 		return konamiOkiRead(&side.oki);
 	case KONAMI_S_TITLE: return side.title;
+	case KONAMI_S_READY: return arcMameLike ? 0 : 0x80;
 	case KONAMI_S_BUSY:
 		speechTo(0, now);
 		return !upd7759Busy(&side.speech[0]);
@@ -675,9 +676,11 @@ static const struct KonamiSoundSpot tmntSpots[] = { { 0x9000, 0x9000, KONAMI_S_T
 const struct KonamiSoundKind konamiSoundTmnt = { .spots = tmntSpots, .rom = 0x8000, .ram = 0x8000, .ramLast = 0x87FF, .opm = { KONAMI_S_TIED, 0.4 },
 	.pcm = { { KONAMI_S_TIED, 0.15 } }, .speech = { { KONAMI_S_TIED, 0.3 } }, .title = { KONAMI_S_TIED, 0.25 }, .ports = { upperFirst0 }, .speak = speakTmnt,
 	.speechHeld = true };
-// (Its samples come from an MSM5205 that a 68705 feeds, whose program nobody has read out.)
-static const struct KonamiSoundSpot tmntucblSpots[] = { { 0x9000, 0x9000, KONAMI_S_TITLE }, { 0xA000, 0xA000, KONAMI_S_LATCH }, { 0xC000, 0xC001, KONAMI_S_OPM },
-	{ 0xD000, 0xD000, KONAMI_S_SPEECH }, { 0xE000, 0xE000, KONAMI_S_SPEAK }, { 0xF000, 0xF000, KONAMI_S_BUSY }, { 0, 0, KONAMI_S_END } };
+// In place of the 007232 there is a 68705 that feeds an MSM5205. Nobody has read out its program, so the samples are missing. The Z80 waits for a bit from it
+// before each: with none, as in MAME, its program stops at the first, and there is no music either.
+static const struct KonamiSoundSpot tmntucblSpots[] = { { 0x9000, 0x9000, KONAMI_S_TITLE }, { 0xA000, 0xA000, KONAMI_S_LATCH }, { 0xB00F, 0xB00F, KONAMI_S_READY },
+	{ 0xC000, 0xC001, KONAMI_S_OPM }, { 0xD000, 0xD000, KONAMI_S_SPEECH }, { 0xE000, 0xE000, KONAMI_S_SPEAK }, { 0xF000, 0xF000, KONAMI_S_BUSY },
+	{ 0, 0, KONAMI_S_END } };
 const struct KonamiSoundKind konamiSoundTmntucbl = { .spots = tmntucblSpots, .rom = 0x8000, .ram = 0x8000, .ramLast = 0x87FF, .opm = { KONAMI_S_TIED, 0.4 },
 	.speech = { { KONAMI_S_TIED, 0.3 } }, .title = { KONAMI_S_TIED, 0.25 }, .speak = speakTmnt, .speechHeld = true };
 
