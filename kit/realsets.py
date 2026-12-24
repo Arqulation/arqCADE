@@ -123,12 +123,13 @@ def part(name, path, system, more):
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
         call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, path], 600)
-        _, said, _ = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
+        _, said, error = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
         shots = []
         said = [line for line in said.split("\n") if line.startswith("MAME reset")]
         text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
+        text += [line for line in error.split("\n") if "mameframes.lua" in line][:1]  # (a fault in the script, such as a place that MAME doesn't have)
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
