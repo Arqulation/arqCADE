@@ -233,4 +233,24 @@ BOARDS = {
 			"bestria": [0x340000, (0x120000, 0x800), (0x122000, 0x800), 0x210000, 0x200000],
 		},
 	},
+	"nmg5": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("maps", 0x4000), ("picture", 0x10000), ("sprites", 0x800), ("colors", 0x800)],
+		"places": [0x120000, 0x320000, 0x800000, 0x160000, 0x140000],
+		"machines": {
+			"pclubys": [0x200000, 0x520000, 0x800000, 0x460000, 0x440000],
+			"garogun": [0x200000, 0x520000, 0x800000, 0x460000, 0x440000],
+		},
+	},
+	"yunsun16": {
+		"size": "380x224",
+		"sizes": {"magicbub": "320x224"},
+		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("front map", 0x4000), ("back map", 0x4000), ("sprites", 0x1000)],
+		"places": [0xFF0000, 0x900000, 0x908000, 0x90C000, 0x910000],
+	},
+	"yunsung8": {
+		"size": "384x240",
+		"watch": [("work RAM", 0x2000), ("colors", 0x1000), ("cells", 0x2000), ("kinds", 0x1000)],
+		"places": [0xE000, ":paletteram.1+:paletteram.0", ":tileram.0+:tileram.1", ":colorram.0+:colorram.1"],
+	},
 }
