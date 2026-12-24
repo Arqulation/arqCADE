@@ -521,4 +521,15 @@ BOARDS = {
 			("the sound's RAM", 0x1000)],
 		"places": [":maincpu@0000", ":alpha", ":mob", ":playfieldt", ":playfieldb", ":palette", ":audiocpu@0000"],
 	},
+	"namcos2": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x10000), ("the other's RAM", 0x40000), ("shared RAM", 0x800), ("maps", 0x10000), ("objects", 0x4000), ("the sound's RAM", 0x2000)],
+		"places": [0x100000, ":slave@100000", ":dpram", 0x400000, ":spriteram", ":audiocpu@8000"],
+		"machines": {
+			"sgunner": [0x100000, ":slave@100000", ":dpram", 0x400000, 0x800000, ":audiocpu@8000"],
+			"sgunner2": [0x100000, ":slave@100000", ":dpram", 0x400000, 0x800000, ":audiocpu@8000"],
+			"suzuka8h": [0x100000, ":slave@100000", ":dpram", 0x400000, 0x800000, ":audiocpu@8000"],
+			"luckywld": [0x100000, ":slave@100000", ":dpram", 0x400000, 0x800000, ":audiocpu@8000"],
+		},
+	},
 }
