@@ -149,6 +149,10 @@ uint16_t arcZ80Pc(void) {
 	return cpu.pc;
 }
 
+uint16_t arcZ80Bc(void) {
+	return cpu.bc.word;
+}
+
 void arcZ80Stop(void) {
 	until_ = clock_;
 }
