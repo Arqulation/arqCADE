@@ -37,6 +37,8 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 | IGS, Cave, Metro and Seta | 519 | 183 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3, the SSV |
 | Small makers | 395 | 175 | 70 boards of 1971 to 2002 |
 
+**The Neo Geo** is arqNEO's: its version 1.4 is built in, from the submodule `arqneo`, with its own options, controls, saves and high scores. The core gives it every zip that is named as one of MAME's Neo Geo sets, `.neo` files and the `.mvs` lists of a cabinet with several slots. It needs `neogeo.zip`, the BIOS. Neo Geo CD discs stay with arqNEO itself.
+
 Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
@@ -71,7 +73,7 @@ cmake --build build
 ctest --test-dir build
 ```
 
-`-DARQ_CADE_SANITIZE=ON` builds with the memory and arithmetic checkers. The `arqulators` submodule is Arqulators, the code the Arqulation emulators share.
+`-DARQ_CADE_SANITIZE=ON` builds with the memory and arithmetic checkers. The `arqulators` submodule is Arqulators, the code the Arqulation emulators share. The `arqneo` submodule is arqNEO at a release of its own; it is built with this repo's Arqulators, so its own submodule isn't needed. `-DARQ_CADE_NEOGEO=OFF` leaves it out. `arqneo/LICENSES` has the licenses of what arqNEO is after.
 
 `arcrun` runs a set without a frontend (`tools/arcrun.c` lists its options). `tools/mamecmp.sh` compares its pictures with MAME's.
 

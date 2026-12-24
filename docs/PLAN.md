@@ -23,6 +23,8 @@ arqCADE is to run every arcade system that FBNeo does, but for those another arq
 8. **The boards of 1978 to 1986** (under way): Namco, Nintendo, Midway, Williams, Bally, Exidy, Gottlieb, Cinematronics, Atari, Universal, Stern, Zaccaria, and the many that ran on copies of their boards.
 9. **Small makers** with a board or two each (70 of them have a driver).
 
-Not part of it: consoles and arcade boards made of console hardware, which stay with the emulators of those consoles; boards with 3D pictures; and the Neo Geo. Other arq emulators have them.
+Not part of it: consoles and arcade boards made of console hardware, which stay with the emulators of those consoles; and boards with 3D pictures. Other arq emulators have them.
+
+The Neo Geo is built in from arqNEO (the submodule `arqneo`, at a release of its own): it is worked on there, and a new release comes in by moving the submodule. `libretro/both.c` hands a game to one of the two.
 
 Not started: cheats and high scores (arqNEO has both), the standalone app, FBNeo's own sets that MAME doesn't have.

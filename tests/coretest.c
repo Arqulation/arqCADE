@@ -142,7 +142,7 @@ int main(int argc, char** argv) {
 #define GET(name) __typeof__(&name) const p_##name = (__typeof__(&name)) dlsym(core, #name)
 	GET(retro_set_environment); GET(retro_set_video_refresh); GET(retro_set_audio_sample_batch); GET(retro_set_input_poll);
 	GET(retro_set_input_state); GET(retro_init); GET(retro_deinit); GET(retro_load_game); GET(retro_unload_game); GET(retro_run);
-	GET(retro_get_system_av_info); GET(retro_serialize_size); GET(retro_serialize); GET(retro_unserialize);
+	GET(retro_get_system_av_info); GET(retro_serialize_size); GET(retro_serialize); GET(retro_unserialize); GET(retro_get_system_info);
 
 	// The merged set: every version of one game, each in a folder
 	const struct ArcSet* const parent = arcSetNamed("ffight");
@@ -239,6 +239,22 @@ int main(int argc, char** argv) {
 	snprintf(named, sizeof(named), "%s/none.zip", folder);
 	game.path = named;
 	CHECK(!p_retro_load_game(&game));
+
+	// A Neo Geo's cartridge goes to arqNEO, which misses it here; and arqCADE is as before then, with its own options
+	struct retro_system_info about;
+	p_retro_get_system_info(&about);
+	if (strstr(about.valid_extensions, "neo")) {
+		snprintf(named, sizeof(named), "%s/none.neo", folder);
+		*logged = 0;
+		CHECK(!p_retro_load_game(&game) && strstr(logged, "arqNEO"));
+		CHECK(!strncmp(options->definitions->key, "arq_cade_", 9) && !p_retro_serialize_size());
+		game.path = path;
+		*logged = 0;
+		CHECK(p_retro_load_game(&game) && strstr(logged, "(ffight)"));
+		p_retro_run();
+		CHECK(width == 384);
+		p_retro_unload_game();
+	}
 	p_retro_deinit();
 	printf("%d versions; %d checks, %d failed\n", versions, checks, failures);
 	return failures != 0;

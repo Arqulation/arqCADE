@@ -1,3 +1,6 @@
 [submodule "arqulators"]
 	path = arqulators
 	url = ../Arqulators.git
+[submodule "arqneo"]
+	path = arqneo
+	url = ../arqNEO.git
