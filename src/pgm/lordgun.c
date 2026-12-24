@@ -10,6 +10,8 @@
 // YM3812 and an MSM6295; aliencha a YMF278B and two MSM6295s.
 
 #include "lordgun.h"
+
+#include "../classic/blank.h"
 #include "../eeprom.h"
 #include "../ppi.h"
 #include "../ym3812.h"
@@ -638,7 +640,7 @@ static void frame(void) {
 		arc68kIrq(&board.cpu, BLANK_LEVEL);
 	}
 	board.late = 0;
-	arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, TICKS_FRAME));
+	arc68kRun(&board.cpu, &bus, blankCycles(&board.clock, TICKS_FRAME, FRAMES));
 	draw();
 	soundFrame();
 	eepromFrame(&lasting.eeprom, TICKS_FRAME / TICKS_US);
