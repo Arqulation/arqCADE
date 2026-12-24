@@ -89,13 +89,20 @@ static uint16_t dots[HEIGHT][WIDEST];
 static int drawn;                          // the lines that are, since the last blank
 
 // A switch turns the picture round, and the program's bit turns it once more, for the second player: the lines and dots are counted
-// backwards then. What comes some dots late comes as much too early by that, and the programs make up for it with other places: vigilant's
-// by three dots and the sprites' two lines, and by 12 dots for the picture behind, where bowmen's takes 11; kikcubic's by the two lines alone.
-enum { TURNED_DOTS = 3, TURNED_LINES = 2 };
+// backwards then. What comes some dots late comes as much too early by that, and the programs make up for it with other places. So these are
+// vigilant's, kikcubic's, buccanrs' and bowmen's numbers, each for its own board: by how many dots the map, the sprites and the picture behind are
+// out of place, and by how many lines the sprites.
+static const struct Late {
+	uint8_t map, bodies, lines, rear;
+} lates[] = { [M75] = { 3, 3, 2, 12 }, [M77] = { 0, 0, 2, 0 }, [COPY] = { 4, 2, 2, 10 }, [LATER] = { 0, 0, 0, 11 } };
 static bool turned;                        // the picture that is being drawn
 
 static bool turnedNow(void) {
 	return !arcMameLike && ((board.turned ^ ~switchesOf(hw.machine->kind == M77 ? 1 : 4)) & 1);
+}
+
+static struct Late late(void) {
+	return turned ? lates[hw.machine->kind] : (struct Late) { 0, 0, 0, 0 };
 }
 
 static void mapDraw(struct ArcCanvas* c, bool all, bool over) {
@@ -108,14 +115,14 @@ static void mapDraw(struct ArcCanvas* c, bool all, bool over) {
 		if (y >= c->bottom || y + 8 <= c->top || (over && (!moves || color < 12))) {
 			continue;
 		}
-		int const x = (int) (((at >> 1 & 63) * 8 - (moves ? board.across : 0u)) & 511) - hw.machine->left - (turned && !plain ? TURNED_DOTS : 0);
+		int const x = (int) (((at >> 1 & 63) * 8 - (moves ? board.across : 0u)) & 511) - hw.machine->left - late().map;
 		const uint16_t* const pens = over ? hw.above[color] : all || (!later && (!moves || color >= 4)) ? hw.solid[color] : hw.pens[color];
 		arcDraw(c, &hw.tiles, tile, pens, false, false, x, y);
 	}
 }
 
 static void bodyDraw(struct ArcCanvas* c) {
-	int const left = hw.machine->left + (turned && hw.machine->kind != M77 ? TURNED_DOTS : 0), bottom = 384 - (turned ? TURNED_LINES : 0);
+	int const left = hw.machine->left + late().bodies, bottom = 384 - late().lines;
 	for (const uint8_t* s = board.sprites; s < board.sprites + SPRITES; s += 8) {
 		if (hw.machine->kind != M77 && (s < board.sprites + 0x20 || s >= board.sprites + 0xE0)) {
 			continue;
@@ -133,7 +140,7 @@ static void rearDraw(int from, int to) {
 	bool const later = hw.machine->kind == LATER;
 	for (int y = from > TOP || later ? from : TOP; y < to; y++) {
 		unsigned const color = 256 + 16 * (board.shade & 0x0F) + (y >= 128 && !later ? 32 : 0), pages = later ? 16 : 4;
-		unsigned across = board.behind - (later ? 0x179u : 0x17Au) + hw.machine->left - 128 - (!turned ? 0u : later ? 11u : 12u);
+		unsigned across = board.behind - (later ? 0x179u : 0x17Au) + hw.machine->left - 128 - late().rear;
 		for (int x = 0; x < hw.machine->width; x++, across++) {
 			unsigned const page = across / REAR_WIDTH % pages;
 			dots[y][x] = (uint16_t) (color + hw.rear.dots[((page * 256 + (unsigned) y) * REAR_WIDTH + across % REAR_WIDTH) % (hw.rear.count * 32)]);
