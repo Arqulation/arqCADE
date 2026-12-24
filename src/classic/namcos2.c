@@ -1099,7 +1099,7 @@ static void power(void) {
 	memset(field, 0, sizeof(field));
 	memset(road, 0, sizeof(road));
 	memcpy(board.kept, before, KEPT);
-	hw.voices = arcMameLike ? (struct C140Wiring) { false, voiceRead, SECOND, MAME_VOICES } : (struct C140Wiring) { false, voiceRead, VOICE, 1 };
+	hw.voices = arcMameLike ? (struct C140Wiring) { false, voiceRead, SECOND, MAME_VOICES, false } : (struct C140Wiring) { false, voiceRead, VOICE, 1, false };
 	fmClockSet();
 	soundBankSet();
 	for (unsigned n = 0; n < MAINS; n++) {

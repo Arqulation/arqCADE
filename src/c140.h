@@ -35,6 +35,7 @@ struct C140Wiring {
 	bool isC219;
 	uint16_t (*read)(uint32_t at);  // a word of the C140's ROM; or a byte of what the C219 sees
 	uint32_t second, rate;       // the board's units of time in a second, and the samples, of which the C140's timer counts two at a time
+	bool crossed;                // its left output goes to the right side, and the other way round
 };
 
 void c140Power(struct C140* c);

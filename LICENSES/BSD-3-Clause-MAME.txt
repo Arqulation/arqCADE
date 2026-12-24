@@ -354,6 +354,9 @@ src/classic/namcocustom.c and src/classic/namcocustom.h:
   src/mame/namco/namco54.cpp                    Copyright Aaron Giles
 src/classic/namcoio.c and src/classic/namcoio.h:
   src/mame/namco/namcoio.cpp                    Copyright Nicola Salmoria
+src/classic/namcona1.c:
+  src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
+  src/mame/namco/namcona1_v.cpp                 Copyright Phil Stroffolino
 src/classic/namconb1.c:
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
 src/classic/namcoroad.c and src/classic/namcoroad.h:
@@ -1846,6 +1849,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/bally/mcr68.cpp                      Copyright Aaron Giles, Bryan McPhail
   src/mame/bally/zwackery.cpp                   Copyright Aaron Giles, Bryan McPhail
   src/mame/namco/20pacgal.cpp                   Copyright Nicola Salmoria
+  src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail

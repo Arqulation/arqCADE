@@ -87,7 +87,7 @@ static void sample(struct C140* c, const struct C140Wiring* w, struct ArcStream*
 	}
 	int32_t const most = 4095;                   // (an eighth of a full scale, as MAME has it)
 	left = left > most ? most : left < -most - 1 ? -most - 1 : left, right = right > most ? most : right < -most - 1 ? -most - 1 : right;
-	arcStreamAdd(to, left * 8, right * 8);
+	arcStreamAdd(to, (w->crossed ? right : left) * 8, (w->crossed ? left : right) * 8);
 }
 
 void c140To(struct C140* c, const struct C140Wiring* w, int64_t until, struct ArcStream* to) {
