@@ -279,4 +279,52 @@ BOARDS = {
 		"watch": [("RAM", 0x3000), ("RAM 2", 0x800), ("matrix RAM", 0x1000), ("second's RAM", 0x800)],
 		"places": [0, 0x4800, ":mathram", ":audiocpu@2000"],
 	},
+	"missile": {
+		"size": "256x231",
+		"watch": [("RAM", 0x4000)],
+		"places": [":videoram"],
+	},
+	"centiped": {
+		"size": "256x240",
+		"watch": [("RAM", 0x400), ("map", 0x3C0), ("sprites", 0x40)],
+		"places": [0, ":videoram", ":spriteram"],
+		"machines": {"bullsdrt": [0x1C00, ":videoram", ":spriteram"]},
+	},
+	"ccastles": {
+		"size": "256x232",
+		"watch": [("bitmap", 0x8000), ("RAM", 0x1000)],
+		"places": [":videoram", 0x8000],
+		"machines": {"cloud9": [":videoram", (0x5000, 0x400)]},
+	},
+	"cloak": {
+		"size": "256x232",
+		"watch": [("RAM", 0x400), ("map", 0x400), ("shared RAM", 0x800), ("sprites", 0x100), ("the other's RAM", 0x7F0)],
+		"places": [0, ":videoram", ":shared_ram", ":spriteram", ":slave@10"],
+	},
+	"foodf": {
+		"size": "256x224",
+		"watch": [("RAM", 0x1000), ("RAM 2", 0x1000), ("sprites", 0x100), ("map", 0x800)],
+		"places": [0x14000, 0x18000, 0x1C000, 0x800000],
+	},
+	"atarimono": {
+		"size": "256x240", "sizes": {"copsnrob": "256x200"},
+		"watch": [("RAM", 0x200), ("map", 0x400), ("objects", 0x100)],
+		"places": [(0, 0x100), 0x0800, None],
+		"machines": {"copsnrob": [0, 0x0C00, 0x0800], "nitedrvr": [(0, 0x100), (0x8000, 0x80), ":hvc"]},
+	},
+	"akkaarrh": {
+		"size": "256x240",
+		"watch": [("RAM", 0x800), ("map", 0x800), ("sprites", 0x100), ("palette", 0x100)],
+		"places": [0, 0x2000, 0x1000, 0x3000],
+	},
+	"jedi": {
+		"size": "296x240",
+		"watch": [("RAM", 0x800), ("background", 0x800), ("palette", 0x800), ("letters and sprites", 0xC00), ("sound RAM", 0x800)],
+		"places": [0, 0x2000, 0x2800, 0x3000, ":audiocpu@0"],
+	},
+	"atetris": {
+		"size": "336x240",
+		"watch": [("RAM", 0x1000), ("map", 0x1000), ("palette", 0x100)],
+		"places": [0, 0x1000, 0x2000],
+	},
 }
