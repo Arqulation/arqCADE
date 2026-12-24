@@ -181,17 +181,19 @@ static inline uint32_t wordHere(uint32_t address) {
 	return page ? wordAt(page, address) : 0;
 }
 
-// The count of a loop that is no more than addq.l #1,A; tst.w B; beq: A, or 0
-static uint32_t countOf(uint32_t at) {
+// The count of a loop that is no more than addq.l or addq.w #1,A; tst.w B or cmp.w B,Dn; beq: A, or 0
+static uint32_t countOf(uint32_t at, uint32_t* most) {
 	uint32_t const a = (wordHere(at + 2) << 16 | wordHere(at + 4)) & 0xFFFFFF, b = (wordHere(at + 8) << 16 | wordHere(at + 10)) & 0xFFFFFF;
-	bool const those = wordHere(at) == 0x52B9 && wordHere(at + 6) == 0x4A79 && wordHere(at + 12) == 0x67F2;
-	bool const apart = b + 2 <= a || a + 4 <= b;
-	return those && apart && !(a & 1) && (a & OFFSET) + 4 <= OFFSET + 1 && bus->read[a >> ARC_68K_PAGE] == bus->write[a >> ARC_68K_PAGE] ? a : 0;
+	uint32_t const adds = wordHere(at), looks = wordHere(at + 6), size = adds == 0x5279 ? 2 : 4;
+	bool const those = (adds == 0x52B9 || adds == 0x5279) && (looks == 0x4A79 || (looks & 0xF1FF) == 0xB079) && wordHere(at + 12) == 0x67F2;
+	bool const apart = b + 2 <= a || a + size <= b;
+	*most = size == 2 ? UINT16_MAX : UINT32_MAX;
+	return those && apart && !(a & 1) && (a & OFFSET) + size <= OFFSET + 1 && bus->read[a >> ARC_68K_PAGE] == bus->write[a >> ARC_68K_PAGE] ? a : 0;
 }
 
 // Called at a loop's start, behind a branch back
 static void turnEnds(void) {
-	uint32_t const count = turn.writes == 1 ? countOf(cpu.pc) : 0;
+	uint32_t most, count = turn.writes == 1 ? countOf(cpu.pc, &most) : 0;
 	if (turn.at != cpu.pc || turn.asked || (turn.writes && !count)) {
 		turn.at = cpu.pc, turn.whole = false;
 	} else if (turn.whole && !memcmp(&turn.cpu, &cpu, sizeof(cpu))) {
@@ -199,10 +201,14 @@ static void turnEnds(void) {
 		int64_t rounds = (until_ - 1 - clock_) / length;
 		if (count) {
 			uint8_t* const page = bus->write[count >> ARC_68K_PAGE];
-			uint32_t const counted = longAt(page, count);
-			rounds = rounds < UINT32_MAX - counted ? rounds : UINT32_MAX - counted;  // (what it carries over would show)
-			wordTo(page, count, (counted + (uint32_t) rounds) >> 16);
-			wordTo(page, count + 2, counted + (uint32_t) rounds);
+			uint32_t const counted = most == UINT16_MAX ? wordAt(page, count) : longAt(page, count);
+			rounds = rounds < most - counted ? rounds : most - counted;  // (what it carries over would show)
+			if (most == UINT16_MAX) {
+				wordTo(page, count, counted + (uint32_t) rounds);
+			} else {
+				wordTo(page, count, (counted + (uint32_t) rounds) >> 16);
+				wordTo(page, count + 2, counted + (uint32_t) rounds);
+			}
 		}
 		clock_ += rounds * length;
 		turn.whole = false;
