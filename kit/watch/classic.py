@@ -247,4 +247,36 @@ BOARDS = {
 		"places": [0, 0x4000, 0x4800],
 		"machines": {"pepper2": [0, 0x4000, 0x6000], "fax": [0, 0x4000, 0x6000]},
 	},
+	"asteroid": {
+		"size": "400x320",
+		"watch": [("RAM", 0x200), ("RAM 2", 0x100), ("RAM 3", 0x100), ("vectors", 0x800)],
+		"places": [0, 0x200, 0x300, 0x4000],
+		"machines": {"llander": [(0, 0x100), None, None, 0x4000], "llandert": [(0, 0x100), None, None, 0x4000]},
+	},
+	"atarivector": {
+		"size": "400x300",
+		"watch": [("RAM", 0x400), ("RAM 2", 0x400), ("vectors", 0x800), ("vectors 2", 0x800)],
+		"places": [0, None, 0x2000, 0x2800],
+		"machines": {
+			"bwidow": [0, 0x400, 0x2000, None], "bwidowp": [0, 0x400, 0x4000, None], "gravitar": [0, 0x400, 0x2000, None],
+			"lunarbat": [0, None, 0x2000, None], "spacduel": [0, None, 0x2000, None], "tempest": [0, 0x400, 0x2000, 0x2800],
+			"bradley": [0, 0x400, 0x2000, 0x2800],
+		},
+	},
+	"mhavoc": {
+		"size": "400x300",
+		"watch": [("RAM", 0x200), ("bank", 0x600), ("bank 2", 0x600), ("RAM 2", 0x200), ("shared RAM", 0x800), ("vectors", 0x1000), ("second's RAM", 0x800)],
+		"places": [":alpha@0", ":zram0", ":zram1", ":alpha@800", ":alpha@1800", ":alpha@4000", ":gamma@0"],
+		"machines": {"alphaone": [":alpha@0", ":zram0", ":zram1", ":alpha@800", None, ":alpha@4000", None]},
+	},
+	"quantum": {
+		"size": "400x300",
+		"watch": [("RAM", 0x5000), ("vectors", 0x2000)],
+		"places": [0x18000, 0x800000],
+	},
+	"starwars": {
+		"size": "400x300",
+		"watch": [("RAM", 0x3000), ("RAM 2", 0x800), ("matrix RAM", 0x1000), ("second's RAM", 0x800)],
+		"places": [0, 0x4800, ":mathram", ":audiocpu@2000"],
+	},
 }
