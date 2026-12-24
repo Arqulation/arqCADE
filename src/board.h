@@ -148,6 +148,7 @@ void arcZ80Power(struct ArcZ80* p);
 void arcZ80Reset(struct ArcZ80* p);
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
+uint16_t arcZ80Pc(void);          // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Wait(int64_t cycles);  // for a board's functions, which it calls: it waits for so long before it goes on
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles);
 void arcZ80Loaded(struct ArcZ80* p);
