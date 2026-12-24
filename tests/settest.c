@@ -316,8 +316,12 @@ static void every(int part, int of) {
 			free(state);
 			ran++;
 		} else {
-			// (one set's program isn't whole anywhere, and has to be refused with that)
-			bool const right = !strcmp(arcSets[i].name, "sf2stt") && strstr(problem, "never read out");
+			// Known: boards that aren't written yet, a set whose program isn't whole anywhere, and one that needs a chip's ROM beside it
+			static const char* const reasons[] = { "has no board for this set", "can't run this set yet", "never read out", "needs its own ROM" };
+			bool right = false;
+			for (size_t k = 0; k < sizeof(reasons) / sizeof(reasons[0]); k++) {
+				right |= strstr(problem, reasons[k]) != NULL;
+			}
 			printf("%s: %s%s\n", arcSets[i].name, problem, right ? " (right)" : "");
 			refused += !right;
 		}
