@@ -86,7 +86,11 @@ static void levelsSet(unsigned cpu) {
 	while (level && !(all >> level & 1)) {
 		level--;
 	}
-	arc68kIrq(m68000Of(cpu), level);
+	if (kindOf(cpu) == SMALL_68020) {
+		small.m68020.irq = level;
+	} else {
+		arc68kIrq(m68000Of(cpu), level);
+	}
 }
 
 // --- For the machines ---
@@ -116,12 +120,17 @@ void smallMap(unsigned cpu, unsigned start, unsigned end, const uint8_t* read, u
 }
 
 void smallMap16(unsigned cpu, uint32_t start, uint32_t end, const void* read, void* write) {
-	arc68kMap(&smallHw.bus68000[smallHw.slot[cpu]], start, end, read, write);
+	if (kindOf(cpu) == SMALL_68020) {
+		arc68020Map(&smallHw.bus68020, start, end, read, write);
+	} else {
+		arc68kMap(&smallHw.bus68000[smallHw.slot[cpu]], start, end, read, write);
+	}
 }
 
 static int64_t clockOf(unsigned cpu) {
 	switch (kindOf(cpu)) {
 	case SMALL_68000: return running == (int) cpu ? arc68kNow() : m68000Of(cpu)->clock;
+	case SMALL_68020: return running == (int) cpu ? arc68020Now() : small.m68020.clock;
 	case SMALL_Z80: return running == (int) cpu ? arcZ80Now() : small.z80[cpu].clock;
 	case SMALL_8039: return small.mcs.clock;
 	case SMALL_6800: return m6800Of(cpu)->clock;
@@ -152,6 +161,7 @@ static bool isBusy(unsigned cpu) {
 static void cpuRun(unsigned cpu, int64_t until) {
 	switch (kindOf(cpu)) {
 	case SMALL_052001: arcKonamiRun(&small.m6809[cpu], &smallHw.busKonami, until); break;
+	case SMALL_68020: arc68020Run(&small.m68020, &smallHw.bus68020, until); break;
 	case SMALL_68000: arc68kRun(m68000Of(cpu), &smallHw.bus68000[smallHw.slot[cpu]], until); break;
 	case SMALL_8039: arc8048Run(&small.mcs, &smallHw.bus8048, until); break;
 	case SMALL_6800: arc6801Run(m6800Of(cpu), &smallHw.bus6800[smallHw.slot[cpu]], until); break;
@@ -164,6 +174,7 @@ static void runStop(void) {                      // after this instruction
 	switch (kindOf((unsigned) running)) {
 	case SMALL_Z80: arcZ80Stop(); break;
 	case SMALL_68000: arc68kStop(); break;
+	case SMALL_68020: arc68020Stop(); break;
 	case SMALL_6800: arc6801Stop(); break;
 	case SMALL_6809: case SMALL_KONAMI1: arc6809Stop(); break;
 	default: break;
@@ -252,6 +263,7 @@ void smallLevelOnce(unsigned cpu, unsigned level) {
 
 static void cpuReset(unsigned cpu) {
 	switch (kindOf(cpu)) {
+	case SMALL_68020: arc68020Reset(&small.m68020, &smallHw.bus68020); break;
 	case SMALL_68000: arc68kReset(m68000Of(cpu), &smallHw.bus68000[smallHw.slot[cpu]]); break;
 	case SMALL_052001: arcKonamiReset(&small.m6809[cpu], &smallHw.busKonami); break;
 	case SMALL_8039:
@@ -267,6 +279,7 @@ static void cpuReset(unsigned cpu) {
 static uint8_t* heldOf(unsigned cpu) {               // whether it is in reset; the others always run
 	switch (kindOf(cpu)) {
 	case SMALL_68000: return &m68000Of(cpu)->held;
+	case SMALL_68020: return &small.m68020.held;
 	case SMALL_Z80: return &small.z80[cpu].held;
 	case SMALL_6800: return &m6800Of(cpu)->held;
 	default: return motorola(cpu) ? &small.m6809[cpu].held : NULL;
@@ -354,9 +367,10 @@ static void timeSet(void) {
 	uint32_t const hertz = m->hertz ? m->hertz : SMALL_HERTZ;
 	unsigned const dots = m->dots ? m->dots : SMALL_DOTS;
 	h->hertz = mame ? m->mameHertz : hertz;
-	h->dots = !mame || !m->mameLine ? dots : small.timed ? dots * (m->mameHertz / hertz) : m->mameLine;
-	h->lines = mame ? m->mameLines : m->lines ? m->lines : SMALL_LINES;
-	h->blank = (unsigned) (m->first + m->seen) % h->lines;
+	h->dots = !mame || !m->mameLine ? dots : small.timed && !m->mameSeen ? dots * (m->mameHertz / hertz) : m->mameLine;
+	bool const other = mame && m->mameSeen && !small.timed;
+	h->lines = mame && (other || !m->mameSeen) ? m->mameLines : m->lines ? m->lines : SMALL_LINES;
+	h->blank = (unsigned) (m->first + (other ? m->mameSeen : m->seen)) % h->lines;
 	arcOutput.frameRate = (double) h->hertz / (h->dots * h->lines);
 }
 
@@ -382,6 +396,8 @@ static void stateLoaded(void) {
 			arcZ80Loaded(&small.z80[i]);
 		} else if (motorola(i)) {
 			arc6809Loaded(&small.m6809[i]);
+		} else if (m->cpus[i].kind == SMALL_68020) {
+			arc68020Loaded(&small.m68020);
 		}
 	}
 	for (unsigned i = 0; i < SMALL_68000S; i++) {
@@ -447,6 +463,10 @@ static bool cpusLoad(const struct SmallMachine* m) {
 			struct Arc68kBus* const wide = &smallHw.bus68000[smallHw.slot[i]];
 			wide->readOther = c->read16 ? c->read16 : nothingRead16, wide->writeOther = c->write16 ? c->write16 : nothingWrite16;
 			wide->acknowledge = acknowledge16;
+			arcWordsToHost(rom->data, rom->size);
+		}
+		if (c->kind == SMALL_68020) {
+			smallHw.bus68020.readOther = c->read32, smallHw.bus68020.writeOther = c->write32, smallHw.bus68020.acknowledge = acknowledge16;
 			arcWordsToHost(rom->data, rom->size);
 		}
 		if (c->kind == SMALL_052001) {
@@ -525,6 +545,7 @@ static void reset(void) {
 		if (kindOf(i) == SMALL_68000) {
 			arc68kIrq(m68000Of(i), 0);
 		}
+		small.m68020.irq = 0;
 		if (held) {
 			*held = m->cpus[i].held;
 		}
@@ -554,7 +575,9 @@ void smallPower(void) {
 	}
 	mapSet();
 	for (unsigned i = 0; i < SMALL_CPUS && m->cpus[i].kind; i++) {
-		if (kindOf(i) == SMALL_68000) {
+		if (kindOf(i) == SMALL_68020) {
+			arc68020Power(&small.m68020, &smallHw.bus68020);
+		} else if (kindOf(i) == SMALL_68000) {
 			arc68kPower(m68000Of(i), &smallHw.bus68000[smallHw.slot[i]]);
 		} else if (kindOf(i) == SMALL_052001) {
 			arcKonamiPower(&small.m6809[i], &smallHw.busKonami);
@@ -723,7 +746,9 @@ void smallFrame(void) {
 		int64_t const cycles = arcClockFrame(&small.clock[i], present);
 		small.gone[i] += (uint64_t) cycles;
 		small.beat[i] -= m->cpus[i].beats ? cycles : 0;
-		if (kindOf(i) == SMALL_68000) {
+		if (kindOf(i) == SMALL_68020) {
+			arc68020Frame(&small.m68020, cycles);
+		} else if (kindOf(i) == SMALL_68000) {
 			arc68kFrame(m68000Of(i), cycles);
 		} else if (motorola(i)) {
 			small.m6809[i].clock -= cycles;

@@ -126,7 +126,7 @@ static bool colorsLoad(void) {
 			through += i >> bit & 1 ? 1 / ohms[bit] : 0;
 		}
 		volts[i] = through > 0 ? 220 / (220 + 1 / through) - 0.7 : 0;
-		double const share = 255 * volts[i] / volts[15];
+		double const share = volts[i] / volts[15] * 255;  // (the highest one is 255 so)
 		level[i] = share > 0 ? (uint32_t) share : 0;
 	}
 	for (unsigned i = 0; i < COLORS; i++) {

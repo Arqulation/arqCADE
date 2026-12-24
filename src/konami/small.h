@@ -32,6 +32,7 @@ struct Small {                       // the state
 	struct Arc8048 mcs;              // of which there is one at most
 	struct Arc6801 m6800[SMALL_6800S];
 	struct Arc68k m68000[SMALL_68000S];
+	struct Arc68020 m68020;          // one at most
 	struct ArcClock clock[SMALL_CPUS];
 	uint64_t gone[SMALL_CPUS];       // the cycles of each before this frame, since the board was switched on
 	int64_t beat[SMALL_CPUS];        // the cycle of its next one
@@ -56,6 +57,7 @@ enum SmallCpuKind {
 	SMALL_6800,                      // or a 6802; two at most
 	SMALL_68000,                     // of which there are two at most. Its ROM and all that is mapped is in the host's words
 	SMALL_052001,                    // one at most
+	SMALL_68020,                     // a 68EC020, one at most, mapped and asked for its levels like a 68000
 };
 enum { SMALL_BUS, SMALL_P1, SMALL_P2, SMALL_T0, SMALL_T1 };  // an 8039's ports and pins
 struct SmallCpu {
@@ -69,6 +71,8 @@ struct SmallCpu {
 	bool held;                       // it is in reset until the board lets it go
 	uint16_t (*read16)(uint32_t address, uint16_t mask);  // a 68000's `read` and `write`
 	void (*write16)(uint32_t address, uint16_t data, uint16_t mask);
+	uint32_t (*read32)(uint32_t address, uint32_t mask);  // a 68020's
+	void (*write32)(uint32_t address, uint32_t data, uint32_t mask);
 	void (*lines)(uint8_t data);     // the eight pins of a 052001
 	uint16_t beats;                  // every so many of its cycles, whether it runs or not,
 	void (*beat)(void);              // something happens that is counted from its clock
@@ -85,6 +89,7 @@ struct SmallMachine {
 	uint16_t mameLines;
 	uint16_t mameLine;               // or only until smallTimed: the length of its lines then, in dots so small that the real ones are a whole number of them
 	uint16_t left, width, first, seen;  // what is seen
+	uint16_t mameSeen;               // what MAME shows until smallTimed, where that isn't what is seen then: its lines are other ones then, too
 	uint8_t mameDots;                // how many dots of MAME's picture stand for one of them, where it isn't one
 	uint32_t ram;                    // how much of small.ram there is
 	uint32_t dog;                    // dots until the watchdog bites, if it counts by itself,
@@ -116,6 +121,7 @@ extern struct SmallHw {              // what loading makes
 	struct Arc6801Bus bus6800[SMALL_6800S];
 	struct Arc8048Bus bus8048;
 	struct Arc68kBus bus68000[SMALL_68000S];
+	struct Arc68020Bus bus68020;
 	struct ArcKonamiBus busKonami;
 	uint8_t slot[SMALL_CPUS];        // which of the 68000s or the 6800s one is
 	uint8_t* written[SMALL_6800S][256];  // a 6800's RAM, in pages

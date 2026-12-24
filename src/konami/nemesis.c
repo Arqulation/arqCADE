@@ -559,7 +559,11 @@ static void spriteDraw(struct KonamiPicture* p, const struct KonamiClip* clip, c
 	unsigned const width = sizes[how >> 3 & 7][0], height = sizes[how >> 3 & 7][1], size = width * height;
 	uint32_t const scale = (FULL << 16) / zoom + 0x02AB;
 	int const across = (int) ((scale * width + 0x8000) >> 16), down = (int) ((scale * height + 0x8000) >> 16);
-	int const x = (int) (s[5] & 0xFF) - (color & 1 ? 0x100 : 0), y = s[6] & 0xFF;
+	int x = (int) (s[5] & 0xFF) - (color & 1 ? 0x100 : 0), y = s[6] & 0xFF;
+	if (arcMameLike) {                                // (it rounds a sprite's size down to find its place in a picture that is turned, but not to draw it)
+		x += smallHw.turnX ? (int) (scale * width >> 16) - across : 0;
+		y += smallHw.turnY && !apart() ? (int) (scale * height >> 16) - down : 0;
+	}
 	struct KonamiStamp const stamp = { .dots = hw.dots + number * UNIT / size % (DOTS / size) * size, .columns = (uint8_t) width, .rows = (uint8_t) height,
 		.color = (color & 0x1E) << 3, .under = 1u << HIDES | 1u << (HIDES | SHOWS), .last = 15, .turnX = how & 1, .turnY = !(color & 0x20) == apart() };
 	konamiStamp(p, clip, &stamp, x, apart() ? 0x100 - (int) (scale * height >> 16) - y : y, across, down);
