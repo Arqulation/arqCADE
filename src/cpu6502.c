@@ -104,9 +104,13 @@ static bool own(struct Lines* l) {
 	return true;
 }
 
+static int64_t until_;  // of the one that runs
+
 void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
 	struct Lines lines = { b, p, false };
-	while (p->clock < until) {
+	int64_t const outer = until_;
+	until_ = until;
+	while (p->clock < until_) {
 		if (p->clock >= p->event) {
 			b->event(p->clock);
 		}
@@ -121,6 +125,11 @@ void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
 			arc6502CpuStep(&lines, &p->cpu);
 		}
 	}
+	until_ = outer;
+}
+
+void arc6502Stop(void) {
+	until_ = INT64_MIN;
 }
 
 void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {

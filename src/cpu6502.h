@@ -45,6 +45,12 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 void arc6502Power(struct Arc6502* p, const struct Arc6502Bus* b);
 void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b);
 void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until);  // (may not be called from its own bus)
+// After an interrupt was asked for between two instructions, at a time that the last one had already passed: it is taken now, not after another one
+static inline void arc6502Seen(struct Arc6502* p) {
+	bool const asks = p->cpu.nmi || (p->cpu.irq && !(p->cpu.p & 4));
+	p->cpu.intNow |= asks, p->cpu.intPrev |= asks;
+}
+void arc6502Stop(void);  // called from its bus: it returns after this instruction
 void arc6502Frame(struct Arc6502* p, int64_t cycles);
 void arc6502Loaded(struct Arc6502* p);
 
