@@ -94,9 +94,10 @@ end
 -- (with -snapview native -norotate, and at its own size).
 local video, snap, views = manager.machine.video, nil, nil
 -- MAME starts with eight colors in turn where a program never writes any, though that memory is 0. What starts otherwise isn't such
--- memory, and stays: colors from a PROM, or a chip's fixed table of what its colors look like.
+-- memory, and stays: colors from a PROM, or a chip's fixed table of what its colors look like. (Eight in all are a fixed table too, of the
+-- colors that three wires make, which happen to be the same.)
 for _, palette in pairs(manager.machine.palettes) do
-	local unset = true
+	local unset = palette.entries > 8
 	for i = 0, palette.entries - 1 do
 		local start = (i & 1 ~= 0 and 0xFF0000 or 0) | (i & 2 ~= 0 and 0xFF00 or 0) | (i & 4 ~= 0 and 0xFF or 0)
 		unset = unset and palette:pen_color(i) & 0xFFFFFF == start
