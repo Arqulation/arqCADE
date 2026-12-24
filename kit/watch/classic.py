@@ -38,4 +38,9 @@ BOARDS = {
 			"jammin": [0x6000, (0x5000, 0x100), 0x7400, 0x7000],
 		},
 	},
+	"mario": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("kept RAM", 0x800), ("map", 0x400), ("sprites", 0x400)],
+		"places": [0x6000, 0x6800, 0x7400, 0x7000],
+	},
 }
