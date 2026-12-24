@@ -9,6 +9,7 @@
 // games came as boards that plug into the processor's socket, with more ROM, a cipher, another processor or another sound, and whole boards were
 // copied. Sega's of 1982 has the same parts at other addresses.
 
+#include "blank.h"
 #include "pacman.h"
 #include "pacmanrom.h"
 #include "../cpu2650.h"
@@ -1207,15 +1208,15 @@ static void frame(void) {
 		blank();
 	}
 	board.late = 0;
-	int64_t const cycles = arcCycles(&board.clock, TICKS_FRAME);
+	int64_t const cycles = arcCycles(&board.clock, TICKS_FRAME), until = blankCycles(&board.clock, TICKS_FRAME, BASE_HERTZ / 3);
 	running = true;
 	if (small()) {
-		arc2650Run(&board.small, &smallBus, cycles);
+		arc2650Run(&board.small, &smallBus, until);
 	} else {
 		if (hw.m->map == BIGBUCKS) {
 			board.cpu.event = arcCycles(&board.clock, (uint64_t) board.due);
 		}
-		arcZ80Run(&board.cpu, &bus, cycles);
+		arcZ80Run(&board.cpu, &bus, until);
 	}
 	running = false;
 	soundTo(TICKS_FRAME);
