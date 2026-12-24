@@ -2,9 +2,10 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-ARC_BOARD(SYS16B, s16bBoard, "sega/segas16b.cpp")
+ARC_BOARD(SYS16B, s16bBoard, "sega/segas16b.cpp sega/segas16b_isgsm.cpp")
 ARC_BOARD(SYS16A, s16aBoard, "sega/segas16a.cpp")
 ARC_BOARD(SYS18, s18Board, "sega/segas18.cpp")
+ARC_BOARD(S16COPY, s16copyBoard, "sega/system16.cpp")
 ARC_BOARD(OUTRUN, outrunBoard, "sega/segaorun.cpp")
 ARC_BOARD(HANGON, hangonBoard, "sega/segahang.cpp")
 ARC_BOARD(XBOARD, xBoard, "sega/segaxbd.cpp")

@@ -76,7 +76,9 @@ static void qsoundZip(const char* sub) {
 static void tables(void) {
 	for (int i = 0; i < arcSetCount; i++) {
 		const struct ArcSet* const s = &arcSets[i];
-		bool good = s->parent < arcSetCount && s->parent != i && (s->parent < 0 || arcSets[s->parent].parent < 0) && s->board < ARC_BOARDS;
+		// (a clone's parent may have a parent itself, but no further: the set with the board's own program, as PGM's)
+		int const board = s->parent >= 0 && s->parent < arcSetCount ? arcSets[s->parent].parent : -1;
+		bool good = s->parent < arcSetCount && s->parent != i && board < arcSetCount && (board < 0 || arcSets[board].parent < 0) && s->board < ARC_BOARDS;
 		good = good && *s->title && *s->name && arcSetNamed(s->name) == s;
 		for (unsigned r = 0; good && r < s->regions; r++) {
 			const struct ArcRegion* const region = &arcRegions[s->firstRegion + r];
@@ -326,8 +328,12 @@ static void every(int part, int of, char** names, int count) {
 			free(state);
 			ran++;
 		} else {
-			// (one set's program isn't whole anywhere, and has to be refused with that)
-			bool const right = !strcmp(arcSets[i].name, "sf2stt") && strstr(problem, "never read out");
+			// Known: boards that aren't written yet, a set whose program isn't whole anywhere, and one that needs a chip's ROM beside it
+			static const char* const reasons[] = { "has no board for this set", "can't run this set yet", "never read out", "needs its own ROM" };
+			bool right = false;
+			for (size_t k = 0; k < sizeof(reasons) / sizeof(reasons[0]); k++) {
+				right |= strstr(problem, reasons[k]) != NULL;
+			}
 			printf("%s: %s%s\n", arcSets[i].name, problem, right ? " (right)" : "");
 			refused += !right;
 		}

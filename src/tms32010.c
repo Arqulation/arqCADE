@@ -328,9 +328,12 @@ static unsigned step(struct Tms32010* p, const struct Tms32010Bus* b) {
 		return 1;
 	case 0x4:
 		if (by & 8) {
-			b->out(by & 7, fetch(p, b, op));
+			uint16_t const data = (uint16_t) fetch(p, b, op);
+			if (b->out) {
+				b->out(by & 7, data);
+			}
 		} else {
-			store(p, b, op, b->in(by));
+			store(p, b, op, b->in ? b->in(by) : 0xFFFF);
 		}
 		return 2;
 	case 0x5:

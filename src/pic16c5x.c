@@ -21,13 +21,15 @@ static unsigned place(const struct Pic16c5xBus* b, unsigned at) {
 }
 
 static uint8_t portGet(const struct Pic16c5x* p, const struct Pic16c5xBus* b, unsigned port) {
-	uint8_t const pins = p->inputs[port], data = pins ? (uint8_t) ((b->in(port) & pins) | (p->latch[port] & ~pins)) : p->latch[port];
+	uint8_t const pins = p->inputs[port], data = pins ? (uint8_t) (((b->in ? b->in(port) : 0xFF) & pins) | (p->latch[port] & ~pins)) : p->latch[port];
 	return port ? data : data & 0x0F;
 }
 
 static void portPut(const struct Pic16c5x* p, const struct Pic16c5xBus* b, unsigned port) {
 	uint8_t const driven = (uint8_t) (~p->inputs[port] & (port ? 0xFF : 0x0F));
-	b->out(port, p->latch[port] & driven, driven);
+	if (b->out) {
+		b->out(port, p->latch[port] & driven, driven);
+	}
 }
 
 static uint8_t get(const struct Pic16c5x* p, const struct Pic16c5xBus* b, unsigned at) {

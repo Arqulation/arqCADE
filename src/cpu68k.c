@@ -46,7 +46,7 @@ static inline uint16_t pageRead(const uint8_t* const* pages, unsigned upper, uns
 		memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
 	} else {
 		self->bus = last, turn.busy = true;
-		data = bus->readOther(address & ~1u, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0)));
+		data = bus->readOther ? bus->readOther(address & ~1u, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0))) : 0xFFFF;
 	}
 	return last = data;
 }
@@ -86,7 +86,9 @@ static void otherWrite(unsigned upper, unsigned lower, uint32_t address, uint16_
 			return;
 		}
 	}
-	bus->writeOther(address & ~1u, data, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0)));
+	if (bus->writeOther) {
+		bus->writeOther(address & ~1u, data, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0)));
+	}
 }
 
 static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data) {
@@ -411,7 +413,7 @@ uint8_t arc68kByteRead(struct Arc68kBus* b, uint32_t address) {
 	if (page) {
 		memcpy(&word, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
 	} else {
-		word = b->readOther(address & ~1u, address & 1 ? 0x00FF : 0xFF00);
+		word = b->readOther ? b->readOther(address & ~1u, address & 1 ? 0x00FF : 0xFF00) : 0xFFFF;
 	}
 	return (uint8_t) (address & 1 ? word : word >> 8);
 }
@@ -424,7 +426,7 @@ void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data) {
 		memcpy(&word, at, 2);
 		word = (uint16_t) (address & 1 ? (word & 0xFF00) | data : (word & 0x00FF) | data << 8);
 		memcpy(at, &word, 2);
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(address & ~1u, (uint16_t) (data << 8 | data), address & 1 ? 0x00FF : 0xFF00);
 	}
 }

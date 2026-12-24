@@ -99,7 +99,7 @@ def dots(at, width, height, pen):
 
 
 letters = [[int(v, 16) for v in re.findall("0x([0-9A-F]{2})", line)] or [0] * 8
-           for line in open(here + "/../../libretro/picker.c") if re.match(r"\t\{ 0(x|  *\})", line)][:95]
+           for line in open(here + "/../../src/letters.c") if re.match(r"\t\{ 0(x|  *\})", line)][:95]
 assert len(letters) == 95
 for n, rows in enumerate(letters):
     for half in 0, 8:  # both halves of the 16 dots: which one a column shows is the chip's to choose

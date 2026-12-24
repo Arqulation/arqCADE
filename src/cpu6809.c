@@ -13,7 +13,7 @@ struct Lines {
 
 static inline uint8_t readAt(const struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
-	return page ? page[at & 0xFF] : l->bus->readOther(at);
+	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
 }
 
 static inline uint8_t opcodeAt(const struct Lines* l, uint16_t at) {
@@ -21,11 +21,15 @@ static inline uint8_t opcodeAt(const struct Lines* l, uint16_t at) {
 	return page ? page[at & 0xFF] : readAt(l, at);
 }
 
+static inline uint8_t secondAt(const struct Lines* l, uint16_t at) {
+	return l->bus->prefixed ? opcodeAt(l, at) : readAt(l, at);
+}
+
 static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 	uint8_t* const page = l->bus->write[at >> 8];
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
 }
@@ -35,20 +39,25 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 #define M6809_READ(m, a) readAt(m, a)
 #define M6809_WRITE(m, a, v) writeAt(m, a, v)
 #define M6809_OPCODE(m, a) opcodeAt(m, a)
+#define M6809_OPCODE2(m, a) secondAt(m, a)
 #define M6809_IRQ(m) (m)->chip->irq
 #define M6809_FIRQ(m) (m)->chip->firq
 #include "m6809.inc"
 
 void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
-	for (unsigned page = start >> 8; page <= end >> 8; page++) {
+	for (unsigned page = start >> 8; page <= end >> 8 && page < 0x100; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;
 	}
 }
 
+static int64_t until_;  // where the run that is on ends
+
 void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 	const struct Lines lines = { b, p };
-	while (p->clock < until && !p->held) {
+	int64_t const outer = until_;
+	until_ = until;
+	while (p->clock < until_ && !p->held) {
 		if ((p->cpu.state == M6809_SYNC || p->cpu.state == M6809_CWAI) && !p->irq && !p->firq && !p->cpu.nmi) {
 			break;  // (nothing but its lines can wake it, and they are moved between runs)
 		}
@@ -56,7 +65,12 @@ void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 		p->clock += arc6809CpuStep(&lines, &p->cpu);
 		arc6809Taken(p, taken);
 	}
-	p->clock = p->clock < until ? until : p->clock;
+	p->clock = p->clock < until_ ? until_ : p->clock;
+	until_ = outer;
+}
+
+void arc6809Stop(void) {
+	until_ = INT64_MIN;
 }
 
 void arc6809Ask(struct Arc6809* p, uint8_t irq, uint8_t firq) {

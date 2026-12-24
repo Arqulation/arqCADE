@@ -38,6 +38,7 @@ struct Arc6502Bus {
 	uint8_t (*in)(unsigned port);              // the CPU16's ports 0 and 1
 	void (*out)(unsigned port, uint8_t data);  // and its port 0
 	enum Arc6502Kind kind;
+	const uint8_t* opcodes[256];               // where the first byte of each instruction reads as something else than data; the 6502's and the CPU16's
 };
 
 void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write);  // whole pages, up to end

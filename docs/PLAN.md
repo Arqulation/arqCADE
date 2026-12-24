@@ -16,9 +16,12 @@ arqCADE is to run every arcade system that FBNeo does, but for those another arq
 1. **CPS1** (done): the board, its video, both sound boards, every set in MAME's list, the version picker, three modes, save states. Left: real sets on real machines (`kit/`).
 2. **CPS2** (done): the same video chips with a second set of sprites, QSound, the encrypted program.
 3. **CPS3** (done): an SH-2, flash chips and a disc, with Arqulators' SH-2 recompiler.
-4. **Sega** (runs): System 16A, 16B and 18, the boards with scaled sprites (`hangon`, `outrun`, X and Y), System 24, System 32 and Multi 32. Left: two boards linked together (`gprider`, `rascot`), the bootlegs that MAME has in files of their own, speed on handhelds.
-5. **Taito** (under way): the F2, B, Z, H, X, L, SZ and F3 systems, `slapshot`'s board, the boards with several screens, those with one 68000 before the F2, and the smaller ones of 1981 to 1990 that `src/sets.h` lists. Left: the rest of the small ones, `halleys`, `2mindril`, `realpunc`, and the O system at the very end.
-6. Then Irem, Data East, Konami, Toaplan, Cave, Psikyo and PGM, and after them the classic boards of 1978 to 1986.
+4. **Sega** (runs): System 16A, 16B and 18, the boards with scaled sprites (`hangon`, `outrun`, X and Y), System 24, System 32 and Multi 32, other makers' copies of System 16 and 18, and the boards of 1976 to 1987: `blockade`, VIC Dual, the G-80, `zaxxon`, `turbo`, System 1 and 2 and some smaller ones. Left: several boards linked together (`gprider`, `rascot`), speed on handhelds.
+5. **Taito** (runs): the F2, B, Z, H, X, L, SZ and F3 systems, `slapshot`'s board, the boards with several screens, those with one 68000 before the F2, and the smaller ones of 1980 to 1990. Left: `realpunc`, and a dozen boards that FBNeo hasn't got either.
+6. **Capcom before the CPS** and copies of the CPS1 (run).
+7. **Irem, Data East, Konami, Toaplan, Psikyo, Cave and IGS** (under way): the larger boards run. Then Seibu, Jaleco, Nichibutsu, Video System, UPL, Technos, Tecmo, SNK before the Neo Geo, Alpha, Kaneko, NMK, Atlus, Metro, Seta, Gaelco and the Korean makers.
+8. **The boards of 1978 to 1986** (under way): Namco, Nintendo, Midway, Williams, Bally, Exidy, Gottlieb, Cinematronics, Atari, Universal, Stern, Zaccaria, and the many that ran on copies of their boards.
+9. **Small makers** with a board or two each (48 of them run).
 
 Not part of it: consoles and arcade boards made of console hardware, which stay with the emulators of those consoles; boards with 3D pictures; and the Neo Geo. Other arq emulators have them.
 

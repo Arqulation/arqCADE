@@ -21,7 +21,7 @@ struct Lines {
 static inline uint8_t readAt(struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
 	l->chip->clock++;
-	return page ? page[at & 0xFF] : l->bus->readOther(at);
+	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
 }
 
 static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
@@ -30,13 +30,14 @@ static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
 	l->chip->wrote = 1;
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
 }
 
 static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
 	uint8_t const data = readAt(l, at);
+	const uint8_t* const page = l->bus->opcodes[at >> 8];
 	bool const wrote = l->chip->wrote;
 	l->chip->wrote = 0;
 	switch (l->bus->kind) {
@@ -48,7 +49,7 @@ static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
 		return wrote && (at & 0x0104) == 0x0104
 			? (uint8_t) ((data & 0x13) | (data & 0x64) << 1 | (data & 0x08) << 2 | (data & 0x80) >> 5) : data;
 	default:
-		return data;
+		return page ? page[at & 0xFF] : data;
 	}
 }
 
@@ -80,24 +81,35 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 	}
 }
 
-// The opcodes that the CPU16's logic takes for itself: two bytes each. False for one of the 6502's.
+// The opcodes that the CPU16's logic takes for itself: two bytes each. The others that a 6502 hasn't got pass in one cycle each, as MAME has it (one
+// board's program starts among some). False for one of the 6502's.
 static bool own(struct Lines* l) {
+	static const uint16_t empty[16] = {  // for each upper half, a bit for each lower one
+		0x909C, 0x9C94, 0x8884, 0x1C9C, 0x809C, 0x9C9C, 0x881C, 0x9C9C, 0x0A0D, 0xD88C, 0x8880, 0x808C, 0x888C, 0x9C9C, 0x888C, 0x9C9C,
+	};
 	struct M6502* const c = &l->chip->cpu;
-	const uint8_t* const page = l->bus->read[c->pc >> 8];
+	const uint8_t* const apart = l->bus->opcodes[c->pc >> 8];
+	const uint8_t* const page = apart ? apart : l->bus->read[c->pc >> 8];
 	uint8_t const opcode = page ? page[c->pc & 0xFF] : 0xEA;
 	switch (opcode) {
 	case FROM_PORT_0: case FROM_PORT_1: case TO_PORT_0:
 	case 0x0B: case 0x13: case 0x23: case 0x3F: case 0x87: case 0xA3: case 0xBB:
 		break;
 	default:
+		if (empty[opcode >> 4] >> (opcode & 15) & 1) {
+			arc6502CpuFetch(l, c, c->pc++);
+			return true;
+		}
 		return false;
 	}
 	arc6502CpuFetch(l, c, c->pc++);
 	uint8_t const operand = arc6502CpuRead(l, c, c->pc++);
 	if (opcode == TO_PORT_0) {
-		l->bus->out(0, operand);
+		if (l->bus->out) {
+			l->bus->out(0, operand);
+		}
 	} else if (opcode == FROM_PORT_0 || opcode == FROM_PORT_1) {
-		c->a = l->bus->in(opcode == FROM_PORT_1);
+		c->a = l->bus->in ? l->bus->in(opcode == FROM_PORT_1) : 0xFF;
 	}
 	return true;
 }
@@ -128,6 +140,7 @@ void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {
 		arc65C02CpuReset(&lines, &p->cpu);
 	} else {
 		arc6502CpuReset(&lines, &p->cpu);
+		p->cpu.s += b->kind == ARC_DECO_CPU16 ? 3 : 0;  // (MAME's leaves its stack as it was)
 	}
 	p->clock = now;  // (it takes seven cycles, in which nothing on these boards can happen)
 	p->wrote = 0;

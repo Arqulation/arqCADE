@@ -18,14 +18,14 @@ enum { NO_TRAP = 2 };
 
 static inline uint8_t load(const struct Arc8080Bus* b, uint16_t at) {
 	const uint8_t* const page = b->read[at >> 8];
-	return page ? page[at & 0xFF] : b->readOther(at);
+	return page ? page[at & 0xFF] : b->readOther ? b->readOther(at) : 0xFF;
 }
 
 static inline void store(const struct Arc8080Bus* b, uint16_t at, uint8_t data) {
 	uint8_t* const page = b->write[at >> 8];
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(at, data);
 	}
 }
@@ -391,13 +391,15 @@ static void jumps(struct Arc8080* p, const struct Arc8080Bus* b, unsigned y) {  
 	case 2: {
 		uint8_t const port = next(p, b);
 		p->clock += 10;
-		b->out(port, p->r[A]);
+		if (b->out) {
+			b->out(port, p->r[A]);
+		}
 		break;
 	}
 	case 3: {
 		uint8_t const port = next(p, b);
 		p->clock += 10;
-		p->r[A] = b->in(port);
+		p->r[A] = b->in ? b->in(port) : 0xFF;
 		break;
 	}
 	case 4: {  // XTHL
@@ -416,7 +418,7 @@ static void jumps(struct Arc8080* p, const struct Arc8080Bus* b, unsigned y) {  
 	}
 	default:
 		p->clock += 4;
-		p->enabled = y & 1, p->settling = y & 1;
+		p->enabled = y & 1, p->settling = y & 1, p->everEnabled |= y & 1;
 		break;
 	}
 }
@@ -497,12 +499,11 @@ static bool interrupted(struct Arc8080* p, const struct Arc8080Bus* b) {
 		return true;
 	}
 	if (p->irq) {
-		uint8_t const instruction = p->vector;
 		p->enabled = p->halted = 0;
 		if (b->acknowledge) {
-			b->acknowledge();
+			b->acknowledge();                 // (which may set the vector)
 		}
-		one(p, b, instruction);
+		one(p, b, p->vector);
 		return true;
 	}
 	return false;
@@ -554,7 +555,7 @@ void arc8080Frame(struct Arc8080* p, int64_t states) {
 void arc8080Loaded(struct Arc8080* p) {
 	p->vector |= 0xC7;
 	p->irq = p->irq != 0, p->held = p->held != 0, p->halted = p->halted != 0;
-	p->enabled &= 1, p->settling &= 1, p->lines &= 15, p->waits &= ARC_8085_RST75 | ARC_8085_TRAP, p->masks &= 7, p->serial &= 1;
+	p->enabled &= 1, p->settling &= 1, p->lines &= 15, p->waits &= ARC_8085_RST75 | ARC_8085_TRAP, p->masks &= 7, p->serial &= 1, p->everEnabled &= 1;
 	p->before = p->before > NO_TRAP ? NO_TRAP : p->before;
 	p->clock = p->clock < 0 || p->clock > 1000000 ? 0 : p->clock;
 }
