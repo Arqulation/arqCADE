@@ -23,13 +23,15 @@ static void lines(void);
 enum { PAGE = 1 << ARC_NEC_PAGE };
 
 __attribute__((noinline)) static uint16_t otherRead(uint32_t a, uint16_t mask) {
-	uint16_t const data = bus->readOther(a, mask);
+	uint16_t const data = bus->readOther ? bus->readOther(a, mask) : 0xFFFF;
 	lines();
 	return data;
 }
 
 __attribute__((noinline)) static void otherWrite(uint32_t a, uint16_t data, uint16_t mask) {
-	bus->writeOther(a, data, mask);
+	if (bus->writeOther) {
+		bus->writeOther(a, data, mask);
+	}
 	lines();
 }
 

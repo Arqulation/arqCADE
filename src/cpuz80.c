@@ -15,7 +15,7 @@ static int64_t clock_, until_;
 
 static inline uint8_t busRead(uint16_t address) {
 	const uint8_t* const page = bus->read[address >> 8];
-	return page ? page[address & 255] : bus->readOther(address);
+	return page ? page[address & 255] : bus->readOther ? bus->readOther(address) : 0xFF;
 }
 
 static inline uint8_t busFetch(uint16_t address) {
@@ -36,7 +36,7 @@ static inline void busWrite(uint16_t address, uint8_t data) {
 	uint8_t* const page = bus->write[address >> 8];
 	if (page) {
 		page[address & 255] = data;
-	} else {
+	} else if (bus->writeOther) {
 		bus->writeOther(address, data);
 	}
 }

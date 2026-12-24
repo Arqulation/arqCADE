@@ -143,13 +143,13 @@ static void registerWrite(struct Arc34010* p, const struct Arc34010Bus* b, unsig
 // --- Memory ---
 
 static uint16_t otherRead(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at) {
-	return at - 0xC0000000u < (b->is34020 ? 0x400 : 0x200) ? registerRead(p, b, at >> 4 & 63) : b->readOther(at);
+	return at - 0xC0000000u < (b->is34020 ? 0x400 : 0x200) ? registerRead(p, b, at >> 4 & 63) : b->readOther ? b->readOther(at) : 0xFFFF;
 }
 
 static void otherWrite(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at, uint16_t data) {
 	if (at - 0xC0000000u < (b->is34020 ? 0x400 : 0x200)) {
 		registerWrite(p, b, at >> 4 & 63, data, false);
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(at, data);
 	}
 }
@@ -325,9 +325,22 @@ INLINE uint32_t mostOf(unsigned dot) {
 	return 0xFFFFFFFFu >> (32 - (1u << dot));
 }
 
+// A row of the picture's memory into the chip's shift register, and back
+static void rowIn(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at) {
+	if (b->rowRead) {
+		b->rowRead(at, p->row);
+	}
+}
+
+static void rowOut(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at) {
+	if (b->rowWrite) {
+		b->rowWrite(at, p->row);
+	}
+}
+
 static uint32_t dotRead(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at) {
 	if (p->io[DPYCTL] & SHIFTS) {
-		b->rowRead(at, p->row);
+		rowIn(p, b, at);
 		return p->row[0];
 	}
 	at &= ~((1u << p->dot) - 1);
@@ -336,7 +349,7 @@ static uint32_t dotRead(struct Arc34010* p, const struct Arc34010Bus* b, uint32_
 
 static void dotWrite(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at, uint32_t data) {
 	if (p->io[DPYCTL] & SHIFTS) {
-		b->rowWrite(at, p->row);
+		rowOut(p, b, at);
 		return;
 	}
 	unsigned const how = p->io[CONTROL] >> 10 & 31;
@@ -405,7 +418,7 @@ static const uint8_t operationTime[32] = { 2, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
 
 INLINE uint16_t areaRead(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at, bool rows) {
 	if (rows) {
-		b->rowRead(at & ~15u, p->row);
+		rowIn(p, b, at & ~15u);
 		return p->row[0];
 	}
 	return wordRead(p, b, at);
@@ -413,7 +426,7 @@ INLINE uint16_t areaRead(struct Arc34010* p, const struct Arc34010Bus* b, uint32
 
 INLINE void areaWrite(struct Arc34010* p, const struct Arc34010Bus* b, uint32_t at, uint16_t data, bool rows) {
 	if (rows) {
-		b->rowWrite(at & ~15u, p->row);
+		rowOut(p, b, at & ~15u);
 	} else {
 		wordWrite(p, b, at, data);
 	}

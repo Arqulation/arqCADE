@@ -21,7 +21,7 @@ struct Lines {
 static inline uint8_t readAt(struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
 	l->chip->clock++;
-	return page ? page[at & 0xFF] : l->bus->readOther(at);
+	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
 }
 
 static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
@@ -30,7 +30,7 @@ static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
 	l->chip->wrote = 1;
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
 }
@@ -105,9 +105,11 @@ static bool own(struct Lines* l) {
 	arc6502CpuFetch(l, c, c->pc++);
 	uint8_t const operand = arc6502CpuRead(l, c, c->pc++);
 	if (opcode == TO_PORT_0) {
-		l->bus->out(0, operand);
+		if (l->bus->out) {
+			l->bus->out(0, operand);
+		}
 	} else if (opcode == FROM_PORT_0 || opcode == FROM_PORT_1) {
-		c->a = l->bus->in(opcode == FROM_PORT_1);
+		c->a = l->bus->in ? l->bus->in(opcode == FROM_PORT_1) : 0xFF;
 	}
 	return true;
 }

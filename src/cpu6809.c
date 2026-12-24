@@ -13,7 +13,7 @@ struct Lines {
 
 static inline uint8_t readAt(const struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
-	return page ? page[at & 0xFF] : l->bus->readOther(at);
+	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
 }
 
 static inline uint8_t opcodeAt(const struct Lines* l, uint16_t at) {
@@ -29,7 +29,7 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 	uint8_t* const page = l->bus->write[at >> 8];
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
 }

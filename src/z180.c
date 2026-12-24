@@ -43,7 +43,7 @@ static inline uint8_t busRead(uint16_t address) {
 		}
 	}
 	const uint8_t* const page = bus->read[at >> 12];
-	return page ? page[at & 0xFFF] : bus->readOther(at);
+	return page ? page[at & 0xFFF] : bus->readOther ? bus->readOther(at) : 0xFF;
 }
 
 static inline void busWrite(uint16_t address, uint8_t data) {
@@ -56,7 +56,7 @@ static inline void busWrite(uint16_t address, uint8_t data) {
 	uint8_t* const page = bus->write[at >> 12];
 	if (page) {
 		page[at & 0xFFF] = data;
-	} else {
+	} else if (bus->writeOther) {
 		bus->writeOther(at, data);
 	}
 }
