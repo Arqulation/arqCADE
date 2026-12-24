@@ -209,6 +209,8 @@ static const struct Way {
 } ways[] = {
 	{ "nolock", { 0, 0, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
 	{ "warofbugg", { 0, 0, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
+	{ "pacmanbl", { 0, 0, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
+	{ "ghostmun", { 0, 0, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
 	{ "crazym", { 0, EXTRA_UPPER, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
 	{ "azurian", { 0, 0, SHOTS_SCRAMBLE, BACK_GALAXIAN, 0 }, MAP_NOLOCK_MORE, 0 },
 	{ "gmgalax", { EXTRA_BAGMANMC, EXTRA_BAGMANMC, SHOTS_GALAXIAN, BACK_GALAXIAN, 0 }, 0, 0 },
