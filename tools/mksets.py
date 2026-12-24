@@ -68,6 +68,13 @@ SOUND_BOARDS = {
 		"src/mame/atari/atarig1.cpp": {"hydra": "jsa_ii_ioports", "pitfight": "jsa_ii_ioports", "pitfightp2": "jsa_ii_ioports"},
 		"src/mame/atari/marblmd2.cpp": {"marblmd2": "jsa_iii_ioports_swapped_coins"},
 	},
+	"src/mame/shared/gottlieb_a.cpp": {
+		"src/mame/gottlieb/gottlieb.cpp": {
+			**{name: "gottlieb_sound_r1" for name in ("insector", "argusg", "mplanets", "krull", "kngtmare", "curvebal")},
+			**{name: "gottlieb_sound_speech_r1" for name in ("reactor", "qbert", "tylz", "qbertqub")},
+			**{name: "gottlieb_sound_r2" for name in ("screwloo", "3stooges", "vidvince", "wizwarz")},
+		},
+	},
 }
 for listed, drivers_ in SOUND_BOARDS.items():
 	for path_, lists_ in drivers_.items():
@@ -87,7 +94,7 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
 	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL", "DIAL_V": "DIAL",
-	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
+	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED", "DOOR": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
 # What moves on an axis: the kind and the axis (sets.h enum ArcAxis)
@@ -114,7 +121,7 @@ PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
 STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
 CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
-OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
+OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp", "src/mame/exidy/circus.cpp")
 
 # (A screen seen in a mirror is its board's to turn over.)
 ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
@@ -447,8 +454,10 @@ def ports_of(name, blocks, constants, have=None):
 			dip[macro] = True
 		elif macro == "PORT_MINMAX" and dip and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
+		elif macro == "PORT_CROSSHAIR" and dip["kind"] == "POSITION":
+			dip["scale"], dip["above"] = ratio(args[1], constants), ratio(args[2], constants)
 		elif macro == "PORT_POSITIONS":
-			dip["number"] = int(args[0])
+			dip["number"], dip["place"] = int(args[0]), dip["value"]
 		elif macro == "PORT_REMAP_TABLE" and dip["kind"] == "POSITION":  # what each position reads as, from the one at rest on
 			table = [number(v, constants) for v in constants[args[0]]]
 			at, step = dip["value"] // (dip["mask"] & -dip["mask"]), dip["mask"] & -dip["mask"]
@@ -536,6 +545,10 @@ def cabinet(name, blocks, constants, others):
 		for f in list_:
 			if name in GUN_CABINETS and f["kind"] == "STICK" and f["number"] & ~REVERSE < 2:
 				f["kind"] = "GUN"
+			if f["kind"] == "POSITION" and not f.get("PORT_WRAPS"):  # a handle that doesn't go round: a lever, or a gun. (The board knows what a place reads as.)
+				sighted = "scale" in f
+				f = dict(f, kind="GUN" if sighted else "STICK", value=f["place"], number=UNSEEN if sighted else 0,
+					settings=[dict(value=v, name="") for v in (0, f["number"] - 1)])
 			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
 				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
 				off, size = round(f.get("above", 0) * (ends[1] - ends[0])), abs(f.get("scale", 1))
@@ -546,8 +559,6 @@ def cabinet(name, blocks, constants, others):
 			if f["kind"] == "STICK":
 				f = at_rest(f)
 			if f["kind"] == "POSITION":
-				if not f.get("PORT_WRAPS"):
-					sys.exit("mksets: a switch that doesn't go round: " + name)
 				most = f["mask"] // (f["mask"] & -f["mask"])
 				reads = [s["value"] for s in f["settings"]] or list(range(f["number"]))
 				reads = [v ^ most for v in reads] if f.get("PORT_INVERT") else reads
