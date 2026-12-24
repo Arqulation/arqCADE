@@ -392,7 +392,7 @@ BOARDS = {
 		"size": "384x240",
 		"watch": [("battery RAM", 0x20000), ("sound RAM", 0x2000), ("palette", 0x20000), ("RAM", 0x8000)],
 		"places": [":nvram32", ":soundcpu@2000", ":palette", ":main_ram"],
-		"machines": {"timekill": [":nvram16", ":soundcpu@2000", ":palette", None], "bloodstm": [":nvram16", ":soundcpu@2000", ":palette", None]},
+		"machines": {"timekill": [(":nvram16", 0x4000), ":soundcpu@2000", (":palette", 0x8000), None], "bloodstm": [(":nvram16", 0x10000), ":soundcpu@2000", ":palette", None]},
 		"sizes": {"wcbowl": "384x256", "wcbowl165": "384x256", "wcbowl161": "384x256", "wcbowl16": "384x256", "wcbowl15": "384x256", "wcbowl14": "384x256",
 			"wcbowl13": "384x256", "wcbowl13j": "384x256", "wcbowl12": "384x256", "wcbowl11": "384x256", "wcbowl10": "384x256", "wcbowldx": "384x256",
 			"wcbowl140": "384x256", "wcbowl130": "384x256", "sftm": "384x256", "sftm111": "384x256", "sftm110": "384x256", "sftmj114": "384x256",

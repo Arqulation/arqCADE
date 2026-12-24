@@ -558,12 +558,12 @@ static bool boardLoad(void) {
 	memset(board.calendar, 0xFF, sizeof(board.calendar));
 	keptFill(hw.w->map == FAST ? 0 : VECTORS);
 	arcKept = (struct ArcKept) { (uint8_t*) board.kept, hw.keptSize };
-	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.kept, hw.keptSize, 0 };
+	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.kept, KEPT_SIZE, 0 };
 	arcWatched[1] = (struct ArcWork) { small.ram, OTHER_SIZE, 0 };
-	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, hw.w->map == TIMEKILL ? COLORS_SIZE / 4 : COLORS_SIZE, 0 };
+	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, COLORS_SIZE, 0 };
 	arcWork = (struct ArcWork) { (uint8_t*) board.kept, hw.keptSize, 0 };
+	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.work, WORK_SIZE, 0 };
 	if (hw.w->map == FAST) {
-		arcWatched[3] = (struct ArcWork) { (uint8_t*) board.work, WORK_SIZE, 0 };
 		arcWork = (struct ArcWork) { (uint8_t*) board.work, WORK_SIZE, 0 };
 	}
 	arcStatePart(&board, sizeof(board), NULL);
