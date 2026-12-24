@@ -41,6 +41,10 @@ BOARDS = {
 	"m80": {
 		"size": "512x256", "watch": [("work RAM", 0x2000), ("map", 0x1000), ("colors", 0x300)], "places": [0xE000, 0xD000, 0xC800],
 	},
+	"m90": {
+		"size": "320x240", "sizes": {"hasamu": "384x240", "quizf1": "384x256", "matchit2": "384x256"},
+		"watch": [("work RAM", 0x4000), ("video RAM", 0x10000), ("colors", 0x400), ("control", 0x10)], "places": [0xA0000, 0xD0000, 0xE0000, ":video_control"],
+	},
 	"m92": {
 		"size": "320x240", "watch": [("work RAM", 0x10000), ("maps", 0x10000), ("sprites", 0x800), ("colors", 0x4000), ("control", 8)],
 		"places": [0xE0000, 0xD0000, ":spriteram_buffer", ":#m_paletteram_buffer", ":#m_pf_master_control"],
