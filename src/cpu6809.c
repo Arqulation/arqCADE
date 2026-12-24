@@ -57,13 +57,20 @@ void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 			p->clock = until;      // (nothing but its lines can wake it, and they are moved between runs)
 			break;
 		}
+		unsigned const taken = !(p->irqOnce | p->firqOnce) || p->cpu.state > M6809_CWAI ? ARC_6809_NONE : arc6809Next(p);
 		p->clock += arc6809CpuStep(&lines, &p->cpu);
+		arc6809Taken(p, taken);
 	}
 	until_ = outer;
 }
 
 void arc6809Stop(void) {
 	until_ = INT64_MIN;
+}
+
+void arc6809Ask(struct Arc6809* p, uint8_t irq, uint8_t firq) {
+	p->irq |= irq, p->irqOnce |= irq;
+	p->firq |= firq, p->firqOnce |= firq;
 }
 
 void arc6809Nmi(struct Arc6809* p) {

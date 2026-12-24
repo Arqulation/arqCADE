@@ -130,7 +130,7 @@ struct ArcZ80Bus {
 	void (*out)(uint16_t port, uint8_t data);
 	void (*event)(int64_t now);  // called when the clock gets to ArcZ80.event, which it sets anew
 	void (*acknowledge)(void);   // the interrupt is taken
-	uint8_t longer, longerOf;    // boards that hold up opcode fetches: each from a page of `fetch` takes longer/longerOf of a cycle more
+	uint8_t longer, longerOf;    // boards that hold up opcode fetches: each from a page of `fetch` takes longer/longerOf cycles more
 };
 enum { ARC_Z80_LATE = 32 };      // cycles that an event may wait at most for the end of an instruction, so be late by at a frame's end
 struct ArcZ80 {
@@ -149,6 +149,7 @@ void arcZ80Reset(struct ArcZ80* p);  // from its own bus's `event` too, but none
 uint16_t arcZ80Pc(void);             // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
+uint16_t arcZ80Pc(void);          // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Wait(int64_t cycles);  // for a board's functions, which it calls: it waits for so long before it goes on
 void arcZ80Stop(void);            // or ends its run after this instruction
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles);

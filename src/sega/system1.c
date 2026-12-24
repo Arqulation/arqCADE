@@ -485,7 +485,7 @@ static uint8_t in(uint16_t at) {
 	}
 	switch (port >> 2) {
 	case 0: return input(hw.panel ? KEYS + board.key : P1);
-	case 1: return hw.panel ? (uint8_t) (1u << board.key) : input(P2);
+	case 1: return hw.panel ? (uint8_t) ~(1u << board.key) : input(P2);
 	case 2: return input(SYSTEM);
 	case 3: return hw.has & FEWER ? (port & 1 ? input(SWA) : 0) : input(port & 1 ? SWB : SWA);
 	case 4: return input(SWB);

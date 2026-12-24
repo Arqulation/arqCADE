@@ -18,7 +18,7 @@ static uint8_t pins(unsigned port) {
 #define AY8910_PORT_IN(s, n) pins(n)
 #include "ay8910.inc"
 
-enum { DC = 14, LOAD = 1000 };  // (the resistor that its outputs go through to ground, in ohms, on every board here)
+enum { DC = 14, LOAD = 1000 };  // (the resistor that its outputs go through to ground, in ohms, on most boards)
 enum { ENVELOPE = 16 };
 
 // Each output is a resistor to the supply that a level makes smaller, and what is there anyway: one to the supply and one to ground. In
@@ -32,25 +32,35 @@ static const struct Kind {
 		5689, 4763, 4095, 3521, 2909, 2403, 2043, 1737, 1397, 1123, 925, 762, 578, 438, 332, 251 } },
 };
 static int64_t pull[2][32];    // how much each level pulls, in nanosiemens
-static int32_t alone[2][32];   // and how loud it is by itself
+static struct Curve {          // and how loud it is by itself, with a resistor to ground of so many ohms
+	uint32_t ohms;
+	int32_t level[2][32];
+} usual, other;
 
 static int64_t nano(uint32_t ohms) {
 	return (1000000000 + ohms / 2) / ohms;
 }
 
 // Where the wire of `outputs` of them is between ground (0) and the supply (2^30), when their levels pull as much as this together
-static int64_t wireAt(unsigned kind, unsigned outputs, int64_t levels, uint32_t load) {
+static int64_t wire(unsigned kind, unsigned outputs, int64_t levels, uint32_t ohms) {
 	int64_t const up = nano(kinds[kind].up) * outputs + levels;
-	return (up << 30) / (up + nano(kinds[kind].down) * outputs + nano(load));
-}
-
-static int64_t wire(unsigned kind, unsigned outputs, int64_t levels) {
-	return wireAt(kind, outputs, levels, LOAD);
+	return (up << 30) / (up + nano(kinds[kind].down) * outputs + nano(ohms));
 }
 
 void psgLevelsAt(int32_t levels[32], bool yamaha, uint32_t ohms) {
 	for (unsigned i = 0; i < 32; i++) {
-		levels[i] = kinds[yamaha].level[i] ? (int32_t) (wireAt(yamaha, 1, nano(kinds[yamaha].level[i]), ohms) >> 15) : 0;
+		levels[i] = kinds[yamaha].level[i] ? (int32_t) (wire(yamaha, 1, nano(kinds[yamaha].level[i]), ohms) >> 15) : 0;
+	}
+}
+
+static void curveSet(struct Curve* c, uint32_t ohms) {
+	c->ohms = ohms;
+	for (unsigned k = 0; k < 2; k++) {
+		unsigned const count = k ? 32 : 16;
+		int64_t const least = wire(k, 1, pull[k][0], ohms), most = wire(k, 1, pull[k][count - 1], ohms);
+		for (unsigned i = 0; i < count; i++) {
+			c->level[k][i] = (int32_t) ((wire(k, 1, pull[k][i], ohms) - least) * 32768 / (most - least));
+		}
 	}
 }
 
@@ -62,28 +72,25 @@ void psgPower(struct Psg* p) {
 		for (unsigned i = 0; i < count; i++) {
 			pull[k][i] = nano(kinds[k].level[i]);
 		}
-		int64_t const least = wire(k, 1, pull[k][0]), most = wire(k, 1, pull[k][count - 1]);
-		for (unsigned i = 0; i < count; i++) {
-			alone[k][i] = (int32_t) ((wire(k, 1, pull[k][i]) - least) * 32768 / (most - least));
-		}
 	}
+	curveSet(&usual, LOAD);
 }
 
 // Each output by itself; or the wire that they are tied to, as the first of them
-static void loudness(const struct Psg* p, const struct PsgWiring* w, const uint8_t level[3], int32_t now[3]) {
+static void loudness(const struct Psg* p, const struct PsgWiring* w, const struct Curve* curve, const uint8_t level[3], int32_t now[3]) {
 	unsigned const k = w->yamaha;
 	int64_t pulls = 0;
-	for (unsigned c = 0; c < 3; c++) {
-		unsigned at = level[c];
+	for (unsigned i = 0; i < 3; i++) {
+		unsigned at = level[i];
 		if (w->yamaha) {
 			// (Of its 32 levels a channel's own 16 are the odd ones; the envelope is at both: each step here is two there.)
-			bool const follows = p->chip.regs[8 + c] & ENVELOPE, rising = p->chip.envelopeAttack != 0;
+			bool const follows = p->chip.regs[8 + i] & ENVELOPE, rising = p->chip.envelopeAttack != 0;
 			at = at * 2 + (!follows || (at && (p->chip.envelopeHolding || p->chip.envelopeHalf == rising)));
 		}
-		pulls += pull[k][at], now[c] = w->levels ? w->levels[at] : alone[k][at];
+		pulls += pull[k][at], now[i] = w->levels ? w->levels[at] : curve->level[k][at];
 	}
 	if (w->tied) {
-		now[0] = (int32_t) ((wire(k, 3, pulls) - wire(k, 3, 3 * pull[k][0])) >> 15), now[1] = now[2] = 0;
+		now[0] = (int32_t) ((wire(k, 3, pulls, curve->ohms) - wire(k, 3, 3 * pull[k][0], curve->ohms)) >> 15), now[1] = now[2] = 0;
 	}
 }
 
@@ -93,6 +100,10 @@ void psgToThrough(struct Psg* p, const struct PsgWiring* w, int64_t step, struct
 		return;
 	}
 	p->at += left;
+	struct Curve* const curve = !w->ohms || w->ohms == LOAD ? &usual : &other;
+	if (curve == &other && other.ohms != w->ohms) {
+		curveSet(&other, w->ohms);
+	}
 	int64_t sums[3] = { 0 };
 	unsigned have = 0;
 	const uint8_t* const r = p->chip.regs;
@@ -112,7 +123,7 @@ void psgToThrough(struct Psg* p, const struct PsgWiring* w, int64_t step, struct
 		}
 		left -= n;
 		int32_t now[3];
-		loudness(p, w, level, now);
+		loudness(p, w, curve, level, now);
 		while (n) {
 			unsigned const part = n < w->steps - have ? n : w->steps - have;
 			for (unsigned c = 0; c < 3; c++) {
