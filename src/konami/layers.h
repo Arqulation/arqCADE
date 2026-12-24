@@ -24,6 +24,7 @@ void smallSprite(struct KonamiPicture* p, const struct ArcTiles* t, uint32_t til
 // Tiles of 8 x 8 dots, four bits each, the left one in a byte's upper half; and those of 16 x 16, which are four such.
 bool smallTiles8(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size);  // a part of a region; size 0: all from there on
 bool smallTiles16(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size);
+bool smallTiles16Rows(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size);  // the same, but a row's sixteen dots follow each other
 // Those of the boards before them, of 8 or 16 dots a side: four dots to a byte, two bits of each, and eight such one below the other before the next
 // four. halves: another two bits, the higher ones, are at the same place in the second half.
 bool smallTilesFours(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size, unsigned side, bool halves);

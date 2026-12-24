@@ -88,6 +88,14 @@ bool smallTiles16(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t s
 	return tilesLoad(t, tag, from, size, &layout);
 }
 
+bool smallTiles16Rows(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size) {
+	struct ArcLayout layout = { .width = 16, .height = 16, .planes = 4, .step = 1024, .plane = { 0, 1, 2, 3 } };
+	for (unsigned i = 0; i < 16; i++) {
+		layout.x[i] = i * 4, layout.y[i] = i * 64;
+	}
+	return tilesLoad(t, tag, from, size, &layout);
+}
+
 bool smallTilesFours(struct ArcTiles* t, const char* tag, uint32_t from, uint32_t size, unsigned side, bool halves) {
 	const struct ArcMemory* const rom = arcMemory(tag);
 	if (!rom || from + size > rom->size || from >= rom->size) {
