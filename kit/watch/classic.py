@@ -454,4 +454,9 @@ BOARDS = {
 			"unclepoo": [(0x8000, 0x1800), ":videoram", ":colorram", ":spriteram"],
 		},
 	},
+	"exidy440": {
+		"size": "320x240", "sizes": {"topsecex": "320x236"},
+		"watch": [("work RAM", 0x1000), ("objects and more", 0x2A00)],
+		"places": [0x3000, 0x0000],
+	},
 }
