@@ -187,9 +187,51 @@ static inline uint8_t past(int64_t clock, int64_t until) {
 	return (uint8_t) (clock - until < 255 ? clock - until : 255);
 }
 
-// The processor looks at its interrupt lines before an instruction's last bus cycle: what comes during that has to wait for the
-// next one. (Only as MAME has it, to compare with that: the MAME-like mode.)
-enum { BUS_CYCLE = 4 };
+enum { TRAP = 0x4E40 };  // (an interrupt ends as this instruction does)
+
+// Up to when an instruction still sees an interrupt, in cycles before its end; what comes later waits for the next one. The processor looks at its lines
+// at the start of an instruction's last bus cycle, or of its last two cycles where it ends without the bus. As MAME's stops for the other devices only after
+// a bus cycle, what has come since the one before that isn't seen either. (Only to compare with MAME: the MAME-like mode.)
+static unsigned blind(unsigned op, unsigned took) {
+	enum { BUS = 4, TWO = 2 };
+	static const uint8_t reach[12] = { 0, 0, 4, 4, 6, 8, 10, 8, 12, 8, 10, 4 };  // what it takes to fetch a word by each mode, those of mode 7 last
+	unsigned const mode = op >> 3 & 7, how = mode < 7 ? mode : 7 + (op & 7) % 5, size = op >> 6 & 7;
+	bool const registers = mode < 2, constant = how == 11;
+	unsigned const alone = took > BUS ? took - BUS : BUS;  // one fetch, and the rest without the bus
+	unsigned const operand = registers ? alone : constant ? took - 3 * BUS : TWO;  // of a long word, where what is done with it comes after the last fetch
+	switch (op >> 12) {
+	case 0x0:
+		if (op & 0x100) {
+			return mode ? BUS : alone;
+		} else if (mode) {
+			return BUS;
+		}
+		return op >> 8 == 8 ? took - 2 * BUS : size == 2 ? took - 3 * BUS : BUS;
+	case 0x4:
+		if ((op & 0xF9F8) == 0x4080 || (op & 0xFFF8) == 0x40C0 || (op & 0xFFF8) == 0x4800) {
+			return TWO;
+		}
+		return ((op & 0xF1C0) == 0x41C0 && (how == 6 || how == 10)) || (op & 0xFFF0) == 0x4E40 ? BUS + TWO : BUS;
+	case 0x5:
+		return registers && (size & 3) != 3 ? alone : (op & 0xF8) == 0xC0 ? alone : BUS;
+	case 0x6:
+		return (op & 0xFF) && took == 2 * BUS ? took : BUS;  // (a short branch that isn't taken)
+	case 0x8:
+		return size == 2 ? operand : size == 3 || size == 7 ? took - reach[how] : size == 4 && !mode ? alone : BUS;
+	case 0x9: case 0xD:
+		return size == 2 ? operand : size == 7 ? (registers || constant ? BUS : TWO) : size == 6 && !mode ? alone : BUS;
+	case 0xB:
+		return size == 2 ? operand : size == 3 || size == 7 ? TWO : size == 6 && !mode ? alone : BUS;
+	case 0xC:
+		return size == 2 ? operand : size == 3 || size == 7 ? took - BUS - reach[how] : (size == 4 && !mode) || (size == 5 && registers) || (size == 6 && mode == 1) ? alone : BUS;
+	case 0xE:
+		return (size & 3) == 3 ? BUS : alone;
+	case 0xA: case 0xF:
+		return BUS + TWO;
+	default:
+		return BUS;
+	}
+}
 
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	if (p->clock >= until) {
@@ -203,15 +245,14 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	enter(p, b);
 	until_ = until;
 	setjmp(fault);  // an address error comes back here, its exception due before the next instruction
+	int64_t before = clock_;
 	data_ = bus->read;
 	if (__builtin_expect(self->later, 0)) {
-		int64_t const seen = clock_ - self->over + BUS_CYCLE;
 		self->later = 0;
-		do {
-			instruction();
-		} while (clock_ < seen && !cpu.r.stop && !cpu.r.halt);
+		instruction();
 	}
 	while (clock_ < until_) {
+		before = clock_;
 		if (__builtin_expect(self->irq > cpu.r.i || self->unmasked, 0) && !cpu.r.halt) {
 			int const level = self->unmasked ? 7 : self->irq;
 			self->unmasked = 0;
@@ -219,6 +260,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 				bus->key(ARC_68K_KEY_INTERRUPT);
 			}
 			m68kInterrupt(bus->vector ? (uint32_t) bus->vector(level) : Vector_Level1 + (uint32_t) level - 1, (uint32_t) level);
+			cpu.r.ird = TRAP;
 			continue;
 		}
 		if (cpu.r.stop || cpu.r.halt) {
@@ -227,7 +269,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 		}
 		instruction();
 	}
-	self->over = past(clock_, until_);
+	self->over = past(clock_, until_), self->took = past(clock_, before);
 	leave();
 	self = NULL;
 }
@@ -246,7 +288,7 @@ void arc68kWait(unsigned cycles) {
 
 void arc68kIrq(struct Arc68k* p, int level) {
 	if (level != p->irq) {
-		p->later = arcMameLike && p != self && level > p->irq && p->over < BUS_CYCLE && !p->cpu.r.stop && !p->cpu.r.halt;
+		p->later = arcMameLike && p != self && level > p->irq && p->over < blind(p->cpu.r.ird, p->took) && !p->cpu.r.stop && !p->cpu.r.halt;
 	}
 	p->unmasked |= level == 7 && p->irq != 7;
 	p->irq = level;
