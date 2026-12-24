@@ -97,7 +97,7 @@ static void aim(struct Arc6801* p, const struct Arc6801Bus* b, bool all) {  // a
 		return;
 	}
 	for (unsigned n = 0; n < 3; n++) {
-		p->due[n] = p->clock + (uint16_t) (p->compare[n] - counter(p));
+		p->due[n] = n < compares(b) ? p->clock + (uint16_t) (p->compare[n] - counter(p)) : INT64_MAX;
 	}
 	p->due[END] = all ? p->clock + (uint16_t) (0xFFFF - counter(p)) : p->due[END];
 	soonest(p, b);
@@ -691,9 +691,9 @@ static bool interrupted(struct Arc6801* p, const struct Arc6801Bus* b) {
 void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
 	if (p->held) {
 		int64_t const by = until > p->clock ? until - p->clock : 0;  // (its counter stands still too)
-		p->clock += by, p->zero += by, p->next += by;
+		p->clock += by, p->zero += by, p->next += p->next < INT64_MAX / 2 ? by : 0;
 		for (unsigned n = 0; n < 4; n++) {
-			p->due[n] += by;
+			p->due[n] += p->due[n] < INT64_MAX / 2 ? by : 0;  // (others are never)
 		}
 		return;
 	}
@@ -778,7 +778,7 @@ void arc6801Loaded(struct Arc6801* p) {
 	}
 	p->next = INT64_MAX;
 	for (unsigned n = 0; n < 4; n++) {
-		if (p->due[n] < p->clock || (p->due[n] > p->clock + 0x10000 && p->due[n] < INT64_MAX / 2)) {  // (a 6802's are never)
+		if (p->due[n] < p->clock || (p->due[n] > p->clock + 0x10000 && p->due[n] < INT64_MAX / 2)) {  // (those that a kind hasn't got are never)
 			p->due[n] = p->clock + 0x10000;
 		}
 		p->next = p->due[n] < p->next ? p->due[n] : p->next;
