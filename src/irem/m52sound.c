@@ -324,6 +324,10 @@ static unsigned mixCircuit(int32_t* sums) {
 	return n;
 }
 
+// How loud the M62 is, is a choice: at MAME's level the loudest moments of battroad, kidniki, spelunk2, horizon and others are cut off. At this one, in
+// 256ths of it, nothing is but some samples in kidniki and spelunkr.
+enum { M62_LEVEL = 141 };
+
 static unsigned mixChips(int32_t* sums) {
 	static int32_t voice[2 * ARC_SOUND_MAX];
 	unsigned const n = spoken.count - 1;
@@ -339,7 +343,8 @@ static unsigned mixChips(int32_t* sums) {
 		for (; b < beats.count && beats.at[b] <= i / 2; b++) {
 			drumsPins(beats.pins[b]);
 		}
-		sums[i] = sums[i + 1] = mixM62(&sums[i], &voice[i], drumsNext());
+		int32_t const level = mixM62(&sums[i], &voice[i], drumsNext());
+		sums[i] = sums[i + 1] = arcMameLike ? level : (int32_t) ((int64_t) level * M62_LEVEL / 256);
 	}
 	if (beats.count) {
 		drumsPins(sound.beaten), beats.count = 0;
