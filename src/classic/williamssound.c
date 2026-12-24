@@ -1,15 +1,16 @@
-/* Copyright (c) Aaron Giles
+/* Copyright (c) Aaron Giles, Barry Rodewald, Jonathan Gevaryahu
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's shared/williamssound.cpp (BSD-3-Clause). */
+ * After MAME's shared/williamssound.cpp and shared/s11c_bg.cpp (BSD-3-Clause). */
 
 #include "williamssound.h"
 #include "../board.h"
 #include "../cpu6809.h"
 #include "../cvsd.h"
 #include "../dac.h"
+#include "../filter.h"
 #include "../oki6295.h"
 #include "../pia.h"
 #include "../ym2151.h"
@@ -47,7 +48,12 @@ static struct {
 	uint8_t fmAsks, fmHeld;
 	uint8_t digit, clock;          // at the voice's pins
 	uint8_t asked[2];              // what the 6821 last had on its interrupt lines
-	uint8_t spare[2];
+	uint8_t runs;                  // MUSIC: its reset line, as it was last
+	uint8_t spare[5];
+	int64_t wordsAt;               // and how far the voice is, on its way through two filters
+	int32_t wordsLevel;
+	struct ArcPole pole;
+	struct ArcPair pair;
 } s;
 int64_t williamsFineUntil;
 
@@ -85,17 +91,25 @@ static int64_t fmAt(void) {        // when it next asks for an interrupt
 
 // --- Memory ---
 
+static bool isMusic(void) {
+	return hw.w.kind >= WILLIAMS_MUSIC;
+}
+
+static bool hasPia(void) {
+	return hw.w.kind == WILLIAMS_CVSD || isMusic();
+}
+
 static unsigned bankAt(unsigned n) {  // where in the ROM the processor's bank begins
 	unsigned const bank = s.bank[n];
 	switch (hw.w.kind) {
-	case WILLIAMS_CVSD: return BANK * (bank >> 2 & 3) + 0x20000 * (bank & 3);
+	case WILLIAMS_CVSD: case WILLIAMS_MUSIC: case WILLIAMS_MUSIC_B: case WILLIAMS_MUSIC_C: return BANK * (bank >> 2 & 3) + 0x20000 * (bank & 3);
 	case WILLIAMS_NARC: return BANK * (bank & 1) + 0x10000 * (bank >> 3 & 1) + 0x20000 * (bank >> 1 & 3);
 	default: return BANK * (bank & 7);
 	}
 }
 
 static uint8_t romByte(unsigned n, uint16_t at) {
-	return hw.w.kind == WILLIAMS_CVSD ? hw.rom[n][bankAt(n) + (at & 0x7FFF)] : at >= 0xC000 ? hw.rom[n][hw.upper + (at & 0x3FFF)] : hw.rom[n][bankAt(n) + (at - 0x4000)];
+	return hasPia() ? hw.rom[n][bankAt(n) + (at & 0x7FFF)] : at >= 0xC000 ? hw.rom[n][hw.upper + (at & 0x3FFF)] : hw.rom[n][bankAt(n) + (at - 0x4000)];
 }
 
 static bool isHidden(unsigned n, uint16_t at) {
@@ -107,7 +121,7 @@ static uint8_t romRead(unsigned n, uint16_t at) {
 }
 
 static void banksMap(unsigned n) {
-	if (hw.w.kind == WILLIAMS_CVSD) {
+	if (hasPia()) {
 		arc6809Map(&bus[n], 0x8000, 0xFFFF, hw.rom[n] + bankAt(n), NULL);
 	} else {
 		arc6809Map(&bus[n], 0x4000, 0xBFFF, hw.rom[n] + bankAt(n), NULL);
@@ -134,12 +148,27 @@ static void dacSet(unsigned which, uint8_t data) {
 	arcDacWrite(&s.dac[which], data);
 }
 
+static void wordsTo(int64_t clock) {  // MUSIC: through two filters
+	static struct ArcPoleOf const first = { 241884877, 0, 210651847 };
+	static struct ArcPairOf const second = { 6032822, -410543639, 166239473 };
+	while (s.wordsAt + DAC_STEPS <= clock) {
+		int32_t const level = arcPair(&s.pair, &second, arcPole(&s.pole, &first, s.wordsLevel));
+		arcStreamAdd(&dacs[WORDS], level, level);
+		s.wordsAt += DAC_STEPS;
+	}
+}
+
 static void voiceClock(bool high) {
 	if (high == s.clock) {
 		return;
 	}
 	s.clock = high;
 	int16_t const level = (int16_t) (high ? arcCvsdRise(&s.voice, s.digit) : arcCvsdFall(&s.voice));
+	if (isMusic()) {
+		wordsTo(clockNow(0));
+		s.wordsLevel = level / 4;
+		return;
+	}
 	dacTo(WORDS, clockNow(running & 1));
 	arcDacLevels(&s.dac[WORDS], level, level);
 }
@@ -196,7 +225,7 @@ static void fmLook(int64_t at) {
 	bool const asks = ym2151Irq(&s.fm, fmCycles(at));
 	if (asks != s.fmAsks) {
 		s.fmAsks = asks;
-		if (hw.w.kind == WILLIAMS_CVSD) {
+		if (hasPia()) {
 			piaFirst(&s.pia, &piaBus, 0, !asks);
 		} else {
 			s.cpu[0].firq = asks;
@@ -236,10 +265,12 @@ static void cvsdWrite(uint16_t at, uint8_t data) {
 		fmWrite(at & 1, data);
 	} else if (at < 0x6000) {
 		piaWrite(&s.pia, &piaBus, at & 3, data);
-	} else if (at < 0x6800) {
-		digitSet(data);
-	} else if (at < 0x7000) {
-		voiceClock(true);
+	} else if (at < 0x7000) {      // (the two are the other way round on the older board)
+		if ((at < 0x6800) == isMusic()) {
+			voiceClock(true);
+		} else {
+			digitSet(data);
+		}
 	} else if (at >= 0x7800 && at < 0x8000) {
 		bankSet(0, data);
 	}
@@ -348,7 +379,7 @@ static void adpcmWrite(uint16_t at, uint8_t data) {
 // --- From the game ---
 
 void williamsWrite(uint16_t data, int64_t at) {
-	laterAdd(&s.later, at, COMMAND | (data >> 8 & 3) << 9, (uint8_t) data);
+	laterAdd(&s.later, at, COMMAND | (data >> 8 & 7) << 9, (uint8_t) data);
 }
 
 void williamsHold(bool held, int64_t at) {
@@ -384,6 +415,13 @@ static void holdSet(bool held) {
 static void commandSet(uint8_t data, unsigned lines, int64_t at) {
 	s.command = data;
 	switch (hw.w.kind) {
+	case WILLIAMS_MUSIC: case WILLIAMS_MUSIC_B: case WILLIAMS_MUSIC_C:
+		if (s.runs && !(lines & 4)) {  // (it goes on at once)
+			bankSet(0, 0);
+			arc6809Reset(&s.cpu[0], &bus[0]);
+		}
+		s.runs = lines >> 2 & 1;
+		// fall through
 	case WILLIAMS_CVSD:
 		piaFirst(&s.pia, &piaBus, 1, lines & 1);
 		piaSecond(&s.pia, &piaBus, 1, lines >> 1 & 1);
@@ -488,6 +526,7 @@ static void loaded(void) {
 		s.told[i] = s.told[i] < 0 ? NEVER : s.told[i];
 	}
 	s.fine = s.fine < 0 || s.fine > hw.w.units ? 0 : s.fine;
+	s.wordsAt = s.wordsAt < -1000 || s.wordsAt > 1000 ? 0 : s.wordsAt;
 	williamsFineUntil = s.fine;
 	running = 2;
 }
@@ -507,12 +546,12 @@ bool williamsLoad(const struct WilliamsWiring* w, char* problem, size_t size) {
 			snprintf(tag, sizeof(tag), "%s:cpu", w->tag);
 		}
 		const struct ArcMemory* const program = arcMemory(tag);
-		uint32_t const least = PROGRAM + (w->kind == WILLIAMS_ADPCM ? 0x40000 : 0x80000);
+		uint32_t const first = isMusic() ? 0 : PROGRAM, least = first + (w->kind == WILLIAMS_ADPCM ? 0x40000 : 0x80000);
 		if (!program->data || program->size < least) {
 			snprintf(problem, size, "The program of its sound board isn't there.");
 			return false;
 		}
-		hw.rom[n] = program->data + PROGRAM;
+		hw.rom[n] = program->data + first;
 	}
 	if (w->kind == WILLIAMS_ADPCM) {
 		// The voices' ROM is seen in two halves, of which the first is one of eight, and the second always the same
@@ -539,7 +578,7 @@ bool williamsLoad(const struct WilliamsWiring* w, char* problem, size_t size) {
 	}
 	memset(bus, 0, sizeof(bus));
 	for (unsigned n = 0; n < hw.cpus; n++) {
-		if (w->kind == WILLIAMS_CVSD) {
+		if (hasPia()) {
 			for (unsigned at = 0; at < 0x2000; at += 0x800) {
 				arc6809Map(&bus[n], at, at + 0x7FF, s.ram[n], s.ram[n]);
 			}
@@ -547,8 +586,8 @@ bool williamsLoad(const struct WilliamsWiring* w, char* problem, size_t size) {
 			arc6809Map(&bus[n], 0, 0x1FFF, s.ram[n], s.ram[n]);
 		}
 	}
-	bus[0].readOther = w->kind == WILLIAMS_CVSD ? cvsdRead : w->kind == WILLIAMS_NARC ? narcRead : adpcmRead;
-	bus[0].writeOther = w->kind == WILLIAMS_CVSD ? cvsdWrite : w->kind == WILLIAMS_NARC ? narcWrite : adpcmWrite;
+	bus[0].readOther = hasPia() ? cvsdRead : w->kind == WILLIAMS_NARC ? narcRead : adpcmRead;
+	bus[0].writeOther = hasPia() ? cvsdWrite : w->kind == WILLIAMS_NARC ? narcWrite : adpcmWrite;
 	bus[1].readOther = secondRead, bus[1].writeOther = secondWrite;
 	arcStatePart(&s, sizeof(s), loaded);
 	arcStreamPart(&notes);
@@ -572,7 +611,7 @@ void williamsReset(void) {
 	holdSet(true);
 	ym2151Reset(&s.fm);
 	s.fmAsks = s.fmHeld = 0;
-	if (hw.w.kind == WILLIAMS_CVSD) {
+	if (hasPia()) {
 		piaReset(&s.pia, &piaBus);
 		piaFirst(&s.pia, &piaBus, 0, true);
 		s.asked[0] = s.asked[1] = 0;
@@ -597,12 +636,18 @@ void williamsPower(void) {
 	oki6295Power(&s.oki, true);
 	piaPower(&s.pia);
 	arcCvsdPower(&s.voice);
-	double const rate = arcOutput.soundRate, dac = hw.w.kind == WILLIAMS_ADPCM ? 0.10 : 0.25;
-	arcStreamSet(&notes, (double) FM_HERTZ / YM2151_SAMPLE, rate, 0.10 * hw.w.gain);
+	static const struct { double dac, notes, words; } gains[] = {
+		[WILLIAMS_CVSD] = { 0.25, 0.10, 0.60 }, [WILLIAMS_NARC] = { 0.25, 0.10, 0.60 }, [WILLIAMS_ADPCM] = { 0.10, 0.10, 0.60 },
+		[WILLIAMS_MUSIC] = { 0.1170, 0.1170, 4 * 0.1170 }, [WILLIAMS_MUSIC_B] = { 0.1566, 0.0987, 4 * 0.1977 },
+		[WILLIAMS_MUSIC_C] = { 0.1304, 0.08473, 4 * 0.3396 },
+	};
+	double const rate = arcOutput.soundRate;
+	s.runs = 1;
+	arcStreamSet(&notes, (double) FM_HERTZ / YM2151_SAMPLE, rate, gains[hw.w.kind].notes * hw.w.gain);
 	arcStreamSet(&samples, (double) OKI_HERTZ / oki6295Clocks(true), rate, 16 * 0.15 * hw.w.gain);
 	for (unsigned i = 0; i < DACS; i++) {
 		arcDacPower(&s.dac[i]);
-		arcStreamSet(&dacs[i], (double) CPU_HERTZ / DAC_STEPS, rate, (i == WORDS ? 0.60 : dac / 2) * hw.w.gain);
+		arcStreamSet(&dacs[i], (double) CPU_HERTZ / DAC_STEPS, rate, (i == WORDS ? gains[hw.w.kind].words : gains[hw.w.kind].dac) * hw.w.gain);
 	}
 	williamsReset();
 }
@@ -623,7 +668,11 @@ void williamsMix(int64_t frame, int32_t* sums, unsigned n) {
 	for (unsigned i = 0; i < DACS; i++) {
 		if (i == FIRST_DAC || (i == SECOND_DAC ? hw.w.kind == WILLIAMS_NARC : hw.w.kind != WILLIAMS_ADPCM)) {
 			unsigned const cpu = i && hw.cpus > 1;
-			dacTo(i, cyclesOf(cpu, frame));
+			if (i == WORDS && isMusic()) {
+				wordsTo(cyclesOf(0, frame));
+			} else {
+				dacTo(i, cyclesOf(cpu, frame));
+			}
 			arcStreamMix(&dacs[i], sums, n);
 		}
 	}
@@ -641,6 +690,7 @@ void williamsFrame(int64_t frame) {
 			arcDacFrame(&s.dac[i], cycles[i && hw.cpus > 1]);
 		}
 	}
+	s.wordsAt -= isMusic() ? cycles[0] : 0;
 	ym2151Frame(&s.fm, arcClockFrame(&s.fmClock, (uint64_t) frame));
 	if (hw.w.kind == WILLIAMS_ADPCM) {
 		oki6295Frame(&s.oki, arcClockFrame(&s.okiClock, (uint64_t) frame));
