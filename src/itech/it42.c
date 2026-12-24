@@ -19,8 +19,8 @@ struct Cut { int left, right, top, bottom; };                // in 256ths
 
 void it42Power(struct It42* v, const struct It42Wiring* w) {
 	memset(v, 0, sizeof(*v));
-	for (unsigned i = 0; i < 2 * IT42_WIDTH * (IT42_ROWS + 1); i++) {
-		v->plane[0][i] = CLEAR;
+	for (unsigned i = 0; i < IT42_WIDTH * (IT42_ROWS + 1); i++) {
+		v->plane[0][i] = v->plane[1][i] = CLEAR;
 	}
 	v->enabled[0] = 1, v->enabled[1] = w->planes > 1;
 }
