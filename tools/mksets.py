@@ -43,6 +43,8 @@ MORE_INPUTS = {
 	"src/mame/sega/segas16b_isgsm.cpp": ["src/mame/sega/segas16b.cpp"],
 	**{"src/mame/capcom/%s.cpp" % f: ["src/mame/capcom/cps1.cpp"] for f in ("fcrash", "cps1bl_5205", "cps1bl_pic", "kenseim")},
 }
+# A file's machines that aren't boards of ours: drivedge draws in three dimensions, with two TMS320C31s
+NOT_OURS = {("src/mame/itech/itech32.cpp", "drivedge")}
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
 	("src/mame/igs/pgm2.cpp", "pgm2"): """
@@ -574,6 +576,8 @@ def main():
 				else:
 					year, name, parent, _, machine, inputs, _, init, maker, title, flags = a
 					turn = "ROT0"
+				if (path, machine) in NOT_OURS:
+					continue
 				if (path, inputs) not in cabinets:  # (a file's names for them are its own)
 					cabinets[path, inputs] = len(cabinet_rows)
 					cabinet_rows.append(cabinet(inputs, blocks, constants, path in OTHERS_ARE_BUTTONS))

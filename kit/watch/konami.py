@@ -388,4 +388,15 @@ BOARDS = {
 		"sizes": {"grmatch": "400x240", "hstennis": "376x240", "hstennis10": "376x240", "peggle": "350x240", "pegglet": "350x240", "neckneck": "368x240", "ninclown": "360x240",
 			"arlingtn": "374x240", "arlingtna": "374x240", "arlingtni": "374x240", "rimrockn": "352x240", "rimrockn12": "352x240", "rimrockn12b": "352x240", "rimrockn15": "352x240", "rimrockn16": "352x240", "rimrockn20": "352x240"},
 	},
+	"itech32": {
+		"size": "384x240",
+		"watch": [("battery RAM", 0x20000), ("sound RAM", 0x2000), ("palette", 0x20000), ("RAM", 0x8000)],
+		"places": [":nvram32", ":soundcpu@2000", ":palette", ":main_ram"],
+		"machines": {"timekill": [":nvram16", ":soundcpu@2000", ":palette", None], "bloodstm": [":nvram16", ":soundcpu@2000", ":palette", None]},
+		"sizes": {"wcbowl": "384x256", "wcbowl165": "384x256", "wcbowl161": "384x256", "wcbowl16": "384x256", "wcbowl15": "384x256", "wcbowl14": "384x256",
+			"wcbowl13": "384x256", "wcbowl13j": "384x256", "wcbowl12": "384x256", "wcbowl11": "384x256", "wcbowl10": "384x256", "wcbowldx": "384x256",
+			"wcbowl140": "384x256", "wcbowl130": "384x256", "sftm": "384x256", "sftm111": "384x256", "sftm110": "384x256", "sftmj114": "384x256",
+			"sftmj112": "384x256", "sftmk112": "384x256", "shufshot": "384x256", "shufshot139": "384x256", "shufshot138": "384x256", "shufshot137": "384x256",
+			"shufshot135": "384x256", "shoottv": "384x256", "pubball": "384x256"},
+	},
 }
