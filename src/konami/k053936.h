@@ -20,13 +20,14 @@ struct K053936 {                                     // part of a board's state
 	uint16_t lines[K053936_LINES * 4];
 };
 struct K053936Cell {
-	const uint8_t* dots;                             // of a tile of 16 x 16
+	const uint8_t* dots;                             // of a tile
 	uint32_t color;                                  // its first
-	uint8_t turnX;                                   // 15 for one that is turned left to right
+	uint8_t turnX;                                   // 15 (of a small one 7) for one that is turned left to right
 };
 struct K053936Wiring {
 	unsigned columns, rows;                          // of the map, in tiles: powers of two
 	int right, down;                                 // how far the board's timing moves it
+	bool small;                                      // tiles of 8 x 8 dots, not of 16 x 16
 	bool endless;                                    // beyond the map's edges is the map again
 	bool noWindow;                                   // the picture's part that the registers name is all of it
 	bool clips;                                      // only the map's dots within these are seen, which the board says
