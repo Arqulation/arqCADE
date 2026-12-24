@@ -91,10 +91,8 @@ static struct {
 	int32_t end;
 } hw;
 
-bool cps3FlashQuiet = true;
-uintptr_t cps3Fetch[1u << 16];
-uint16_t* const cps3Ram = board.ram;
-bool cps3FlashStill = true;
+static bool flashQuiet = true;  // no chip of the program's flash is in the middle of a command
+static bool flashStill = true;  // and none has changed in this frame
 static uint16_t nothing[0x8000];
 
 // --- The encryption ---
@@ -129,12 +127,20 @@ uint16_t cps3Opcode(uint32_t A, uint16_t word) {
 // done at once here.
 enum { MODE_READ, MODE_ID, MODE_PROGRAM, MODE_ERASE, MODE_STATUS };
 
+// What the SH-2's core may do with the flash (sh2config.h)
+static void flashSet(bool isQuiet, bool still) {
+	flashQuiet = isQuiet, flashStill = still;
+	memset(arcSh2Kind + (0x06000000 >> 16), (isQuiet ? ARC_SH2_PLAIN : 0) | (still ? ARC_SH2_CODE | ARC_SH2_STILL : 0), 0x01000000 >> 16);
+}
+
 static void quiet(void) {
 	bool all = true;
 	for (unsigned i = 0; i < 8; i++) {
 		all &= board.chip[i].mode == MODE_READ && !board.chip[i].step;
 	}
-	cps3FlashQuiet = all;
+	if (all != flashQuiet) {
+		flashSet(all, flashStill);
+	}
 }
 
 static bool there(unsigned chip) {
@@ -151,8 +157,8 @@ static uint8_t rawProgram(uint32_t at) {
 // Compiled code goes at the first change, and none is made from the flash until the frame is over, so that a whole
 // program written byte by byte costs this once a frame.
 static void programChanged(void) {
-	if (cps3FlashStill) {
-		cps3FlashStill = false;
+	if (flashStill) {
+		flashSet(flashQuiet, false);
 		sh2CodeChanged();
 	}
 }
@@ -314,7 +320,7 @@ static void plan(void) {
 	hw.next = next;
 }
 
-void cps3DmaEvent(int32_t at) {
+static void dmaEvent(int32_t at) {
 	board.sh2Dma = at;
 	plan();
 }
@@ -718,7 +724,7 @@ static void write32(uint32_t A, uint32_t data, uint32_t bits) {
 }
 
 // (The flash and the boot ROM are read by the CPU's own DMA without the decryption.)
-void cps3BusLow(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
+static void busLow(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
 	(void) size;
 	if (dma) {
 		*dma += 1;
@@ -733,7 +739,7 @@ static inline uint32_t bitsOf(uint32_t A, unsigned size) {
 	return (0xFFFFFFFFu >> ((4 - size) * 8)) << (((A & 3) ^ (4 - size)) << 3);
 }
 
-void cps3Bus(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
+static void busMiddle(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
 	if (dma) {
 		*dma += 1;
 	}
@@ -758,7 +764,7 @@ void cps3Bus(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) 
 	}
 }
 
-void cps3BusFlash(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
+static void busFlash(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* dma) {
 	uint32_t const at = A & 0xFFFFFC, bits = bitsOf(A, size);
 	if (A >> 24 != 6) {
 		*DB = write ? *DB : 0;
@@ -774,7 +780,7 @@ void cps3BusFlash(uint32_t A, uint32_t* DB, unsigned size, bool write, int32_t* 
 		return;
 	}
 	uint32_t const over = hw.kind == ENCRYPTED ? mask(0x06000000 + at) * 0x10001u : 0;
-	if (cps3FlashQuiet) {
+	if (flashQuiet) {
 		*DB = ne16_rbo_be32(hw.data, at) ^ (dma ? over : 0);
 		return;
 	}
@@ -842,33 +848,14 @@ static unsigned install(uint8_t* program) {
 
 // --- Loading ---
 
-struct Cps3State {
-	uint8_t* at;
-	const uint8_t* end;
-	bool over;
-};
-
-void cps3StateBytes(struct Cps3State* s, bool load, void* data, size_t size) {
-	if ((size_t) (s->end - s->at) < size) {
-		s->over = true;
-		return;
-	}
-	if (load) {
-		memcpy(data, s->at, size);
-	} else {
-		memcpy(s->at, data, size);
-	}
-	s->at += size;
-}
-
 static void cpuState(bool load) {
-	struct Cps3State s = { board.cpu, board.cpu + sizeof(board.cpu), false };
+	struct ArcSh2Bytes s = { board.cpu, board.cpu + sizeof(board.cpu), false };
 	if (load) {
 		SH7095_mem_timestamp = board.busTime, SH7095_BusLock = board.busLock, SH7095_DB = board.busData;
 	} else {
 		board.busTime = SH7095_mem_timestamp, board.busLock = SH7095_BusLock, board.busData = SH7095_DB;
 	}
-	sh2StateAction(&CPU[0], (SH2_STATE*) &s, load);
+	sh2StateAction(&CPU[0], &s, load);
 	board.cpuSize = (uint32_t) (s.at - board.cpu);
 }
 
@@ -919,8 +906,8 @@ static void mapFetch(uint32_t start, uint32_t size, const uint16_t* from) {
 	for (uint32_t top = 0; top < 0x40000000; top += 0x20000000) {  // cached or not
 		for (uint32_t at = 0; at < size; at += 0x10000) {
 			uint32_t const A = top + start + at;
-			cps3Fetch[A >> 16] = (uintptr_t) from + (from == nothing ? 0 : at) - A;
-			SH7095_FastMap[A >> 16] = cps3Fetch[A >> 16];
+			arcSh2Fetch[A >> 16] = (uintptr_t) from + (from == nothing ? 0 : at) - A;
+			SH7095_FastMap[A >> 16] = arcSh2Fetch[A >> 16];
 		}
 	}
 }
@@ -1010,16 +997,22 @@ static bool load(char* problem, size_t size) {
 	hw.in = arcPort("INPUTS"), hw.extra = arcPort("EXTRA");
 
 	for (uint32_t A = 0; A < 1u << 16; A++) {
-		cps3Fetch[A] = SH7095_FastMap[A] = (uintptr_t) nothing - (A << 16);
+		arcSh2Fetch[A] = SH7095_FastMap[A] = (uintptr_t) nothing - (A << 16);
 	}
 	mapFetch(0, BIOS_SIZE, hw.bios);
 	mapFetch(0x02000000, RAM_SIZE, board.ram);
 	mapFetch(0x06000000, PROGRAM_SIZE, hw.data);
 	for (uint32_t A = 0x06000000; A < 0x06000000 + PROGRAM_SIZE; A += 0x10000) {
-		cps3Fetch[A >> 16] = (uintptr_t) hw.code + (A & 0xFFFFFF) - A;
-		cps3Fetch[(A + 0x20000000) >> 16] = cps3Fetch[A >> 16] - 0x20000000;
+		arcSh2Fetch[A >> 16] = (uintptr_t) hw.code + (A & 0xFFFFFF) - A;
+		arcSh2Fetch[(A + 0x20000000) >> 16] = arcSh2Fetch[A >> 16] - 0x20000000;
 	}
-	cps3FlashStill = true;
+	// (What runs from the main RAM is interpreted: the board doesn't tell the recompiler of its writes there.)
+	arcSh2Hooks = (struct ArcSh2Hooks) { .low = busLow, .middle = busMiddle, .high = busFlash, .dmaEvent = dmaEvent, .opcode = cps3Opcode,
+		.ram = board.ram, .ramBase = 0x02000000, .ramBits = 19 };
+	memset(arcSh2Kind, 0, sizeof(arcSh2Kind));
+	memset(arcSh2Kind, ARC_SH2_PLAIN | ARC_SH2_CODE | ARC_SH2_STILL, BIOS_SIZE >> 16);
+	memset(arcSh2Kind + (0x02000000 >> 16), ARC_SH2_PLAIN, RAM_SIZE >> 16);
+	flashSet(true, true);
 	for (unsigned i = 0; i < 2; i++) {
 		sh2Init(&CPU[i], i, i, vector);
 		sh2SetMD5(&CPU[i], false);
@@ -1086,7 +1079,9 @@ static void draw(void) {
 
 // A frame from one vertical blank to the next, which shows what is in the RAM then
 static void frame(void) {
-	cps3FlashStill = true;
+	if (!flashStill) {
+		flashSet(flashQuiet, true);
+	}
 	clock_.hertz = MAIN_HERTZ * (uint64_t) arcCpuPercent / 100;
 	arcSoundCount = 0;
 	hw.end = (int32_t) arcCycles(&clock_, TICKS_FRAME);
