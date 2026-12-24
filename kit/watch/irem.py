@@ -55,4 +55,8 @@ BOARDS = {
 		"size": "320x240", "watch": [("work RAM", 0x10000), ("maps", 0x10000), ("sprites", 0x1000), ("colors", 0x1000), ("control", 0x20)],
 		"places": [0xE0000, 0xD0000, 0xF8000, 0xF9000, ":#m_control"],
 	},
+	"vigilant": {
+		"size": "256x256", "sizes": {"kikcubic": "384x256"}, "watch": [("work RAM", 0x2000), ("sprites", 0x100), ("colors", 0x800), ("map", 0x1000)],
+		"places": [0xE000, 0xC000, 0xC800, 0xD000],
+	},
 }
