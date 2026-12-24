@@ -295,3 +295,12 @@ kangaroob maincpu:3ce=3e35 maincpu:1a6d=3e44 maincpu:1aa1=3e8f maincpu:2476=3e06
 arabian maincpu:9fe=3e35 maincpu:34d4=3e44 maincpu:3514=3e8f maincpu:3520=3e06 maincpu:357f=3e59 maincpu:3892=3ef8 maincpu:39d6=3e13 maincpu:39e8=3e9a maincpu:3d6b=3e3d maincpu:3e56=3e6c maincpu:3e82=3e57 maincpu:3e9a=3eee maincpu:4b2d=3ee1 maincpu:4cec=3ea0 maincpu:4cf3=3e5b maincpu:4cff=3e02 maincpu:4d06=3e45
 arabiana maincpu:9fe=3e35 maincpu:34b6=3e44 maincpu:34f6=3e8f maincpu:3502=3e06 maincpu:3561=3e59 maincpu:3874=3ef8 maincpu:39b8=3e13 maincpu:39ca=3e9a maincpu:3d46=3e3d maincpu:3e31=3e6c maincpu:3e5d=3e57 maincpu:3e75=3eee maincpu:4af5=3ee1 maincpu:4ca8=3ea0 maincpu:4caf=3e5b maincpu:4cbb=3e02 maincpu:4cc2=3e45
 ddayjlca maincpu:507=3e35 maincpu:725=3e44 maincpu:756=3e8f maincpu:848=3e06 maincpu:876=3e59 maincpu:1065=3ef8 maincpu:13ef=3e13 maincpu:3505=3e9a maincpu:36d2=3e3d maincpu:4b26=3e6c
+empcity ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+empcityu ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+empcityj ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+empcityi ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+empcityfr ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+stfight ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+stfighta ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+stfightgb ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
+empcityubl maincpu:3ec2=3e35
