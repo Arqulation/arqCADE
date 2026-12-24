@@ -705,6 +705,8 @@ src/pic8259.c and src/pic8259.h:
   src/devices/machine/pic8259.cpp               Copyright Wilbert Pol
 src/psg.c and src/psg.h:
   src/devices/sound/ay8910.cpp                  Copyright Couriersud
+src/qs1000.c and src/qs1000.h:
+  src/devices/sound/qs1000.cpp                  Copyright Philip Bennett
 src/rf5c68.c and src/rf5c68.h:
   src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
 src/rtc9701.c and src/rtc9701.h:
@@ -1184,6 +1186,12 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/nmk/macrossp.cpp                     Copyright David Haywood, Paul Priest
   src/mame/promat/gstream.cpp                   Copyright David Haywood
   src/mame/f32/f-32.cpp                         Copyright Pierpaolo Prazzoli
+  src/mame/misc/vamphalf.cpp                    Copyright Angelo Salese, David Haywood, Pierpaolo Prazzoli, Tomasz Slanina
+  src/mame/eolith/eolith.cpp                    Copyright Tomasz Slanina, Pierpaolo Prazzoli
+  src/mame/eolith/eolith16.cpp                  Copyright Pierpaolo Prazzoli
+  src/mame/eolith/vegaeo.cpp                    Copyright Pierpaolo Prazzoli
+  src/mame/misc/limenko.cpp                     Copyright Pierpaolo Prazzoli, Tomasz Slanina
+  src/mame/misc/pasha2.cpp                      Copyright Pierpaolo Prazzoli
 src/sn76477.c:
   src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
 src/sp0250.c:
@@ -1379,6 +1387,15 @@ src/toaplan/drtomy.c:
   src/mame/playmark/drtomy.cpp                  Copyright Pierpaolo Prazzoli
 src/toaplan/dsp.c and src/toaplan/dsp.h:
   src/mame/toaplan/toaplan_dsp.cpp              Copyright Darren Olafson, Quench, Stephane Humbert
+src/toaplan/eolith.c:
+  src/mame/eolith/eolith.cpp                    Copyright Tomasz Slanina, Pierpaolo Prazzoli
+  src/mame/eolith/eolith16.cpp                  Copyright Pierpaolo Prazzoli
+  src/mame/eolith/vegaeo.cpp                    Copyright Pierpaolo Prazzoli
+  src/mame/eolith/eolith_speedup.cpp            Copyright Tomasz Slanina, Pierpaolo Prazzoli
+  src/devices/machine/at28c16.cpp               Copyright smf
+  src/mame/eolith/eolith.cpp                    Copyright Tomasz Slanina, Pierpaolo Prazzoli
+  src/mame/eolith/eolith16.cpp                  Copyright Pierpaolo Prazzoli
+  src/mame/eolith/vegaeo.cpp                    Copyright Pierpaolo Prazzoli
 src/toaplan/f32.c:
   src/mame/f32/crospang.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
   src/mame/f32/silvmil.cpp                      Copyright David Haywood
@@ -1409,6 +1426,8 @@ src/toaplan/kanguard.c and src/toaplan/kanguard.h:
   src/mame/kaneko/kaneko_toybox.cpp             Copyright David Haywood, Luca Elia, Sebastien Volpe
 src/toaplan/kanspr.c and src/toaplan/kanspr.h:
   src/mame/kaneko/kaneko_spr.cpp                Copyright Luca Elia, David Haywood
+src/toaplan/limenko.c:
+  src/mame/misc/limenko.cpp                     Copyright Pierpaolo Prazzoli, Tomasz Slanina
 src/toaplan/macrossp.c:
   src/mame/nmk/macrossp.cpp                     Copyright David Haywood, Paul Priest
 src/toaplan/nmg5.c:
@@ -1433,6 +1452,8 @@ src/toaplan/pandora.c and src/toaplan/pandora.h:
 src/toaplan/panic.c:
   src/mame/kaneko/galpanic.cpp                  Copyright Nicola Salmoria
   src/mame/kaneko/expro02.cpp                   Copyright Nicola Salmoria
+src/toaplan/pasha2.c:
+  src/mame/misc/pasha2.cpp                      Copyright Pierpaolo Prazzoli
 src/toaplan/playmark.c:
   src/mame/playmark/playmark.cpp                Copyright Nicola Salmoria, Pierpaolo Prazzoli, Quench
   src/mame/playmark/playmark_v.cpp              Copyright Nicola Salmoria, Pierpaolo Prazzoli, Quench
@@ -1530,6 +1551,9 @@ src/toaplan/twincobr.c:
   src/mame/toaplan/wardner.cpp                  Copyright Quench
 src/toaplan/unico.c:
   src/mame/unico/unico.cpp                      Copyright Luca Elia
+src/toaplan/vamphalf.c:
+  src/mame/misc/vamphalf.cpp                    Copyright Angelo Salese, David Haywood, Pierpaolo Prazzoli, Tomasz Slanina
+  src/mame/misc/vamphalf_prot.cpp               Copyright Angelo Salese
 src/toaplan/view2.c and src/toaplan/view2.h:
   src/mame/kaneko/kaneko_tmap.cpp               Copyright Luca Elia, David Haywood
 src/toaplan/yunsun16.c:
