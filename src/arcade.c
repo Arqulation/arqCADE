@@ -6,6 +6,7 @@
 
 #include "archive.h"
 #include "board.h"
+#include "samples.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -99,6 +100,7 @@ void arcUnload(void) {
 	arcWork = (struct ArcWork) { NULL, 0, 0 };
 	memset(arcWatched, 0, sizeof(arcWatched));
 	partCount = 0;
+	arcSamplesFree();
 	arcGameUnload();
 }
 
