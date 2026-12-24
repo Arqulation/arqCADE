@@ -37,7 +37,7 @@ static void timeSet(void) {
 		k16Hw.time.hertz = m->mameTime->hertz, k16Hw.time.line = (uint16_t) (own->line * smaller);
 		k16Hw.time = k16.timed ? k16Hw.time : *m->mameTime;
 	}
-	k16Hw.picture.top = k16Hw.time.first;
+	k16Hw.picture.top = k16Hw.time.first - (arcMameLike ? 0 : m->behind);
 }
 
 // --- Interrupts ---

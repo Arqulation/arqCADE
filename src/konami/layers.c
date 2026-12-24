@@ -152,11 +152,11 @@ void smallColors332(const uint8_t* prom, unsigned count, uint32_t down) {
 	}
 }
 
-void smallColorsRound(const uint8_t* prom, unsigned count) {
-	// Blue has two resistors where the others have three. (MAME 0.285 gave it the weights of the upper two of three.)
+void smallColorsRound(const uint8_t* prom, unsigned count, bool upperTwo) {
+	// Blue has two resistors where the others have three.
 	static const uint8_t threes[8] = { 0x00, 0x21, 0x47, 0x68, 0x97, 0xB8, 0xDE, 0xFF }, twos[2][4] = { { 0x00, 0x52, 0xAD, 0xFF }, { 0x00, 0x47, 0x97, 0xDE } };
 	for (unsigned i = 0; i < count; i++) {
-		smallHw.colors[i] = (uint32_t) threes[prom[i] & 7] << 16 | (uint32_t) threes[prom[i] >> 3 & 7] << 8 | twos[arcMameLike][prom[i] >> 6];
+		smallHw.colors[i] = (uint32_t) threes[prom[i] & 7] << 16 | (uint32_t) threes[prom[i] >> 3 & 7] << 8 | twos[upperTwo][prom[i] >> 6];
 	}
 }
 

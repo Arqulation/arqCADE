@@ -163,9 +163,11 @@ static int scrollOf(const struct K056832Reader* r, int line, int y) {
 		return (int16_t) k->registers[SCROLL_X + r->layer];
 	}
 	unsigned n = (unsigned) line;
-	if (arcMameLike && r->rows == 1) {  // (it counts another way for a map that is one page high)
+	if (arcMameLike && r->rows == 1) {  // (it counts another way for a map that is one page high,)
 		int const down = r->wiring->down[r->layer];
 		n = (unsigned) (r->turnY ? HEIGHT - 1 - y - (r->scrolls == EACH_EIGHT ? (r->down + down) & 7 : 0) : line + down);
+	} else if (arcMameLike && r->turnY) {  // (and for a turned one as if the picture's middle were always at line 128)
+		n = around(HEIGHT - 1 - y + r->down, r->rows * HEIGHT);
 	}
 	if (r->scrolls == EACH_EIGHT) {
 		n = (n & ~7u) + (r->wiring->mirrored && r->turnY ? 0x1EE / 2 : 0);
@@ -207,13 +209,15 @@ static const struct K056832Known* cellAt(struct K056832Reader* r, unsigned page,
 
 void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds) {
 	int const line = (r->turnY ? 2 * r->top + r->height - 1 - y : y) + r->down;
-	unsigned const across = r->columns * WIDTH, at = around(line, r->rows * HEIGHT);
+	unsigned const across = r->columns * WIDTH, high = r->rows * HEIGHT, at = around(line, high);
+	// (MAME finds a turned map's page as if the picture's middle were always at line 128.)
+	unsigned const row = arcMameLike && r->turnY ? around(HEIGHT - 1 - y + r->down, high) / HEIGHT : at / HEIGHT;
 	unsigned x = around((r->left + scrollOf(r, line, y) + r->right) & 0xFFFFFF, across);
 	int const step = r->turnX ? -1 : 1;
 	uint16_t* to = r->turnX ? dots + r->width - 1 : dots;
 	uint8_t* kind = kinds && r->turnX ? kinds + r->width - 1 : kinds;
 	for (int left = r->width; left > 0; ) {
-		unsigned const page = pageAt(r->chip, r->layer, at / HEIGHT, x / WIDTH), dot = x & 7;
+		unsigned const page = pageAt(r->chip, r->layer, row, x / WIDTH), dot = x & 7;
 		int const count = left < (int) (8 - dot) ? left : (int) (8 - dot);
 		if (r->has[page] && (!r->isLines || r->wiring->lines)) {
 			const struct K056832Known* const cell = cellAt(r, page, at % HEIGHT, x % WIDTH / 8);

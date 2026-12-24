@@ -121,6 +121,7 @@ struct K16Machine {
 	const struct K16Time* mameTime;  // and what MAME has instead until k16Timed, in dots so small that the usual ones are a whole number of them
 	uint16_t mameShows;              // the microseconds after the blank's start at which it draws the picture, for a board whose program changes it until then
 	uint16_t left, width;            // what is seen of a line
+	uint8_t behind;                  // how far the count of the maps' and sprites' chips is behind the lines that `time` has, for a board where MAME sees no difference
 	uint16_t colors;
 	bool rgb;                        // a color's highest bits are the red part, not the blue one
 	bool wide;                       // a color is two words, a byte for each part, whose first is empty

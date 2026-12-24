@@ -310,8 +310,27 @@ static void clocksSet(void) {
 	}
 }
 
+static void timeSet(void) {
+	const struct SmallMachine* const m = smallHw.machine;
+	struct SmallHw* const h = &smallHw;
+	bool const mame = arcMameLike && m->mameHertz;
+	uint32_t const hertz = m->hertz ? m->hertz : SMALL_HERTZ;
+	unsigned const dots = m->dots ? m->dots : SMALL_DOTS;
+	h->hertz = mame ? m->mameHertz : hertz;
+	h->dots = !mame || !m->mameLine ? dots : small.timed ? dots * (m->mameHertz / hertz) : m->mameLine;
+	h->lines = mame ? m->mameLines : m->lines ? m->lines : SMALL_LINES;
+	h->blank = (unsigned) (m->first + m->seen) % h->lines;
+	arcOutput.frameRate = (double) h->hertz / (h->dots * h->lines);
+}
+
+void smallTimed(void) {
+	small.timed = 1;
+}
+
 static void stateLoaded(void) {
 	const struct SmallMachine* const m = smallHw.machine;
+	small.timed &= 1;
+	timeSet();
 	clocksSet();
 	for (unsigned i = 0; i < SMALL_CPUS; i++) {
 		small.clock[i].rest %= small.clock[i].base;
@@ -464,6 +483,7 @@ void smallPower(void) {
 	const struct SmallMachine* const m = smallHw.machine;
 	memset(&small, 0, sizeof(small));
 	running = -1, busy = 0, present = 0;
+	timeSet();
 	clocksSet();
 	smallSoundPower();
 	if (m->power) {
@@ -531,13 +551,22 @@ static bool bites(void) {
 	return small.watched && (m->dog ? (int64_t) present - small.kicked >= (int64_t) m->dog : small.blanks >= (m->dogBlanks ? m->dogBlanks : WAITS_3_SECONDS));
 }
 
+static void allTo(uint64_t until) {
+	for (unsigned cpu = 0; cpu < SMALL_CPUS && smallHw.machine->cpus[cpu].kind; cpu++) {
+		runTo(cpu, until);
+	}
+	present = until;
+}
+
 void smallFrame(void) {
 	const struct SmallMachine* const m = smallHw.machine;
-	unsigned const turns = m->turns ? m->turns : 1, dots = smallHw.dots;
+	unsigned const turns = m->turns ? m->turns : 1;
 	clocksSet();
 	drawn = 0;
 	small.odd ^= 1, small.blanks = (uint8_t) (small.blanks + (small.watched && !small.late));
 	for (unsigned n = 0; n < smallHw.lines; n++) {
+		unsigned const dots = smallHw.dots;
+		uint8_t const timed = small.timed;
 		present = (uint64_t) n * dots;
 		if (bites()) {
 			smallSoundPower();
@@ -548,10 +577,12 @@ void smallFrame(void) {
 		}
 		for (unsigned i = 1; i <= turns; i++) {
 			uint64_t const until = (uint64_t) n * dots + i * dots / turns;
-			for (unsigned cpu = 0; cpu < SMALL_CPUS && m->cpus[cpu].kind; cpu++) {
-				runTo(cpu, until);
-			}
-			present = until;
+			allTo(until);
+		}
+		if (small.timed != timed) {  // (the blank began when it did, but beside MAME the lines since then were others)
+			timeSet();
+			n = (unsigned) ((present - 1) / smallHw.dots);
+			allTo((uint64_t) (n + 1) * smallHw.dots);
 		}
 	}
 	small.late = 0;
@@ -581,12 +612,5 @@ void smallFrame(void) {
 }
 
 void smallMode(void) {
-	const struct SmallMachine* const m = smallHw.machine;
-	struct SmallHw* const h = &smallHw;
-	bool const mame = arcMameLike && m->mameHertz;
-	h->hertz = mame ? m->mameHertz : m->hertz ? m->hertz : SMALL_HERTZ;
-	h->dots = m->dots ? m->dots : SMALL_DOTS;
-	h->lines = mame ? m->mameLines : m->lines ? m->lines : SMALL_LINES;
-	h->blank = (unsigned) (m->first + m->seen) % h->lines;
-	arcOutput.frameRate = (double) h->hertz / (h->dots * h->lines);
+	timeSet();
 }

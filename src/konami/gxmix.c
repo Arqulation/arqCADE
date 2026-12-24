@@ -112,12 +112,24 @@ static uint32_t exactBright(uint32_t color, unsigned bright) {
 	return shown;
 }
 
-// The colors as bright as one of the 054338's three numbers says. The table stays until another one is asked for.
+// The colors as bright as one of the 054338's three numbers says. (Beside those there can be the one that MAME has kept from the picture before.)
+static struct {
+	uint32_t colors[KONAMI_COLORS];
+	unsigned bright;
+} tables[4];
+static unsigned tableCount;                   // of those that are made for the present picture
+
 static const uint32_t* brightColors(const struct GxChips* c, const uint32_t* colors, unsigned bright) {
-	static uint32_t table[KONAMI_COLORS];
 	if (bright == FULL) {
 		return colors;
 	}
+	for (unsigned i = 0; i < tableCount; i++) {
+		if (tables[i].bright == bright) {
+			return tables[i].colors;
+		}
+	}
+	uint32_t* const table = tables[tableCount].colors;
+	tables[tableCount++].bright = bright;
 	for (unsigned i = 0; i < c->colors; i++) {
 		table[i] = (arcMameLike ? mameBright : exactBright)(colors[i], bright);
 	}
@@ -343,24 +355,25 @@ void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture*
 	}
 	qsort(items, itemCount, sizeof(items[0]), byKey);
 
-	unsigned const asked = m->kind;
-	const uint32_t* now = brightColors(c, colors, m->bright);
+	// The sprites and SUB1 have two bits each in a register of their own. (viostorm's program darkens them so together with the maps. In MAME they
+	// are as bright as the map that was drawn last, maybe in the picture before.)
+	unsigned const asked = m->kind, others = r[K055555_OTHER_BRIGHT] & r[K055555_OTHER_BRIGHT_ALWAYS];
+	tableCount = 0;
+	const uint32_t* forSprites = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others & 3));
+	const uint32_t* forFirst = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others >> 2 & 3));
 	for (unsigned i = 0; i < itemCount; i++) {
 		const struct Item* const item = &items[i];
 		if (item->layer < 0) {
-			spriteDraw(c, p, arcMameLike ? now : colors, item, &seen[item->sprite], shadows);
-		} else if (!(r[K055555_SOURCES] >> item->layer & 1) && item->layer != FIRST) {
-			continue;
+			spriteDraw(c, p, forSprites, item, &seen[item->sprite], shadows);
 		} else if (item->layer == FIRST) {
 			if (r[K055555_SOURCES] & K055555_SOURCE_1) {
-				firstDraw(c, p, arcMameLike ? now : colors);
+				firstDraw(c, p, forFirst);
 			}
-		} else {
-			unsigned const bright = brightOf(c, r[K055555_BRIGHT] >> 2 * item->layer & 3);
-			if (bright != m->bright) {
-				now = brightColors(c, colors, bright), m->bright = (uint8_t) bright;
-			}
-			mapDraw(m, c, p, now, (unsigned) item->layer, asked);
+		} else if (r[K055555_SOURCES] >> item->layer & 1) {
+			m->bright = (uint8_t) brightOf(c, r[K055555_BRIGHT] >> 2 * item->layer & 3);
+			const uint32_t* const shown = brightColors(c, colors, m->bright);
+			forSprites = arcMameLike ? shown : forSprites, forFirst = arcMameLike ? shown : forFirst;
+			mapDraw(m, c, p, shown, (unsigned) item->layer, asked);
 		}
 	}
 }

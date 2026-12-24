@@ -40,6 +40,8 @@ struct Small {                       // the state
 	uint8_t blanks;                  // and how many it has seen since
 	uint8_t late;                    // the first blank of all is one that nobody is told of (as MAME starts)
 	uint8_t odd;                     // every second frame
+	uint8_t timed;                   // the program has given a timing chip its numbers, by which MAME's picture goes from then on
+	uint8_t spare[7];
 	uint8_t registers[SMALL_REGISTERS];  // the board's: what each is, only it knows
 	uint8_t ram[SMALL_RAM];          // as much of it as the machine says
 };
@@ -74,6 +76,7 @@ struct SmallMachine {
 	uint16_t dots, lines;            // of a line, and of the picture
 	uint32_t mameHertz;              // what MAME has where nobody has told it the real numbers, or 0: only to be compared with it
 	uint16_t mameLines;
+	uint16_t mameLine;               // or only until smallTimed: the length of its lines then, in dots so small that the real ones are a whole number of them
 	uint16_t left, width, first, seen;  // what is seen
 	uint8_t mameDots;                // how many dots of MAME's picture stand for one of them, where it isn't one
 	uint32_t ram;                    // how much of small.ram there is
@@ -124,6 +127,7 @@ void smallUnload(void);
 void smallPower(void);
 void smallFrame(void);
 void smallMode(void);
+void smallTimed(void);               // the picture's timing chip has all its numbers now
 
 // --- For the machines ---
 

@@ -637,8 +637,8 @@ static const struct KonamiSoundSpot kdscSpots[] = { { 0xF800, 0xF801, KONAMI_S_O
 	{ 0xFE00, 0xFE00, KONAMI_S_ROM }, { 0, 0, KONAMI_S_END } };
 const struct KonamiSoundKind konamiSoundParodius = { .spots = kdscSpots, .rom = 0xF000, .ram = 0xF000, .ramLast = 0xF7FF, .opm = { KONAMI_S_SIDES, 1.0 },
 	.kdsc = { KONAMI_S_SIDES, 0.7 } };
-const struct KonamiSoundKind konamiSoundSimpsons = { .spots = kdscSpots, .rom = 0x8000, .romLast = true, .ram = 0xF000, .ramLast = 0xF7FF, .opm = { KONAMI_S_LEFT, 0.5 },
-	.kdsc = { KONAMI_S_SIDES, 0.5 } };
+const struct KonamiSoundKind konamiSoundSimpsons = { .spots = kdscSpots, .rom = 0x8000, .romLast = true, .ram = 0xF000, .ramLast = 0xF7FF,
+	.opm = { KONAMI_S_LEFT, 0.5 }, .kdsc = { KONAMI_S_SIDES, 0.5 } };
 const struct KonamiSoundKind konamiSoundVendetta = { .spots = kdscSpots, .rom = 0xF000, .ram = 0xF000, .ramLast = 0xF7FF, .opm = { KONAMI_S_SIDES, 0.5 },
 	.kdsc = { KONAMI_S_SIDES, 0.75 } };
 
@@ -749,11 +749,14 @@ static const struct KonamiSoundSpot mystwarrSpots[] = { { 0xE000, 0xE22F, KONAMI
 static const struct KonamiSoundSpot martchmpSpots[] = { { 0xE000, 0xE22F, KONAMI_S_ADPCM_0 }, { 0xE230, 0xE3FF, KONAMI_S_RAM }, { 0xE630, 0xE7FF, KONAMI_S_RAM },
 	{ 0xF000, 0xF003, KONAMI_S_BOTH }, { 0xF800, 0xF800, KONAMI_S_ROM }, { 0, 0, KONAMI_S_END } };
 // (How loud the voices are is MAME's: by ear)
-static const float mystwarrFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 2, 2, 2, 2 }, mystwarrSecond[K054539_VOICES] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f },
-	metamrphFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 1.8f, 1.8f, 1.8f, 1.8f }, metamrphSecond[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f },
+static const float mystwarrFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 2, 2, 2, 2 },
+	mystwarrSecond[K054539_VOICES] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f },
+	metamrphFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 1.8f, 1.8f, 1.8f, 1.8f },
+	metamrphSecond[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f },
 	viostormFirst[K054539_VOICES] = { 1, 1, 1, 1, 2, 2, 2, 2 }, martchmpFirst[K054539_VOICES] = { 1, 1, 1, 1, 1.4f, 1.4f, 1.4f, 1.4f },
 	gaiapolsFirst[K054539_VOICES] = { 1, 1, 1, 1, 1, 2, 2, 2 };
-#define MYSTWARR_SIDE .z80 = 8000000, .chips = 3072000, .rom = 0x8000, .romBanks = 16, .ram = 0xC000, .ramLast = 0xDFFF, .ramSize = 0x2800, .adpcmNmi = true, .nmiLatched = true
+#define MYSTWARR_SIDE .z80 = 8000000, .chips = 3072000, .rom = 0x8000, .romBanks = 16, .ram = 0xC000, .ramLast = 0xDFFF, .ramSize = 0x2800, \
+	.adpcmNmi = true, .nmiLatched = true
 #define MYSTWARR_CHIPS .spots = mystwarrSpots, .adpcm = { { KONAMI_S_SWAPPED, 1.0 }, { KONAMI_S_SWAPPED, 1.0 } }
 const struct KonamiSoundKind konamiSoundMystwarr = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { mystwarrFirst, mystwarrSecond } };
 const struct KonamiSoundKind konamiSoundViostorm = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { viostormFirst } };
@@ -1187,8 +1190,8 @@ unsigned konamiSoundFrame(uint64_t ticks, int32_t* sums) {
 		k007232Frame(&side.pcm[i], k->pcm[i].wire ? clocks[CLOCK_CHIPS] : 0);
 		side.speechAt[i] -= k->speech[i].wire ? clocks[CLOCK_SPEECH] : 0;
 		if (k->adpcm[i].wire) {
-			if (i || !k->adpcmNmi) {
-				k054539Timer(&adpcm[i], adpcm[i].at);  // (whose pin goes nowhere)
+			if (i || !k->adpcmNmi || k054539Next(&adpcm[i]) == INT64_MAX) {
+				k054539Timer(&adpcm[i], adpcm[i].at);  // (whose pin goes nowhere, or is switched off)
 			}
 			k054539Frame(&adpcm[i], clocks[CLOCK_ADPCM]);
 		}

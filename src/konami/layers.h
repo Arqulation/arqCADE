@@ -30,7 +30,8 @@ bool smallTilesFours(struct ArcTiles* t, const char* tag, uint32_t from, uint32_
 
 // Colors out of PROMs, whose bits go through resistors to the three wires, each of which has one more to ground (`down`, or 0). They become the board's first.
 void smallColors332(const uint8_t* prom, unsigned count, uint32_t down);  // a byte a color: 1 k, 470 and 220 ohms for red, the same for green, 470 and 220 for blue
-void smallColorsRound(const uint8_t* prom, unsigned count);  // the same by the round numbers that some boards' levels were measured as
+// The same by the round numbers that some boards' levels were measured as. (upperTwo: blue has the weights of the upper two of three)
+void smallColorsRound(const uint8_t* prom, unsigned count, bool upperTwo);
 void smallTable332(uint32_t colors[256], uint32_t down, unsigned brightest);  // what each such byte is, for boards that have them in RAM
 void smallColors444(const uint8_t* proms, const uint32_t ohms[4], uint32_t down);  // 256 of them from three PROMs, for red, green and blue
 

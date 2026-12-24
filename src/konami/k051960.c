@@ -144,7 +144,9 @@ static void spriteDraw(const struct K051960* k, const struct K051960Wiring* w, s
 		x = 512 - (wide * width >> 3) - x, y = 256 - (high * height >> 3) - y;
 		turnX = !turnX, turnY = !turnY;
 	}
-	struct KonamiStamp stamp = { .color = cell.color * 16, .under = which == K051960_ALL ? cell.under : 0, .shade = light ? KONAMI_BRIGHT : KONAMI_DARK, .last = 15,
+	// (What a color's number has above it for a mixer, a shadow has too.)
+	uint16_t const shade = (uint16_t) ((light ? KONAMI_BRIGHT : KONAMI_DARK) | (cell.color * 16 & (KONAMI_BRIGHT - 0x800)));
+	struct KonamiStamp stamp = { .color = cell.color * 16, .under = which == K051960_ALL ? cell.under : 0, .shade = shade, .last = 15,
 		.kind = cell.shadow ? w->far || light ? KONAMI_SHADOW_FAR : KONAMI_SHADOW : KONAMI_OPAQUE, .turnX = turnX, .turnY = turnY, .plain = which != K051960_ALL };
 	for (int row = 0; row < height; row++) {
 		int const top = y + ((high * row + 4) >> 3), bottom = y + ((high * (row + 1) + 4) >> 3);
