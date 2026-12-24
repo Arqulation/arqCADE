@@ -574,7 +574,7 @@ static bool load(char* problem, size_t size) {
 	arcWork = arcWatched[0] = (struct ArcWork) { board.ram, sizeof(board.ram), second() ? 0x8000 : 0x6000 };
 	arcWatched[1] = (struct ArcWork) { board.map, sizeof(board.map), second() ? 0xA000 : 0x8000 };
 	arcWatched[2] = (struct ArcWork) { board.objects, sizeof(board.objects), second() ? 0 : 0xA000 };
-	arcWatched[3] = (struct ArcWork) { board.looks, second() ? sizeof(board.looks) : 0, 0xA400 };
+	arcWatched[3] = (struct ArcWork) { board.looks, sizeof(board.looks), 0xA400 };  // (all zeros on the boards that have none)
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	if (hw.has & USB) {
 		hw.usb = segaUsbLoad(BASE_HERTZ);

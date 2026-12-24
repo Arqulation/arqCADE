@@ -792,7 +792,7 @@ static bool load(char* problem, size_t size) {
 	arcWatched[1] = (struct ArcWork) { board.map, sizeof(board.map), map };
 	arcWatched[2] = (struct ArcWork) { board.places, sizeof(board.places), places };
 	arcWatched[3] = (struct ArcWork) { board.objects, FEW_OBJECTS, 0 };
-	arcWatched[4] = (struct ArcWork) { board.stars, hw.kind == SPACE ? sizeof(board.stars) : 0, 0 };
+	arcWatched[4] = (struct ArcWork) { board.stars, sizeof(board.stars), 0 };  // (all zeros on the boards that have none)
 	arcStatePart(&board, hw.kind == SPACE ? sizeof(board) : (size_t) (board.secondRam - (uint8_t*) &board), stateLoaded);
 	arcStreamPart(&records);
 	arcSamplesLoad(hw.kind == ROAD ? "turbo" : hw.kind == SEA ? "subroc3d" : "buckrog", hw.kind == ROAD ? roadSounds : hw.kind == SEA ? seaSounds : spaceSounds, problem, size);

@@ -134,6 +134,9 @@ def part(name, path, system, more):
         shots = []
         said = [line for line in said.split("\n") if line.startswith("MAME reset")]
         text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
+        pictures, memories = len(streams[0].crcs), len(streams[2].crcs)
+        if memories != pictures:
+            text.insert(0, "arqCADE's memories (arcWatched) aren't as long as kit/watch has them: %d times that for %d pictures" % (memories, pictures))
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
