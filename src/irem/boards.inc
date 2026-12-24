@@ -2,6 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+ARC_BOARD(M72, m72Board, "irem/m72.cpp")
 ARC_BOARD(VIGILANT, vigilantBoard, "irem/vigilant.cpp")
 ARC_BOARD(OLIBOCHU, olibochuBoard, "irem/olibochu.cpp")
 ARC_BOARD(M52, m52Board, "irem/m52.cpp")

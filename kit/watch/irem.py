@@ -8,6 +8,10 @@ def m62(layout, text=None):
 	return [0xE000, layout, text, (":spriteram", 0x100), ":#m_m62_background_hscroll", ":#m_m62_background_vscroll"]
 
 
+def m72(work, rear=(":videoram2", 0x4000)):
+	return [work, ":videoram1", rear, ":spriteram", ":paletteram1", ":paletteram2", ":#m_scrollx", ":#m_scrolly"]
+
+
 BOARDS = {
 	"olibochu": {"size": "256x240", "watch": [("work RAM", 0x1000), ("map", 0x800)], "places": [0xF000, 0x8000]},
 	"m63": {
@@ -37,6 +41,14 @@ BOARDS = {
 		"machines": {"battroad": m62((0xD000, 0x1000), (0xC800, 0x800)), "lotlot": m62((0xD000, 0x1000), 0xA000), "kidniki": m62((0xA000, 0x1000), 0xD000),
 			"spelunkr": m62(0xA000, (0xC800, 0x800)), "spelunk2": m62(0xA000, (0xC800, 0x800)), "youjyudn": m62((0xD000, 0x800), (0xC800, 0x800)),
 			"horizon": [0xE000, (0xD000, 0x1000), (0xC800, 0x40), 0xC000, ":#m_m62_background_hscroll", ":#m_m62_background_vscroll"]},
+	},
+	"m72": {
+		"size": "384x256", "watch": [("work RAM", 0x4000), ("front map", 0x4000), ("rear map", 0x10000), ("sprites", 0x400), ("sprites' colors", 0xC00),
+			("maps' colors", 0xC00), ("scroll across", 8), ("scroll down", 8)],
+		"places": m72(0xE0000),
+		"machines": {"rtype": m72(0x40000), "m72": m72(0xA0000), "m72_8751": m72(0xA0000), "imgfightjb": m72(0xA0000), "m72_airduel": m72(0xA0000),
+			"m72_xmultipl": m72(0x80000), "m72_dbreed": m72(0x90000), "m72_dbreedw": m72(0x90000), "m81_hharry": m72(0xA0000), "m81_xmultipl": m72(0x9C000),
+			"m81_dbreed": m72(0x88000), "m82": m72(0xD0000, ":videoram2")},
 	},
 	"m80": {
 		"size": "512x256", "watch": [("work RAM", 0x2000), ("map", 0x1000), ("colors", 0x300)], "places": [0xE000, 0xD000, 0xC800],
