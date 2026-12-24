@@ -64,3 +64,7 @@ firetrap maincpu:c05=7e8787863c77
 firetrapa maincpu:c05=7e8787863c77
 firetrapj maincpu:c05=7e8787863c77
 firetrapbl maincpu:c05=7e8787863c77
+# Their random number counts the passes of the loop that waits for the blank. So it follows from when a HuC6280 answers the 68000, which depends on the
+# turns in which MAME runs the two (1/300 s). Here it counts the frames.
+hippodrm maincpu:b1b0=66f8 maincpu:b1b8=4e71
+ffantasy maincpu:b1b0=66f8 maincpu:b1b8=4e71

@@ -15,6 +15,7 @@
 #include "../upd4701.h"
 #include "bac06.h"
 #include "decosound.h"
+#include "../slices.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,8 +23,9 @@
 enum {
 	BASE_HERTZ = 12000000, TICKS_LINE = 2 * 384, LINES = 272, TICKS_FRAME = TICKS_LINE * LINES,
 	WIDTH = BAC06_WIDTH, TOP = 8, HEIGHT = 240, TICKS_BLANK = TICKS_LINE * (LINES - HEIGHT),
-	CPU_HERTZ = 10000000, GUARD_HERTZ = 8000000,
+	CPU_HERTZ = 10000000, GUARD_HERTZ = 8000000, DOTS_HERTZ = BASE_HERTZ / 2,
 	HELPER_HERTZ = 21477272, HELPER_MAME = HELPER_HERTZ / 16 * 3,  // the HuC6280 beside the 68000: ticks of its crystal
+	NEAR = 8, BUSY = 48000,                // the turns of the 68000 and a guard that has been asked: until it answers, or for 4 ms
 	RAM_SIZE = 0x4000, SPRITE_WORDS = 0x400, COLORS = 0x400, SHARED = 0x800,
 };
 enum { TEXT, FIRST, SECOND, MAPS };
@@ -73,6 +75,7 @@ static struct {
 	uint8_t frames;                      // counted, for the sprites that flicker
 	uint8_t proof;                       // hippodrm: what its guard was last asked
 	uint8_t spare[2];
+	uint32_t near;                       // until when the 68000 and its guard take turns every NEAR ticks
 } board;
 static struct {
 	const uint32_t* port[PORTS];
@@ -123,6 +126,7 @@ static void guardOut(unsigned port, uint8_t data) {
 	if (port == 2) {
 		if (falls & 0x04) {
 			ask(ASKS_GUARD, true);
+			board.near = 0;
 		}
 		if (!(data & 0x08)) {
 			board.guard.int1 = 0;
@@ -281,8 +285,12 @@ static void wordWrite(uint16_t* w, uint16_t data, uint16_t mask) {
 	*w = (uint16_t) ((*w & ~mask) | (data & mask));
 }
 
+static bool isBlank(void) {
+	return !isOver(&board.clock, readCycle68k(), TICKS_BLANK, DOTS_HERTZ) || isThere(&board.clock, readCycle68k(), TICKS_FRAME, DOTS_HERTZ);
+}
+
 static uint16_t systemRead(uint16_t blankBit) {
-	bool const blank = nowTicks() % TICKS_FRAME < TICKS_BLANK;
+	bool const blank = isBlank();
 	return (uint16_t) ((*hw.port[SYSTEM] & ~(uint32_t) blankBit) | (blank ? blankBit : 0));
 }
 
@@ -326,8 +334,7 @@ static uint16_t plainRead(uint32_t address, uint16_t mask) {
 		return hw.machine->copy && at == 0x242024 ? 0xFFFF : mapsRead(plainPlaces, at);
 	}
 	if (at >= 0xFF8000 && at < 0xFF9000) {
-		bool const blank = nowTicks() % TICKS_FRAME < TICKS_BLANK;  // (the copy reads this one bit in its work RAM)
-		return at == 0xFF87EE ? (uint16_t) ((*hw.port[VBLANK] & ~1u) | blank) : board.ram[(at & 0xFFF) >> 1];
+		return at == 0xFF87EE ? (uint16_t) ((*hw.port[VBLANK] & ~1u) | isBlank()) : board.ram[(at & 0xFFF) >> 1];  // (the copy reads this one bit in its RAM)
 	}
 	if (at >= 0x30C000 && at < 0x30C00C) {
 		return controlsRead(at - 0x30C000);
@@ -370,6 +377,7 @@ static void plainControl(uint32_t at, uint16_t data, uint16_t mask) {
 		if (hw.machine->guard == GUARD_8751) {
 			guardTo(nowTicks());
 			board.command = data;
+			board.near = (uint32_t) nowTicks() + BUSY;
 			board.guard.int1 = board.ports[2] & 0x08 ? 1 : board.guard.int1;
 		} else if (hw.machine->guard == GUARD_TABLE) {
 			board.answer = tableAnswer(data);
@@ -644,7 +652,7 @@ static void stateLoaded(void) {
 	}
 	clocksSet();
 	board.clock.rest %= board.clock.base, board.guardClock.rest %= board.guardClock.base, board.helperClock.rest %= board.helperClock.base;
-	board.asks &= 7, board.late &= 1, board.step &= 3, board.soundStep &= 3;
+	board.asks &= 7, board.late &= 1, board.step &= 3, board.soundStep &= 3, board.near = board.near > BUSY ? 0 : board.near;
 	if (hw.machine->kind == SLYSPY) {
 		soundStepSet(board.soundStep);
 	}
@@ -819,15 +827,17 @@ static void frame(void) {
 	board.late = 0;
 	uint64_t const step = hw.machine->guard == GUARD_NONE || hw.machine->guard == GUARD_TABLE ? TICKS_FRAME : TICKS_LINE / hw.machine->slices;
 	for (uint64_t t = 0; t < TICKS_FRAME;) {
-		t = t + step < TICKS_FRAME ? t + step : TICKS_FRAME;
-		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, t));
+		uint64_t const next = t < board.near ? t + NEAR : t - t % step + step;
+		t = next < TICKS_FRAME ? next : TICKS_FRAME;
+		arc68kRun(&board.cpu, &bus, cyclesBefore(&board.clock, t, DOTS_HERTZ));
 		guardTo(t);
 		if (t == TICKS_BLANK && hw.machine->guard == GUARD_HIPPODRM) {
 			arc6280Line(&board.helper, HUC6280_IRQ2, false);
 		}
 	}
-	board.frames++;
+	board.near = board.near > TICKS_FRAME ? board.near - TICKS_FRAME : 0;
 	show();
+	board.frames++;
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	arcSoundFinish(sums, decoSoundFrame(TICKS_FRAME, sums));
