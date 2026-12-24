@@ -616,7 +616,7 @@ static void power(void) {
 }
 
 static unsigned soundMix(int64_t passed, int32_t* sums) {
-	unsigned n;
+	unsigned n = 0;
 	if (hw.kind == PAINTED || hw.kind == COPIED) {
 		chipTo(passed);
 		n = fm.count - 1;

@@ -206,8 +206,10 @@ static void show(void) {
 		unsigned const level = c & 15 ? 115 + (c & 1) * 9 + (c >> 1 & 1) * 17 + (c >> 2 & 1) * 37 + (c >> 3 & 1) * 78 : 0;
 		colors[i] = (parts[c >> 12] * level >> 4) << 16 | (parts[c >> 8 & 15] * level >> 4) << 8 | parts[c >> 4 & 15] * level >> 4;
 	}
-	for (unsigned i = 0; i < WIDTH * HEIGHT; i++) {
-		arcPicture[i] = colors[dots[0][i]];
+	for (unsigned y = 0, i = 0; y < HEIGHT; y++) {
+		for (unsigned x = 0; x < WIDTH; x++, i++) {
+			arcPicture[i] = colors[dots[y][x]];
+		}
 	}
 }
 

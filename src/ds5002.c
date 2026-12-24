@@ -94,7 +94,7 @@ bool ds5002Load(const char* sram, const char* internal, uint8_t (*read)(uint16_t
 		return false;
 	}
 	readBoard = read, writeBoard = write;
-	bus = (struct Arc8051Bus) { program->data, DS5002_RAM - 1, dataRead, dataWrite, NULL, NULL, special, specialSet };
+	bus = (struct Arc8051Bus) { .rom = program->data, .mask = DS5002_RAM - 1, .read = dataRead, .write = dataWrite, .special = special, .specialSet = specialSet };
 	memset(kept, 0, sizeof(kept));
 	arcKept = (struct ArcKept) { kept, sizeof(kept) };
 	arcStatePart(kept, sizeof(kept), NULL);
