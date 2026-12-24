@@ -32,13 +32,16 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
+	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
 MORE_INPUTS = {
 	"src/mame/igs/pgm.cpp": ["src/mame/igs/pgmprot_%s.cpp" % f for f in ("orlegend", "igs025_igs012", "igs025_igs022", "igs025_igs028", "igs027a_type1", "igs027a_type2", "igs027a_type3")],
 	"src/mame/igs/igs011.cpp": ["src/mame/igs/igsmahjong.cpp"],
+	"src/mame/sega/segas16b_isgsm.cpp": ["src/mame/sega/segas16b.cpp"],
+	**{"src/mame/capcom/%s.cpp" % f: ["src/mame/capcom/cps1.cpp"] for f in ("fcrash", "cps1bl_5205", "cps1bl_pic", "kenseim")},
 }
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
@@ -69,7 +72,7 @@ KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIG
 # What moves on an axis: the kind and the axis (sets.h enum ArcAxis)
 AXES = {
 	"TRACKBALL_X": ("TRACK", 0), "TRACKBALL_Y": ("TRACK", 1), "AD_STICK_X": ("STICK", 0), "AD_STICK_Y": ("STICK", 1), "AD_STICK_Z": ("STICK", 2),
-	"PEDAL": ("STICK", 3), "PEDAL2": ("STICK", 4), "PADDLE": ("STICK", 0), "PADDLE_V": ("STICK", 1),
+	"PEDAL": ("STICK", 3), "PEDAL1": ("STICK", 3), "PEDAL2": ("STICK", 4), "PADDLE": ("STICK", 0), "PADDLE_V": ("STICK", 1),
 	"LIGHTGUN_X": ("GUN", 0), "LIGHTGUN_Y": ("GUN", 1),
 }
 REVERSE = 0x80
@@ -77,6 +80,8 @@ STEP = 0x40    # a trackball or a dial that reads as how far it has moved since 
 UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
+# A rare one, as what it is used like: a slot for bank notes
+LIKE = {"BILL1": "COIN2", "START": "START1"}
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
 AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|TILT$")
 # A gambling cabinet's keys: the player's next free buttons, and those of who runs it: the next free service switches. Each has this name unless
@@ -85,12 +90,14 @@ PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "
 	"GAMBLE_D_UP": "Double Up", "GAMBLE_HALF": "Half Gamble", "GAMBLE_HIGH": "High", "GAMBLE_LOW": "Low", "GAMBLE_STAND": "Stand", "POKER_CANCEL": "Cancel"}
 PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
 PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
+STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
 CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
 OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1}
+ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
+	"ROT270 | ORIENTATION_FLIP_X": 1, "ORIENTATION_SWAP_XY": 3, "ROT90 ^ ORIENTATION_FLIP_Y": 3}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -102,29 +109,54 @@ def crc(text):
 
 def without_comments(text):
 	keep = re.compile(r'("(?:\\.|[^"\\])*")|/\*.*?\*/|//[^\n]*', re.S)
-	return without_left_out(keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text))
-
-
-def without_left_out(text):  # code between #if and #endif that the preprocessor leaves out: for a 0, a name that is 0 here, or one that isn't defined here
-	values = dict(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+\(?(\w+)\)?[ \t]*$", text, re.M))
-	names = set(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)", text, re.M))
-	lines, parts = [], []  # of each #if that is open: whether its present part counts, and whether one of its parts has
+	text = keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text)
+	out, stack = [], []  # (without what an "#if 0" leaves out, too)
 	for line in text.split("\n"):
-		order = re.match(r"[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*?)[ \t]*$", line)
-		if not order:
-			lines.append(line if all(counts for counts, _ in parts) else "")
-			continue
-		what, given = order.groups()
-		counts = values.get(given, given) != "0" if what in ("if", "elif") else (given in names) == (what == "ifdef")
+		word = re.match(r"[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b[ \t]*(.*)", line)
+		if word and word.group(1).startswith("if"):
+			stack.append(word.group(1) == "if" and word.group(2).strip() == "0")
+		elif word and word.group(1) == "endif" and stack:
+			stack.pop()
+		elif word and stack:
+			stack[-1] = False
+		out.append("" if any(stack) else line)
+	return "\n".join(out)
+
+
+def compiled(text):
+	"""The text without the branches that a compiler leaves out: #if 0, and #if, #ifdef and #ifndef of names that the file itself defines (all others
+	count as 0). The lines that say so are left where they are."""
+	names, open_, out = {}, [], []            # of each #if: whether the lines are seen now, whether they are outside, whether one of its branches was
+
+	def holds(what, rest):
+		if what != "if":
+			return (rest.split()[0] in names) == (what == "ifdef")
+		words = re.sub(r"\bdefined\s*\(?\s*(\w+)\s*\)?", lambda m: str(int(m.group(1) in names)), rest)
+		for _ in range(8):
+			words = re.sub(r"\b[A-Za-z_]\w*\b", lambda m: "(%s)" % (names.get(m.group(0), "").strip() or "0"), words)
+		if not re.fullmatch(r"[0-9a-fA-Fx\s()!&|<>=+*-]+", words):
+			sys.exit("mksets: a condition it can't read: " + rest)
+		return bool(eval(re.sub(r"!(?!=)", " not ", words.replace("&&", " and ").replace("||", " or ")), {"__builtins__": {}}))
+
+	for line in text.split("\n"):
+		m = re.match(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif|define|undef)\b\s*(.*)", line)
+		what, rest = m.groups() if m else ("", "")
+		seen = not open_ or open_[-1][0]
 		if what in ("if", "ifdef", "ifndef"):
-			parts.append((counts, counts))
-		elif what == "endif":
-			parts.pop()
-		else:
-			had = parts.pop()[1]
-			parts.append((not had and (counts or what == "else"), had or counts or what == "else"))
-		lines.append("")
-	return "\n".join(lines)
+			now = seen and holds(what, rest)
+			open_.append([now, seen, now])
+		elif what in ("else", "elif") and open_:
+			now, outside, before = open_[-1]
+			now = outside and not before and (what == "else" or holds("if", rest))
+			open_[-1] = [now, outside, before or now]
+		elif what == "endif" and open_:
+			open_.pop()
+		elif what == "define" and seen and (d := re.match(r"(\w+)(?!\()\s*(.*)", rest)):
+			names[d.group(1)] = d.group(2)
+		elif what == "undef" and seen:
+			names.pop(rest.strip(), None)
+		out.append(line if m or seen else "")
+	return "\n".join(out)
 
 
 def arguments(text, start):
@@ -157,6 +189,7 @@ def macros_of(text, known={}):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(?=[ \t\\])((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		plain[m.group(1)] = m.group(2).replace("\\\n", "\n")
+		plain[m.group(1)] = re.sub(r'^\s*\(\s*("\w+")\s*\)\s*$', r"\1", plain[m.group(1)])  # (a name in brackets)
 	grew = True
 	while grew:
 		grew = False
@@ -197,10 +230,19 @@ def calls(text, macros):
 
 
 def number(text, constants):
+	constants = {"IP_ACTIVE_LOW": "0xFFFFFFFF", "IP_ACTIVE_HIGH": "0"} | constants
 	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
-	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^\-]+", text):
+	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^|&~\-]+", text):
 		sys.exit("mksets: not a number: " + text)
 	return int(eval(text.replace("/", "//")))
+
+
+def ratio(text, constants={}):
+	"""A number with a fraction, or a sum of them: 1.0, -8.0/256"""
+	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
+	if not re.fullmatch(r"[0-9a-fx.+*/() \-]+", text):
+		sys.exit("mksets: not a number: " + text)
+	return float(eval(text))
 
 
 def text_of(argument):
@@ -251,7 +293,7 @@ def hash_of(argument):
 
 def memories(body, macros, constants):
 	"""A set's memories: (tag, size, fill, optional, its rows in arcRoms, inverted)."""
-	out, rows, last = [], None, None
+	out, rows, last, seen = [], None, None, 0
 
 	def value(text):
 		return number(text, constants)
@@ -294,13 +336,14 @@ def memories(body, macros, constants):
 				last = None
 				continue
 			rows.append(last)
+			seen = last[4]
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
 			if last is None:
 				continue  # (of a choice that isn't taken)
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
 			rows.append([0, 0, at, length, 0, name[4:]] + last[6:])
-			if name != "ROM_RELOAD":
-				last[4] += length  # the file is as long as what is read or passed over in all
+			seen = length if name == "ROM_RELOAD" else seen + length  # (which begins the file again)
+			last[4] = max(last[4], seen)  # the file is as long as what is read or passed over in all
 		elif name == "ROM_FILL":
 			rows.append([value(args[2]), 0, value(args[0]), value(args[1]), 0, "FILL", 1, 0, "0"])
 		elif name == "ROM_COPY":
@@ -310,7 +353,7 @@ def memories(body, macros, constants):
 	return out
 
 
-def ports_of(name, blocks, macros, constants, have=None):
+def ports_of(name, blocks, constants, have=None):
 	"""A cabinet's ports by tag, each a list of fields, following the lists it builds on. A list may only change one named before it: have."""
 	have, port, dip = have or {}, None, None
 	level = {"IP_ACTIVE_LOW": True, "IP_ACTIVE_HIGH": False}
@@ -324,9 +367,9 @@ def ports_of(name, blocks, macros, constants, have=None):
 		return (mask if level[text] else 0) if text in level else number(text, constants)
 
 	target = None  # what a PORT_CONDITION applies to: a field or one of its settings
-	for macro, args in calls(blocks[name], macros):
+	for macro, args in calls(*blocks[name]):
 		if macro == "PORT_INCLUDE":
-			have = ports_of(args[0], blocks, macros, constants, have)
+			have = ports_of(args[0], blocks, constants, have)
 		elif macro in ("PORT_START", "PORT_MODIFY"):
 			port = text_of(args[0])
 			if not port:
@@ -336,6 +379,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_BIT":
 			mask, word = number(args[0], constants), args[2].replace("IPT_", "").replace("JOYSTICKLEFT", "JOYSTICK")
 			word = "UNUSED" if AT_REST.match(word) else word
+			word = LIKE.get(word, word)
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
 			if not m and word not in KINDS and word not in AXES and key not in MAHJONG and word not in PANEL and word not in CLERK and word != "OTHER":
@@ -361,14 +405,14 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_COCKTAIL":  # (the other side of a table's; its starts are for one player and two as well)
 			dip["player"] = 1 if dip["kind"] != "START" else dip["player"]
 		elif macro == "PORT_TOGGLE":
-			dip["stays"] = dip["kind"] == "BUTTON"
-		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
+			dip["stays"] = STAYS if dip["kind"] == "BUTTON" else 0
+		elif macro == "PORT_IMPULSE" and dip["kind"] in ("COIN", "BUTTON", "START", "SERVICE"):
 			dip["stays"] = int(args[0])
 		elif macro in ("PORT_READ_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_CUSTOM_MEMBER") and dip["kind"] == "DEVICE":  # (who answers it)
 			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])
 			dip["name"] = "%s%s" % (text_of(args[0]) + ":" if len(args) > 1 and args[0].startswith('"') else "", who.group(1)) if who else ""
 		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
-			dip["kind"], dip["above"] = "GUN", float(args[2])
+			dip["kind"], dip["scale"], dip["above"] = "GUN", ratio(args[1], constants), ratio(args[2], constants)
 			dip["number"] |= UNSEEN
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
@@ -376,7 +420,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["number"] |= STEP
 		elif macro in ("PORT_WRAPS", "PORT_INVERT", "PORT_REVERSE") and dip["kind"] == "POSITION":
 			dip[macro] = True
-		elif macro == "PORT_MINMAX" and dip["kind"] in ("STICK", "GUN"):
+		elif macro == "PORT_MINMAX" and dip and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
 		elif macro == "PORT_POSITIONS":
 			dip["number"] = int(args[0])
@@ -457,10 +501,10 @@ def numbered(have, others):
 	return have
 
 
-def cabinet(name, blocks, macros, constants, others):
+def cabinet(name, blocks, constants, others):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
-	for tag, list_ in numbered(as_delivered(settled(ports_of(name, blocks, macros, constants))), others).items():
+	for tag, list_ in numbered(as_delivered(settled(ports_of(name, blocks, constants))), others).items():
 		if tag == NOT_WIRED:
 			continue
 		out = []
@@ -469,7 +513,10 @@ def cabinet(name, blocks, macros, constants, others):
 				f["kind"] = "GUN"
 			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
 				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
-				off = round(f.get("above", 0) * (ends[1] - ends[0]))
+				off, size = round(f.get("above", 0) * (ends[1] - ends[0])), abs(f.get("scale", 1))
+				if size not in (0, 1):  # (the picture shows less than all that it can read, or more)
+					ends[1] = ends[0] + round((ends[1] - ends[0]) / size)
+					off = round(off / size)
 				f = dict(f, number=f["number"] & ~REVERSE, settings=[dict(value=e - off & 0xFFFFFFFF, name="") for e in ends])
 			if f["kind"] == "STICK":
 				f = at_rest(f)
@@ -501,20 +548,26 @@ def main():
 	sets, regions, cabinets, cabinet_rows = [], Pool(), {}, []
 	for board, files in DRIVERS:
 		for path in files:
-			text = without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read())
-			macros = {}
+			text = compiled(without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read()))
+			macros, common = {}, {}
 			for shared in SHARED:  # (what drivers of one family have in common)
-				macros |= macros_of(without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()))
+				header = without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read())
+				macros |= macros_of(header)
+				for m in re.finditer(r"^#define[ \t]+(\w+)[ \t]+(\([\w +*\-]+\)|\w+)[ \t]*$", header, re.M):  # numbers, and sums of those before them
+					if all(re.fullmatch(r"0x[0-9a-fA-F]+|\d+", w) or w in common for w in re.findall(r"\w+", m.group(2))):
+						common[m.group(1)] = "(%s)" % re.sub(r"[A-Za-z_]\w*", lambda w: common.get(w.group(0), w.group(0)), m.group(2).replace("0x", "0X")).replace("0X", "0x")
 			macros |= macros_of(text, macros)
-			constants = {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
+			constants = common | {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
 			for m in re.finditer(r"\bioport_value\s+(\w+)\[\d*\]\s*=\s*\{([^}]*)\}", text):
 				constants[m.group(1)] = [v for v in map(str.strip, m.group(2).split(",")) if v]
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
 			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\s*\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
 			blocks = {}
-			for listing in [without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) for shared in SHARED_INPUTS + MORE_INPUTS.get(path, [])] + [body]:
-				blocks |= {m.group(1): m.group(2) + OUR_INPUTS.get((path, m.group(1)), "") for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
-			for m in re.finditer(r"^[ \t]*(GAMEL?|CONS)\(", body, re.M):  # (a comment may have stood before it)
+			for shared in SHARED_INPUTS + MORE_INPUTS.get(path, []) + [None]:  # (each file's lists with its own macros)
+				listing = without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) if shared else body
+				theirs = macros | macros_of(listing, macros) if shared else macros
+				blocks |= {m.group(1): (m.group(2) + OUR_INPUTS.get((path, m.group(1)), ""), theirs) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
+			for m in re.finditer(r"^[ \t]*(GAMEL?|CONS)\(", body, re.M):  # (some stand after a comment)
 				a, _ = arguments(body, m.end())
 				if m.group(1) != "CONS":
 					year, name, parent, machine, inputs, _, init, turn, maker, title, flags = a[:11]
@@ -523,7 +576,7 @@ def main():
 					turn = "ROT0"
 				if (path, inputs) not in cabinets:  # (a file's names for them are its own)
 					cabinets[path, inputs] = len(cabinet_rows)
-					cabinet_rows.append(cabinet(inputs, blocks, macros, constants, path in OTHERS_ARE_BUTTONS))
+					cabinet_rows.append(cabinet(inputs, blocks, constants, path in OTHERS_ARE_BUTTONS))
 				rows = []
 				for tag, size, fill, optional, list_, inverted in memories(lists[name], macros, constants):
 					rows.append((size, roms.add([tuple(r) for r in list_]), len(list_), tags.add(tag), fill, int(optional), int(inverted)))
@@ -533,6 +586,17 @@ def main():
 					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=board, turn=ROTATIONS[turn],
 					flags="|".join("ARC_SET_" + w for w in marks) or "0"))
 	index = {s["name"]: i for i, s in enumerate(sets)}
+	if len(index) != len(sets):
+		names = [s["name"] for s in sets]
+		sys.exit("mksets: sets that are in the list twice: " + " ".join(sorted({n for n in names if names.count(n) > 1})))
+	for what, values, most in (  # what src/sets.h has room for
+			("names of memories", [len(tags.items)], 0xffff), ("strings", [len(strings.items)], 0xffff), ("switches' settings", [len(settings.items)], 0xffff),
+			("ports", [len(ports.items)], 0xffff), ("cabinets", [len(cabinet_rows)], 0xffff), ("sets", [len(sets)], 0x7fff), ("boards", [len(DRIVERS)], 0xffff),
+			("a memory's files", [r[2] for r in regions.items], 0xffff), ("a set's memories", [s["regions"] for s in sets], 255),
+			("a switch's settings", [f[4] for f in fields.items], 255), ("a port's fields", [p[2] for p in ports.items], 255),
+			("a cabinet's ports", [c[1] for c in cabinet_rows], 255)):
+		if max(values) > most:
+			sys.exit("mksets: %s: %d, and src/sets.h has room for %d" % (what, max(values), most))
 
 	print("// Made by tools/mksets.py from MAME %s's lists. Change the tool, not this." % MAME)
 	print("\nconst char* const arcTags[] = {%s};" % ", ".join(map(quoted, tags.items)))
@@ -557,9 +621,9 @@ def main():
 		print("\t{%d, %d}," % row)
 	print("};\n\nconst struct ArcSet arcSets[] = {")
 	for s in sets:
-		print("\t{%s, %s, %s, %s, %s, %d, %d, %d, %d, ARC_BOARD_%s, %d, %d, %s}," % (quoted(s["name"]), quoted(s["title"]), quoted(s["maker"]),
-			quoted(s["machine"]), quoted(s["init"]), s["first"], index.get(s["parent"], -1), s["year"], s["inputs"], s["board"], s["regions"],
-			s["turn"], s["flags"]))
+		print("\t{%s, %s, %s, %s, %s, %s, %d, %d, %d, %d, ARC_BOARD_%s, %d, %d, %s}," % (quoted(s["name"]), quoted(s["title"]), quoted(s["maker"]),
+			quoted(s["machine"]), quoted(s["init"]), quoted("" if s["parent"] == "0" or s["parent"] in index else s["parent"]), s["first"],
+			index.get(s["parent"], -1), s["year"], s["inputs"], s["board"], s["regions"], s["turn"], s["flags"]))
 	print("};\n\nconst int arcSetCount = %d;" % len(sets))
 	print("mksets: %d sets, %d memories, %d files, %d cabinets" % (len(sets), len(regions.items), len(roms.items), len(cabinet_rows)), file=sys.stderr)
 

@@ -46,7 +46,7 @@ static int32_t dac(int32_t x) {
 	return x >> shift << shift;
 }
 
-void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, const uint8_t (*percent)[2]) {
+static void musicTo(struct Ym2203* y, int64_t clock, struct ArcStream* fm, const uint8_t* percent) {
 	if (y->streamed != y->divider) {
 		fm->step = fm->step / (y->streamed + 1u) * (y->divider + 1u);
 		y->streamed = y->divider;
@@ -55,9 +55,18 @@ void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struc
 		int32_t out[2];
 		ym2203OpnClockWide(&y->fm, out);
 		int32_t const sound = dac(out[0] * 2);
-		arcStreamAdd(fm, percent ? sound * percent[3][0] / 100 : sound, percent ? sound * percent[3][1] / 100 : sound);
+		arcStreamAdd(fm, percent ? sound * percent[0] / 100 : sound, percent ? sound * percent[1] / 100 : sound);
 	}
+}
+
+void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, const uint8_t (*percent)[2]) {
+	musicTo(y, clock, fm, percent ? percent[3] : NULL);
 	ssgTo(&y->psg, &y->ssg, clock, step(y), percent, psg);
+}
+
+void ym2203ToThrough(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, SsgThrough* through, void* of) {
+	musicTo(y, clock, fm, NULL);
+	ssgToThrough(&y->psg, &y->ssg, clock, step(y), through, of, psg);
 }
 
 void ym2203To(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg) {

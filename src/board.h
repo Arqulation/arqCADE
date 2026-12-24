@@ -26,6 +26,9 @@ struct ArcClock {
 static inline void arcClockSet(struct ArcClock* c, uint64_t hertz, uint64_t base) {
 	c->hertz = hertz, c->base = base, c->rest = 0;
 }
+static inline void arcClockRate(struct ArcClock* c, uint64_t hertz, uint64_t base) {  // the same while it runs, or for one from a state
+	c->hertz = hertz, c->base = base, c->rest %= base;
+}
 // The cycles from the frame's start to a time
 static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
 	return (int64_t) ((ticks * c->hertz + c->rest) / c->base);
@@ -34,6 +37,11 @@ static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
 static inline uint64_t arcTicks(const struct ArcClock* c, int64_t cycles) {
 	uint64_t const wanted = (uint64_t) (cycles > 0 ? cycles : 0) * c->base;
 	return wanted <= c->rest ? 0 : (wanted - c->rest + c->hertz - 1) / c->hertz;
+}
+// The first cycle that isn't before a time, which may be one before the frame's start
+static inline int64_t arcCycleFrom(const struct ArcClock* c, int64_t ticks) {
+	int64_t const sum = ticks * (int64_t) c->hertz + (int64_t) c->rest, base = (int64_t) c->base;
+	return sum > 0 ? (sum - 1) / base + 1 : sum / base;
 }
 // The frame ends at a time: gives its cycles, for the part to count its own from the next one's start.
 static inline int64_t arcClockFrame(struct ArcClock* c, uint64_t ticks) {
@@ -134,6 +142,7 @@ struct ArcZ80Bus {
 	void (*out)(uint16_t port, uint8_t data);
 	void (*event)(int64_t now);  // called when the clock gets to ArcZ80.event, which it sets anew
 	void (*acknowledge)(void);   // the interrupt is taken
+	void (*returned)(void);      // and its program returned from (RETI), which a chain of Zilog's chips waits for; may be NULL
 	uint8_t longer, longerOf;    // boards that hold up opcode fetches: each from a page of `fetch` takes longer/longerOf cycles more
 };
 enum { ARC_Z80_LATE = 32 };      // cycles that an event may wait at most for the end of an instruction, so be late by at a frame's end
@@ -150,10 +159,12 @@ struct ArcZ80 {
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write);
 void arcZ80Power(struct ArcZ80* p);
 void arcZ80Reset(struct ArcZ80* p);  // from its own bus's `event` too, but none of its other calls
+uint16_t arcZ80Pc(void);             // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
 uint16_t arcZ80Pc(void);          // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Wait(int64_t cycles);  // for a board's functions, which it calls: it waits for so long before it goes on
+void arcZ80Stop(void);            // or ends its run after this instruction
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles);
 void arcZ80Loaded(struct ArcZ80* p);
 

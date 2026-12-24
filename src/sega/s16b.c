@@ -15,6 +15,7 @@
 
 #include "../cpu8051.h"
 #include "../filter.h"
+#include "isgcard.h"
 #include "mc8123.h"
 #include "s16cipher.h"
 #include "s16ports.h"
@@ -58,8 +59,10 @@ enum Stand { STAND_NONE, STAND_TTURF, STAND_WB3 };  // what is done in place of 
 enum Extra { EXTRA_NONE, EXTRA_ANALOG, EXTRA_FOUR, EXTRA_TRACKS, EXTRA_PUNCH, EXTRA_COPY, EXTRA_HANDS, EXTRA_MAHJONG, EXTRA_PHILKO };
 
 // What the mapper's eight regions lead to
-enum Kind { AREA_ROM, AREA_RAM, AREA_SPRITES, AREA_TILES, AREA_TEXT, AREA_COLORS, AREA_IO, AREA_BANKS, AREA_MATH, AREA_COMPARE, AREA_LATCH, AREA_PORT, AREA_SCROLL, AREA_OPLL };
-enum Fixed { FIXED_NONE, FIXED_SPLIT, FIXED_FPOINT, FIXED_FPOINT2, FIXED_LOCK, FIXED_JAIL };  // boards without the mapper: copies, and two of Philko's
+enum Kind { AREA_ROM, AREA_RAM, AREA_SPRITES, AREA_TILES, AREA_TEXT, AREA_COLORS, AREA_IO, AREA_BANKS, AREA_MATH, AREA_COMPARE, AREA_LATCH, AREA_PORT, AREA_SCROLL, AREA_OPLL,
+	AREA_CARD, AREA_GAME, AREA_SWITCH };
+enum Fixed { FIXED_NONE, FIXED_SPLIT, FIXED_FPOINT, FIXED_FPOINT2, FIXED_LOCK, FIXED_JAIL, FIXED_CARD };  // boards without the mapper: copies, two of Philko's, and
+                                        // one whose games come on cards
 
 struct Compare {  // the 315-5250
 	uint16_t regs[16];
@@ -93,6 +96,10 @@ static struct {
 	bool mcuTime;               // the controller is what runs now
 	const uint8_t* mcuRom;
 	uint16_t* sprites16;        // the sprites' ROMs, where they are less than a bank
+	const struct ArcMemory *game, *card, *starter;  // a card board's: the 68000's memory for the game, the card, and the program that copies it there
+	const uint32_t* switches;   // on the card
+	uint8_t* planes;            // its tiles as they were unpacked last
+	struct IsgCardTo to[ISG_CARD_PLACES];
 	uint8_t* soundOpcodes;      // an MC-8123's first 32 KiB
 	unsigned drawn;             // lines of this picture made so far
 	bool sprites;               // and its sprites, as their RAM is now
@@ -113,6 +120,9 @@ static struct {
 	uint16_t scroll[20];        // the layers' places and pages on some copied boards
 	uint16_t product[2];        // the 315-5248's two numbers
 	struct Compare compare[2];
+	struct IsgCard card;
+	uint8_t inGame;             // a card board's 68000 has the game
+	uint8_t spare[3];
 	struct S16Video video;
 	struct Upd7759 speech;
 	int64_t opmAt, speechAt;    // how far each has run, in its own clocks from the frame's start
@@ -635,8 +645,51 @@ static uint16_t mainRead(const struct S5195Area* a, uint32_t at, uint16_t mask) 
 		}
 	case AREA_COMPARE:
 		return compareRead(&board.compare[1], at >> 1);
+	case AREA_CARD:
+		return isgCardRead(&board.card, a->at + (at & ~1u), (uint16_t) *hw.switches);
 	default:
 		return cpu.bus;
+	}
+}
+
+// --- The board whose games come on cards ---
+
+// The tiles' planes have changed: at is a byte of theirs.
+static void tilesChanged(uint32_t at) {
+	const uint8_t* const planes = hw.to[1].data;
+	uint32_t const plane = hw.to[1].size / 3, row = at % plane;
+	uint8_t* const dots = hw.graphics.tiles + 8 * row;
+	hw.planes[at] = planes[at];
+	for (unsigned x = 0; x < 8; x++) {
+		dots[x] = (uint8_t) ((planes[row] >> (7 - x) & 1) | (planes[plane + row] >> (7 - x) & 1) << 1 | (planes[2 * plane + row] >> (7 - x) & 1) << 2);
+	}
+}
+
+// After a state, or power: those that aren't as they were unpacked last
+static void tilesAgain(void) {
+	enum { SOME = 4096 };
+	for (uint32_t at = 0; at < hw.to[1].size; at += SOME) {
+		if (memcmp(hw.planes + at, hw.to[1].data + at, SOME)) {
+			for (uint32_t i = at; i < at + SOME; i++) {
+				tilesChanged(i);
+			}
+		}
+	}
+}
+
+static void gameMap(void) {
+	hw.map.areas[0].read = board.inGame ? hw.game->data : hw.starter->data;
+}
+
+static void switchWrite(bool program, uint16_t data) {
+	if (!program) {                                // the Z80 runs, from its reset on, or not
+		soundSync();
+		arcZ80Reset(&z80_);
+		z80_.held = data != 0;
+	} else if (data) {
+		board.inGame = 1;
+		gameMap();
+		s5195Map();
 	}
 }
 
@@ -687,6 +740,14 @@ static void mainWrite(const struct S5195Area* a, uint32_t at, uint16_t data, uin
 		break;
 	case AREA_COMPARE:
 		compareWrite(&board.compare[1], at >> 1, data, mask);
+		break;
+	case AREA_CARD: case AREA_SWITCH:
+		data = mask == 0xFF00 ? (uint16_t) (data & 0xFF00) | data >> 8 : mask == 0xFF ? (uint16_t) ((data & 0xFF) * 0x101) : data;  // (a byte is on both halves)
+		if (a->kind == AREA_SWITCH) {
+			switchWrite(at & 2, data);
+		} else {
+			isgCardWrite(&board.card, a->at + (at & ~1u), data);
+		}
 		break;
 	case AREA_OPLL: {
 		uint8_t const byte = (uint8_t) (mask & 0xFF00 ? data >> 8 : data);
@@ -746,6 +807,12 @@ static void stateLoaded(void) {
 	board.sampleAt = board.sampleAt < 0 || board.sampleAt > 1000000 ? 0 : board.sampleAt;
 	board.tickAt = board.tickAt < 0 || board.tickAt > (int64_t) 2 * TICKS_FRAME * TICK_HERTZ ? 0 : board.tickAt;
 	board.panel %= 6;
+	board.inGame &= 1;
+	isgCardLoaded(&board.card);
+	if (hw.fixed == FIXED_CARD) {
+		gameMap();
+		tilesAgain();
+	}
 	mapSpeech();
 	s5195Map();
 	s5195Irq(board.chip.irq & 7);
@@ -784,8 +851,12 @@ static void area(unsigned n, const struct Place* p) {
 	case AREA_BANKS:
 		a->writeOnly = true;
 		break;
-	case AREA_PORT:
+	case AREA_PORT: case AREA_CARD:
 		a->at = p->from;
+		break;
+	case AREA_GAME:
+		a->read = hw.card->data;
+		a->there = p->size;
 		break;
 	default:
 		break;
@@ -823,6 +894,13 @@ static void areas(void) {
 		{ 0, AREA_COLORS, 0x1000, 0, 0x840000, 0x840FFF }, { 0, AREA_PORT, 8, 0, 0xC41000, 0xC41005 }, { 0, AREA_PORT, 4, 3, 0xC42000, 0xC42003 },
 		{ 0, AREA_LATCH, 2, 0, 0x123406, 0x123407 }, { 0, AREA_RAM, 0x4000, SMALL_AT, 0xFFC000, 0xFFFFFF }, { 0 },
 	};
+	static const struct Place card[] = {
+		{ 0, AREA_ROM, 0x100000, 0, 0x000000, 0x0FFFFF }, { 0, AREA_RAM, 0x40000, 0, 0x200000, 0x23FFFF }, { 0, AREA_BANKS, 0x10000, 0, 0x3F0000, 0x3FFFFF },
+		{ 0, AREA_TILES, 0x10000, 0, 0x400000, 0x40FFFF }, { 0, AREA_TEXT, 0x1000, 0, 0x410000, 0x410FFF }, { 0, AREA_SPRITES, 0x800, 0, 0x440000, 0x4407FF },
+		{ 0, AREA_COLORS, 0x1000, 0, 0x840000, 0x840FFF }, { 0, AREA_IO, 0x4000, 0, 0xC40000, 0xC43FFF }, { 0, AREA_CARD, 8, 0, 0xE00000, 0xE00007 },
+		{ 0, AREA_CARD, 0x10, 0x10, 0xE80000, 0xE8000B }, { 0, AREA_GAME, 0x20000, 0, 0xEE0000, 0xEFFFFF }, { 0, AREA_LATCH, 2, 0, 0xFE0006, 0xFE0007 },
+		{ 0, AREA_SWITCH, 4, 0, 0xFE0008, 0xFE000B }, { 0, AREA_RAM, 0x4000, SMALL_AT, 0xFFC000, 0xFFFFFF }, { 0 },
+	};
 	static const struct Place roms[][4] = {
 		[ROMS_5358_SMALL] = { { 0, AREA_ROM, 0x20000, 0, 0, 0 }, { 1, AREA_ROM, 0x20000, 0x10000, 0, 0 }, { 2, AREA_ROM, 0x20000, 0x20000, 0, 0 } },
 		[ROMS_5358] = { { 0, AREA_ROM, 0x20000, 0, 0, 0 }, { 1, AREA_ROM, 0x20000, 0x20000, 0, 0 }, { 2, AREA_ROM, 0x20000, 0x40000, 0, 0 } },
@@ -835,7 +913,8 @@ static void areas(void) {
 		{ 5, AREA_TEXT, 2 * S16_TEXT_WORDS, 0, 0, 0 }, { 6, AREA_COLORS, 2 * S16_COLORS, 0, 0, 0 }, { 7, AREA_IO, 0x4000, 0, 0, 0 }, { 0 },
 	};
 	unsigned n = 0;
-	static const struct Place* const fixed[] = { [FIXED_SPLIT] = split, [FIXED_FPOINT] = fpoint, [FIXED_FPOINT2] = fpoint2, [FIXED_LOCK] = lock, [FIXED_JAIL] = jail };
+	static const struct Place* const fixed[] = { [FIXED_SPLIT] = split, [FIXED_FPOINT] = fpoint, [FIXED_FPOINT2] = fpoint2, [FIXED_LOCK] = lock, [FIXED_JAIL] = jail,
+		[FIXED_CARD] = card };
 	const struct Place* p = hw.fixed != FIXED_NONE ? fixed[hw.fixed] : roms[hw.roms];
 	for (; p->size; p++) {
 		area(n++, p);
@@ -865,6 +944,7 @@ static bool load(char* problem, size_t size) {
 		{ "timescan_5358_small", ROMS_5358_SMALL, EXTRA_NONE }, { "sjryuko_5358_small", ROMS_5358_SMALL, EXTRA_MAHJONG },
 		{ "hwchamp_5521", ROMS_5521, EXTRA_PUNCH }, { "aceattac_5358", ROMS_5358, EXTRA_HANDS }, { "generic_bootleg", ROMS_5521, EXTRA_COPY }, { "fpointbla", ROMS_5521, EXTRA_COPY }, { "tturf_5704", ROMS_5521, EXTRA_NONE }, { "wb3_5704", ROMS_5521, EXTRA_NONE },
 		{ "generic_korean", ROMS_KOREAN, EXTRA_NONE }, { "snapper", ROMS_KOREAN, EXTRA_NONE }, { "lockonph", ROMS_KOREAN, EXTRA_PHILKO },
+		{ "isgsm", ROMS_5521, EXTRA_NONE }, { "shinfz", ROMS_5521, EXTRA_NONE }, { "tetrbx", ROMS_5521, EXTRA_NONE },
 	};
 	bool known = false;
 	for (size_t i = 0; i < sizeof(boards) / sizeof(boards[0]); i++) {
@@ -885,6 +965,7 @@ static bool load(char* problem, size_t size) {
 		{ "hwchamp", S16_PLAIN, false }, { "hwchamp_fd1094", S16_FD1094, false }, { "aceattacb_fd1094", S16_FD1094, false },
 		{ "system16b_split", S16_APART, false }, { "fpointbl", S16_PLAIN, false }, { "fpointbla", S16_SWAPPED, false }, { "system16b_i8751", S16_PLAIN, false }, { "system16b_i8751_5797", S16_PLAIN, false },
 		{ "atomicp", S16_PLAIN, false }, { "lockonph", S16_PLAIN, false }, { "dfjail", S16_PLAIN, false },
+		{ "isgsm", S16_PLAIN, false },
 	};
 	bool there = false, soundCipher = false;
 	enum S16Cipher cipher = S16_PLAIN;
@@ -902,7 +983,8 @@ static bool load(char* problem, size_t size) {
 	hw.sound = !strcmp(set->machine, "atomicp") ? SOUND_OPLL : !strcmp(set->machine, "lockonph") ? SOUND_OKI : !strcmp(set->machine, "dfjail") ? SOUND_DAC : SOUND_SEGA;
 	hw.graphics.deep = hw.sound == SOUND_OKI;
 	hw.plainColors = hw.sound == SOUND_OKI || hw.sound == SOUND_DAC;
-	hw.mainHertz = hw.plainColors ? 8000000 : MAIN_HERTZ;
+	bool const cards = !strcmp(set->machine, "isgsm");
+	hw.mainHertz = hw.plainColors ? 8000000 : cards ? 16000000 : MAIN_HERTZ;
 	hw.z80Hertz = hw.sound == SOUND_OKI ? 4000000 : hw.sound == SOUND_DAC ? 8000000 : Z80_HERTZ;
 	hw.tickEvery = !strcmp(set->init, "generic_korean") ? 1 : !strcmp(set->init, "snapper") ? 4 : 0;
 	if (hw.sound == SOUND_DAC) {  // (its sound ROMs are switched as on Sega's 171-5521)
@@ -915,6 +997,19 @@ static bool load(char* problem, size_t size) {
 	}
 	arcWordsToHost(program->data, program->size);
 	hw.program = program->data, hw.programSize = (uint32_t) program->size;
+	if (cards) {
+		struct ArcMemory* const starter = arcMemory("bios");
+		struct ArcMemory* const card = arcMemory("gamecart_rgn");
+		hw.to[0] = (struct IsgCardTo) { sprites->data, (uint32_t) sprites->size, NULL }, hw.to[1] = (struct IsgCardTo) { tiles->data, (uint32_t) tiles->size, tilesChanged };
+		hw.to[2] = (struct IsgCardTo) { sound->data, (uint32_t) sound->size, NULL }, hw.to[3] = (struct IsgCardTo) { program->data, (uint32_t) program->size, NULL };
+		hw.planes = calloc(1, tiles->size);
+		if (!hw.planes || program->size < 0x100000 || tiles->size % 0x3000 || !isgCardLoad(set->init, starter, card, hw.to)) {
+			snprintf(problem, size, "This set's start-up program or card is missing");
+			return false;
+		}
+		hw.game = program, hw.card = card, hw.starter = starter, hw.switches = arcPort("CARDDSW");
+		hw.program = starter->data;
+	}
 	if (!bare) {
 		arcWordsToHost(sprites->data, sprites->size);
 		hw.graphics.sprites = (const uint16_t*) (const void*) sprites->data;
@@ -937,7 +1032,7 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.vblankIrq = true;
 	hw.fixed = !strcmp(set->machine, "system16b_split") ? FIXED_SPLIT : !strcmp(set->machine, "fpointbl") ? FIXED_FPOINT
-		: !strcmp(set->machine, "fpointbla") ? FIXED_FPOINT2 : hw.sound == SOUND_OKI ? FIXED_LOCK : hw.sound == SOUND_DAC ? FIXED_JAIL : FIXED_NONE;
+		: !strcmp(set->machine, "fpointbla") ? FIXED_FPOINT2 : hw.sound == SOUND_OKI ? FIXED_LOCK : hw.sound == SOUND_DAC ? FIXED_JAIL : cards ? FIXED_CARD : FIXED_NONE;
 	hw.alwaysShown = hw.fixed == FIXED_FPOINT || hw.fixed == FIXED_FPOINT2 || hw.sound != SOUND_SEGA;
 	hw.graphics.spriteWords = hw.fixed == FIXED_FPOINT ? 0x800 : 0x400;
 	hw.graphics.spriteLeft = hw.fixed == FIXED_FPOINT ? -75 : hw.fixed == FIXED_FPOINT2 ? -60 : -184;
@@ -1027,6 +1122,9 @@ static bool load(char* problem, size_t size) {
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, 2 * hw.graphics.spriteWords, 0x440000 };
 	arcKept = (struct ArcKept) { (uint8_t*) board.ram + hw.ramAt, hw.ramSize };  // (its battery holds the work RAM)
 	arcStatePart(&board, sizeof(board), NULL);
+	for (unsigned i = 0; cards && i < ISG_CARD_PLACES; i++) {
+		arcStatePart(hw.to[i].data, hw.to[i].size, NULL);
+	}
 	arcStatePart(&cpu, sizeof(cpu), NULL);
 	arcStatePart(&clocks, sizeof(clocks), NULL);
 	arcStatePart(&z80_, sizeof(z80_), NULL);
@@ -1049,6 +1147,7 @@ static void unload(void) {
 	free(hw.graphics.tiles);
 	free(hw.soundOpcodes);
 	free(hw.sprites16);
+	free(hw.planes);
 	s16CipherFree();
 	memset(&hw, 0, sizeof(hw));
 }
@@ -1099,6 +1198,14 @@ static void power(void) {
 	z80_.vector = 0xFF;
 	z80_.event = INT64_MAX;
 	board.video.shown = hw.alwaysShown;
+	if (hw.fixed == FIXED_CARD) {
+		for (unsigned i = 0; i < ISG_CARD_PLACES; i++) {
+			memset(hw.to[i].data, 0, hw.to[i].size);
+		}
+		isgCardPower(&board.card);
+		tilesAgain();
+		gameMap();
+	}
 	s5195Map();
 	s16CipherReset();
 	arc68kPower(&cpu, &mainBus);

@@ -26,11 +26,12 @@ struct ArcSh2Hooks {
 	uint32_t ramBase;
 	unsigned ramBits;                                // its size
 	uint8_t timing;                                  // of the bus: one of these
+	bool burst;                                      // during an access: it goes on with the one before (the rest of a line of the cache, or of the DMA's four longwords)
 	bool wide;                                       // it has 32 bits below 02000000, too, and `middle` serves what is there. Otherwise 16
 };
 enum {
 	ARC_SH2_SYNCHRONOUS,   // a synchronous DRAM is in the area above, and the core counts its cycles, and one where the bus changes its direction or area
-	ARC_SH2_AS_TOLD,       // the same, but of a synchronous DRAM only where the program has said (BCR1) that there is one
+	ARC_SH2_AS_TOLD,       // the core counts only a synchronous DRAM's, and only where the program has said (BCR1) that there is one
 	ARC_SH2_UNTIMED,       // the core counts nothing of the bus
 };
 extern struct ArcSh2Hooks arcSh2Hooks;
@@ -43,12 +44,12 @@ struct ArcSh2Bytes {                                 // a state on its way out o
 };
 void arcSh2Bytes(struct ArcSh2Bytes* s, bool load, void* data, size_t size);
 
-#define SH2_BUS_CS0(c, A, DB, size, write, burstHax, dmaHax) ((void) (burstHax), arcSh2Hooks.low((A), (DB), (size), (write), (dmaHax)))
-#define SH2_BUS_CS12(c, A, DB, size, write, burstHax, dmaHax) ((void) (burstHax), arcSh2Hooks.middle((A), (DB), (size), (write), (dmaHax)))
-#define SH2_BUS_CS3(c, A, DB, size, write, burstHax, dmaHax) ((void) (burstHax), arcSh2Hooks.high((A), (DB), (size), (write), (dmaHax)))
+#define SH2_BUS_CS0(c, A, DB, size, write, burstHax, dmaHax) (arcSh2Hooks.burst = (burstHax), arcSh2Hooks.low((A), (DB), (size), (write), (dmaHax)))
+#define SH2_BUS_CS12(c, A, DB, size, write, burstHax, dmaHax) (arcSh2Hooks.burst = (burstHax), arcSh2Hooks.middle((A), (DB), (size), (write), (dmaHax)))
+#define SH2_BUS_CS3(c, A, DB, size, write, burstHax, dmaHax) (arcSh2Hooks.burst = (burstHax), arcSh2Hooks.high((A), (DB), (size), (write), (dmaHax)))
 
 #define SH2_RAM_SYNCHRONOUS(c) (!arcSh2Hooks.timing || (arcSh2Hooks.timing == ARC_SH2_AS_TOLD && ((c)->BSC.BCR1 & 3) == 1))
-#define SH2_BUS_IDLES (arcSh2Hooks.timing != ARC_SH2_UNTIMED)
+#define SH2_BUS_IDLES (arcSh2Hooks.timing == ARC_SH2_SYNCHRONOUS)
 #define SH2_CS0_WIDE arcSh2Hooks.wide
 
 #define SH2_TS_DISABLED 0x7FFFFFFF

@@ -217,21 +217,24 @@ void s16Lines(const struct S16Video* v, const struct S16Rom* rom, const struct S
 
 // --- System 16A ---
 
-void s16aSprites(struct S16Video* v, const struct S16Rom* rom) {
+// order: where each of an object's words is; early: the next row's place comes before the row is drawn
+static void objects(struct S16Video* v, const struct S16Rom* rom, const uint8_t* order, bool early) {
 	memset(dots, 0xFF, sizeof(dots));
-	for (unsigned n = 0; n < rom->spriteWords && (v->sprite[n] >> 8) <= 0xF0; n += 8) {
+	for (unsigned n = 0; n < rom->spriteWords && (v->sprite[n + order[0]] >> 8) <= 0xF0; n += 8) {
 		uint16_t* const s = v->sprite + n;
-		int const top = (s[0] & 0xFF) + rom->spriteTop, bottom = (s[0] >> 8) + rom->spriteTop;
-		int const left = (s[1] & 0x1FF) + rom->spriteLeft;
-		uint16_t const look = (uint16_t) ((s[4] >> 8 & 0x3F) << 4 | (s[4] & 3) << 10);
-		uint16_t at = s[3];
-		s[7] = at;
+		uint16_t const height = s[order[0]], how = s[order[4]];
+		int const top = (height & 0xFF) + rom->spriteTop, bottom = (height >> 8) + rom->spriteTop;
+		int const left = (s[order[1]] & 0x1FF) + rom->spriteLeft;
+		uint16_t const look = (uint16_t) ((how >> 8 & 0x3F) << 4 | (how & 3) << 10);
+		uint16_t const pitch = s[order[2]];
+		uint16_t at = s[order[3]];
+		s[order[7]] = at;
 		if (top >= bottom || !rom->spriteBanks) {
 			continue;
 		}
-		const uint16_t* const data = rom->sprites + (size_t) 0x8000 * ((s[4] >> 4 & 7) % rom->spriteBanks);
-		for (int y = top; y < bottom; y++) {
-			at = (uint16_t) (at + s[2]);
+		const uint16_t* const data = rom->sprites + (size_t) 0x8000 * ((how >> 4 & 7) % rom->spriteBanks);
+		at = early ? (uint16_t) (at + pitch) : at;
+		for (int y = top; y < bottom; y++, at = (uint16_t) (at + pitch)) {
 			if (y < 0 || y >= S16_HEIGHT) {
 				continue;
 			}
@@ -252,9 +255,18 @@ void s16aSprites(struct S16Video* v, const struct S16Rom* rom) {
 					break;
 				}
 			}
-			s[7] = word;
+			s[order[7]] = word;
 		}
 	}
+}
+
+void s16aSprites(struct S16Video* v, const struct S16Rom* rom) {
+	static uint8_t const order[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+	objects(v, rom, order, true);
+}
+
+void s16CopySprites(struct S16Video* v, const struct S16Rom* rom, const uint8_t* order) {
+	objects(v, rom, order, false);
 }
 
 void s16aLayer(const struct S16Video* v, const struct S16Rom* rom, unsigned which, unsigned y, bool solid, uint16_t* out, uint8_t* over) {

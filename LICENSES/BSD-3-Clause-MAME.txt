@@ -5,6 +5,12 @@ tools/licenses.py from what each source says of itself.
 
 src/adc0808.h:
   src/devices/machine/adc0808.cpp               Copyright Dirk Best
+src/alpha/columns.c and src/alpha/columns.h:
+  src/mame/shared/alpha68k_spr.cpp              Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+src/capcom/blktiger.c:
+  src/mame/capcom/blktiger.cpp                  Copyright Paul Leaman
+src/capcom/cbasebal.c:
+  src/mame/capcom/cbasebal.cpp                  Copyright Nicola Salmoria
 src/capcom/cps1-games.inc (made from its lists by tools/mkcps1.py):
   src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
@@ -19,6 +25,10 @@ src/capcom/cps3.c:
   src/mame/capcom/cps3_a.cpp                    Copyright Philip Bennett
 src/capcom/cps3video.c:
   src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+src/capcom/cpscopy.c:
+  src/mame/capcom/fcrash.cpp                    Copyright David Haywood
+  src/mame/capcom/cps1bl_5205.cpp               Copyright David Haywood
+  src/mame/capcom/cps1bl_pic.cpp                Copyright David Haywood
 src/capcom/cpsq.c:
   src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
 src/capcom/cpsraster.h:
@@ -27,8 +37,47 @@ src/capcom/cpsraster.h:
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
 src/capcom/cpsvideo.c and src/capcom/cpsvideo.h (docs/cpsvideo.md says which parts):
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
+src/capcom/gng.c:
+  src/mame/capcom/sonson.cpp                    Copyright Mirko Buffoni
+  src/mame/capcom/gng.cpp                       Copyright Pierpaolo Prazzoli
+  src/mame/capcom/srumbler.cpp                  Copyright Paul Leaman
 src/capcom/kabuki.c:
   src/mame/capcom/kabuki.cpp                    Copyright Nicola Salmoria
+src/capcom/kenseim.c and src/capcom/kenseim.h:
+  src/mame/capcom/kenseim.cpp                   Copyright David Haywood, hap
+src/capcom/lastduel.c:
+  src/mame/capcom/lastduel.cpp                  Copyright Bryan McPhail
+src/capcom/lwings.c:
+  src/mame/capcom/lwings.cpp                    Copyright Paul Leaman
+src/capcom/mitchell.c:
+  src/mame/capcom/mitchell.cpp                  Copyright Nicola Salmoria
+  src/mame/capcom/egghunt.cpp                   Copyright David Haywood
+src/capcom/sf.c:
+  src/mame/capcom/sf.cpp                        Copyright Olivier Galibert
+src/capcom/sidearms.c:
+  src/mame/capcom/sidearms.cpp                  Copyright Paul Leaman, Curt Coder
+  src/mame/capcom/sidearms_v.cpp                Copyright Paul Leaman, Curt Coder
+src/capcom/tigeroad.c:
+  src/mame/capcom/tigeroad.cpp                  Copyright Phil Stroffolino, Bryan McPhail
+  src/mame/capcom/tigeroad_v.cpp                Copyright Phil Stroffolino
+  src/mame/capcom/tigeroad_m.cpp                Copyright Phil Stroffolino
+  src/mame/capcom/tigeroad_spr.cpp              Copyright David Haywood
+  src/mame/capcom/bionicc.cpp                   Copyright Phil Stroffolino, Paul Leaman, Dirk Best
+  src/mame/capcom/supduck.cpp                   Copyright David Haywood
+src/capcom/vulgus.c:
+  src/mame/capcom/vulgus.cpp                    Copyright Mirko Buffoni
+  src/mame/capcom/higemaru.cpp                  Copyright Mirko Buffoni
+  src/mame/capcom/1942.cpp                      Copyright Paul Leaman, Couriersud
+  src/mame/capcom/1942_v.cpp                    Copyright Paul Leaman, Couriersud
+  src/mame/capcom/nl_1942.cpp                   Copyright Couriersud
+  src/mame/capcom/commando.cpp                  Copyright Nicola Salmoria
+  src/mame/capcom/exedexes.cpp                  Copyright Richard Davies
+  src/mame/capcom/gunsmoke.cpp                  Copyright Paul Leaman
+  src/mame/capcom/1943.cpp                      Copyright Paul Leaman
+  src/mame/capcom/1943_v.cpp                    Copyright Paul Leaman
+src/classic/resnet.c:
+  src/emu/video/resnet.cpp                      Copyright Couriersud
+  src/lib/util/palette.cpp                      Copyright Aaron Giles
 src/cpu6801.c and src/cpu6801.h:
   src/devices/cpu/m6800/m6800.cpp               Copyright Aaron Giles
   src/devices/cpu/m6800/m6801.cpp               Copyright Aaron Giles
@@ -37,8 +86,17 @@ src/cpu6805.c and src/cpu6805.h:
   src/devices/cpu/m6805/m6805.cpp               Copyright Aaron Giles, Vas Crabb
   src/devices/cpu/m6805/m68705.cpp              Copyright Vas Crabb
   src/devices/cpu/m6805/6805ops.hxx             Copyright Aaron Giles, Vas Crabb
+src/cpu8080.c:
+  src/devices/cpu/i8085/i8085.cpp               Copyright Juergen Buchmueller, Roberto Fresca, Grull Osgo
 src/cvsd.c:
   src/devices/sound/hc55516.cpp                 Copyright Aaron Giles, Jonathan Gevaryahu
+src/dataeast/deco52.c and src/dataeast/deco52.h:
+  src/mame/shared/decospr.cpp                   Copyright Bryan McPhail, David Haywood
+src/discrete/circuit.c:
+  src/devices/sound/discrete.cpp                Copyright K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo
+  src/devices/sound/disc_inp.hxx                Copyright K.Wilkins
+src/discrete/discrete.h:
+  src/devices/sound/discrete.h                  Copyright K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo
 src/eeprom.h:
   src/devices/machine/eeprom.cpp                Copyright Aaron Giles
 src/es5505.c and src/es5505.h:
@@ -47,18 +105,131 @@ src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
 src/mc68681.c and src/mc68681.h:
   src/devices/machine/mc68681.cpp               Copyright Mariusz Wojcieszek, R. Belmont, Joseph Zatarski
+src/misc/amspdwy.c and src/misc/amspdwy.h:
+  src/mame/misc/amspdwy.cpp                     Copyright Luca Elia
+src/misc/aquarium.c and src/misc/aquarium.h:
+  src/mame/excellent/aquarium.cpp               Copyright David Haywood
+  src/mame/excellent/excellent_spr.cpp          Copyright David Haywood
+src/misc/aztarac.c and src/misc/aztarac.h:
+  src/mame/alliedleisure/aztarac.cpp            Copyright Mathis Rosenhauer
+src/misc/battlex.c and src/misc/battlex.h:
+  src/mame/omori/battlex.cpp                    Copyright David Haywood
+src/misc/beaminv.c and src/misc/beaminv.h:
+  src/mame/misc/beaminv.cpp                     Copyright Zsolt Vasvari
+  src/mame/misc/dorachan.cpp                    Copyright Tomasz Slanina
+src/misc/blackt96.c and src/misc/blackt96.h:
+  src/mame/dgrm/blackt96.cpp                    Copyright David Haywood
+src/misc/carjmbre.c and src/misc/carjmbre.h:
+  src/mame/omori/carjmbre.cpp                   Copyright hap
+src/misc/dday.c and src/misc/dday.h:
+  src/mame/olympia/dday.cpp                     Copyright Zsolt Vasvari
+src/misc/diverboy.c and src/misc/diverboy.h:
+  src/mame/edevices/diverboy.cpp                Copyright David Haywood
+src/misc/dribling.c and src/misc/dribling.h:
+  src/mame/modelracing/dribling.cpp             Copyright Aaron Giles, Enzo Lombardi
+src/misc/edevices.c and src/misc/edevices.h:
+  src/mame/edevices/edevices.cpp                Copyright Pierpaolo Prazzoli, David Haywood
+  src/mame/edevices/stlforce.cpp                Copyright David Haywood
+  src/mame/edevices/mwarr.cpp                   Copyright Pierpaolo Prazzoli
+src/misc/efdt.c and src/misc/efdt.h:
+  src/mame/misc/efdt.cpp                        Copyright ElSemi, Roberto Fresca
+src/misc/epos.c and src/misc/epos.h:
+  src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
+src/misc/ettrivia.c and src/misc/ettrivia.h:
+  src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
+src/misc/fenraya.c and src/misc/fenraya.h:
+  src/mame/misc/4enraya.cpp                     Copyright Tomasz Slanina, Roberto Fresca
+src/misc/flower.c and src/misc/flower.h:
+  src/mame/misc/flower.cpp                      Copyright Angelo Salese
+  src/mame/misc/flower_a.cpp                    Copyright Angelo Salese
+src/misc/freekick.c and src/misc/freekick.h:
+  src/mame/misc/freekick.cpp                    Copyright Tomasz Slanina, David Haywood
+src/misc/gotcha.c and src/misc/gotcha.h:
+  src/mame/misc/gotcha.cpp                      Copyright Nicola Salmoria
+src/misc/gotya.c and src/misc/gotya.h:
+  src/mame/gametron/gotya.cpp                   Copyright Zsolt Vasvari
+src/misc/himesiki.c and src/misc/himesiki.h:
+  src/mame/nasco/himesiki.cpp                   Copyright Uki, David Haywood
+src/misc/indervid.c and src/misc/indervid.h:
+  src/mame/shared/inder_vid.cpp                 Copyright David Haywood
+src/misc/kickgoal.c and src/misc/kickgoal.h:
+  src/mame/tch/kickgoal.cpp                     Copyright David Haywood
+  src/mame/tch/topdrive.cpp                     Copyright David Haywood
+src/misc/littlerb.c and src/misc/littlerb.h:
+  src/mame/tch/littlerb.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
+src/misc/megaphx.c and src/misc/megaphx.h:
+  src/mame/misc/megaphx.cpp                     Copyright David Haywood, Dirk Best
+  src/mame/misc/inder_sb.cpp                    Copyright David Haywood
+src/misc/mirax.c and src/misc/mirax.h:
+  src/mame/misc/mirax.cpp                       Copyright Angelo Salese, Tomasz Slanina, Olivier Galibert
+src/misc/musclem.c and src/misc/musclem.h:
+  src/mame/misc/musclem.cpp                     Copyright Phil Bennett
+src/misc/news.c and src/misc/news.h:
+  src/mame/misc/news.cpp                        Copyright David Haywood
+src/misc/onetwo.c and src/misc/onetwo.h:
+  src/mame/dgrm/onetwo.cpp                      Copyright David Haywood, Pierpaolo Prazzoli
+src/misc/pengadvb.c and src/misc/pengadvb.h:
+  src/mame/msx/pengadvb.cpp                     Copyright Mariusz Wojcieszek, hap
+src/misc/pirates.c and src/misc/pirates.h:
+  src/mame/nix/pirates.cpp                      Copyright David Haywood, Nicola Salmoria, Paul Priest
+src/misc/popper.c and src/misc/popper.h:
+  src/mame/omori/popper.cpp                     Copyright Dirk Best
+src/misc/ppmast93.c and src/misc/ppmast93.h:
+  src/mame/edevices/ppmast93.cpp                Copyright David Haywood
+src/misc/r2dtank.c and src/misc/r2dtank.h:
+  src/mame/sigma/r2dtank.cpp                    Copyright David Haywood, Pierpaolo Prazzoli
+src/misc/shangkid.c and src/misc/shangkid.h:
+  src/mame/misc/shangkid.cpp                    Copyright Phil Stroffolino
+  src/mame/misc/shangkid_v.cpp                  Copyright Phil Stroffolino
+src/misc/skyarmy.c and src/misc/skyarmy.h:
+  src/mame/misc/skyarmy.cpp                     Copyright Tomasz Slanina, Ryan Holtz
+src/misc/speedspn.c and src/misc/speedspn.h:
+  src/mame/tch/speedspn.cpp                     Copyright David Haywood, Farfetch'd
+src/misc/sstrangr.c and src/misc/sstrangr.h:
+  src/mame/yachiyo/sstrangr.cpp                 Copyright Zsolt Vasvari
+src/misc/taxidriv.c and src/misc/taxidriv.h:
+  src/mame/misc/taxidriv.cpp                    Copyright Nicola Salmoria
+src/misc/thief.c and src/misc/thief.h:
+  src/mame/pacific/thief.cpp                    Copyright Victor Trucco, Mike Balfour, Phil Stroffolino
+  src/devices/video/tms9927.cpp                 Copyright Aaron Giles
+src/misc/timelimt.c and src/misc/timelimt.h:
+  src/mame/misc/timelimt.cpp                    Copyright Ernesto Corvi
+src/misc/usgames.c and src/misc/usgames.h:
+  src/mame/misc/usgames.cpp                     Copyright David Haywood, Nicola Salmoria
+src/misc/wink.c and src/misc/wink.h:
+  src/mame/midcoin/wink.cpp                     Copyright Nicola Salmoria, Pierpaolo Prazzoli
 src/pia.c and src/pia.h:
   src/devices/machine/6821pia.cpp               Copyright Aaron Giles, Nathan Woods
+src/pic16c5x.c and src/pic16c5x.h:
+  src/devices/cpu/pic16c5x/pic16c5x.cpp         Copyright Tony La Porta
 src/psg.c and src/psg.h:
   src/devices/sound/ay8910.cpp                  Copyright Couriersud
 src/rf5c68.c and src/rf5c68.h:
   src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
+src/sega/angelkds.c and src/sega/angelkds.h:
+  src/mame/sega/angelkds.cpp                    Copyright David Haywood
+src/sega/blockade.c and src/sega/blockade.h:
+  src/mame/sega/blockade.cpp                    Copyright Frank Palazzolo, Dirk Best
+src/sega/deniam.c and src/sega/deniam.h:
+  src/mame/sega/deniam.cpp                      Copyright Nicola Salmoria
+src/sega/dotrikun.c and src/sega/dotrikun.h:
+  src/mame/sega/dotrikun.cpp                    Copyright Takahiro Nogi, hap
 src/sega/fd1089.c and src/sega/fd1089.h:
   src/mame/sega/fd1089.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
 src/sega/fd1094.c and src/sega/fd1094.h:
   src/mame/sega/fd1094.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
+src/sega/g80.c:
+  src/mame/sega/segag80_m.cpp                   Copyright Aaron Giles
+  src/mame/sega/segag80r.cpp                    Copyright Aaron Giles
+src/sega/g80sound.c:
+  src/mame/sega/segag80r_a.cpp                  Copyright Aaron Giles
+  src/mame/sega/segag80r.cpp                    Copyright Aaron Giles
+  src/mame/sega/segag80.cpp                     Copyright Aaron Giles
+  src/mame/sega/segag80v.cpp                    Copyright Aaron Giles
 src/sega/hangon.c:
   src/mame/sega/segahang.cpp                    Copyright Aaron Giles
+src/sega/isgcard.c and src/sega/isgcard.h:
+  src/mame/sega/segas16b_isgsm.cpp              Copyright David Haywood
 src/sega/maths.c and src/sega/maths.h:
   src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
 src/sega/mc8123.c:
@@ -71,6 +242,10 @@ src/sega/s16b.c:
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
   src/mame/sega/315_5195.cpp                    Copyright Aaron Giles
   src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
+src/sega/s16copy.c and src/sega/s16copy.h:
+  src/mame/sega/system16.cpp                    Copyright Nicola Salmoria, Phil Stroffolino, Mirko Buffoni
+  src/mame/sega/system16_v.cpp                  Copyright Nicola Salmoria, Phil Stroffolino, Mirko Buffoni
+  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
 src/sega/s16ports.h:
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
 src/sega/s16road.c and src/sega/s16road.h:
@@ -105,33 +280,148 @@ src/sega/scaler.c and src/sega/scaler.h:
   src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
 src/sega/segacrp2.c:
   src/devices/machine/segacrp2_device.cpp       Copyright Nicola Salmoria, David Haywood
+src/sega/segacrpt.c:
+  src/devices/machine/segacrpt_device.cpp       Copyright Nicola Salmoria, David Haywood
+src/sega/segag80r.c:
+  src/mame/sega/segag80r.cpp                    Copyright Aaron Giles
+  src/mame/sega/segag80r_v.cpp                  Copyright Aaron Giles
+src/sega/segag80v.c:
+  src/mame/sega/segag80v.cpp                    Copyright Aaron Giles
+  src/mame/sega/segag80v_v.cpp                  Copyright Aaron Giles
 src/sega/segapcm.c and src/sega/segapcm.h:
   src/devices/sound/segapcm.cpp                 Copyright Hiromitsu Shioya, Olivier Galibert
 src/sega/segasound.c and src/sega/segasound.h:
   src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
   src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
   src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
+src/sega/speech.c:
+  src/mame/sega/segaspeech.cpp                  Copyright Aaron Giles
+src/sega/suprloco.c and src/sega/suprloco.h:
+  src/mame/sega/suprloco.cpp                    Copyright Zsolt Vasvari
+src/sega/system1.c:
+  src/mame/sega/system1.cpp                     Copyright Jarek Parchanski, Nicola Salmoria, Mirko Buffoni
+  src/mame/sega/system1_v.cpp                   Copyright Jarek Parchanski, Nicola Salmoria, Mirko Buffoni
+src/sega/turbo.c:
+  src/mame/sega/turbo.cpp                       Copyright Alex Pasadyn, Howie Cohen, Frank Palazzolo, Ernesto Corvi, Aaron Giles
+  src/mame/sega/turbo_v.cpp                     Copyright Alex Pasadyn, Howie Cohen, Frank Palazzolo, Ernesto Corvi, Aaron Giles
+  src/mame/sega/turbo_a.cpp                     Copyright Aaron Giles
 src/sega/upd7759.c and src/sega/upd7759.h:
   src/devices/sound/upd7759.cpp                 Copyright Juergen Buchmueller, Mike Balfour, Howie Cohen, Olivier Galibert, Aaron Giles
+src/sega/usb.c and src/sega/usb.h:
+  src/mame/sega/segausb.cpp                     Copyright Aaron Giles
+src/sega/vicdual.c and src/sega/vicdual.h:
+  src/mame/sega/vicdual.cpp                     Copyright Zsolt Vasvari
+  src/mame/sega/vicdual_v.cpp                   Copyright Zsolt Vasvari
+  src/mame/sega/vicdual-97269pb.cpp             Copyright Ariane Fugmann
+src/sega/vicsound.c and src/sega/vicsound.h:
+  src/mame/sega/vicdual_a.cpp                   Copyright Derrick Renaud, Couriersud, Aaron Giles
+  src/mame/sega/vicdual.cpp                     Copyright Zsolt Vasvari
+  src/mame/sega/vicdual-97271p.cpp              Copyright Ariane Fugmann
 src/sega/xboard.c:
   src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
 src/sega/yboard.c:
   src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
   src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
   src/mame/sega/segaic16.cpp                    Copyright Aaron Giles
+src/sega/zaxxon.c:
+  src/mame/sega/zaxxon.cpp                      Copyright Nicola Salmoria
+  src/mame/sega/zaxxon_v.cpp                    Copyright Nicola Salmoria, Stephane Humbert
+  src/mame/sega/zaxxon_a.cpp                    Copyright Nicola Salmoria
 src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
   src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+  src/mame/capcom/kenseim.cpp                   Copyright David Haywood, hap
+  src/mame/capcom/fcrash.cpp                    Copyright David Haywood
+  src/mame/capcom/cps1bl_5205.cpp               Copyright David Haywood
+  src/mame/capcom/cps1bl_pic.cpp                Copyright David Haywood
   src/mame/capcom/cps2.cpp                      Copyright Paul Leaman, Andreas Naive, Nicola Salmoria
   src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+  src/mame/capcom/vulgus.cpp                    Copyright Mirko Buffoni
+  src/mame/capcom/higemaru.cpp                  Copyright Mirko Buffoni
+  src/mame/capcom/1942.cpp                      Copyright Paul Leaman, Couriersud
+  src/mame/capcom/commando.cpp                  Copyright Nicola Salmoria
+  src/mame/capcom/exedexes.cpp                  Copyright Richard Davies
+  src/mame/capcom/gunsmoke.cpp                  Copyright Paul Leaman
+  src/mame/capcom/1943.cpp                      Copyright Paul Leaman
+  src/mame/capcom/sonson.cpp                    Copyright Mirko Buffoni
+  src/mame/capcom/gng.cpp                       Copyright Pierpaolo Prazzoli
+  src/mame/capcom/srumbler.cpp                  Copyright Paul Leaman
+  src/mame/capcom/lwings.cpp                    Copyright Paul Leaman
+  src/mame/capcom/blktiger.cpp                  Copyright Paul Leaman
+  src/mame/capcom/sidearms.cpp                  Copyright Paul Leaman, Curt Coder
+  src/mame/capcom/mitchell.cpp                  Copyright Nicola Salmoria
+  src/mame/capcom/egghunt.cpp                   Copyright David Haywood
+  src/mame/capcom/cbasebal.cpp                  Copyright Nicola Salmoria
+  src/mame/capcom/tigeroad.cpp                  Copyright Phil Stroffolino, Bryan McPhail
+  src/mame/capcom/bionicc.cpp                   Copyright Phil Stroffolino, Paul Leaman, Dirk Best
+  src/mame/capcom/supduck.cpp                   Copyright David Haywood
+  src/mame/capcom/lastduel.cpp                  Copyright Bryan McPhail
+  src/mame/capcom/sf.cpp                        Copyright Olivier Galibert
+  src/mame/misc/freekick.cpp                    Copyright Tomasz Slanina, David Haywood
+  src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
+  src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
+  src/mame/modelracing/dribling.cpp             Copyright Aaron Giles, Enzo Lombardi
+  src/mame/edevices/stlforce.cpp                Copyright David Haywood
+  src/mame/edevices/mwarr.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/edevices/ppmast93.cpp                Copyright David Haywood
+  src/mame/edevices/diverboy.cpp                Copyright David Haywood
+  src/mame/misc/shangkid.cpp                    Copyright Phil Stroffolino
+  src/mame/misc/beaminv.cpp                     Copyright Zsolt Vasvari
+  src/mame/misc/dorachan.cpp                    Copyright Tomasz Slanina
+  src/mame/misc/skyarmy.cpp                     Copyright Tomasz Slanina, Ryan Holtz
+  src/mame/misc/timelimt.cpp                    Copyright Ernesto Corvi
+  src/mame/misc/usgames.cpp                     Copyright David Haywood, Nicola Salmoria
+  src/mame/misc/mirax.cpp                       Copyright Angelo Salese, Tomasz Slanina, Olivier Galibert
+  src/mame/gametron/gotya.cpp                   Copyright Zsolt Vasvari
+  src/mame/omori/carjmbre.cpp                   Copyright hap
+  src/mame/omori/popper.cpp                     Copyright Dirk Best
+  src/mame/omori/battlex.cpp                    Copyright David Haywood
+  src/mame/misc/4enraya.cpp                     Copyright Tomasz Slanina, Roberto Fresca
+  src/mame/olympia/dday.cpp                     Copyright Zsolt Vasvari
+  src/mame/nasco/himesiki.cpp                   Copyright Uki, David Haywood
+  src/mame/midcoin/wink.cpp                     Copyright Nicola Salmoria, Pierpaolo Prazzoli
+  src/mame/dgrm/onetwo.cpp                      Copyright David Haywood, Pierpaolo Prazzoli
+  src/mame/misc/news.cpp                        Copyright David Haywood
+  src/mame/misc/musclem.cpp                     Copyright Phil Bennett
+  src/mame/nix/pirates.cpp                      Copyright David Haywood, Nicola Salmoria, Paul Priest
+  src/mame/excellent/aquarium.cpp               Copyright David Haywood
+  src/mame/misc/gotcha.cpp                      Copyright Nicola Salmoria
+  src/mame/misc/amspdwy.cpp                     Copyright Luca Elia
+  src/mame/tch/kickgoal.cpp                     Copyright David Haywood
+  src/mame/tch/topdrive.cpp                     Copyright David Haywood
+  src/mame/dgrm/blackt96.cpp                    Copyright David Haywood
+  src/mame/tch/speedspn.cpp                     Copyright David Haywood, Farfetch'd
+  src/mame/misc/taxidriv.cpp                    Copyright Nicola Salmoria
+  src/mame/yachiyo/sstrangr.cpp                 Copyright Zsolt Vasvari
+  src/mame/misc/efdt.cpp                        Copyright ElSemi, Roberto Fresca
+  src/mame/sigma/r2dtank.cpp                    Copyright David Haywood, Pierpaolo Prazzoli
+  src/mame/misc/flower.cpp                      Copyright Angelo Salese
+  src/mame/misc/megaphx.cpp                     Copyright David Haywood, Dirk Best
+  src/mame/tch/littlerb.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
+  src/mame/alliedleisure/aztarac.cpp            Copyright Mathis Rosenhauer
+  src/mame/pacific/thief.cpp                    Copyright Victor Trucco, Mike Balfour, Phil Stroffolino
+  src/mame/msx/pengadvb.cpp                     Copyright Mariusz Wojcieszek, hap
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
+  src/mame/sega/segas16b_isgsm.cpp              Copyright David Haywood
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
   src/mame/sega/segas18.cpp                     Copyright Aaron Giles
+  src/mame/sega/system16.cpp                    Copyright Nicola Salmoria, Phil Stroffolino, Mirko Buffoni
   src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
   src/mame/sega/segahang.cpp                    Copyright Aaron Giles
   src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
   src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
   src/mame/sega/segas24.cpp                     Copyright Olivier Galibert
   src/mame/sega/segas32.cpp                     Copyright Aaron Giles
+  src/mame/sega/system1.cpp                     Copyright Jarek Parchanski, Nicola Salmoria, Mirko Buffoni
+  src/mame/sega/vicdual.cpp                     Copyright Zsolt Vasvari
+  src/mame/sega/blockade.cpp                    Copyright Frank Palazzolo, Dirk Best
+  src/mame/sega/dotrikun.cpp                    Copyright Takahiro Nogi, hap
+  src/mame/sega/suprloco.cpp                    Copyright Zsolt Vasvari
+  src/mame/sega/angelkds.cpp                    Copyright David Haywood
+  src/mame/sega/deniam.cpp                      Copyright Nicola Salmoria
+  src/mame/sega/zaxxon.cpp                      Copyright Nicola Salmoria
+  src/mame/sega/turbo.cpp                       Copyright Alex Pasadyn, Howie Cohen, Frank Palazzolo, Ernesto Corvi, Aaron Giles
+  src/mame/sega/segag80r.cpp                    Copyright Aaron Giles
+  src/mame/sega/segag80v.cpp                    Copyright Aaron Giles
   src/mame/taito/taito_f2.cpp                   Copyright David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
   src/mame/taito/slapshot.cpp                   Copyright David Graves
   src/mame/taito/rbisland.cpp                   Copyright Mike Coates
@@ -181,8 +471,14 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/taito/scyclone.cpp                   Copyright David Haywood
   src/mame/taito/crbaloon.cpp                   Copyright Nicola Salmoria
   src/mame/taito/ssrj.cpp                       Copyright Tomasz Slanina
+  src/mame/taito/cyclemb.cpp                    Copyright Angelo Salese
+  src/mame/taito/wyvernf0.cpp                   Copyright Luca Elia
+  src/mame/taito/minivadr.cpp                   Copyright Takahiro Nogi
+  src/mame/taito/roundup.cpp                    Copyright Zsolt Vasvari
 src/sn76477.c:
   src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
+src/sp0250.c:
+  src/devices/sound/sp0250.cpp                  Copyright Olivier Galibert
 src/taito/arkanoid.c:
   src/mame/taito/arkanoid.cpp                   Copyright Brad Oliver, Stephane Humbert
   src/mame/taito/arkanoid_m.cpp                 Copyright Brad Oliver, Stephane Humbert
@@ -208,6 +504,8 @@ src/taito/crbaloon.c:
   src/mame/taito/crbaloon.cpp                   Copyright Nicola Salmoria
   src/mame/taito/crbaloon_a.cpp                 Copyright Nicola Salmoria, Derrick Renaud
   src/mame/taito/crbaloon_v.cpp                 Copyright Nicola Salmoria
+src/taito/cyclemb.c:
+  src/mame/taito/cyclemb.cpp                    Copyright Angelo Salese
 src/taito/en.c and src/taito/en.h:
   src/mame/taito/taito_en.cpp                   Copyright Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett
   src/devices/sound/esqpump.cpp                 Copyright Christian Brunschen
@@ -253,10 +551,14 @@ src/taito/lkage.c:
   src/mame/taito/lkage.cpp                      Copyright Phil Stroffolino
 src/taito/lsasquad.c:
   src/mame/taito/lsasquad.cpp                   Copyright Nicola Salmoria
+src/taito/minivadr.c:
+  src/mame/taito/minivadr.cpp                   Copyright Takahiro Nogi
 src/taito/p0.c:
   src/mame/taito/tnzs.cpp                       Copyright Luca Elia, Mirko Buffoni, Takahiro Nogi
   src/mame/taito/tnzs_video.cpp                 Copyright Luca Elia, Mirko Buffoni, Takahiro Nogi
   src/devices/machine/upd4701.cpp               Copyright smf, AJR
+src/taito/pair.c and src/taito/pair.h:
+  src/mame/taito/gladiatr.cpp                   Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria, Vas Crabb
 src/taito/pc080sn.c and src/taito/pc080sn.h:
   src/mame/taito/pc080sn.cpp                    Copyright Nicola Salmoria
 src/taito/pc090oj.c and src/taito/pc090oj.h:
@@ -278,6 +580,8 @@ src/taito/retofinv.c:
   src/mame/taito/retofinv.cpp                   Copyright Jarek Parchanski, Andrea Mazzoleni
 src/taito/rollrace.c:
   src/mame/taito/rollrace.cpp                   Copyright Pierpaolo Prazzoli
+src/taito/roundup.c:
+  src/mame/taito/roundup.cpp                    Copyright Zsolt Vasvari
 src/taito/scyclone.c:
   src/mame/taito/scyclone.cpp                   Copyright David Haywood
 src/taito/sj.c:
@@ -318,11 +622,12 @@ src/taito/tones.c and src/taito/tones.h:
   src/devices/sound/ta7630.cpp                  Copyright Angelo Salese
 src/taito/tsamurai.c:
   src/mame/taito/tsamurai.cpp                   Copyright Phil Stroffolino, Paul Swan
-  src/mame/taito/tsamurai.h                     Copyright Phil Stroffolino
   src/mame/taito/tsamurai_v.cpp                 Copyright Phil Stroffolino
 src/taito/wide.c:
   src/mame/taito/ninjaw.cpp                     Copyright David Graves
   src/mame/taito/warriorb.cpp                   Copyright David Graves
+src/taito/wyvernf0.c:
+  src/mame/taito/wyvernf0.cpp                   Copyright Luca Elia
 src/taito/x.c:
   src/mame/taito/taito_x.cpp                    Copyright Howie Cohen, Yochizo, Bryan McPhail, Nicola Salmoria
 src/taito/z.c:
@@ -334,10 +639,18 @@ src/taito/z.c:
   src/mame/taito/wgp.cpp                        Copyright David Graves
 src/taitoguard.c and src/taitoguard.h:
   src/mame/shared/taito68705.cpp                Copyright David Haywood, Vas Crabb
+src/tms36xx.c:
+  src/devices/sound/tms36xx.cpp                 Copyright Juergen Buchmueller
 src/upi41.c and src/upi41.h:
   src/devices/cpu/mcs48/mcs48.cpp               Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud
+src/vector.c:
+  src/devices/video/vector.cpp                  Copyright Brad Oliver, Aaron Giles, Bernd Wiebelt, Allard van der Bas
+  src/emu/render.cpp                            Copyright Aaron Giles
+  src/emu/rendersw.hxx                          Copyright Aaron Giles
 src/x1001.c and src/x1001.h:
   src/devices/video/x1_001.cpp                  Copyright Luca Elia, David Haywood
+src/z80ctc.c and src/z80ctc.h:
+  src/devices/machine/z80ctc.cpp                Copyright Wilbert Pol
 
 ---- The end of the list ----
 

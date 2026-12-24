@@ -42,29 +42,60 @@ static inline uint32_t bitsOf(uint32_t at, unsigned size) {
 	return (0xFFFFFFFFu >> ((4 - size) * 8)) << (((at & 3) ^ (4 - size)) << 3);
 }
 
-// The cycles of an access to an area: two, and those that its program has asked for in WCR, and in BCR1 where WCR says "long". Where the area's
-// bus is narrower than what is wanted (BCR2; area 0's comes from two pins), as many times.
+// What an access takes, as the SH7604's hardware manual (section 7) has it, in the cycles that a program asks for in the bus controller's registers.
+
+// An access to an area: two cycles, and those in WCR, or in BCR1 where WCR says "long". Where the area's bus is narrower than what is wanted (BCR2;
+// area 0's comes from two pins), as many times.
 static int32_t cyclesOf(unsigned area, unsigned size) {
 	unsigned const waits = CPU[0].BSC.WCR >> (2 * area) & 3, kind = area > 1 ? 4 : area ? 2 : 0;  // (BCR1 has one setting for areas 2 and 3)
 	unsigned const width = area ? CPU[0].BSC.BCR2 >> (2 * area) & 3 : 3, times = width == 1 ? size : width == 2 && size == 4 ? 2 : 1;
 	return (int32_t) times * (waits < 3 ? 2 + (int32_t) waits : 5 + (int32_t) (CPU[0].BSC.BCR1 >> (kind + 4) & 3));
 }
 
-// Area 3 may have a DRAM: a cycle for its precharge, one for its row and one for each column, and those that MCR and WCR add to them. (A synchronous
-// one's are the core's to count.)
-static int32_t cyclesOfRam(unsigned size) {
-	unsigned const kind = CPU[0].BSC.BCR1 & 7, mcr = CPU[0].BSC.MCR, columns = size == 4 && !(mcr & 0x40) ? 2 : 1;
+// Area 3 may have a DRAM. Its row takes two cycles, for the precharge and for RAS, each one more with MCR's TRP and RCD; a column the cycles that WCR
+// gives CAS, and one more, which is the precharge of the next access as well if that comes at once. In the page mode (MCR's BE) one row serves all
+// columns of an access: the two of a longword where the DRAM has 16 bits, and those of the cache's line. (A synchronous DRAM's cycles are the
+// core's to count. The refresh, about 1% of the time, isn't counted.)
+static int32_t cyclesOfRam(unsigned size, bool along, bool atOnce) {
+	unsigned const kind = CPU[0].BSC.BCR1 & 7, mcr = CPU[0].BSC.MCR;
+	int32_t const columns = size == 4 && !(mcr & 0x40) ? 2 : 1;
+	int32_t const row = 2 + (int32_t) (mcr >> 15 & 1) + (int32_t) (mcr >> 14 & 1), column = 2 + (int32_t) (CPU[0].BSC.WCR >> 6 & 3);
 	if (kind == 1 || kind == 5) {
 		return 0;
 	} else if (kind != 2 && kind != 3) {
 		return cyclesOf(3, size);
+	} else if (mcr & 0x400) {
+		return (along ? 0 : row - atOnce) + columns * column;
 	}
-	return (int32_t) (2 + (mcr >> 15 & 1) + (mcr >> 14 & 1) + columns * (1 + (CPU[0].BSC.WCR >> 6 & 3)));
+	return columns * (row + column - 1) + !(along || atOnce);
 }
 
-// (MAME counts none, but two for each of the DMA's transfers.)
-static inline void spend(int32_t cycles, bool write, int32_t* dma) {
-	*(dma ? dma : &SH7095_mem_timestamp) += arcMameLike ? (dma && write ? 2 : 0) : cycles;
+// The cycles before an access, which keep two memories from driving the bus at once: after a read, where another area is read or anything written,
+// those that WCR has for the area of that read, and one before a write in any case; less what has gone by since.
+static int32_t idlesBefore(uint32_t at, bool write, int32_t gap) {
+	uint32_t const before = CPU[0].BSC.last_mem_addr;
+	if (!CPU[0].BSC.last_mem_type || !(write || (before ^ at) & 0x06000000)) {
+		return 0;
+	}
+	int32_t const idles = CPU[0].BSC.WCR >> (8 + 2 * (before >> 25 & 3)) & 3;
+	return idles > gap ? idles - gap : write && !gap ? 1 : 0;
+}
+
+// (MAME counts nothing, but two cycles for each of the DMA's transfers.)
+static void spend(uint32_t at, unsigned size, bool write, int32_t* dma) {
+	if (arcMameLike) {
+		*(dma ? dma : &SH7095_mem_timestamp) += dma && write ? 2 : 0;
+		return;
+	}
+	bool const along = arcSh2Hooks.burst, own = dma != NULL;
+	int32_t const gap = along || own ? 0 : SH7095_mem_timestamp - CPU[0].BSC.last_mem_time;
+	int32_t const idles = along ? 0 : idlesBefore(at, write, gap);
+	bool const atOnce = !gap && !idles && CPU[0].BSC.last_mem_addr >= 0x06000000;
+	int32_t const cycles = idles + (at >= 0x06000000 ? cyclesOfRam(size, along, atOnce) : cyclesOf(at >> 25, size));
+	*(own ? dma : &SH7095_mem_timestamp) += cycles;
+	if (along && !own) {
+		CPU[0].BSC.last_mem_time = SH7095_mem_timestamp;  // (which the core notes for a line's first access only)
+	}
 }
 
 static inline const void* plain(uint32_t at) {
@@ -92,7 +123,7 @@ static void ramWrite(uint8_t* to, uint32_t at, uint32_t value, unsigned size, bo
 
 // Area 0, where it has 16 bits of the bus. (The core makes two accesses of one of 32 bits.)
 static void low(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
-	spend(cyclesOf(0, size), write, dma);
+	spend(at, size, write, dma);
 	unsigned const up = at & 2 ? 0 : 16;
 	uint32_t const mask = (bitsOf(at & 1, size) >> 16) << up;
 	const void* const from = plain(at);
@@ -105,7 +136,9 @@ static void low(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t*
 	}
 }
 
-static void wideAccess(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
+// And the areas with all 32
+static void whole(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
+	spend(at, size, write, dma);
 	const void* const from = plain(at);
 	if (!write) {
 		*data = from ? ne16_rbo_be32(from, at & ~3u) : bus->read(at & ~3u, bitsOf(at, size));
@@ -114,16 +147,6 @@ static void wideAccess(uint32_t at, uint32_t* data, unsigned size, bool write, i
 	} else if (!from) {
 		bus->write(at & ~3u, *data, bitsOf(at, size));
 	}
-}
-
-static void middle(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
-	spend(cyclesOf(at >> 25, size), write, dma);
-	wideAccess(at, data, size, write, dma);
-}
-
-static void high(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
-	spend(cyclesOfRam(size), write, dma);
-	wideAccess(at, data, size, write, dma);
 }
 
 // --- Loading ---
@@ -149,7 +172,7 @@ static void dmaEvent(int32_t at) {
 void arcSh2Load(const struct ArcSh2Bus* with) {
 	bus = with;
 	self = NULL;
-	arcSh2Hooks = (struct ArcSh2Hooks) { .low = low, .middle = middle, .high = high, .wide = bus->wide, .dmaEvent = dmaEvent, .ram = nothing, .ramBits = 16, .ramBase = 0x07FF0000 };
+	arcSh2Hooks = (struct ArcSh2Hooks) { .low = low, .middle = whole, .high = whole, .wide = bus->wide, .dmaEvent = dmaEvent, .ram = nothing, .ramBits = 16, .ramBase = 0x07FF0000 };
 	memset(arcSh2Kind, 0, sizeof(arcSh2Kind));
 	memset(writable, 0, sizeof(writable));
 	ramMask = 0;

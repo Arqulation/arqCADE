@@ -21,6 +21,10 @@ static inline uint8_t opcodeAt(const struct Lines* l, uint16_t at) {
 	return page ? page[at & 0xFF] : readAt(l, at);
 }
 
+static inline uint8_t secondAt(const struct Lines* l, uint16_t at) {
+	return l->bus->prefixed ? opcodeAt(l, at) : readAt(l, at);
+}
+
 static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 	uint8_t* const page = l->bus->write[at >> 8];
 	if (page) {
@@ -35,12 +39,13 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 #define M6809_READ(m, a) readAt(m, a)
 #define M6809_WRITE(m, a, v) writeAt(m, a, v)
 #define M6809_OPCODE(m, a) opcodeAt(m, a)
+#define M6809_OPCODE2(m, a) secondAt(m, a)
 #define M6809_IRQ(m) (m)->chip->irq
 #define M6809_FIRQ(m) (m)->chip->firq
 #include "m6809.inc"
 
 void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
-	for (unsigned page = start >> 8; page <= end >> 8; page++) {
+	for (unsigned page = start >> 8; page <= end >> 8 && page < 0x100; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;
 	}

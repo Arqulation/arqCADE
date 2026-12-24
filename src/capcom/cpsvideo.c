@@ -142,20 +142,23 @@ static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const
 	}
 }
 
-// The sprites' line of their frame buffer. The first in the list is in front.
-static void sprites(const struct CpsVideo* v, unsigned line, const uint8_t* rom, size_t size, Dot* out) {
+// The sprites' line of their frame buffer. The first in the list is in front. raw: a tile's number is its place in the ROM.
+static inline void sprites(const struct CpsVideo* v, const struct CpsVideoBlock* list, unsigned count, bool raw, unsigned line, const uint8_t* rom,
+	size_t size, Dot* out) {
 	for (unsigned i = 0; i < PAD + CPSVIDEO_WIDTH + PAD; ++i) {
 		out[i] = CLEAR;
 	}
-	for (unsigned n = 0; n < v->blocks; ++n) {
-		const struct CpsVideoBlock* b = &v->block[n];
+	for (unsigned n = 0; n < count; ++n) {
+		const struct CpsVideoBlock* b = &list[n];
 		unsigned const down = (line - b->y) & 0x1FF;
 		// Where it starts on the screen: 15 dots to the left of it count as its last ones
 		unsigned const x = (b->x - (DOTS_LEFT - 15u)) & 0x1FF;
 		if (down > 15 || x >= CPSVIDEO_WIDTH + 15) {
 			continue;
 		}
-		const uint8_t* data = fetch(&v->config, CPSVIDEO_OBJ, (uint32_t) b->tile << 4 | (b->flip & 2 ? down ^ 15 : down), rom, size);
+		uint32_t const address = (uint32_t) b->tile << 4 | (b->flip & 2 ? down ^ 15 : down);
+		size_t const at = (size_t) address * 8;
+		const uint8_t* data = !raw ? fetch(&v->config, CPSVIDEO_OBJ, address, rom, size) : at + 8 <= size ? rom + at : NULL;
 		if (!data) {
 			continue;
 		}
@@ -185,7 +188,8 @@ static uint16_t regB(const struct CpsVideo* v, uint8_t offset) {
 	return offset < 64 ? v->b[offset >> 1] : 0;
 }
 
-void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out) {
+static inline __attribute__((always_inline)) void drawLine(const struct CpsVideo* v, const struct CpsVideoBlock* list, unsigned count, bool raw,
+	unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out) {
 	Dot sum[PAD + CPSVIDEO_WIDTH + PAD], lines[2][PAD + CPSVIDEO_WIDTH + PAD];
 	bool const turned = v->a[A_CONTROL] & CONTROL_FLIP;
 	line = turned ? 255 - line : line;
@@ -217,7 +221,7 @@ void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, 
 			below = dots;
 			continue;
 		}
-		sprites(v, line, rom, romSize, dots);
+		sprites(v, list, count, raw, line, rom, romSize, dots);
 		uint16_t over[4];
 		unsigned any = 0;
 		for (unsigned i = 0; i < 4; ++i) {
@@ -237,6 +241,17 @@ void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, 
 		unsigned const color = sum[PAD + i] & DOT_COLOR;
 		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
 	}
+}
+
+void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out) {
+	drawLine(v, v->block, v->blocks, false, line, ram, rom, romSize, out);
+}
+
+// --- Other makers' boards ---
+
+void cpsCopyLine(const struct CpsVideo* v, const struct CpsVideoBlock* list, unsigned count, unsigned line, const uint16_t* ram, const uint8_t* rom,
+	size_t romSize, uint32_t* out) {
+	drawLine(v, list, count, true, line, ram, rom, romSize, out);
 }
 
 // --- The CPS2 ---
@@ -366,6 +381,12 @@ static uint32_t rgb(uint16_t w, bool likeMame) {
 		result = result << 8 | ((w >> shift & 15) * gain * 255 + 3600) / 7200;
 	}
 	return result;
+}
+
+void cpsCopyColors(struct CpsVideo* v, const uint16_t* words, bool plain, bool likeMame) {
+	for (unsigned i = 0; i < CPSVIDEO_COLORS; ++i) {
+		v->color[i] = rgb(plain ? words[i] | 0xF000 : words[i], likeMame);
+	}
 }
 
 // The CPS-A reads the palette's section of the RAM from its start, while the CPS-B writes from the first page

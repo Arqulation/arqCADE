@@ -3,5 +3,89 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
+
+def gp9001(name):
+	return "+".join(":%s:%s" % (name, part) for part in ("vram_0", "vram_1", "vram_2", "spriteram"))
+
+
+VIDEO, PAIR = [gp9001("gp9001"), None], [gp9001("gp9001_0"), gp9001("gp9001_1")]
+TEXT = "+".join(":tx_tilemap:" + part for part in ("videoram", "lineselect", "linescroll"))
+SHARED = (":shared_ram", 0x2000)
+
 BOARDS = {
+	"toaplan2": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("video RAM", 0x3800), ("second video RAM", 0x3800), ("colors", 0x1000), ("text", 0x3200), ("characters", 0x10000),
+			("other shared RAM", 0x8000)],
+		"places": [0x100000, *VIDEO, ":palette", None, None, None],
+		"machines": {
+			"truxton2": [0x100000, *VIDEO, ":palette", TEXT, ":tx_gfxram", None],
+			"kbash2": [(0x100000, 0x5000), *VIDEO, ":palette", None, None, None],
+			"kbash": [(0x100000, 0x4000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+			"batsugun": [0x100000, *PAIR, ":palette", None, None, ":shared_ram"],
+			"dogyuun": [(0x100000, 0x4000), *PAIR, ":palette", None, None, ":shared_ram"],
+			"dogyuunto": [(0x100000, 0x4000), *PAIR, ":palette", None, None, (":shared_ram", 0x800)],
+			"vfive": [(0x100000, 0x4000), *VIDEO, ":palette", None, None, ":shared_ram"],
+			"fixeight": [(0x100000, 0x4000), *VIDEO, ":palette", TEXT, ":tx_gfxram", ":shared_ram"],
+			"pipibibs": [(0x80000, 0x3000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+			"mahoudai": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"shippumd": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"bgaregga": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"bgareggabl": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"batrider": [0x200000, *VIDEO, ":palette", TEXT, (":tx_gfxram", 0x8000), None],
+			"bbakraid": [0x200000, *VIDEO, ":palette", TEXT, (":tx_gfxram", 0x8000), None],
+			"tekipaki": [(0x80000, 0x3000), *VIDEO, ":palette", None, None, None],
+			"ghox": [(0x80000, 0x4000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+		},
+	},
+	"psikyo": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x20000), ("sprite RAM", 0x2000), ("video RAM", 0x8000), ("colors", 0x2000), ("other sound RAM", 0x800)],
+		"places": [0xFE0000, 0x400000, 0x800000, 0x600000, None],
+	},
+	"slapfght": {
+		"size": "296x240",
+		"sizes": {"perfrman": "256x240"},
+		"watch": [("work RAM", 0x800), ("shared RAM", 0x800), ("tiles", 0x800), ("their colors", 0x800), ("sprite RAM", 0x800), ("characters", 0x800),
+			("their colors", 0x800)],
+		"places": [0xC000, 0xC800, 0xD000, 0xD800, 0xE000, 0xF000, 0xF800],
+		"machines": {"perfrman": [0x8000, 0x8800, 0x9000, 0x9800, 0xA000, None, None]},
+	},
+	"psikyosh": {
+		"size": "320x224",
+		"sizes": {"psikyo5_240": "320x240"},
+		"watch": [("work RAM", 0x10000), ("video RAM", 0x10000), ("colors", 0x5000), ("sprite steps", 0x200), ("registers", 0x20)],
+		"places": [0x6000000, 0x4000000, 0x4040000, 0x4050000, 0x405FFE0],
+		"machines": {"psikyo3v1": [0x6000000, 0x3000000, 0x3040000, 0x3050000, 0x305FFE0]},
+	},
+	"psikyo4": {
+		"size": "640x224",
+		"sizes": {"ps4small": "640x240"},
+		"view": "Left-to-Right (Gapless)",
+		"watch": [("work RAM", 0x10000), ("sprite RAM", 0x3800), ("colors", 0x2000), ("registers", 8)],
+		"places": [0x6000000, 0x3000000, 0x3004000, 0x3003FE8],
+	},
+	"twincobr": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x4000), ("sprite RAM", 0x1000), ("colors", 0x1000), ("text", 0x1000), ("back", 0x4000), ("front", 0x2000), ("other shared RAM", 0x800)],
+		"places": [0x30000, 0x40000, (0x50000, 0xE00), ":#m_txvideoram16", ":#m_bgvideoram16", ":#m_fgvideoram16", ":sharedram"],
+		"machines": {
+			"wardner": [(0x7000, 0x1000), ":spriteram8", ":palette", ":#m_txvideoram16", ":#m_bgvideoram16", ":#m_fgvideoram16", ":sharedram"],
+		},
+	},
+	"toaplan1": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x8000), ("sprite RAM", 0x1000), ("sprite sizes", 0x80), ("colors", 0x1000), ("maps", 0x10000), ("other shared RAM", 0x800)],
+		"places": [(0x80000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+		"machines": {
+			"hellfire": [0x40000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"zerowing": [0x80000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"demonwld": [(0xC00000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"outzone": [(0x240000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"outzonecv": [0x80000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"rallybik": [(0x80000, 0x4000), 0xC0000, None, ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"vimana": [0x480000, (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", ":sharedram"],
+			"fireshrk": [(0xC0000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", None],
+		},
+	},
 }

@@ -12,6 +12,7 @@
 
 #include "kabuki.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 const struct KabukiKey* kabukiKey(const char* init) {
@@ -23,6 +24,20 @@ const struct KabukiKey* kabukiKey(const char* init) {
 		{ "dino", { { 0x76543210, 0x24601357 }, 0x4343, 0x43 } },
 		{ "punisher", { { 0x67452103, 0x75316024 }, 0x2222, 0x22 } },
 		{ "slammast", { { 0x54321076, 0x65432107 }, 0x3131, 0x19 } },
+		{ "mgakuen2", { { 0x76543210, 0x01234567 }, 0xAA55, 0xA5 } },
+		{ "pkladies", { { 0x76543210, 0x01234567 }, 0xAA55, 0xA5 } },
+		{ "dokaben", { { 0x76543210, 0x01234567 }, 0xAA55, 0xA5 } },
+		{ "pang", { { 0x01234567, 0x76543210 }, 0x6548, 0x24 } },
+		{ "cbasebal", { { 0x01234567, 0x76543210 }, 0x6548, 0x24 } },
+		{ "cworld", { { 0x04152637, 0x40516273 }, 0x5751, 0x43 } },
+		{ "hatena", { { 0x45670123, 0x45670123 }, 0x5751, 0x43 } },
+		{ "spang", { { 0x45670123, 0x45670123 }, 0x5852, 0x43 } },
+		{ "spangj", { { 0x45123670, 0x67012345 }, 0x55AA, 0x5A } },
+		{ "sbbros", { { 0x45670123, 0x45670123 }, 0x2130, 0x12 } },
+		{ "marukin", { { 0x54321076, 0x54321076 }, 0x4854, 0x4F } },
+		{ "qtono1", { { 0x12345670, 0x12345670 }, 0x1111, 0x11 } },
+		{ "qsangoku", { { 0x23456701, 0x23456701 }, 0x1828, 0x18 } },
+		{ "block", { { 0x02461357, 0x64207531 }, 0x0002, 0x01 } },
 	};
 	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
 		if (!strcmp(init, keys[i].init)) {
@@ -69,4 +84,16 @@ void kabukiDecode(const struct KabukiKey* key, const uint8_t* from, uint8_t* opc
 		opcodes[i] = decode(v, rounds, key->flip, (uint16_t) (address + key->address));
 		data[i] = decode(v, rounds, key->flip, (uint16_t) ((address ^ 0x1FC0) + key->address + 1));
 	}
+}
+
+uint8_t* kabukiProgram(const struct KabukiKey* key, uint8_t* program, unsigned banks) {
+	enum { BANK = 0x4000, BANKED = 0x10000 };
+	uint8_t* const opcodes = calloc(1, BANKED + (size_t) banks * BANK);
+	if (opcodes) {
+		kabukiDecode(key, program, opcodes, program, 0, BANKED / 2);
+		for (size_t at = BANKED; at < BANKED + (size_t) banks * BANK; at += BANK) {
+			kabukiDecode(key, program + at, opcodes + at, program + at, 0x8000, BANK);
+		}
+	}
+	return opcodes;
 }

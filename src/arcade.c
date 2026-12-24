@@ -7,6 +7,7 @@
 #include "archive.h"
 #include "board.h"
 #include "discrete/discrete.h"
+#include "panel.h"
 #include "samples.h"
 #include "vector.h"
 
@@ -119,6 +120,7 @@ void arcUnload(void) {
 	arcSamplesFree();
 	arcDiscreteFree();
 	arcVectorFree();
+	arcPanelFree();
 	arcGameUnload();
 }
 
@@ -134,6 +136,7 @@ void arcPower(void) {
 void arcRunFrame(void) {
 	if (board) {
 		arcPortsUpdate();
+		arcPanelAway();
 		board->frame();
 	}
 }
