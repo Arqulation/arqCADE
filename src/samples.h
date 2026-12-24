@@ -11,7 +11,7 @@
 
 #include "board.h"
 
-enum { ARC_SAMPLE_CHANNELS = 12, ARC_SAMPLE_SOUNDS = 64 };
+enum { ARC_SAMPLE_CHANNELS = 16, ARC_SAMPLE_SOUNDS = 64 };
 struct ArcSamples {  // a board keeps it in its state, set to zeros before arcSamplesPower
 	struct ArcSampleChannel {
 		uint64_t at;           // how far it has played, in 2^-32 of the sound's samples
@@ -20,6 +20,7 @@ struct ArcSamples {  // a board keeps it in its state, set to zeros before arcSa
 		uint16_t volume;       // 256: as recorded
 		int8_t sound;          // -1: silent
 		bool loop : 1, paused : 1;
+		uint8_t side;          // 0: heard on both sides, 1: on the left, 2: on the right
 	} channel[ARC_SAMPLE_CHANNELS];
 };
 
@@ -35,6 +36,7 @@ void arcSamplesPower(struct ArcSamples* s);  // silent, at full volume
 void arcSampleStart(struct ArcSamples* s, unsigned channel, unsigned sound, bool loop);
 void arcSamplePart(struct ArcSamples* s, unsigned channel, unsigned sound, uint32_t from, uint32_t count, bool loop);
 void arcSampleStop(struct ArcSamples* s, unsigned channel);
+uint32_t arcSampleRate(unsigned sound);  // the samples a second that it was recorded at, 0 for one that isn't there
 static inline bool arcSamplePlaying(const struct ArcSamples* s, unsigned channel) {
 	return s->channel[channel].sound >= 0;
 }

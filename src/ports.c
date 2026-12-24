@@ -45,6 +45,19 @@ const uint32_t* arcPort(const char* tag) {
 	return &open_;
 }
 
+unsigned arcPortLines(const char* tag, struct ArcPortLine* lines, unsigned most) {
+	unsigned n = 0;
+	for (int i = 0; list && i < list->count; i++) {
+		for (int k = 0; k < port(i)->count && !strcmp(arcStrings[port(i)->tag], tag); k++) {
+			const struct ArcField* const f = &arcFields[port(i)->first + k];
+			if (f->kind == ARC_FIELD_DEVICE && f->name && n < most) {
+				lines[n++] = (struct ArcPortLine) { arcStrings[f->name], f->mask, f->value != 0 };
+			}
+		}
+	}
+	return n;
+}
+
 void arcCoinLocks(unsigned slots, unsigned locked) {
 	locks = (uint8_t) ((locks & ~slots) | (locked & slots));
 }
@@ -223,7 +236,10 @@ void arcPortsUpdate(void) {
 		for (int k = 0; k < port(i)->count; k++) {
 			const struct ArcField* const f = &arcFields[port(i)->first + k];
 			uint32_t v = f->value;
-			if (f->kind == ARC_FIELD_DIAL || f->kind == ARC_FIELD_POSITION) {
+			if (f->kind == ARC_FIELD_DIAL && f->number & ARC_TRACK_STEP) {
+				int32_t const moved = f->player < ARC_PLAYERS ? arcInput.player[f->player].turn : 0;
+				v = ((uint32_t) (f->number & ARC_AXIS_REVERSE ? -moved : moved) << __builtin_ctz(f->mask)) & f->mask;
+			} else if (f->kind == ARC_FIELD_DIAL || f->kind == ARC_FIELD_POSITION) {
 				uint32_t turn = f->player < ARC_PLAYERS ? turns[f->player] : 0;
 				turn = f->settings ? arcSettings[f->first + turn % f->settings].value : f->number & ARC_AXIS_REVERSE ? ~turn : turn;
 				v = (turn << __builtin_ctz(f->mask)) & f->mask;

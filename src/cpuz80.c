@@ -70,6 +70,11 @@ void arcZ80Power(struct ArcZ80* p) {
 }
 
 void arcZ80Reset(struct ArcZ80* p) {
+	if (p == self) {               // (it is running, and this is its event's doing: between two of its instructions)
+		z80Reset();
+		p->nmi = 0;
+		return;
+	}
 	struct Z80 const outer = cpu;  // (which may be one that is running)
 	cpu = p->cpu;
 	z80Reset();

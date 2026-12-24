@@ -34,7 +34,7 @@ PRESSED = [word for key in KEYS for word in ("-press", key)]
 PATCHES = {}
 for line in open(os.environ["KIT_PATCHES"]) if os.environ.get("KIT_PATCHES") else []:
     if line.strip() and line[0] != "#":
-        PATCHES[line.split()[0]] = [word for place in line.split()[1:] for word in ("-patch", place)]
+        PATCHES[line.split()[0]] = [word for place in line.split()[1:] if not place.startswith("mame/") for word in ("-patch", place.removeprefix("ours/"))]
 HOPES = ["/var/media/*/roms", "/storage/roms", "/storage/games-*/roms", "/userdata/roms", "/roms", "/home/*/roms", "/home/*/ROMs",
          "/mnt/*/roms", "/media/*/*/roms"] + os.environ.get("ROMS", "").split()
 MAMES = ["mame", "/usr/games/mame", "/usr/bin/mame", "/usr/local/bin/mame", "/usr/lib/mame/mame", "/opt/mame/mame"]
@@ -55,7 +55,7 @@ def beside(frames, step):
     for y in range(0, HEIGHT, step):
         row = b""
         for frame in frames:
-            line = (frame or bytes(SIZE))[y * WIDTH * 4:(y + 1) * WIDTH * 4]
+            line = (frame or bytes(SIZE))[y * WIDTH * 4:(y * WIDTH + WIDTH // step * step) * 4]
             rgb = bytearray(WIDTH // step * 3)
             rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4 * step], line[1::4 * step], line[0::4 * step]
             row += bytes(rgb)
@@ -115,7 +115,7 @@ def in_mame(name, folder, work, **more):
         f.write('<?xml version="1.0"?><mameconfig version="10"><system name="%s"><crosshairs>%s</crosshairs></system></mameconfig>'
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
-    return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
+    return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
