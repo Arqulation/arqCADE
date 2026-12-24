@@ -91,7 +91,7 @@ struct SmallMachine {
 	void (*unload)(void);
 	void (*power)(void);             // the board's memories, where zeros aren't right
 	void (*reset)(void);             // the board's registers, which are zeros by then
-	void (*map)(void);               // the processors' memory, whenever a bank may have changed
+	void (*map)(void);               // the processors' memory, whenever a bank may have changed (NULL: there is none)
 	void (*line)(unsigned line);     // a line begins
 	void (*colors)(uint32_t* colors);  // for boards that can change them
 	float shade;                     // what a shadow leaves of a color, where there are any

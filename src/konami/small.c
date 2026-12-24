@@ -327,6 +327,12 @@ void smallTimed(void) {
 	small.timed = 1;
 }
 
+static void mapSet(void) {
+	if (smallHw.machine->map) {
+		smallHw.machine->map();
+	}
+}
+
 static void stateLoaded(void) {
 	const struct SmallMachine* const m = smallHw.machine;
 	small.timed &= 1;
@@ -358,17 +364,18 @@ static void stateLoaded(void) {
 	if (m->loaded) {
 		m->loaded();
 	}
-	m->map();
+	mapSet();
 	smallSoundLoaded();
 }
 
-// The KONAMI-1 turns four bits of every opcode around, which ones by two lines of its address.
+// The KONAMI-1 turns four bits of every opcode around, which ones by two lines of its address. After a prefix it does so with the next byte too.
 bool smallDecode(unsigned cpu) {
 	uint8_t* const to = smallHw.decoded[cpu] ? smallHw.decoded[cpu] : malloc(smallHw.romSize[cpu]);
 	smallHw.decoded[cpu] = to;
 	for (uint32_t i = 0; to && i < smallHw.romSize[cpu]; i++) {
 		to[i] = (uint8_t) (smallHw.rom[cpu][i] ^ (i & 2 ? 0x80 : 0x20) ^ (i & 8 ? 0x08 : 0x02));
 	}
+	smallHw.bus6809[cpu].prefixed = true;
 	return to != NULL;
 }
 
@@ -466,7 +473,7 @@ static void reset(void) {
 	if (m->reset) {
 		m->reset();
 	}
-	m->map();
+	mapSet();
 	for (unsigned i = 0; i < SMALL_CPUS && m->cpus[i].kind; i++) {
 		uint8_t* const held = heldOf(i);
 		cpuReset(i);
@@ -489,7 +496,7 @@ void smallPower(void) {
 	if (m->power) {
 		m->power();
 	}
-	m->map();
+	mapSet();
 	for (unsigned i = 0; i < SMALL_CPUS && m->cpus[i].kind; i++) {
 		if (kindOf(i) == SMALL_68000) {
 			arc68kPower(m68000Of(i), &smallHw.bus68000[smallHw.slot[i]]);
