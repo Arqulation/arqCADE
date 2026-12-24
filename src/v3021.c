@@ -7,6 +7,8 @@
 
 #include "v3021.h"
 
+#include "board.h"
+
 #include <string.h>
 
 enum { CONTROL, CHANGES, FIRST_TIME, SET_TIME = 14, GET_TIME = 15, NO_SETTING = 0x10, ADDRESS_BITS = 4, DATA_BITS = 8 };
@@ -14,6 +16,9 @@ enum { CONTROL, CHANGES, FIRST_TIME, SET_TIME = 14, GET_TIME = 15, NO_SETTING = 
 void v3021Power(struct V3021* c, int64_t seconds) {
 	memset(c, 0, sizeof(*c));
 	calendarSet(c->time, seconds);
+	if (arcMameLike) {  // (MAME makes the week's number up)
+		c->time[CALENDAR_WEEK] = (uint8_t) (((c->time[CALENDAR_DAY] >> 4) * 10 + (c->time[CALENDAR_DAY] & 15)) % 7 + 1);
+	}
 }
 
 void v3021Run(struct V3021* c, uint32_t passed, uint32_t second) {
