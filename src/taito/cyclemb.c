@@ -38,12 +38,11 @@ static struct {
 	struct TaitoHands hands;
 	uint8_t latch, shows, turned;
 	uint8_t counts[2], back[2];      // each player's handlebar: a count of five bits that goes on whichever way it turns, and whether that is back
-	uint8_t dial[2], dialWas[2];     // in this frame and the one before
 	uint8_t moreAlive, moreChoice;   // the controller with the handlebars or the rest of the controls
 	uint8_t late;
 	// MAME's way around the controllers
 	uint8_t begun, answers, reply, group, kind, order, subNew;
-	uint8_t spare[3];
+	uint8_t spare[7];
 } board;
 static struct {
 	const uint32_t* port[PORTS];
@@ -64,18 +63,12 @@ static uint8_t input(enum Port n) {
 
 // --- The controls ---
 
-// How far a handlebar has turned since the last time
+// How far a handlebar has turned since the last frame
 static void turn(unsigned p) {
-	int const moved = (int8_t) (board.dial[p] - board.dialWas[p]), count = moved < 0 ? -moved : moved;
+	int const moved = (int8_t) input(DIAL_1 + p), count = moved < 0 ? -moved : moved;
 	if (moved) {
 		board.back[p] = moved < 0;
 		board.counts[p] = (uint8_t) ((board.counts[p] + (count > 0x1F ? 0x1F : count)) & 0x1F);
-	}
-}
-
-static void dialsMove(void) {  // once a frame
-	for (unsigned p = 0; p < 2; p++) {
-		board.dialWas[p] = board.dial[p], board.dial[p] = input(DIAL_1 + p);
 	}
 }
 
@@ -471,7 +464,6 @@ static void power(void) {
 	board.opn.ssg.sample = SSG_SAMPLE / 2;  // (its clock is a slow one)
 	arcStreamSet(&fm, (double) SUB_HERTZ / OPN / YM2203_FM, SOUND_RATE, 0.50);
 	arcStreamSet(&psg, SOUND_RATE, SOUND_RATE, 0.50);
-	board.dial[0] = input(DIAL_1), board.dial[1] = input(DIAL_2);
 	board.shows = 1;
 	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 	bankSet();
@@ -480,7 +472,6 @@ static void power(void) {
 // From one blank's start to the next
 static void frame(void) {
 	clocksSet();
-	dialsMove();
 	if (!arcMameLike) {  // (MAME's takes only what moved in the frame that it is asked in)
 		taitoHandsCoin(&board.hands, input(SYSTEM) >> 7);
 		turn(0);

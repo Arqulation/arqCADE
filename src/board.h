@@ -145,7 +145,7 @@ struct ArcZ80 {
 };
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write);
 void arcZ80Power(struct ArcZ80* p);
-void arcZ80Reset(struct ArcZ80* p);
+void arcZ80Reset(struct ArcZ80* p);  // from its own bus's `event` too, but none of its other calls
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
 void arcZ80Wait(int64_t cycles);  // for a board's functions, which it calls: it waits for so long before it goes on
@@ -183,6 +183,13 @@ void arcSoundFinish(const int32_t* sums, unsigned n);  // clipped into arcSound
 // Where this frame's value of a port is kept, or a place that always reads as ones for a tag the cabinet
 // hasn't. Good until the game is unloaded.
 const uint32_t* arcPort(const char* tag);
+// The bits of a port that the board itself answers, for one whose sets have them in many places: how many, and `lines` filled with `most` at most.
+struct ArcPortLine {
+	const char* name;  // of what answers it in MAME's list, as "coin_status_r"
+	uint32_t mask;
+	bool low;          // the bit is 0 while the line is 1
+};
+unsigned arcPortLines(const char* tag, struct ArcPortLine* lines, unsigned most);
 // The coin slots' locks, a bit a slot from the first on: those of `slots` are now as `locked` says. A locked one gives its coins back.
 void arcCoinLocks(unsigned slots, unsigned locked);
 // Whose hands a list's trackballs and levers are in: each player's own; or two players of the list to a pad, its left
