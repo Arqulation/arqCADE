@@ -17,7 +17,7 @@ enum { FROM_LAST = 1 << 13, COLOR_AS_LAST = 1 << 14, NEXT_TILE = 1 << 15 };     
 bool kanSpritesLoad(struct KanSpritesWiring* w, const char* tag) {
 	const struct ArcMemory* const from = arcMemory(tag);
 	struct ArcLayout layout = { .width = TILE, .height = TILE, .planes = 4, .step = 1024, .plane = { 0, 1, 2, 3 },
-		.x = { 4, 0, 12, 8, 20, 16, 28, 24, 260, 256, 268, 264, 276, 272, 284, 280 },
+		.x = { 0, 4, 8, 12, 16, 20, 24, 28, 256, 260, 264, 268, 272, 276, 280, 284 },
 		.y = { 0, 32, 64, 96, 128, 160, 192, 224, 512, 544, 576, 608, 640, 672, 704, 736 } };
 	if (w->second) {
 		layout.planes = 8, layout.step = 2048;

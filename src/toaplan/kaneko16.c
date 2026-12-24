@@ -279,7 +279,8 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	case PSG: case PSG_2:
 		sidePsgWrite(nowTicks(), p->kind == PSG_2, true, (uint8_t) at);
 		return sidePsgRead(nowTicks(), p->kind == PSG_2);
-	case VOICE: case VOICE_MIRROR: case VOICE_2: return sideOkiRead(nowTicks(), p->kind == VOICE_2);
+	case VOICE: case VOICE_2: return sideOkiRead(nowTicks(), p->kind == VOICE_2);
+	case VOICE_MIRROR: return (uint16_t) (sideOkiRead(nowTicks(), 0) * 0x101);
 	case CALC: return calcRead(&calc, hw.machine->calc, at);
 	case PORTS: return (uint16_t) (*hw.ports[at] & (hw.machine->wheel == WHEEL_2 && at == 1 ? *hw.extra | ~0x7100u : ~0u));
 	case HIGH_SCROLL: return board.highScroll;
