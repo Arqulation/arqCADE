@@ -100,4 +100,19 @@ BOARDS = {
 			"yutnori": [0x700000, 0x500000, ":pandora#m_spriteram"],
 		},
 	},
+	"kaneko16": {
+		"size": "256x224",
+		"sizes": {"blazeon": "320x232", "wingforc": "320x224", "gtmr": "320x240", "gtmre": "320x240", "gtmr2": "320x240", "bloodwar": "320x240", "bonkadv": "320x240"},
+		"watch": [("work RAM", 0x10000), ("other shared RAM", 0x10000), ("maps", 0x4000), ("second maps", 0x4000), ("sprite RAM", 0x2000), ("colors", 0x10000)],
+		"places": [0x100000, 0x200000, 0x500000, 0x580000, ":spriteram", 0x300000],
+		"machines": {
+			"berlwall": [0x200000, None, 0xC00000, None, ":spriteram", (0x400000, 0x1000)],
+			"bakubrkr": [0x100000, None, 0x500000, 0x580000, ":spriteram", (0x700000, 0x1000)],
+			"mgcrystl": [0x300000, None, 0x600000, 0x680000, ":spriteram", (0x500000, 0x1000)],
+			"blazeon": [0x300000, None, 0x600000, None, (":spriteram", 0x1000), (0x500000, 0x1000)],
+			"wingforc": [0x300000, None, 0x600000, None, (":spriteram", 0x1000), (0x500000, 0x1000)],
+			"shogwarr": [0x100000, 0x200000, 0x600000, None, ":spriteram", (0x380000, 0x1000)],
+			"brapboys": [0x100000, 0x200000, 0x600000, None, ":spriteram", (0x380000, 0x1000)],
+		},
+	},
 }
