@@ -44,7 +44,7 @@ static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const s
 			last = place;
 		}
 		uint8_t const dot = cell.dots[mapY % TILE * TILE + (mapX % TILE ^ cell.turnX)];
-		if (dot || solid) {
+		if (dot != w->clear || solid) {
 			dots[i] = (uint16_t) (cell.color + dot), marks[i] |= mark;
 		}
 	}

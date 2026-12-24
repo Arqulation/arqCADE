@@ -11,6 +11,13 @@ src/dataeast/decocass.c:
   src/mame/dataeast/decocass_m.cpp              Copyright Juergen Buchmueller, David Haywood
   src/mame/dataeast/decocass_v.cpp              Copyright Juergen Buchmueller, David Haywood
   src/mame/dataeast/decocass_tape.cpp           Copyright Juergen Buchmueller, David Haywood
+src/irem/bagman.c:
+  src/mame/valadon/bagman_m.cpp                 Copyright Jarek Burczynski
+src/irem/tankbust.c:
+  src/mame/valadon/tankbust.cpp                 Copyright Jarek Burczynski
+src/irem/tubep.c:
+  src/mame/nichibutsu/tubep.cpp                 Copyright Jarek Burczynski
+  src/mame/nichibutsu/tubep_v.cpp               Copyright Jarek Burczynski
 src/misc/wallc.c and src/misc/wallc.h:
   src/mame/midcoin/wallc.cpp                    Copyright Jarek Burczynski
 src/msm5232.c and src/msm5232.h:
@@ -18,6 +25,8 @@ src/msm5232.c and src/msm5232.h:
 src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
   src/mame/nintendo/mmagic.cpp                  Copyright Dirk Best
   src/mame/dataeast/decocass.cpp                Copyright Juergen Buchmueller, David Haywood
+  src/mame/valadon/tankbust.cpp                 Copyright Jarek Burczynski
+  src/mame/nichibutsu/tubep.cpp                 Copyright Jarek Burczynski
   src/mame/midcoin/wallc.cpp                    Copyright Jarek Burczynski
   src/mame/taito/taito_b.cpp                    Copyright Jarek Burczynski
   src/mame/taito/rastan.cpp                     Copyright Jarek Burczynski

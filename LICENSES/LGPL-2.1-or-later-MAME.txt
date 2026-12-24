@@ -2,8 +2,36 @@ Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/
 f34f02505e32c1993c6a782b6814232cbfc74e36), which are under the GNU Lesser General Public License below, version 2.1 or
 any later one. The list is made by tools/licenses.py from what each source says of itself.
 
+src/irem/bloodbro.c:
+  src/mame/seibu/seibu_crtc.cpp                 Copyright Angelo Salese
+src/irem/legionna.c:
+  src/mame/seibu/seibu_crtc.cpp                 Copyright Angelo Salese
+src/irem/nb1412.c and src/irem/nb1412.h:
+  src/mame/nichibutsu/nb1412m2.cpp              Copyright Angelo Salese
+src/irem/nb1414.c and src/irem/nb1414.h:
+  src/mame/nichibutsu/nb1414m4.cpp              Copyright Angelo Salese
+src/irem/r2dx.c:
+  src/mame/seibu/raiden2.cpp                    Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+src/irem/raiden.c:
+  src/mame/seibu/seibu_crtc.cpp                 Copyright Angelo Salese
+src/irem/raiden2.c:
+  src/mame/seibu/raiden2.cpp                    Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/raiden2_v.cpp                  Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+src/irem/seibucop.c and src/irem/seibucop.h:
+  src/mame/seibu/seibucop.cpp                   Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/seibucop_cmd.ipp               Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/seibucop_dma.ipp               Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/raiden2.cpp                    Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+src/irem/seibupicture.c and src/irem/seibupicture.h:
+  src/mame/seibu/raiden2.cpp                    Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/raiden2_v.cpp                  Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/seibu_crtc.cpp                 Copyright Angelo Salese
+src/irem/seibuspi.c:
+  src/mame/seibu/seibu_crtc.cpp                 Copyright Angelo Salese
 src/konami/k053252.h:
   src/devices/machine/k053252.cpp               Copyright Angelo Salese
+src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
+  src/mame/seibu/raiden2.cpp                    Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina
 src/taito/tc0090lvc.c and src/taito/tc0090lvc.h:
   src/devices/machine/tc009xlvc.cpp             Copyright Angelo Salese
 

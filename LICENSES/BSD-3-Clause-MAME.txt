@@ -137,6 +137,13 @@ src/classic/spacefb.c:
   src/mame/nintendo/spacefb.cpp                 Copyright Chris Hardy
 src/cpu2650.c:
   src/devices/cpu/s2650/s2650.cpp               Copyright Juergen Buchmueller
+src/cpu386.c and src/cpu386.h:
+  src/devices/cpu/i386/cycles.h                 Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
+  src/devices/cpu/i386/i386.cpp                 Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
+  src/devices/cpu/i386/i386ops.hxx              Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
+  src/devices/cpu/i386/i386op16.hxx             Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
+  src/devices/cpu/i386/i386op32.hxx             Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
+  src/devices/cpu/i386/i386segs.hxx             Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
 src/cpu6502.c:
   src/mame/dataeast/deco222.cpp                 Copyright David Haywood
   src/mame/dataeast/decocpu6.cpp                Copyright David Haywood
@@ -273,6 +280,8 @@ src/discrete/circuit.c:
   src/devices/sound/disc_inp.hxx                Copyright K.Wilkins
 src/discrete/discrete.h:
   src/devices/sound/discrete.h                  Copyright K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo
+src/ds2404.c and src/ds2404.h:
+  src/devices/machine/ds2404.cpp                Copyright Aaron Giles
 src/eeprom.h:
   src/devices/machine/eeprom.cpp                Copyright Aaron Giles
 src/es5505.c and src/es5505.h:
@@ -281,12 +290,100 @@ src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
 src/ics2115.c and src/ics2115.h:
   src/devices/sound/ics2115.cpp                 Copyright Alex Marshall, nimitz, austere
+src/irem/aeroboto.c:
+  src/mame/jaleco/aeroboto.cpp                  Copyright Carlos A. Lozano, Uki
+src/irem/aerofgt.c:
+  src/mame/vsystem/aerofgt.cpp                  Copyright Nicola Salmoria
+  src/mame/vsystem/taotaido.cpp                 Copyright David Haywood
+src/irem/ambush.c:
+  src/mame/tecfri/ambush.cpp                    Copyright Zsolt Vasvari, Dirk Best
+src/irem/appoooh.c:
+  src/mame/sanritsu/appoooh.cpp                 Copyright Tatsuyuki Satoh
+src/irem/arabian.c:
+  src/mame/sunelectronics/arabian.cpp           Copyright Dan Boris
+src/irem/argus.c:
+  src/mame/jaleco/argus.cpp                     Copyright Yochizo
+  src/mame/jaleco/argus_v.cpp                   Copyright Yochizo
+src/irem/armedf.c:
+  src/mame/nichibutsu/armedf.cpp                Copyright David Haywood, Phil Stroffolino, Carlos A. Lozano
+  src/mame/nichibutsu/armedf_v.cpp              Copyright David Haywood, Phil Stroffolino, Carlos A. Lozano
+src/irem/bagman.c:
+  src/mame/valadon/bagman.cpp                   Copyright Nicola Salmoria
+  src/mame/valadon/bagman_v.cpp                 Copyright Nicola Salmoria
+src/irem/bigstrkb.c:
+  src/mame/jaleco/bigstrkb.cpp                  Copyright David Haywood
+  src/mame/jaleco/bestleag.cpp                  Copyright Angelo Salese, David Haywood, Pierpaolo Prazzoli
+src/irem/bloodbro.c:
+  src/mame/seibu/bloodbro.cpp                   Copyright Carlos A. Lozano
+  src/mame/seibu/dcon.cpp                       Copyright Bryan McPhail
+  src/mame/seibu/sei021x_sei0220_spr.cpp        Copyright David Graves, Angelo Salese, David Haywood, Tomasz Slanina, Carlos A. Lozano, Bryan McPhail, Pierpaolo Prazzoli
+src/irem/blueprnt.c:
+  src/mame/jaleco/blueprnt.cpp                  Copyright Nicola Salmoria
+src/irem/cabal.c:
+  src/mame/seibu/cabal.cpp                      Copyright Carlos A. Lozano
+src/irem/cabalcopy.c and src/irem/cabalcopy.h:
+  src/mame/seibu/cabal.cpp                      Copyright Carlos A. Lozano
+src/irem/cclimber.c:
+  src/mame/nichibutsu/cclimber.cpp              Copyright Nicola Salmoria
+  src/mame/shared/cclimber_a.cpp                Copyright Nicola Salmoria, hap
+src/irem/cischeat.c:
+  src/mame/jaleco/cischeat.cpp                  Copyright Luca Elia
+  src/mame/jaleco/jaleco_road.cpp               Copyright Luca Elia
+  src/mame/jaleco/jaleco_zoomspr.cpp            Copyright Luca Elia
+src/irem/citycon.c:
+  src/mame/jaleco/citycon.cpp                   Copyright Mirko Buffoni
+src/irem/clshroad.c:
+  src/mame/nichibutsu/clshroad.cpp              Copyright Luca Elia
+src/irem/cop01.c:
+  src/mame/nichibutsu/cop01.cpp                 Copyright Carlos A. Lozano
+src/irem/dacholer.c:
+  src/mame/nichibutsu/dacholer.cpp              Copyright Pierpaolo Prazzoli
+src/irem/darkmist.c:
+  src/mame/seibu/darkmist.cpp                   Copyright David Haywood, Nicola Salmoria, Tomasz Slanina
+src/irem/datsu.c and src/irem/datsu.h:
+  src/mame/seibu/toki.cpp                       Copyright Jarek Parchanski
+src/irem/ddayjlc.c:
+  src/mame/jaleco/dday.cpp                      Copyright Pierpaolo Prazzoli, Tomasz Slanina, Angelo Salese
+src/irem/deadang.c:
+  src/mame/seibu/deadang.cpp                    Copyright Bryan McPhail, David Haywood
+src/irem/drmicro.c:
+  src/mame/sanritsu/drmicro.cpp                 Copyright Uki
 src/irem/drums.c:
   src/mame/irem/nl_kidniki.cpp                  Copyright Andrew Gardner, Couriersud
+src/irem/exerion.c:
+  src/mame/jaleco/exerion.cpp                   Copyright Aaron Giles
+src/irem/fcombat.c:
+  src/mame/jaleco/fcombat.cpp                   Copyright David Haywood, Tomasz Slanina
 src/irem/ga20.c and src/irem/ga20.h:
   src/devices/sound/iremga20.cpp                Copyright Acho A. Tang, R. Belmont, Valley Bell
+src/irem/galivan.c:
+  src/mame/nichibutsu/galivan.cpp               Copyright Luca Elia, Olivier Galibert
+src/irem/ginganin.c:
+  src/mame/jaleco/ginganin.cpp                  Copyright Luca Elia
+src/irem/holeland.c:
+  src/mame/tecfri/holeland.cpp                  Copyright Mathis Rosenhauer
+src/irem/inufuku.c:
+  src/mame/vsystem/inufuku.cpp                  Copyright Takahiro Nogi
 src/irem/iremcpu.c and src/irem/iremcpu.h:
   src/mame/irem/irem_cpu.cpp                    Copyright Bryan McPhail
+src/irem/jalblend.c and src/irem/jalblend.h:
+  src/mame/jaleco/jalblend.cpp                  Copyright David Haywood, Luca Elia
+  src/mame/jaleco/argus_v.cpp                   Copyright Yochizo
+  src/mame/jaleco/psychic5.cpp                  Copyright Jarek Parchanski
+src/irem/jalbodies.c and src/irem/jalbodies.h:
+  src/mame/jaleco/jaleco_zoomspr.cpp            Copyright Luca Elia
+src/irem/jalgate.c and src/irem/jalgate.h:
+  src/mame/jaleco/ms1_gatearray.cpp             Copyright Angelo Salese, David Haywood
+src/irem/jalmaps.c and src/irem/jalmaps.h:
+  src/mame/jaleco/ms1_tmap.cpp                  Copyright Luca Elia
+src/irem/kangaroo.c:
+  src/mame/sunelectronics/kangaroo.cpp          Copyright Ville Laitinen, Aaron Giles
+src/irem/kncljoe.c:
+  src/mame/seibu/kncljoe.cpp                    Copyright Ernesto Corvi
+src/irem/legionna.c:
+  src/mame/seibu/legionna.cpp                   Copyright David Graves, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/legionna_v.cpp                 Copyright David Graves, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/sei021x_sei0220_spr.cpp        Copyright David Graves, Angelo Salese, David Haywood, Tomasz Slanina, Carlos A. Lozano, Bryan McPhail, Pierpaolo Prazzoli
 src/irem/m107.c:
   src/mame/irem/m107.cpp                        Copyright Bryan McPhail
 src/irem/m52.c:
@@ -317,14 +414,149 @@ src/irem/m90.c:
 src/irem/m92.c:
   src/mame/irem/m92.cpp                         Copyright Bryan McPhail
   src/mame/irem/m92_v.cpp                       Copyright Bryan McPhail
+src/irem/magmax.c:
+  src/mame/nichibutsu/magmax.cpp                Copyright Takahiro Nogi
+src/irem/markham.c:
+  src/mame/sunelectronics/markham.cpp           Copyright Uki
+  src/mame/sunelectronics/ikki.cpp              Copyright Uki
+src/irem/megasys1.c:
+  src/mame/jaleco/megasys1.cpp                  Copyright Luca Elia, David Haywood
+  src/mame/jaleco/megasys1_v.cpp                Copyright Luca Elia, David Haywood
+  src/mame/jaleco/ms1_gatearray.cpp             Copyright Angelo Salese, David Haywood
+src/irem/metlfrzr.c:
+  src/mame/seibu/metlfrzr.cpp                   Copyright Angelo Salese
+src/irem/mjkjidai.c:
+  src/mame/sanritsu/mjkjidai.cpp                Copyright Nicola Salmoria
+src/irem/momoko.c:
+  src/mame/jaleco/momoko.cpp                    Copyright Uki
+src/irem/mouser.c:
+  src/mame/upl/mouser.cpp                       Copyright Frank Palazzolo
+src/irem/ms1sound.c and src/irem/ms1sound.h:
+  src/mame/jaleco/megasys1.cpp                  Copyright Luca Elia, David Haywood
+src/irem/ms32.c:
+  src/mame/jaleco/ms32.cpp                      Copyright David Haywood, Paul Priest
+  src/mame/jaleco/ms32_v.cpp                    Copyright David Haywood, Paul Priest, Luca Elia
+  src/mame/jaleco/ms32_sprite.cpp               Copyright Luca Elia, David Haywood, Paul Priest
+  src/mame/jaleco/jaleco_ms32_sysctrl.cpp       Copyright Angelo Salese, Alex Marshall
+  src/mame/jaleco/jalcrpt.cpp                   Copyright Luca Elia, David Haywood
+  src/mame/jaleco/bnstars.cpp                   Copyright David Haywood, Luca Elia
+src/irem/mustache.c:
+  src/mame/seibu/mustache.cpp                   Copyright Tomasz Slanina
+src/irem/ncbcolors.c and src/irem/ncbcolors.h:
+  src/mame/nichibutsu/terracre.cpp              Copyright Carlos A. Lozano
+  src/mame/nichibutsu/galivan.cpp               Copyright Luca Elia, Olivier Galibert
+  src/mame/nichibutsu/cop01.cpp                 Copyright Carlos A. Lozano
+src/irem/ncbsound.c and src/irem/ncbsound.h:
+  src/mame/nichibutsu/terracre.cpp              Copyright Carlos A. Lozano
+  src/mame/nichibutsu/galivan.cpp               Copyright Luca Elia, Olivier Galibert
+  src/mame/nichibutsu/armedf.cpp                Copyright David Haywood, Phil Stroffolino, Carlos A. Lozano
+src/irem/ninjakd2.c:
+  src/mame/upl/ninjakd2.cpp                     Copyright Roberto Ventura, Leandro Dardini, Yochizo, Nicola Salmoria
+src/irem/nova2001.c:
+  src/mame/upl/nova2001.cpp                     Copyright Howie Cohen, Frank Palazzolo, Alex Pasadyn, David Haywood, Phil Stroffolino, Uki, Stephane Humbert
+  src/mame/upl/nova2001_v.cpp                   Copyright Howie Cohen, Frank Palazzolo, Alex Pasadyn, David Haywood, Phil Stroffolino, Uki
 src/irem/olibochu.c:
   src/mame/irem/olibochu.cpp                    Copyright Nicola Salmoria
+src/irem/pipedrm.c:
+  src/mame/vsystem/pipedrm.cpp                  Copyright Bryan McPhail, Aaron Giles
+  src/mame/vsystem/fromance_v.cpp               Copyright Takahiro Nogi. Bryan McPhail, Nicola Salmoria, Aaron Giles
+src/irem/pspikes.c:
+  src/mame/vsystem/pspikes.cpp                  Copyright Nicola Salmoria
+src/irem/psychic5.c:
+  src/mame/jaleco/psychic5.cpp                  Copyright Jarek Parchanski
+src/irem/pturn.c:
+  src/mame/jaleco/pturn.cpp                     Copyright Tomasz Slanina, Tatsuyuki Satoh
+src/irem/r2crypt.inc:
+  src/mame/seibu/r2crypt.cpp                    Copyright Andreas Naive, Olivier Galibert
+src/irem/r2dx.c:
+  src/mame/seibu/r2dx_v33.cpp                   Copyright Olivier Galibert, David Haywood
+src/irem/raiden.c:
+  src/mame/seibu/raiden.cpp                     Copyright Bryan McPhail
+  src/mame/seibu/dynduke.cpp                    Copyright Bryan McPhail, David Haywood
+src/irem/route16.c:
+  src/mame/sunelectronics/route16.cpp           Copyright Zsolt Vasvari
+src/irem/rpunch.c:
+  src/mame/vsystem/rpunch.cpp                   Copyright Aaron Giles
+src/irem/sanritsu.c:
+  src/mame/sanritsu/bankp.cpp                   Copyright Nicola Salmoria
+  src/mame/sanritsu/mrjong.cpp                  Copyright Takahiro Nogi
+src/irem/sauro.c:
+  src/mame/tecfri/sauro.cpp                     Copyright Zsolt Vasvari
+src/irem/scudhamm.c:
+  src/mame/jaleco/scudhamm.cpp                  Copyright Luca Elia
+  src/mame/jaleco/jaleco_zoomspr.cpp            Copyright Luca Elia
+src/irem/sei80bu.c and src/irem/sei80bu.h:
+  src/mame/seibu/sei80bu.cpp                    Copyright Bryan McPhail, R. Belmont
+src/irem/seibupicture.c and src/irem/seibupicture.h:
+  src/mame/seibu/sei25x_rise1x_spr.cpp          Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina, Nicola Salmoria, Ville Linde, hap
+  src/mame/seibu/r2crypt.cpp                    Copyright Andreas Naive, Olivier Galibert
+  src/mame/seibu/seibu_helper.cpp               Copyright Ville Linde, Nicola Salmoria
+src/irem/seibusound.c and src/irem/seibusound.h:
+  src/mame/shared/seibusound.cpp                Copyright Bryan McPhail, R. Belmont
+src/irem/seibuspi.c:
+  src/mame/seibu/seibuspi.cpp                   Copyright Ville Linde, hap, Nicola Salmoria
+  src/mame/seibu/seibuspi_v.cpp                 Copyright Ville Linde, hap, Nicola Salmoria
+  src/mame/seibu/sei25x_rise1x_spr.cpp          Copyright Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina, Nicola Salmoria, Ville Linde, hap
+  src/devices/machine/intelfsh.cpp              Copyright Aaron Giles
+src/irem/seicross.c:
+  src/mame/nichibutsu/seicross.cpp              Copyright Nicola Salmoria
+src/irem/shangha3.c:
+  src/mame/sunelectronics/shangha3.cpp          Copyright Nicola Salmoria
+src/irem/skyfox.c:
+  src/mame/jaleco/skyfox.cpp                    Copyright Luca Elia
+  src/emu/video/resnet.cpp                      Copyright Couriersud
+src/irem/speedbal.c:
+  src/mame/tecfri/speedbal.cpp                  Copyright Joseba Epalza, Andreas Naive
+src/irem/spicipher.c and src/irem/spicipher.h:
+  src/mame/seibu/seibuspi_m.cpp                 Copyright Ville Linde, Nicola Salmoria
+  src/mame/seibu/seibuspi_v.cpp                 Copyright Ville Linde, hap, Nicola Salmoria
+  src/mame/seibu/seibu_helper.cpp               Copyright Ville Linde, Nicola Salmoria
+src/irem/sprcros2.c:
+  src/mame/sanritsu/sprcros2.cpp                Copyright Angelo Salese
+src/irem/stfight.c:
+  src/mame/seibu/stfight.cpp                    Copyright Mark McDougall
+  src/mame/seibu/stfight_dev.cpp                Copyright Mark McDougall, David Haywood
+src/irem/t5182.c and src/irem/t5182.h:
+  src/mame/seibu/t5182.cpp                      Copyright Jonathan Gevaryahu
+src/irem/tail2nos.c:
+  src/mame/vsystem/tail2nos.cpp                 Copyright Nicola Salmoria
+src/irem/terracre.c:
+  src/mame/nichibutsu/terracre.cpp              Copyright Carlos A. Lozano
+src/irem/tetrisp2.c:
+  src/mame/jaleco/tetrisp2.cpp                  Copyright Luca Elia
+  src/mame/jaleco/tetrisp2_v.cpp                Copyright Luca Elia
+  src/mame/jaleco/ms32_sprite.cpp               Copyright Luca Elia, David Haywood, Paul Priest
+  src/mame/jaleco/jaleco_ms32_sysctrl.cpp       Copyright Angelo Salese, Alex Marshall
+src/irem/toki.c:
+  src/mame/seibu/toki.cpp                       Copyright Jarek Parchanski
 src/irem/v35sound.c and src/irem/v35sound.h:
   src/mame/irem/m92.cpp                         Copyright Bryan McPhail
   src/mame/irem/m107.cpp                        Copyright Bryan McPhail
 src/irem/vigilant.c:
   src/mame/irem/vigilant.cpp                    Copyright Mike Balfour
   src/mame/irem/m72_a.cpp                       Copyright Nicola Salmoria
+src/irem/vscopy.c and src/irem/vscopy.h:
+  src/mame/vsystem/pspikes.cpp                  Copyright Nicola Salmoria
+src/irem/vsrace.c:
+  src/mame/vsystem/f1gp.cpp                     Copyright Nicola Salmoria
+  src/mame/vsystem/crshrace.cpp                 Copyright Nicola Salmoria
+src/irem/vsserial.h:
+  src/devices/machine/6850acia.cpp              Copyright smf
+src/irem/vssound.c and src/irem/vssound.h:
+  src/mame/vsystem/pspikes.cpp                  Copyright Nicola Salmoria
+src/irem/vsspr.c and src/irem/vsspr.h:
+  src/mame/vsystem/vsystem_spr2.cpp             Copyright Nicola Salmoria, David Haywood
+  src/mame/vsystem/vsystem_spr.cpp              Copyright Nicola Salmoria, David Haywood
+src/irem/welltris.c:
+  src/mame/vsystem/welltris.cpp                 Copyright David Haywood
+src/irem/wiping.c:
+  src/mame/nichibutsu/wiping.cpp                Copyright Allard van der Bas
+src/irem/wipingsound.c and src/irem/wipingsound.h:
+  src/mame/nichibutsu/wiping_a.cpp              Copyright Allard van der Bas
+src/irem/wiz.c:
+  src/mame/seibu/wiz.cpp                        Copyright Zsolt Vasvari
+src/irem/xxmissio.c:
+  src/mame/upl/xxmissio.cpp                     Copyright Uki
 src/irem/z80sound.c and src/irem/z80sound.h:
   src/mame/irem/m72_a.cpp                       Copyright Nicola Salmoria
 src/k005289.c and src/k005289.h:
@@ -523,6 +755,8 @@ src/konami/xexex.c:
   src/mame/konami/xexex.cpp                     Copyright Olivier Galibert
 src/konami/xmen.c:
   src/mame/konami/xmen.cpp                      Copyright Nicola Salmoria
+src/mb88xx.c and src/mb88xx.h:
+  src/devices/cpu/mb88xx/mb88xx.cpp             Copyright Ernesto Corvi
 src/mc68681.c and src/mc68681.h:
   src/devices/machine/mc68681.cpp               Copyright Mariusz Wojcieszek, R. Belmont, Joseph Zatarski
 src/misc/amspdwy.c and src/misc/amspdwy.h:
@@ -698,6 +932,8 @@ src/pic8259.c and src/pic8259.h:
   src/devices/machine/pic8259.cpp               Copyright Wilbert Pol
 src/psg.c and src/psg.h:
   src/devices/sound/ay8910.cpp                  Copyright Couriersud
+src/ptm6840.c and src/ptm6840.h:
+  src/devices/machine/6840ptm.cpp               Copyright James Wallace
 src/rf5c68.c and src/rf5c68.h:
   src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
 src/rtc9701.c and src/rtc9701.h:
@@ -926,6 +1162,83 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/irem/m90.cpp                         Copyright Bryan McPhail
   src/mame/irem/m92.cpp                         Copyright Bryan McPhail
   src/mame/irem/m107.cpp                        Copyright Bryan McPhail
+  src/mame/jaleco/aeroboto.cpp                  Copyright Carlos A. Lozano, Uki
+  src/mame/vsystem/aerofgt.cpp                  Copyright Nicola Salmoria
+  src/mame/vsystem/taotaido.cpp                 Copyright David Haywood
+  src/mame/tecfri/ambush.cpp                    Copyright Zsolt Vasvari, Dirk Best
+  src/mame/sanritsu/appoooh.cpp                 Copyright Tatsuyuki Satoh
+  src/mame/jaleco/argus.cpp                     Copyright Yochizo
+  src/mame/jaleco/bigstrkb.cpp                  Copyright David Haywood
+  src/mame/jaleco/bestleag.cpp                  Copyright Angelo Salese, David Haywood, Pierpaolo Prazzoli
+  src/mame/jaleco/blueprnt.cpp                  Copyright Nicola Salmoria
+  src/mame/nichibutsu/cclimber.cpp              Copyright Nicola Salmoria
+  src/mame/jaleco/citycon.cpp                   Copyright Mirko Buffoni
+  src/mame/nichibutsu/clshroad.cpp              Copyright Luca Elia
+  src/mame/nichibutsu/cop01.cpp                 Copyright Carlos A. Lozano
+  src/mame/nichibutsu/dacholer.cpp              Copyright Pierpaolo Prazzoli
+  src/mame/sanritsu/drmicro.cpp                 Copyright Uki
+  src/mame/jaleco/exerion.cpp                   Copyright Aaron Giles
+  src/mame/jaleco/fcombat.cpp                   Copyright David Haywood, Tomasz Slanina
+  src/mame/nichibutsu/galivan.cpp               Copyright Luca Elia, Olivier Galibert
+  src/mame/tecfri/holeland.cpp                  Copyright Mathis Rosenhauer
+  src/mame/vsystem/inufuku.cpp                  Copyright Takahiro Nogi
+  src/mame/seibu/kncljoe.cpp                    Copyright Ernesto Corvi
+  src/mame/nichibutsu/magmax.cpp                Copyright Takahiro Nogi
+  src/mame/sunelectronics/markham.cpp           Copyright Uki
+  src/mame/sunelectronics/ikki.cpp              Copyright Uki
+  src/mame/jaleco/megasys1.cpp                  Copyright Luca Elia, David Haywood
+  src/mame/sanritsu/mjkjidai.cpp                Copyright Nicola Salmoria
+  src/mame/jaleco/momoko.cpp                    Copyright Uki
+  src/mame/upl/mouser.cpp                       Copyright Frank Palazzolo
+  src/mame/upl/ninjakd2.cpp                     Copyright Roberto Ventura, Leandro Dardini, Yochizo, Nicola Salmoria
+  src/mame/upl/nova2001.cpp                     Copyright Howie Cohen, Frank Palazzolo, Alex Pasadyn, David Haywood, Phil Stroffolino, Uki, Stephane Humbert
+  src/mame/vsystem/pipedrm.cpp                  Copyright Bryan McPhail, Aaron Giles
+  src/mame/vsystem/pspikes.cpp                  Copyright Nicola Salmoria
+  src/mame/jaleco/psychic5.cpp                  Copyright Jarek Parchanski
+  src/mame/jaleco/pturn.cpp                     Copyright Tomasz Slanina, Tatsuyuki Satoh
+  src/mame/sunelectronics/route16.cpp           Copyright Zsolt Vasvari
+  src/mame/sanritsu/bankp.cpp                   Copyright Nicola Salmoria
+  src/mame/sanritsu/mrjong.cpp                  Copyright Takahiro Nogi
+  src/mame/nichibutsu/seicross.cpp              Copyright Nicola Salmoria
+  src/mame/sunelectronics/shangha3.cpp          Copyright Nicola Salmoria
+  src/mame/jaleco/skyfox.cpp                    Copyright Luca Elia
+  src/mame/sanritsu/sprcros2.cpp                Copyright Angelo Salese
+  src/mame/nichibutsu/terracre.cpp              Copyright Carlos A. Lozano
+  src/mame/vsystem/welltris.cpp                 Copyright David Haywood
+  src/mame/nichibutsu/wiping.cpp                Copyright Allard van der Bas
+  src/mame/upl/xxmissio.cpp                     Copyright Uki
+  src/mame/jaleco/cischeat.cpp                  Copyright Luca Elia
+  src/mame/jaleco/scudhamm.cpp                  Copyright Luca Elia
+  src/mame/jaleco/ms32.cpp                      Copyright David Haywood, Paul Priest
+  src/mame/jaleco/bnstars.cpp                   Copyright David Haywood, Luca Elia
+  src/mame/seibu/r2dx_v33.cpp                   Copyright Olivier Galibert, David Haywood
+  src/mame/seibu/legionna.cpp                   Copyright David Graves, Angelo Salese, David Haywood, Tomasz Slanina
+  src/mame/seibu/stfight.cpp                    Copyright Mark McDougall
+  src/mame/seibu/cabal.cpp                      Copyright Carlos A. Lozano
+  src/mame/seibu/deadang.cpp                    Copyright Bryan McPhail, David Haywood
+  src/mame/seibu/mustache.cpp                   Copyright Tomasz Slanina
+  src/mame/seibu/darkmist.cpp                   Copyright David Haywood, Nicola Salmoria, Tomasz Slanina
+  src/mame/seibu/metlfrzr.cpp                   Copyright Angelo Salese
+  src/mame/seibu/wiz.cpp                        Copyright Zsolt Vasvari
+  src/mame/seibu/raiden.cpp                     Copyright Bryan McPhail
+  src/mame/seibu/dynduke.cpp                    Copyright Bryan McPhail, David Haywood
+  src/mame/seibu/toki.cpp                       Copyright Jarek Parchanski
+  src/mame/seibu/bloodbro.cpp                   Copyright Carlos A. Lozano
+  src/mame/seibu/dcon.cpp                       Copyright Bryan McPhail
+  src/mame/nichibutsu/armedf.cpp                Copyright David Haywood, Phil Stroffolino, Carlos A. Lozano
+  src/mame/valadon/bagman.cpp                   Copyright Nicola Salmoria
+  src/mame/tecfri/sauro.cpp                     Copyright Zsolt Vasvari
+  src/mame/tecfri/speedbal.cpp                  Copyright Joseba Epalza, Andreas Naive
+  src/mame/sunelectronics/kangaroo.cpp          Copyright Ville Laitinen, Aaron Giles
+  src/mame/sunelectronics/arabian.cpp           Copyright Dan Boris
+  src/mame/vsystem/rpunch.cpp                   Copyright Aaron Giles
+  src/mame/jaleco/tetrisp2.cpp                  Copyright Luca Elia
+  src/mame/vsystem/f1gp.cpp                     Copyright Nicola Salmoria
+  src/mame/vsystem/crshrace.cpp                 Copyright Nicola Salmoria
+  src/mame/jaleco/dday.cpp                      Copyright Pierpaolo Prazzoli, Tomasz Slanina, Angelo Salese
+  src/mame/jaleco/ginganin.cpp                  Copyright Luca Elia
+  src/mame/vsystem/tail2nos.cpp                 Copyright Nicola Salmoria
+  src/mame/seibu/seibuspi.cpp                   Copyright Ville Linde, hap, Nicola Salmoria
   src/mame/konami/thunderx.cpp                  Copyright Bryan McPhail, Manuel Abadia
   src/mame/konami/aliens.cpp                    Copyright Manuel Abadia
   src/mame/konami/crimfght.cpp                  Copyright Manuel Abadia
@@ -1307,6 +1620,8 @@ src/tispeech.c:
   src/devices/sound/tms5110.cpp                 Copyright Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
   src/devices/sound/tms5110r.hxx                Copyright Frank Palazzolo, Couriersud, Jonathan Gevaryahu
   src/devices/sound/tms5220.cpp                 Copyright Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
+src/tlcs90.c and src/tlcs90.h:
+  src/devices/cpu/tlcs90/tlcs90.cpp             Copyright Luca Elia
 src/tms32010.c and src/tms32010.h:
   src/devices/cpu/tms320c1x/tms320c1x.cpp       Copyright Tony La Porta
 src/tms36xx.c:
@@ -1387,10 +1702,14 @@ src/vector.c:
 src/vlm5030.c and src/vlm5030.h:
   src/devices/sound/vlm5030.cpp                 Copyright Tatsuyuki Satoh
   src/devices/sound/tms5110r.hxx                Copyright Frank Palazzolo, Couriersud, Jonathan Gevaryahu
+src/vs9209.h:
+  src/mame/vsystem/vs9209.cpp                   Copyright AJR
 src/wsg.c and src/wsg.h:
   src/devices/sound/namco.cpp                   Copyright Nicola Salmoria, Aaron Giles
 src/x1001.c and src/x1001.h:
   src/devices/video/x1_001.cpp                  Copyright Luca Elia, David Haywood
+src/ymf271.c and src/ymf271.h:
+  src/devices/sound/ymf271.cpp                  Copyright Olivier Galibert, R. Belmont, hap
 src/ymz280b.c and src/ymz280b.h:
   src/devices/sound/ymz280b.cpp                 Copyright Aaron Giles
 src/ymz770.c and src/ymz770.h:

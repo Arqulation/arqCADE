@@ -3,15 +3,26 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 // The one that runs is kept in `v60`, where the compiler can reach it directly; running another swaps the registers.
+// cpuv70.c compiles this file once more, for boards that use more than 24 address lines.
 
 #include "cpuv60.h"
 
 #include <setjmp.h>
 #include <string.h>
 
+#ifdef ARC_V70
+#define BUS ArcV70Bus
+#define NAME(x) arcV70##x
+enum { REACH = (1 << 26) - 1 };
+#else
+#define BUS ArcV60Bus
+#define NAME(x) arcV60##x
+enum { REACH = (1 << 24) - 1 };
+#endif
+
 static struct V60 v60;
 static struct ArcV60* self;  // NULL while none runs
-static struct ArcV60Bus* bus;
+static struct BUS* bus;
 static int64_t end;          // where its clock is once v60.icount is used up
 static int64_t wanted;       // and where it should run to
 static jmp_buf unknown;
@@ -19,7 +30,7 @@ static jmp_buf unknown;
 enum { PAGE = 1 << ARC_V60_PAGE };
 
 static inline uint8_t read8(uint32_t a) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	const uint8_t* const page = bus->read[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL, 1)) {
 		return page[a & (PAGE - 1)];
@@ -28,7 +39,7 @@ static inline uint8_t read8(uint32_t a) {
 }
 
 static inline uint16_t read16(uint32_t a) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	const uint8_t* const page = bus->read[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL && (a & (PAGE - 1)) != PAGE - 1, 1)) {
 		uint16_t data;
@@ -43,7 +54,7 @@ static inline uint16_t read16(uint32_t a) {
 }
 
 static inline uint32_t read32(uint32_t a) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	const uint8_t* const page = bus->read[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL && (a & (PAGE - 1)) <= PAGE - 4, 1)) {
 		uint32_t data;
@@ -59,7 +70,7 @@ static inline uint32_t read32(uint32_t a) {
 }
 
 static inline void write8(uint32_t a, uint8_t data) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	uint8_t* const page = bus->write[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL, 1)) {
 		page[a & (PAGE - 1)] = data;
@@ -69,7 +80,7 @@ static inline void write8(uint32_t a, uint8_t data) {
 }
 
 static inline void write16(uint32_t a, uint16_t data) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	uint8_t* const page = bus->write[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL && (a & (PAGE - 1)) != PAGE - 1, 1)) {
 		memcpy(page + (a & (PAGE - 1)), &data, 2);
@@ -82,7 +93,7 @@ static inline void write16(uint32_t a, uint16_t data) {
 }
 
 static inline void write32(uint32_t a, uint32_t data) {
-	a &= 0xFFFFFF;
+	a &= REACH;
 	uint8_t* const page = bus->write[a >> ARC_V60_PAGE];
 	if (__builtin_expect(page != NULL && (a & (PAGE - 1)) <= PAGE - 4, 1)) {
 		memcpy(page + (a & (PAGE - 1)), &data, 4);
@@ -118,14 +129,14 @@ __attribute__((noinline, cold, noreturn)) static void stuck(void) {
 #define V60_FATAL(...) stuck()
 #include "v60.inc"
 
-void arcV60Power(struct ArcV60* p, bool v70) {
+void NAME(Power)(struct ArcV60* p, bool v70) {
 	memset(p, 0, sizeof(*p));
 	v60Power();
 	v60.reg[45] = v70 ? 0x7000 : 0x6000;  // PIR, which says what it is
 	p->cpu = v60;
 }
 
-void arcV60Run(struct ArcV60* p, struct ArcV60Bus* b, int64_t until) {
+void NAME(Run)(struct ArcV60* p, struct BUS* b, int64_t until) {
 	if (p->dead || p->clock >= until) {
 		p->clock = p->clock > until ? p->clock : until;
 		return;
@@ -145,15 +156,15 @@ void arcV60Run(struct ArcV60* p, struct ArcV60Bus* b, int64_t until) {
 	self = NULL;
 }
 
-void arcV60Irq(struct ArcV60* p, bool line) {
+void NAME(Irq)(struct ArcV60* p, bool line) {
 	(p == self ? &v60 : &p->cpu)->irq_line = line ? V60_LINE_ASSERT : V60_LINE_CLEAR;
 }
 
-int64_t arcV60Now(void) {
+int64_t NAME(Now)(void) {
 	return end - v60.icount;
 }
 
-void arcV60Stop(void) {
+void NAME(Stop)(void) {
 	end -= v60.icount;
 	v60.icount = 0;
 }

@@ -29,11 +29,12 @@ struct K053936Wiring {
 	int right, down;                                 // how far the board's timing moves it
 	bool endless;                                    // beyond the map's edges is the map again
 	bool noWindow;                                   // the picture's part that the registers name is all of it
+	uint8_t clear;                                   // the number of the dots that aren't drawn
 	bool clips;                                      // only the map's dots within these are seen, which the board says
 	uint16_t fromX, toX, fromY, toY;                 // (with the last ones)
 	void (*cell)(unsigned column, unsigned row, struct K053936Cell* c);
 };
 
-void k053936Draw(const struct K053936* k, const struct K053936Wiring* w, struct KonamiPicture* p, bool solid, uint8_t mark);  // solid: with its dots of 0
+void k053936Draw(const struct K053936* k, const struct K053936Wiring* w, struct KonamiPicture* p, bool solid, uint8_t mark);  // solid: with those dots
 
 #endif

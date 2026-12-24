@@ -35,4 +35,19 @@ void arcV60Irq(struct ArcV60* p, bool line);  // at any time: taken after the in
 int64_t arcV60Now(void);
 void arcV60Stop(void);
 
+// The same with 26 of a V70's 32 address lines: 64 MiB, which such boards repeat (src/cpuv70.c). Its state is the same struct.
+enum { ARC_V70_PAGES = 1 << (26 - ARC_V60_PAGE) };
+struct ArcV70Bus {
+	const uint8_t* read[ARC_V70_PAGES];
+	uint8_t* write[ARC_V70_PAGES];
+	uint16_t (*readOther)(uint32_t address, uint16_t mask);
+	void (*writeOther)(uint32_t address, uint16_t data, uint16_t mask);
+	uint8_t (*vector)(void);
+};
+void arcV70Power(struct ArcV60* p, bool v70);
+void arcV70Run(struct ArcV60* p, struct ArcV70Bus* b, int64_t until);
+void arcV70Irq(struct ArcV60* p, bool line);
+int64_t arcV70Now(void);
+void arcV70Stop(void);
+
 #endif
