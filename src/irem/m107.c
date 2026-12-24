@@ -103,6 +103,11 @@ static void hueSet(unsigned at) {
 	hues[at] = rgb << 3 | (rgb >> 2 & 0x070707);
 }
 
+// The switch alone turns the picture round
+static bool turned(void) {
+	return !arcMameLike && !(hw.machine->kind & MORE) && !(*hw.port[SWITCHES] & 0x100);
+}
+
 struct Body {                              // a column of tiles, from the lowest one's place upwards
 	unsigned tile;
 	int x, y;
@@ -167,7 +172,8 @@ static void bodyDraw(struct ArcCanvas* c) {
 
 static void mapLine(uint16_t* to, unsigned layer, unsigned line) {
 	unsigned const how = board.control[LAYER + layer];
-	unsigned down = line + 128 + board.control[2 * layer + SCROLL_Y], across = board.control[2 * layer + SCROLL_X] + LEFT + 3 - 2 * layer;
+	unsigned down = line + 128 + board.control[2 * layer + SCROLL_Y];
+	unsigned across = board.control[2 * layer + SCROLL_X] + iremDot(turned(), LEFT, WIDTH, 2 * (int) layer - 3);
 	if (how & 0x80) {
 		for (int x = 0; x < WIDTH; x++) {
 			to[x] = CLEAR;
@@ -212,22 +218,22 @@ static void lineDraw(int y) {
 }
 
 static void paint(int from, int to) {
-	bool const turned = !arcMameLike && !(hw.machine->kind & MORE) && !(*hw.port[SWITCHES] & 0x100);  // (the switch alone turns the picture round)
+	bool const round = turned();
 	for (int y = from; y < to; y++) {
-		uint32_t* const line = arcPicture + (turned ? HEIGHT - 1 - y : y) * WIDTH;
+		uint32_t* const line = arcPicture + (round ? HEIGHT - 1 - y : y) * WIDTH;
 		for (int x = 0; x < WIDTH; x++) {
-			line[turned ? WIDTH - 1 - x : x] = hues[dots[y][x]];
+			line[round ? WIDTH - 1 - x : x] = hues[dots[y][x]];
 		}
 	}
 }
 
-static void drawTo(int end) {
-	int const from = drawn;
-	end = end < HEIGHT ? end : HEIGHT;
-	if (end <= from) {
+static void drawTo(int until) {
+	until = until < HEIGHT ? until : HEIGHT;
+	if (until <= drawn) {
 		return;
 	}
-	drawn = end;
+	int const from = turned() ? HEIGHT - until : drawn, end = turned() ? HEIGHT - drawn : until;
+	drawn = until;
 	struct ArcCanvas canvas = { .dots = bodies[0], .width = WIDTH, .height = HEIGHT, .left = 0, .top = from, .right = WIDTH, .bottom = end };
 	memset(bodies[from], 0, sizeof(bodies[0]) * (size_t) (end - from));
 	if (board.shown) {
@@ -487,6 +493,10 @@ static void power(void) {
 	v35SoundPower(true);
 }
 
+static int interrupting(void) {  // the line that does, and what planes.h says of it
+	return turned() ? 255 - board.raster : board.raster;
+}
+
 // From one blank's start to the next
 static void frame(void) {
 	uint64_t const length = (uint64_t) lines() * LINE;
@@ -496,7 +506,7 @@ static void frame(void) {
 		int const line = (BLANK + n) % lines();
 		uint64_t const end = (uint64_t) (n + 1) * LINE;
 		if (!board.late || line < BLANK) {
-			if (line == board.raster) {        // (its request stays until the next line is chosen, or the blank)
+			if (line == interrupting()) {      // (its request stays until the next line is chosen, or the blank)
 				if (arcMameLike && line < BLANK) {
 					drawTo(line + 1 - TOP);
 				}

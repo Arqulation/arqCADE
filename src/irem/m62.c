@@ -161,7 +161,10 @@ static void drawMap(struct ArcCanvas* c, bool turned, bool before) {
 		c->top = 0, c->bottom = HEIGHT;
 		return;
 	}
-	unsigned const more = is(LDRUN4) ? 510 : is(SPELUNK2) ? 511 : 0;  // (two dots back, or one)
+	// The map comes two dots late on these boards, and as much too early when the picture is turned: the three programs write two dots more and
+	// two dots less. (MAME has that for ldrun4 alone, and the same for both ways round.)
+	bool const late = is(LDRUN4) || ((is(KIDNIKI) || is(YOUJYUDN)) && !arcMameLike);
+	unsigned const more = late ? turned && !arcMameLike ? 2 : 510 : is(SPELUNK2) ? 511 : 0;
 	unsigned const down = is(SPELUNKR) || is(SPELUNK2) ? board.down + 128 : is(LDRUN4) || is(KIDNIKI) || is(YOUJYUDN) ? 0 : board.down;
 	arcMap(c, &hw.tiles, 64, rows, (board.across + more + hw.left) & 511, down % (rows * hw.tiles.height), turned, turned, mapCell);
 }

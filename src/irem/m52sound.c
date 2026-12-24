@@ -26,7 +26,7 @@ enum {
 #define NEVER INT64_MAX
 #define CHIP_RATE ((double) HERTZ / (CYCLE * SAMPLE))
 enum { TO_FIRST = 8, TO_SECOND = 16, IS_NUMBER = 4, STROBE = 1 };  // port 2: which AY-3-8910, and what port 1 has for it
-enum { OUTPUT_A = 0x40, OUTPUT_B = 0x80 };  // register 7: the ports drive their pins
+enum { OUTPUT_A = 0x40, OUTPUT_B = 0x80, PORT_A = 14 };  // register 7: the ports drive their pins; and the first one's register
 
 static struct {
 	struct Arc6801 cpu;
@@ -46,7 +46,8 @@ static struct {
 	uint8_t nibble[2];
 	uint8_t carried;                 // cycles of the last frame that make no whole step of the AY-3-8910s
 	uint8_t beaten;                  // the drums' pins
-	uint8_t spare[5];
+	uint8_t fed;                     // the MSM5205s that a nibble has been written for since the power came on
+	uint8_t spare[4];
 } sound;
 static enum M52Sound kind;
 static const uint8_t* rom;
@@ -152,7 +153,9 @@ static void speechEvent(int64_t at, uint64_t tick) {
 	if (at == sound.capture) {
 		int16_t level[2] = { 0 };
 		for (unsigned i = 0; i < (kind == M52SOUND_SMALL ? 1u : 2u); i++) {
-			if (sound.quiet >> i & 1) {
+			// (alpha1v's program only wants VCK and never has anything to say, but doesn't hold the chip in reset for that. What would
+			// be heard of it isn't known: with nibbles of 0 it would run past its top twice a second, a loud thump each time. Taken as silent.)
+			if ((sound.quiet | ~sound.fed) >> i & 1) {
 				msm5205Reset(&sound.speech[i]);
 			} else {
 				level[i] = (int16_t) msm5205Next(&sound.speech[i], sound.nibble[i]);
@@ -182,6 +185,7 @@ static uint8_t nothing(uint16_t address) {
 
 static void speak(unsigned chip, uint8_t data) {
 	sound.nibble[chip] = (uint8_t) (sound.wide ? data & 15 : (data & 7) << 1);
+	sound.fed |= (uint8_t) (1u << chip);
 }
 
 static void heard(void) {
@@ -219,6 +223,9 @@ static uint8_t portIn(unsigned port) {
 		return 0;
 	}
 	unsigned const which = sound.control & TO_FIRST ? 0 : 1;
+	if (!which && sound.psg[0].chip.address == PORT_A) {
+		return sound.latch;          // (even where the port drives its pins low meanwhile, as in some programs: a TTL latch is the stronger one)
+	}
 	return sound.control & (TO_FIRST | TO_SECOND) ? psgRead(&sound.psg[which], &wiring[which]) : 0xFF;
 }
 

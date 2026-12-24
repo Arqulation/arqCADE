@@ -209,7 +209,7 @@ static void drawAngel(struct ArcCanvas* c, bool turned) {
 		int const y = ((192 - s[0]) & 255) + 32;
 		unsigned const code = (s[2] & 0x3Fu) | (s[2] & 0x80u) >> 1 | (s[1] & 0x20u) << 2;
 		arcDraw(c, &hw.bodies, code, hw.bodyPens[s[1] & 31], !(s[1] & 0x40) == turned, !(s[1] & 0x80) == turned,
-			(turned ? 240 - s[3] : s[3]) - 8, (turned ? 224 - y : y) - TOP);
+			(turned ? 240 - s[3] : s[3]) - 8, (turned ? 226 - y : y) - TOP);  // (two lines lower than the maps, for which the program makes up)
 	}
 }
 
@@ -227,7 +227,7 @@ static void drawYard(struct ArcCanvas* c, bool turned) {
 		unsigned const code = (s[2] & 0xBFu) | (s[1] & 0x20u) << 3;
 		bool const over = s[1] & 0x80;
 		for (int half = 0; half < 2; half++) {  // (32 lines high)
-			int const x = turned ? 240 - s[3] : s[3], y = turned ? s[0] - 2 - half * 16 : 210 - s[0] + half * 16;
+			int const x = turned ? 240 - s[3] : s[3], y = turned ? s[0] - half * 16 : 210 - s[0] + half * 16;  // (two lines lower than the map, as above)
 			arcDraw(c, &hw.bodies, code | (half != over ? 0x40u : 0), hw.bodyPens[s[1] & 31], !(s[1] & 0x40) == turned, over != turned, x, y);
 		}
 	}
@@ -235,7 +235,7 @@ static void drawYard(struct ArcCanvas* c, bool turned) {
 		enum { FROM = 208, COLUMN = 200, TOP = 16 };
 		for (int y = 0; y < c->height; y++) {
 			for (int x = FROM; x < c->width; x++) {
-				int const line = y + TOP, dot = x - COLUMN;
+				int const line = y + TOP, dot = x - COLUMN - (turned ? 8 : 0);  // (the program writes it eight dots further on when it's turned)
 				unsigned const data = board.panel[line * 16 + 1 + dot / 4], pair = data >> (dot & 3) & 0x11;
 				c->dots[turned ? (c->height - 1 - y) * c->width + c->width - 1 - x : y * c->width + x] =
 					(uint16_t) (256 + (line & 0xFC) + ((pair >> 3 | pair) & 3));
