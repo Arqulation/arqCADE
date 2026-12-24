@@ -484,6 +484,18 @@ BOARDS = {
 		"watch": [("work RAM", 0x800), ("picture", 0x7800), ("kept", 0x100)],
 		"places": [":spriteram", ":videoram", ":nvram"],
 	},
+	"astrocde": {
+		"size": "352x240",
+		"watch": [("work RAM", 0x1800), ("picture", 0x4000), ("kept", 0x800), ("locked", 0x40)],
+		"places": [0xD040, ":videoram", None, ":protected_ram"],
+		"machines": {
+			"seawolf2": [0xC000, ":videoram", None, None],
+			"ebases": [None, ":videoram", None, None],
+			"robby": [0xE800, ":videoram", ":nvram", None],
+			"profpac": [0xE800, None, ":nvram", None],
+			"demndrgn": [0xE800, None, ":nvram", None],
+		},
+	},
 	"exterm": {
 		"size": "256x240",
 		"watch": [("work RAM", 0x80000), ("video RAM", 0x20000), ("objects", 0x20000), ("colors", 0x1000)],
