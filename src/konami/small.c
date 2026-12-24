@@ -532,7 +532,7 @@ static void reset(void) {
 }
 
 void smallPower(void) {
-	static uint8_t kept[0x1000];     // what a battery holds stays
+	static uint8_t kept[0x4000];     // what a battery holds stays
 	const struct SmallMachine* const m = smallHw.machine;
 	size_t const size = arcKept.size <= sizeof(kept) ? arcKept.size : 0;
 	if (size) {

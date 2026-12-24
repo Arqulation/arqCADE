@@ -380,4 +380,12 @@ BOARDS = {
 		"places": [":nvram", ":audiocpu@0000", ":tms34061#m_vram"],
 		"sizes": {"bowlrama": "360x240"},
 	},
+	"itech8": {
+		"size": "256x240",
+		"watch": [("RAM", 0x2000), ("sound RAM", 0x800)],
+		"places": [":nvram", ":soundcpu@3000"],
+		"machines": {"grmatch": [":nvram", ":soundcpu@6000"]},
+		"sizes": {"grmatch": "400x240", "hstennis": "376x240", "hstennis10": "376x240", "peggle": "350x240", "pegglet": "350x240", "neckneck": "368x240", "ninclown": "360x240",
+			"arlingtn": "374x240", "arlingtna": "374x240", "arlingtni": "374x240", "rimrockn": "352x240", "rimrockn12": "352x240", "rimrockn12b": "352x240", "rimrockn15": "352x240", "rimrockn16": "352x240", "rimrockn20": "352x240"},
+	},
 }
