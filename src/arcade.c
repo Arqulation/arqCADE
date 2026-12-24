@@ -6,6 +6,7 @@
 
 #include "archive.h"
 #include "board.h"
+#include "discrete/discrete.h"
 #include "samples.h"
 
 #include <stdio.h>
@@ -32,19 +33,22 @@ int arcScreens;
 
 static const struct ArcBoard* board;
 
-enum { PARTS = 48 };
+enum { PARTS = 96 };
 static struct {
 	void* data;
 	size_t size;
 	void (*loaded)(void);
 } parts[PARTS];
 static int partCount;
+static bool partsLost;
 
 void arcStatePart(void* data, size_t size, void (*loaded)(void)) {
 	if (partCount < PARTS) {
 		parts[partCount].data = data;
 		parts[partCount].size = size;
 		parts[partCount++].loaded = loaded;
+	} else {
+		partsLost = true;
 	}
 }
 
@@ -73,12 +77,18 @@ bool arcLoad(const char* path, const char* name, const char* systemFolder, char*
 	}
 	board = arcBoards[set->board];
 	partCount = 0;
+	partsLost = false;
 	memset(&arcOutput, 0, sizeof(arcOutput));
 	arcOutput.rotate = set->rotate;
 	arcPortsLoad(&arcInputs[set->inputs]);
 	char why[512] = "";
 	if (!board->load(why, sizeof(why))) {
 		snprintf(problem, size, "%s", why);
+		arcUnload();
+		return false;
+	}
+	if (partsLost) {
+		snprintf(problem, size, "the board's state has more than %d parts", PARTS);
 		arcUnload();
 		return false;
 	}
@@ -101,6 +111,7 @@ void arcUnload(void) {
 	memset(arcWatched, 0, sizeof(arcWatched));
 	partCount = 0;
 	arcSamplesFree();
+	arcDiscreteFree();
 	arcGameUnload();
 }
 
