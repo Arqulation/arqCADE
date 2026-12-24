@@ -318,4 +318,28 @@ BOARDS = {
 		"watch": [("work RAM", 0x4000), ("front map", 0x1000), ("back map", 0x1000), ("colors", 0x800), ("sprites", 0x1000)],
 		"places": [0xFFC000, 0x100000, 0x101000, 0x200000, 0x440000],
 	},
+	"unico": {
+		"size": "384x224",
+		"watch": [("work RAM", 0x20000), ("maps", 0xC000), ("sprites", 0x800), ("colors", 0x8000), ("scroll", 22)],
+		"places": [0xFE0000, 0x904000, 0x930000, 0x940000, 0x80010C],
+		"machines": {
+			"burglarx": [(0xFF0000, 0x10000), 0x904000, 0x930000, 0x940000, 0x80010C],
+			"zeropnt": [(0xEF0000, 0x10000), 0x904000, 0x930000, 0x940000, 0x80010C],
+		},
+	},
+	"drgnmst": {
+		"size": "384x224",
+		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("maps", 0xC000), ("line scroll", 0x4000), ("sprites", 0x800), ("scroll", 0x24)],
+		"places": [0xFF0000, 0x900000, 0x904000, 0x920000, 0x930000, ":vidregs+:vidregs2"],
+	},
+	"silkroad": {
+		"size": "380x224",
+		"watch": [("work RAM", 0x20000), ("sprites", 0x1000), ("colors", 0x2000), ("maps", 0xC000), ("scroll", 24)],
+		"places": [0xFE0000, 0x40C000, (":palette", 0x2000), 0x800000, ":regs"],
+	},
+	"goori": {
+		"size": "384x224",
+		"watch": [("work RAM", 0x10000), ("map", 0x1000), ("colors", 0x4000), ("sprites", 0x2000)],
+		"places": [0x100000, 0x400000, 0x600000, 0x700000],
+	},
 }
