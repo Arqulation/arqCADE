@@ -116,7 +116,7 @@ def in_mame(name, folder, work, **more):
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
-                 "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
+                 "-skip_gameinfo", *VIEW, "-norotate", "-noflipx", "-noflipy", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
 
@@ -132,8 +132,9 @@ def part(name, path, system, more):
         for stream in streams:
             stream.close()
         shots = []
+        lacks = [line for line in said.split("\n") if line.startswith("nothing to compare")]
         said = [line for line in said.split("\n") if line.startswith("MAME reset")]
-        text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
+        text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said + lacks
         text += [line for line in error.split("\n") if "mameframes.lua" in line][:1]  # (a fault in the script, such as a place that MAME doesn't have)
         pictures, memories = len(streams[0].crcs), len(streams[2].crcs)
         if memories != pictures:

@@ -66,15 +66,16 @@ for _, part in ipairs(places and {} or sega) do  -- (other boards of the family 
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
 local formed = {}
--- "#2x400": the first of all that the machine's parts keep which has 400h words of two bytes. (Lua doesn't get at the items of a chip that has
--- a stroke in MAME's name for it, as the 053244/053245.)
-local function itemOfForm(size, count)
-	local form = size .. "x" .. count
+-- "#2x400": the first of all that the machine's parts keep which has 400h words of two bytes, and "#2x400.2" the second. (Lua doesn't get at the
+-- items of a chip that has a stroke in MAME's name for it, as the 053244/053245.)
+local function itemOfForm(size, count, which)
+	local form, left = size .. "x" .. count .. "." .. which, which
 	if not formed[form] then
 		for n = 0, 99999 do
 			local it = emu.item(n)
 			if it.size == 0 then break end
-			if it.size == tonumber(size) and it.count == tonumber(count, 16) then
+			left = left - (it.size == tonumber(size) and it.count == tonumber(count, 16) and 1 or 0)
+			if left == 0 then
 				formed[form] = it
 				break
 			end
@@ -90,9 +91,9 @@ local function words(name, size)
 	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
 	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
-		local width, count = item:match("^(%d)x(%x+)$")
+		local width, count, which = item:match("^(%d)x(%x+)%.?(%d*)$")
 		local ok, bytes = pcall(function()
-			local it = width and itemOfForm(width, count) or emu.item(assert(manager.machine.devices[tag].items["0/" .. item], "MAME's " .. tag .. " has no " .. item))
+			local it = width and itemOfForm(width, count, tonumber(which) or 1) or emu.item((assert(manager.machine.devices[tag].items["0/" .. item], "MAME's " .. tag .. " has no " .. item)))
 			local there = math.min(size, it.size * it.count)
 			return it:read_block(0, there) .. string.rep("\0", size - there)
 		end)

@@ -4,7 +4,7 @@
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
 TILES, SPRITES = ":k052109#m_ram", ":k051960#m_ram"
-PAGES, SCALED = ":k056832#m_videoram", "#2x400"  # (the second is the 053245's m_ram, which Lua doesn't get at by its name)
+PAGES, SCALED, PACKED = ":k056832#m_videoram", "#2x400", "#2x800"  # (the last two are the 053245's and the 053247's m_ram, which Lua doesn't get at by name)
 HIGH = [":maincpu#4000-5fff", (":palette", 0x800), TILES, SPRITES, None, None]  # work RAM at 4000, with colors over its last quarter
 LOW = [":maincpu#0-1fff", (":palette", 0x400), TILES, SPRITES, None, None]
 
@@ -40,9 +40,9 @@ BOARDS = {
 		"machines": {
 			"surpratk": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (SCALED, 0x800), None],
 			"rollerg": [(":maincpu#2000-3aff", 0x1B00), (":palette", 0x800), None, (SCALED, 0x800), ":k051316#m_ram"],
-			"simpsons": [":maincpu#4000-5fff", ":palette", TILES, ":k053246#m_ram", None],
-			"vendetta": [":maincpu#2000-3fff", ":palette", TILES, ":k053246#m_ram", None],
-			"esckids": [":maincpu#0-1fff", ":palette", TILES, ":k053246#m_ram", None],
+			"simpsons": [":maincpu#4000-5fff", ":palette", TILES, PACKED, None],
+			"vendetta": [":maincpu#2000-3fff", ":palette", TILES, PACKED, None],
+			"esckids": [":maincpu#0-1fff", ":palette", TILES, PACKED, None],
 		},
 	},
 	"tmnt": {
@@ -84,7 +84,7 @@ BOARDS = {
 		"size": "304x224",
 		"sizes": {"xmen6p": "576x224"},
 		"watch": [("work RAM", 0x4000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x1000)],
-		"places": [":maincpu#110000-113fff", ":palette", TILES, ":k053246#m_ram"],
+		"places": [":maincpu#110000-113fff", ":palette", TILES, PACKED + ".3"],
 	},
 	"konami121": {
 		"size": "280x224",
@@ -248,24 +248,24 @@ BOARDS = {
 	"gijoe": {
 		"size": "288x224",
 		"watch": [("work RAM", 0x10000), ("colors", 0x1000), ("tile RAM", 0x20000), ("sprites", 0x1000)],
-		"places": [":workram", ":palette", PAGES, ":k053246#m_ram"],
+		"places": [":workram", ":palette", PAGES, PACKED + ".3"],
 	},
 	"xexex": {
 		"size": "384x256",
 		"watch": [("work RAM", 0x10000), ("colors", 0x2000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("road", 0x2000)],
-		"places": [":workram", ":palette", PAGES, ":k053246#m_ram", ":k053250#m_ram"],
+		"places": [":workram", ":palette", PAGES, PACKED, ":k053250#m_ram"],
 	},
 	"moo": {
 		"size": "384x224",
 		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("tile RAM", 0x20000), ("sprites", 0x1000)],
-		"places": [":workram", (":palette", 0x2000), PAGES, ":k053246#m_ram"],
-		"machines": {"bucky": [0x80000, ":palette", PAGES, ":k053246#m_ram"]},
+		"places": [":workram", (":palette", 0x2000), PAGES, PACKED],
+		"machines": {"bucky": [0x80000, ":palette", PAGES, PACKED]},
 	},
 	"dbz": {
 		"size": "384x256",
 		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("second turned map", 0x2000), ("first turned map", 0x2000),
 			("second map's lines", 0x1000), ("first map's lines", 0x1000)],
-		"places": [0x480000, ":palette", PAGES, ":k053246#m_ram", ":bg2_videoram", ":bg1_videoram", ":k053936_1#m_linectrl", ":k053936_2#m_linectrl"],
+		"places": [0x480000, ":palette", PAGES, PACKED, ":bg2_videoram", ":bg1_videoram", ":k053936_1#m_linectrl", ":k053936_2#m_linectrl"],
 	},
 	"bishi": {
 		"size": "288x224",
