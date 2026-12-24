@@ -29,7 +29,10 @@ static int32_t aStep(double volts, double seconds) {  // so much in that time
 
 // Through a resistor: without one it stays as it is, without a capacitor it is there at once.
 static int32_t aRate(double volts, double ohms, double farads, double seconds) {
-	return farads <= 0 ? aStep(volts, 0) : ohms <= 0 ? 0 : aStep(volts, seconds);
+	return ohms <= 0 ? 0 : aStep(volts, farads > 0 ? seconds : 0);
+}
+static int32_t envelopeRate(double ohms, double farads) {  // (whose capacitor's pin needs no resistor to follow at once)
+	return farads <= 0 ? aStep(4.44, 0) : aRate(4.44, ohms, farads, ohms * farads);
 }
 
 void sn76477Rates(struct Sn76477Rates* r, const struct Sn76477Parts* p) {
@@ -44,7 +47,7 @@ void sn76477Rates(struct Sn76477Rates* r, const struct Sn76477Parts* p) {
 		.vcoUp = vco > 0 ? aStep(0.64 * 2 * 2.39 / lean, vco) : 0, .vcoDown = vco > 0 ? aStep(0.64 * 2 * 2.39 * lean, vco) : 0,
 		.vcoTop = VOLTS(p->vcoVolts + 0.35),
 		.filterUp = aRate(5.0, p->filter, p->filterCap, 0.1571 * filter + 0.0000143), .filterDown = aRate(5.0, p->filter, p->filterCap, 0.1331 * filter + 0.00001734),
-		.attack = aRate(4.44, p->attack, p->envelopeCap, p->attack * p->envelopeCap), .decay = aRate(4.44, p->decay, p->envelopeCap, p->decay * p->envelopeCap),
+		.attack = envelopeRate(p->attack, p->envelopeCap), .decay = envelopeRate(p->decay, p->envelopeCap),
 		.swing = VOLTS(swing < 7 ? swing : 7),
 		.noise = p->noise >= 10000 && p->noise <= 3300000 ? (uint32_t) (339100000 * pow(p->noise, -0.8849)) : 0,
 	};

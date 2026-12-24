@@ -183,7 +183,7 @@ void digitalkerLoaded(struct Digitalker* d) {
 	d->at = 0, d->filled &= DIGITALKER_STEPS - 1;
 	d->place = d->place > DIGITALKER_WAVE ? DIGITALKER_WAVE : d->place, d->bits &= 3, d->last &= 31, d->mode &= 3, d->lines &= CS | CMS | WR;
 	d->silence = d->silence < 0 || d->silence > TIMES * 128 ? 0 : d->silence;
-	d->pitch = d->pitch < 40 ? 40 : d->pitch, d->wait = d->wait >= d->pitch ? 0 : d->wait;
+	d->pitch = d->pitch && d->pitch < 40 ? 40 : d->pitch, d->wait = d->wait >= d->pitch ? 0 : d->wait;
 	d->sum = d->sum < -0x100000 || d->sum > 0x100000 ? 0 : d->sum;
 	d->waves = d->waves > 16 ? 0 : d->waves, d->times = d->times > 8 ? 0 : d->times;
 	d->wave1 = d->wave1 > d->waves ? d->waves : d->wave1, d->time = d->time > d->times ? d->times : d->time;

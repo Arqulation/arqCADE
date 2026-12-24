@@ -68,6 +68,7 @@ struct Arc68kBus {
 	void (*key)(int change);            // an FD1094's key changes; NULL for another processor
 	void (*resets)(void);               // its RESET instruction is about to run, which resets what is around it; may be NULL.
 	                                    // (No processor of this kind may be run or reset from here: arc68kStop, and do it after.)
+	bool isTen;                         // it is an MC68010
 };
 enum { ARC_68K_KEY_RETURN = -1, ARC_68K_KEY_INTERRUPT = -2 };  // or the word its program gave
 struct Arc68k {
@@ -87,6 +88,8 @@ struct Arc68k {
 		uint16_t data;
 		uint16_t early;    // the cycles from there to the instruction's end
 	} put[8];
+	uint32_t vectors;   // an MC68010's vector base register, and its two function codes
+	uint8_t codes[2], spares[2];
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words

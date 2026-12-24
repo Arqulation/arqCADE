@@ -33,7 +33,7 @@ DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
-	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
+	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
@@ -42,6 +42,7 @@ MORE_INPUTS = {
 	"src/mame/igs/igs011.cpp": ["src/mame/igs/igsmahjong.cpp"],
 	"src/mame/sega/segas16b_isgsm.cpp": ["src/mame/sega/segas16b.cpp"],
 	**{"src/mame/capcom/%s.cpp" % f: ["src/mame/capcom/cps1.cpp"] for f in ("fcrash", "cps1bl_5205", "cps1bl_pic", "kenseim")},
+	"src/mame/atari/badlands.cpp": ["src/mame/atari/badlands_m.cpp"],
 }
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
@@ -52,6 +53,33 @@ OUR_INPUTS = {
 		PORT_CONFSETTING( 0x01, "In" )
 	""",
 }
+# Boards whose coin slots are on a sound board of its own, which has inputs like a cabinet: which of its lists goes with which of theirs
+SOUND_BOARDS = {
+	"src/mame/atari/atarijsa.cpp": {
+		"src/mame/atari/vindictr.cpp": {"vindictr": "jsa_i_ioports"},
+		"src/mame/atari/blstroid.cpp": {"blstroid": "jsa_i_ioports"},
+		"src/mame/atari/xybots.cpp": {"xybots": "jsa_i_ioports_swapped_coins"},
+		"src/mame/atari/toobin.cpp": {"toobin": "jsa_i_ioports"},
+		"src/mame/atari/eprom.cpp": {"eprom": "jsa_i_ioports", "klaxp": "jsa_ii_ioports", "guts": "jsa_ii_ioports"},
+		"src/mame/atari/thunderj.cpp": {"thunderj": "jsa_ii_ioports"},
+		"src/mame/atari/batman.cpp": {"batman": "jsa_iii_ioports"},
+		"src/mame/atari/offtwall.cpp": {"offtwall": "jsa_iii_ioports"},
+		"src/mame/atari/skullxbo.cpp": {"skullxbo": "jsa_ii_ioports"},
+		"src/mame/atari/atarig1.cpp": {"hydra": "jsa_ii_ioports", "pitfight": "jsa_ii_ioports", "pitfightp2": "jsa_ii_ioports"},
+		"src/mame/atari/marblmd2.cpp": {"marblmd2": "jsa_iii_ioports_swapped_coins"},
+	},
+	"src/mame/shared/gottlieb_a.cpp": {
+		"src/mame/gottlieb/gottlieb.cpp": {
+			**{name: "gottlieb_sound_r1" for name in ("insector", "argusg", "mplanets", "krull", "kngtmare", "curvebal")},
+			**{name: "gottlieb_sound_speech_r1" for name in ("reactor", "qbert", "tylz", "qbertqub")},
+			**{name: "gottlieb_sound_r2" for name in ("screwloo", "3stooges", "vidvince", "wizwarz")},
+		},
+	},
+}
+for listed, drivers_ in SOUND_BOARDS.items():
+	for path_, lists_ in drivers_.items():
+		MORE_INPUTS[path_] = MORE_INPUTS.get(path_, []) + [listed]
+		OUR_INPUTS |= {(path_, name_): "PORT_INCLUDE( %s )\n" % included for name_, included in lists_.items()}
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
@@ -65,8 +93,8 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
-	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL",
-	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
+	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL", "DIAL_V": "DIAL",
+	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED", "DOOR": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
 # What moves on an axis: the kind and the axis (sets.h enum ArcAxis)
@@ -94,7 +122,7 @@ PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
 STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
 CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
-OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
+OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp", "src/mame/exidy/circus.cpp")
 
 # (A screen seen in a mirror is its board's to turn over.)
 ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
@@ -385,6 +413,8 @@ def ports_of(name, blocks, constants, have=None):
 			mask, word = number(args[0], constants), args[2].replace("IPT_", "").replace("JOYSTICKLEFT", "JOYSTICK")
 			word = "UNUSED" if AT_REST.match(word) else word
 			word = LIKE.get(word, word)
+			is_players = word == "START"  # (a start button by its player, as consoles have them)
+			word = "START1" if is_players else word
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
 			if not m and word not in KINDS and word not in AXES and key not in MAHJONG and word not in PANEL and word not in CLERK and word != "OTHER":
@@ -403,8 +433,10 @@ def ports_of(name, blocks, constants, have=None):
 			target = dip
 			if m and m.group(1) in ("START", "COIN"):
 				dip["player"] = int(m.group(2)) - 1
+			dip["players"] = is_players
 		elif macro == "PORT_PLAYER":
 			dip["player"] = number(args[0], constants) - 1
+			dip["number"] = dip["player"] + 1 if dip.get("players") else dip["number"]
 		elif macro == "PORT_NAME":
 			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
 		elif macro == "PORT_COCKTAIL":  # (the other side of a table's; its starts are for one player and two as well)
@@ -427,8 +459,10 @@ def ports_of(name, blocks, constants, have=None):
 			dip[macro] = True
 		elif macro == "PORT_MINMAX" and dip and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
+		elif macro == "PORT_CROSSHAIR" and dip["kind"] == "POSITION":
+			dip["scale"], dip["above"] = ratio(args[1], constants), ratio(args[2], constants)
 		elif macro == "PORT_POSITIONS":
-			dip["number"] = int(args[0])
+			dip["number"], dip["place"] = int(args[0]), dip["value"]
 		elif macro == "PORT_REMAP_TABLE" and dip["kind"] == "POSITION":  # what each position reads as, from the one at rest on
 			table = [number(v, constants) for v in constants[args[0]]]
 			at, step = dip["value"] // (dip["mask"] & -dip["mask"]), dip["mask"] & -dip["mask"]
@@ -516,6 +550,10 @@ def cabinet(name, blocks, constants, others):
 		for f in list_:
 			if name in GUN_CABINETS and f["kind"] == "STICK" and f["number"] & ~REVERSE < 2:
 				f["kind"] = "GUN"
+			if f["kind"] == "POSITION" and not f.get("PORT_WRAPS"):  # a handle that doesn't go round: a lever, or a gun. (The board knows what a place reads as.)
+				sighted = "scale" in f
+				f = dict(f, kind="GUN" if sighted else "STICK", value=f["place"], number=UNSEEN if sighted else 0,
+					settings=[dict(value=v, name="") for v in (0, f["number"] - 1)])
 			if f["kind"] == "GUN":  # what it reads at the picture's left or top edge, and at the other
 				ends = [s["value"] for s in f["settings"]][::-1 if f["number"] & REVERSE else 1]
 				off, size = round(f.get("above", 0) * (ends[1] - ends[0])), abs(f.get("scale", 1))
@@ -526,8 +564,6 @@ def cabinet(name, blocks, constants, others):
 			if f["kind"] == "STICK":
 				f = at_rest(f)
 			if f["kind"] == "POSITION":
-				if not f.get("PORT_WRAPS"):
-					sys.exit("mksets: a switch that doesn't go round: " + name)
 				most = f["mask"] // (f["mask"] & -f["mask"])
 				reads = [s["value"] for s in f["settings"]] or list(range(f["number"]))
 				reads = [v ^ most for v in reads] if f.get("PORT_INVERT") else reads
