@@ -32,6 +32,8 @@ void ym2203Reset(struct Ym2203* y);  // while the board runs
 void ym2203To(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg);  // a PSG channel at its loudest is 16,384
 // The same on a board that sets how loud each of the PSG's channels and the FM are, on the left and the right, in percent
 void ym2203ToLevels(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, const uint8_t (*percent)[2]);
+// Or on one with a filter behind each of the PSG's channels (ssgToThrough)
+void ym2203ToThrough(struct Ym2203* y, int64_t clock, struct ArcStream* fm, struct ArcStream* psg, SsgThrough* through, void* of);
 void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now);  // after ym2203To, as the two below
 uint8_t ym2203Read(struct Ym2203* y, unsigned port, int64_t now);
 bool ym2203Irq(const struct Ym2203* y);
