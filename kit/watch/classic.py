@@ -515,4 +515,10 @@ BOARDS = {
 		"watch": [("work RAM", 0x80000), ("video RAM", 0x20000), ("objects", 0x20000), ("colors", 0x1000)],
 		"places": [0x00800000, ":master_videoram", ":slave_videoram", ":palette"],
 	},
+	"atarisy2": {
+		"size": "512x384",
+		"watch": [("work RAM", 0x1000), ("letters", 0x1800), ("objects", 0x800), ("playfield", 0x2000), ("its lower half", 0x2000), ("colors", 0x200),
+			("the sound's RAM", 0x1000)],
+		"places": [":maincpu@0000", ":alpha", ":mob", ":playfieldt", ":playfieldb", ":palette", ":audiocpu@0000"],
+	},
 }
