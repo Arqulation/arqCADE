@@ -245,10 +245,11 @@ static uint8_t swapped(uint8_t data, bool isTurned) {  // the program's lines of
 	return (uint8_t) (inner | (isTurned ? (data & 1) << 7 | data >> 7 : data & 0x81));
 }
 
+static uint8_t opcodes[0x4000];                        // an encrypted program's, which differ from its data
+
 static void programsMake(uint8_t* program) {           // what the encrypted ones say
 	if (!strcmp(arcGame.set->init, "treahunt")) {
-		uint8_t* const opcodes = arcMemory("decrypted_opcodes")->data;
-		for (unsigned at = 0; at < 0x4000 && opcodes; at++) {
+		for (unsigned at = 0; at < sizeof(opcodes); at++) {
 			opcodes[at] = swapped(program[at], at & 0x1000) ^ (!(at & 0x1000) || !(at & 4) ? 0x81 : 0);
 		}
 	} else if (!strcmp(arcGame.set->init, "striv")) {
@@ -271,7 +272,7 @@ static bool load(char* problem, size_t size) {
 	hw.kind = !strcmp(machine, "striv") ? QUIZ : isUnclepoo || !strcmp(machine, "joinem") || !strcmp(machine, "loverboy") ? COLUMNS : JACK;
 	bool const later = hw.kind == COLUMNS;
 	unsigned const planes = later ? 3 : 2;
-	if (program->size < 0x10000 || audio->size < 0x2000 || !tiles->size || (later && proms->size < 0x40) || (hw.kind == QUIZ && questions->size < QUESTIONS)) {
+	if (!program || !audio || !tiles || (later && !proms) || (hw.kind == QUIZ && !questions) || program->size < 0x10000 || audio->size < 0x2000 || !tiles->size || (later && proms->size < 0x40) || (hw.kind == QUIZ && questions->size < QUESTIONS)) {
 		snprintf(problem, size, "Something of this set (%s) is missing", machine);
 		return false;
 	}
@@ -298,7 +299,7 @@ static bool load(char* problem, size_t size) {
 		unsigned const r = 0x21 * (data & 1) + 0x47 * (data >> 1 & 1) + 0x97 * (data >> 2 & 1), g = 0x21 * (data >> 3 & 1) + 0x47 * (data >> 4 & 1) + 0x97 * (data >> 5 & 1);
 		hw.colors[i] = (uint32_t) r << 16 | (uint32_t) g << 8 | (0x52 * (data >> 6 & 1) + 0xAD * (data >> 7));
 	}
-	hw.questions = questions->data;
+	hw.questions = questions ? questions->data : NULL;
 	for (unsigned i = 0; i < 6; i++) {
 		hw.in[i] = arcPort(tags[i]);
 	}
@@ -316,7 +317,7 @@ static bool load(char* problem, size_t size) {
 	arcZ80Map(&bus, 0xB800, 0xBBFF, board.tiles, board.tiles);
 	arcZ80Map(&bus, 0xBC00, 0xBFFF, board.colors, board.colors);
 	for (unsigned page = 0; page < 0x40 && !strcmp(arcGame.set->init, "treahunt"); page++) {
-		bus.fetch[page] = arcMemory("decrypted_opcodes")->data + page * 256;
+		bus.fetch[page] = opcodes + page * 256;
 	}
 	memset(&audioBus, 0, sizeof(audioBus));
 	audioBus.in = audioIn, audioBus.out = audioOut, audioBus.acknowledge = audioTaken;

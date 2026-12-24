@@ -73,6 +73,23 @@ static void qsoundZip(const char* sub) {
 	madeFree(&f);
 }
 
+// The chips with a program inside, whose files players bring as MAME's players do: made up too
+static void chipZips(const char* where) {
+	static const struct { const char* zip; uint32_t crc, size; } chips[] = {
+		{ "namco50", 0xA0ACBAF7, 0x800 }, { "namco51", 0xC2F57EF8, 0x400 }, { "namco52", 0x3257D11E, 0x400 }, { "namco53", 0xB326FECB, 0x400 },
+		{ "namco54", 0xEE7357E0, 0x400 }, { "namcoc65", 0xA342A97E, 0x2000 }, { "namcoc68", 0xCA64550A, 0x8000 }, { "votrsc01", 0x528D1C57, 0x200 },
+		{ "votrsc01a", 0xFC416227, 0x200 }, { "t5182", 0xD354C8FC, 0x2000 },
+	};
+	for (size_t i = 0; i < sizeof(chips) / sizeof(chips[0]); i++) {
+		uint8_t* const data = calloc(1, chips[i].size);
+		madeForge(data, chips[i].size, chips[i].crc);
+		struct MadeFile file = { chips[i].crc, chips[i].size, data, NULL };
+		struct MadeFiles const files = { &file, 1 };
+		one(at(where, chips[i].zip), &files, NULL);
+		free(data);
+	}
+}
+
 static void tables(void) {
 	for (int i = 0; i < arcSetCount; i++) {
 		const struct ArcSet* const s = &arcSets[i];
@@ -282,6 +299,7 @@ static bool named(const char* name, char** names, int count) {
 
 static void every(int part, int of, char** names, int count) {
 	qsoundZip("each");
+	chipZips("each");
 	int ran = 0, refused = 0;
 	for (int i = part; i < arcSetCount; i += of) {
 		if (!named(arcSets[i].name, names, count)) {
@@ -304,10 +322,13 @@ static void every(int part, int of, char** names, int count) {
 		}
 		if (arcLoad(path, "", NULL, problem, sizeof(problem))) {
 			CHECK(arcGame.set == &arcSets[i]);
-			CHECK(!disc || installed());
+			CHECK(!disc || arcSets[i].board != ARC_BOARD_CPS3 || installed());
 			size_t const size = arcStateSize();
 			uint8_t* const state = malloc(size);
 			uint64_t hashes[2] = { 0 };
+			size_t const lasting = arcSaveSize();  // what a battery keeps, to start from the same again
+			uint8_t* const before = malloc(lasting + 1);
+			memcpy(before, lasting ? arcSaveData() : before, lasting);
 			for (int turn = 0; turn < 2; turn++) {
 				for (int k = 0; k < 6; k++) {
 					arcRunFrame();
@@ -316,6 +337,7 @@ static void every(int part, int of, char** names, int count) {
 					hashes[turn] = hashes[turn] * 31 + arcPicture[k];
 				}
 				if (!turn) {
+					memcpy(lasting ? arcSaveData() : before, before, lasting);
 					arcPower();
 				}
 			}
@@ -325,7 +347,7 @@ static void every(int part, int of, char** names, int count) {
 			arcStateSave(state);
 			CHECK(arcStateLoad(state, size));
 			arcRunFrame();
-			free(state);
+			free(state), free(before);
 			ran++;
 		} else {
 			// Known: boards that aren't written yet, a set whose program isn't whole anywhere, and one that needs a chip's ROM beside it

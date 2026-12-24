@@ -114,9 +114,11 @@ static void draw(void) {
 		}
 	}
 	bodiesDraw(&c);
-	for (unsigned i = 0; i < HEIGHT * WIDTH && !bare; i++) {
-		if (scenery[0][i] & 0x8000) {
-			dots[i] = scenery[0][i] & 0xFF;
+	for (unsigned y = 0, i = 0; y < HEIGHT && !bare; y++) {
+		for (unsigned x = 0; x < WIDTH; x++, i++) {
+			if (scenery[y][x] & 0x8000) {
+				dots[i] = scenery[y][x] & 0xFF;
+			}
 		}
 	}
 	arcMap(&c, &hw.letters, 32, 32, 0, TOP, turned, turned, textCell);

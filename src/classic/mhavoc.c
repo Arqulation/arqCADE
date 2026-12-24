@@ -400,8 +400,8 @@ static void unload(void) {
 
 static bool wiresLoad(char* problem, size_t size) {
 	static const struct { const char* name; uint8_t what; } known[] = {
-		{ "done_r", BEAM_DONE }, { "clock_r", CLOCK }, { "gamma_xmtd_r", GAMMA_SENT }, { "gamma_rcvd_r", GAMMA_TOOK }, { "alpha_xmtd_r", ALPHA_SENT },
-		{ "alpha_rcvd_r", ALPHA_TOOK }, { "coin_service_r", COINS }, { "readyq_r", SPEECH_BUSY },
+		{ "avg:done_r", BEAM_DONE }, { "clock_r", CLOCK }, { "gamma_xmtd_r", GAMMA_SENT }, { "gamma_rcvd_r", GAMMA_TOOK }, { "alpha_xmtd_r", ALPHA_SENT },
+		{ "alpha_rcvd_r", ALPHA_TOOK }, { "coin_service_r", COINS }, { "tms:readyq_r", SPEECH_BUSY },
 	};
 	for (unsigned n = 0; n < 2; n++) {
 		struct ArcPortLine lines[MOST_LINES];

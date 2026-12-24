@@ -615,10 +615,14 @@ static bool load(char* problem, size_t size) {
 	const struct ArcMemory *const program = arcMemory("maincpu"), *const tiles = arcMemory("bgtiles"), *const objects = arcMemory("sprites");
 	const struct ArcMemory *const sound = arcMemory(isTwo ? "r2sound:audiocpu" : "r1sound:audiocpu"), *const other = arcMemory("r2sound:speechcpu");
 	memset(&hw, 0, sizeof(hw));
+	if (!strcmp(machine, "g2laser") || !strcmp(machine, "cobram3")) {
+		snprintf(problem, size, "arqCADE can't run this set yet (%s): it plays from a laserdisc", arcGame.set->name);
+		return false;
+	}
 	hw.isFirst = !strcmp(machine, "reactor");
 	bool const speaks = hw.isFirst || !strncmp(machine, "qbert", 5) || !strcmp(machine, "gottlieb1_votrax");
 	hw.sounds = isTwo ? TWO : speaks ? SPEAKS : PLAIN;
-	if (program->size < 0x10000 || tiles->size < 0x2000 || !objects->size || sound->size < 0x10000 || (isTwo && other->size < 0x10000)) {
+	if (!program || !tiles || !objects || !sound || (isTwo && !other) || program->size < 0x10000 || tiles->size < 0x2000 || !objects->size || sound->size < 0x10000 || (isTwo && other->size < 0x10000)) {
 		snprintf(problem, size, "Something of this set (%s) is missing", machine);
 		return false;
 	}
@@ -731,7 +735,11 @@ static void power(void) {
 	riotPower(&board.riot);
 	arcSamplesPower(&board.samples);
 	board.strikes = hw.sounds == TWO ? (int64_t) NMI_CYCLES * 256 * hw.unit[OTHER] : NEVER, board.calm = NEVER;
-	votraxPower(&board.votrax, hw.speechRom, 950000 - (0xA0 - 0x40) * 5500);
+	if (hw.sounds == SPEAKS) {
+		votraxPower(&board.votrax, hw.speechRom, 950000 - (0xA0 - 0x40) * 5500);
+	} else {
+		board.votrax.hertz = 950000;                         // (one that isn't there: its stream has a rate all the same)
+	}
 	arcStreamRate(&words, hw.sounds == TWO ? (double) SECOND_HERTZ / SPEECH_CYCLES : (double) board.votrax.hertz / VOTRAX_CLOCKS, arcOutput.soundRate);
 	for (unsigned n = 0; n < 2; n++) {
 		psgPower(&board.psg[n]);

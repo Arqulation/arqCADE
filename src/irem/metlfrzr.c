@@ -180,7 +180,7 @@ static bool load(char* problem, size_t size) {
 	if (!program || program->size < BANKED + BANKS * BANK || !tilesLoad(&hw.tiles[0], "tiles1", false) || !tilesLoad(&hw.tiles[1], "tiles2", false)
 		|| !tilesLoad(&hw.bodies[0], "sprites1", true) || !tilesLoad(&hw.bodies[1], "sprites2", true) || !t5182Load(SOUND_HERTZ, BASE_HERTZ, 0.5)) {
 		unload();
-		snprintf(problem, size, "ROMs are missing");
+		snprintf(problem, size, "ROMs are missing, of the set or of its sound chip (t5182.zip, which belongs beside the game's zip)");
 		return false;
 	}
 	hw.program = program->data;

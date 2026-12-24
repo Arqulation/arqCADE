@@ -503,7 +503,7 @@ static bool load(char* problem, size_t size) {
 	hw.stick[0] = arcPort("STICKY"), hw.stick[1] = arcPort("STICKX");
 	hw.lineCount = arcPortLines("IN1", hw.lines, 2);
 	for (unsigned i = 0; i < hw.lineCount; i++) {
-		hw.wires[i] = strcmp(hw.lines[i].name, "done_r") ? MATH_RUNS : BEAM_DONE;
+		hw.wires[i] = strcmp(hw.lines[i].name, "avg:done_r") ? MATH_RUNS : BEAM_DONE;
 	}
 	arcOutput.frameRate = (double) AVG_HERTZ / FRAME;
 	arcOutput.soundRate = SAMPLES * arcOutput.frameRate;

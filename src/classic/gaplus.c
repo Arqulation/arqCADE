@@ -382,13 +382,15 @@ static uint16_t penOf(const uint8_t* table, unsigned pen) {              // pens
 static void colorsLoad(const uint8_t* proms) {
 	static const uint8_t parts[4] = { 0x0E, 0x1F, 0x43, 0x8F };
 	for (unsigned i = 0; i < COLORS; i++) {
+		uint32_t color = 0;
 		for (unsigned c = 0; c < 3; c++) {
 			unsigned level = 0;
 			for (unsigned bit = 0; bit < 4; bit++) {
 				level += proms[c << 8 | i] >> bit & 1 ? parts[bit] : 0;
 			}
-			hw.colors[i] = hw.colors[i] << 8 | level;
+			color = color << 8 | level;
 		}
+		hw.colors[i] = color;
 	}
 	const uint8_t* const table = proms + 0x300;
 	for (unsigned i = 0; i < 4 * SETS; i++) {
