@@ -279,6 +279,11 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 	elseif not wires then
 		wire()
 	end
+	for _, k in ipairs(keys) do
+		if k.what == "reset" and k.from == count + 1 then
+			manager.machine:soft_reset()
+		end
+	end
 	local soon, later = held(count + 1), held(count + 2)
 	for _, w in ipairs(wires) do
 		local v = w.value(w.late and later or soon)

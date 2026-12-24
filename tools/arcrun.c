@@ -29,7 +29,8 @@
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   service2 to service4 (those that have names), test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
 //                   triggers, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
-//                   key=n for a mahjong panel's key (sets.h), joined by +
+//                   key=n for a mahjong panel's key (sets.h), joined by +; reset: the machine starts again before the frame `from`,
+//                   with what its battery keeps
 //
 // It prints hashes of the last picture, of all of them and of all the sound, and exits with 1 when a set doesn't load and 2 when a
 // state doesn't replay the same.
@@ -50,7 +51,7 @@ struct Press {
 	bool aimed[ARC_PLAYERS];
 	uint32_t keys;
 	uint8_t service;
-	bool test;
+	bool test, reset;
 };
 enum { PRESSES = 256 };
 static struct Press presses[PRESSES];
@@ -105,6 +106,8 @@ static bool parsePress(char* text) {
 			p->service |= key[7] ? 1u << (key[7] - '1') : 1;
 		} else if (!strcmp(key, "test")) {
 			p->test = true;
+		} else if (!strcmp(key, "reset")) {
+			p->reset = true;
 		} else if (!bit) {
 			return false;
 		}
@@ -117,6 +120,9 @@ static void play(long frame) {
 	memset(&arcInput, 0, sizeof(arcInput));
 	for (int i = 0; i < pressCount; i++) {
 		const struct Press* const p = &presses[i];
+		if (p->reset && frame == p->from) {
+			arcPower();
+		}
 		if (frame >= p->from && frame <= p->to) {
 			for (int k = 0; k < ARC_PLAYERS; k++) {
 				arcInput.player[k].buttons |= p->buttons[k];
