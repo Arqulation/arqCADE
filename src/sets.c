@@ -317,7 +317,7 @@ static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Mi
 			continue;
 		}
 		if (rom->op == ARC_ROM_COPY) {
-			for (int m = 0; m < arcGame.memories; m++) {
+			for (int m = 0; m <= arcGame.memories; m++) {  // (the last is this one, as far as it is filled)
 				const struct ArcMemory* const from = &arcGame.memory[m];
 				const char* const tag = arcTags[from->tag];
 				if (arcNameCrc(tag, strlen(tag)) == rom->name && (uint64_t) rom->crc + rom->length <= from->size &&
