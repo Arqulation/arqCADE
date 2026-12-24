@@ -253,4 +253,32 @@ BOARDS = {
 		"watch": [("work RAM", 0x2000), ("colors", 0x1000), ("cells", 0x2000), ("kinds", 0x1000)],
 		"places": [0xE000, ":paletteram.1+:paletteram.0", ":tileram.0+:tileram.1", ":colorram.0+:colorram.1"],
 	},
+	"suna16": {
+		"size": "256x224",
+		"sizes": {"go2000": "384x224"},
+		"watch": [("work RAM", 0x10000), ("sprites", 0x20000), ("second sprites", 0x20000), ("colors", 0x1000)],
+		"places": [(0x200000, 0x4000), 0x600000, None, None],
+		"machines": {
+			"uballoon": [(0x800000, 0x4000), 0x400000, None, None],
+			"sunaq": [(0x580000, 0x4000), 0x5C0000, None, None],
+			"bestbest": [0x580000, 0x5C0000, 0x5E0000, 0x540000],
+			"go2000": [(0x200000, 0x4000), 0x600000, None, 0x800000],
+		},
+	},
+	"suna8": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x3000), ("colors", 0x200), ("sprites", 0x8000)],
+		"places": [(0xC800, 0x1800), 0xC600, ":banked_spriteram"],
+		"machines": {
+			"hardhead": [(0xC000, 0x1800), 0xD800, (0xE000, 0x2000)],
+			"rranger": [(0xC800, 0x1800), 0xC600, (0xE000, 0x2000)],
+			"hardhea2": [(":hardhea2_protram", 0x1800), 0xC600, ":banked_spriteram"],
+			"hardhea2b": [(":hardhea2_protram", 0x1800), 0xC600, ":banked_spriteram"],
+		},
+	},
+	"goindol": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("sprites", 0x800), ("back map", 0x800), ("second sprites", 0x800), ("front map", 0x800)],
+		"places": [0xC000, 0xD000, 0xD800, 0xE000, 0xE800],
+	},
 }
