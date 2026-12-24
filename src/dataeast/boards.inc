@@ -22,6 +22,7 @@ ARC_BOARD(MYSTSTON, myststonBoard, "technos/mystston.cpp technos/matmania.cpp te
 ARC_BOARD(RENEGADE, renegadeBoard, "technos/renegade.cpp")
 ARC_BOARD(XAIN, xainBoard, "technos/xain.cpp")
 ARC_BOARD(DDRAGON, ddragonBoard, "technos/ddragon.cpp technos/chinagat.cpp")
+ARC_BOARD(DDRAGON3, ddragon3Board, "technos/ddragon3.cpp technos/wwfsstar.cpp")
 ARC_BOARD(SPDODGEB, spdodgebBoard, "technos/spdodgeb.cpp")
 ARC_BOARD(TECMO, tecmoBoard, "tecmo/tecmo.cpp")
 ARC_BOARD(GAIDEN, gaidenBoard, "tecmo/gaiden.cpp")
