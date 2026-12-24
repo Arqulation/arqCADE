@@ -26,6 +26,9 @@ struct ArcClock {
 static inline void arcClockSet(struct ArcClock* c, uint64_t hertz, uint64_t base) {
 	c->hertz = hertz, c->base = base, c->rest = 0;
 }
+static inline void arcClockRate(struct ArcClock* c, uint64_t hertz, uint64_t base) {  // the same while it runs, or for one from a state
+	c->hertz = hertz, c->base = base, c->rest %= base;
+}
 // The cycles from the frame's start to a time
 static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
 	return (int64_t) ((ticks * c->hertz + c->rest) / c->base);
