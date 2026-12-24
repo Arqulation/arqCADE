@@ -10,6 +10,10 @@ def m62(layout, text=None):
 
 BOARDS = {
 	"olibochu": {"size": "256x240", "watch": [("work RAM", 0x1000), ("map", 0x800)], "places": [0xF000, 0x8000]},
+	"m63": {
+		"size": "256x224", "watch": [("work RAM", 0x1000), ("sprites and maps", 0x1000)],
+		"places": [0xD000, 0xE000], "machines": {"fghtbskt": [(0xC000, 0x800), 0xD000]},
+	},
 	"m52": {
 		"size": "240x252", "sizes": {"alpha1v": "240x256"},
 		"watch": [("work RAM", 0x1000), ("map", 0x400), ("map's colors", 0x400), ("sprites", 0x400), ("scroll across", 2), ("scroll down", 2)],
