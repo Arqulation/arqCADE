@@ -179,4 +179,27 @@ BOARDS = {
 			**dict.fromkeys(["xevious", "battles"], [0x7800, 0x8000, 0x9000, 0xA000, 0xB000, 0xB800, 0xC000, 0xC800]),
 		},
 	},
+	"mappy": {
+		"size": "288x224",
+		"watch": [("RAM", 0x2800), ("shared", 0x400)],
+		"places": [0x0, 0x4000],
+		"machines": dict.fromkeys(["superpac", "pacnpal", "grobda", "phozon"], [(0x0, 0x2000), 0x4000]),
+	},
+	"gaplus": {
+		"size": "288x224",
+		"watch": [("RAM", 0x2000), ("shared", 0x400)],
+		"places": [0x0, 0x6000],
+	},
+	"toypop": {
+		"size": "288x224",
+		"watch": [("RAM", 0x2000), ("shared", 0x800), ("voices", 0x400)],
+		"places": [0x0, 0x2800, 0x6800],
+		"machines": {"liblrabl": [0x0, 0x2800, 0x6000]},
+	},
+	"skykid": {
+		"size": "288x224",
+		"watch": [("1", 0x1000), ("2", 0x800), ("3", 0x1800), ("voices", 0x400)],
+		"places": [0x2000, 0x4000, 0x4800, 0x6800],
+		"machines": {"pacland": [0x0, 0x1000, 0x2000, 0x6800], "baraduke": [0x0, 0x4800, 0x2000, 0x4000]},
+	},
 }
