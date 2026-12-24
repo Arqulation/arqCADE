@@ -24,7 +24,7 @@ enum { HOW_LIGHTS_NOT = 0x10, HOW_ROMS = 0x20 };                                
 enum { GROUND_READS = 0x10, GROUND_BANK = 0x20, SPRITES_BANK = 0x40, GROUND_DOTS = 0x80, GROUND_TEST_DOTS = 0x100 };  // GROUND's
 enum { NO_DIM = 0x3E, DIM_MAP_ONLY = 0x10 };                                            // of the 053251's register 5
 enum { WORK_AT = 0x104000, WORK_SIZE = 0x4000, LIST_AT = 0x180000, SMALL_AT = 0x4000 / 2, PLACER_AT = 0x4080 / 2 };  // (the last two in K16.ram's words)
-enum { GROUND_COLORS = 0x400, GROUND_BEHIND = 0x30, GROUND_COLUMNS = 512, BALL_X = 261, BALL_Y = 128 };
+enum { GROUND_COLORS = 0x400, GROUND_BEHIND = 0x30, GROUND_COLUMNS = 512, BALL_X = 165, MAMES_BALL_X = 261, BALL_Y = 128 };
 // The copy of ssriders: the registers of its maps, from 604000 on, and what K16.registers has of them (how far both maps are down is one of these);
 // some of the 052109's; and its list of sprites, in K16.ram's words
 enum { COPY_MODE = 0x00A, COPY_DOWN = 0x022, COPY_ACROSS = 0x02A, COPY_BLANK = 0x200, COPY_BANKS_01 = 0x300, COPY_TURN = 0x500, COPY_BANKS_23 = 0x600 };
@@ -134,7 +134,8 @@ static void lgtnfghtShow(struct KonamiPicture* p) {
 	k053245Draw(&k16.zoomed, &k16Hw.zoomed, p);
 }
 
-// The ground is behind the first map whose number is below 30.
+// The ground is behind the first map whose number is below 30. The board keeps its color at one dot, for the program to know what the ball has come down on.
+// The program lays the ground so that the ball is at that dot: within one of the place here when it comes to rest. (MAME looks 96 dots further right.)
 static void groundShow(struct KonamiPicture* p, const struct K053936Wiring* ground) {
 	static const uint8_t sources[K053251_MAPS] = { 2, 3, 4 };
 	k053251Order(&order, &k16.order, sources);
@@ -146,7 +147,7 @@ static void groundShow(struct KonamiPicture* p, const struct K053936Wiring* grou
 			int const line = BALL_Y - p->top;
 			k053936Draw(&k16.turned, ground, p, false, 1);
 			if (line >= p->from && line < p->to) {
-				k16.registers[BALL_SEEN] = p->dots[line * p->width + BALL_X - p->left];
+				k16.registers[BALL_SEEN] = p->dots[line * p->width + (arcMameLike ? MAMES_BALL_X : BALL_X) - p->left];
 			}
 		}
 	}
@@ -462,7 +463,7 @@ static uint16_t highPort(unsigned n, uint16_t value) {  // thndrx2's and prmrsoc
 static uint16_t glfgreatPort(unsigned n, uint16_t value) {
 	if (n == K16_P1_P2) {
 		converterTo();
-		return (uint16_t) ((value & ~0x80u) | (k16.converter.ready ? 0x80 : 0));
+		return (uint16_t) ((value & ~0x80u) | (k16.converter.ready ? 0 : 0x80));
 	}
 	return value;
 }
