@@ -1,6 +1,6 @@
 // Made by tools/mksets.py from MAME 0.289's lists. Change the tool, not this.
 
-const char* const arcTags[] = {"maincpu", "gfx", "stars", "audiocpu", "oki", "aboardplds", "bboardplds", "cboardplds", "user1", "pal", "protection_pic", "user2", "plds", "patch", "patchpld", "qsound", "dboardplds", "audiorom_raw", "timekeeper", "key", "mcu", "bios", "cdrom", "simm1.0", "simm1.1", "simm1.2", "simm1.3", "simm3.0", "simm3.1", "simm3.2", "simm3.3", "simm3.4", "simm3.5", "simm3.6", "simm3.7", "simm4.0", "simm4.1", "simm4.2", "simm4.3", "simm4.4", "simm4.5", "simm4.6", "simm4.7", "simm5.0", "simm5.1", "simm2.0", "simm2.1", "simm2.2", "simm2.3", "simm5.2", "simm5.3", "simm5.4", "simm5.5", "simm5.6", "simm5.7", "simm6.0", "simm6.1", "simm6.2", "simm6.3", "simm6.4", "simm6.5", "simm6.6", "simm6.7", "maincpu:key", "tiles", "sprites", "soundcpu", "soundcpu:key", "maincpux", "proms", "gfx1", "upd7751", "upd7751data", "samples", "subcpu", "segaic16road", "pcm", "sprites:zoom", "soundboard_plds", "romboard_plds", "subcpu:key", "soundcpu2", "pcm2", "commcpu", "motorcpu", "subpcb:maincpu", "subpcb:maincpu:key", "subpcb:subcpu", "subpcb:gfx1", "subpcb:sprites", "subpcb:segaic16road", "subpcb:soundcpu", "subpcb:pcm", "satellite", "subx", "suby", "drive_board", "bsprites", "ysprites", "driver", "linkcpu", "floppy", "romboard", "dsp", "dspprg", "dspdata", "subpcb:tiles", "eeprom", "cpu2", "sega", "lookup_proms", "decryption_prom", "color_proms", "promsbl", "unk", "decryption_pal", "plds_main", "plds_600a", "plds_600b", "plds_unk", "timing_proms", "chars", "banked_roms", "bgtiles_top", "bgtiles_bottom", "spritegfx", "gfx_tx", "gfx_bg", "gfx_spr", "tilemap_dat", "usbcpu", "fgtiles", "road", "unkproms", "bgcolor", "tc0100scn_1", "sprites_hi", "ymsnd:adpcma", "ymsnd:adpcmb", "tc0280grd", "cchip:cchip_eprom", "tc0100scn_2", "tc0480scp", "tc0480scp:textrom", "extra", "tc0430grw", "tc0180vcu", "gfx2", "pc080sn", "pc090oj", "adpcm", "pals", "sub", "tc0100scn", "msm", "tc0150rod", "spritemap", "sprites2", "pld", "sprmap_rom", "adpcm_0", "adpcm_1", "piv", "tc0100scn_3", "cpub", "text", "tc0080vco", "slave", "maincpu:gfx", "mcu:mcu", "bmcu:mcu", "tilemap", "tilemap_hi", "taito_en:audiocpu", "taito_en:ensoniq", "palsgame", "palsbase", "tc0620scc", "tc0620scc:hi_gfx", "spritemaphi", "alt_mcus", "altgfx", "unknown", "protdata", "data", "sprite_zoom_table", "cpua", "cpuc", "bg0", "bg1", "prio_prom", "68705:mcu", "bgtiles", "palette", "clut", "playfield", "crow", "ball1", "ball2", "collision_detection", "spot", "gfx3", "gfx4", "gfx5", "tx_tiles", "bg_tiles", "cctl", "ccpu", "ucpu", "csnd", "videocpu", "audio2", "audio3", "mcu1", "mcu2", "mcu3", "sprites_0", "sprites_1", "sprites_2", "road_layout", "gfx_bank", "gfx1pal", "tilemap_data", "sprite_data", "unk_prom", "rombank", "questions", "sprites0", "layer0", "layer1", "layer2", "layer3", "oki1", "oki2", "sprites1", "ymz"};
+const char* const arcTags[] = {"maincpu", "gfx", "stars", "audiocpu", "oki", "aboardplds", "bboardplds", "cboardplds", "user1", "pal", "protection_pic", "user2", "plds", "patch", "patchpld", "qsound", "dboardplds", "audiorom_raw", "timekeeper", "key", "mcu", "bios", "cdrom", "simm1.0", "simm1.1", "simm1.2", "simm1.3", "simm3.0", "simm3.1", "simm3.2", "simm3.3", "simm3.4", "simm3.5", "simm3.6", "simm3.7", "simm4.0", "simm4.1", "simm4.2", "simm4.3", "simm4.4", "simm4.5", "simm4.6", "simm4.7", "simm5.0", "simm5.1", "simm2.0", "simm2.1", "simm2.2", "simm2.3", "simm5.2", "simm5.3", "simm5.4", "simm5.5", "simm5.6", "simm5.7", "simm6.0", "simm6.1", "simm6.2", "simm6.3", "simm6.4", "simm6.5", "simm6.6", "simm6.7", "maincpu:key", "tiles", "sprites", "soundcpu", "soundcpu:key", "maincpux", "proms", "gfx1", "upd7751", "upd7751data", "samples", "subcpu", "segaic16road", "pcm", "sprites:zoom", "soundboard_plds", "romboard_plds", "subcpu:key", "soundcpu2", "pcm2", "commcpu", "motorcpu", "subpcb:maincpu", "subpcb:maincpu:key", "subpcb:subcpu", "subpcb:gfx1", "subpcb:sprites", "subpcb:segaic16road", "subpcb:soundcpu", "subpcb:pcm", "satellite", "subx", "suby", "drive_board", "bsprites", "ysprites", "driver", "linkcpu", "floppy", "romboard", "dsp", "dspprg", "dspdata", "subpcb:tiles", "eeprom", "cpu2", "sega", "lookup_proms", "decryption_prom", "color_proms", "promsbl", "unk", "decryption_pal", "plds_main", "plds_600a", "plds_600b", "plds_unk", "timing_proms", "chars", "banked_roms", "bgtiles_top", "bgtiles_bottom", "spritegfx", "gfx_tx", "gfx_bg", "gfx_spr", "tilemap_dat", "usbcpu", "fgtiles", "road", "unkproms", "bgcolor", "tc0100scn_1", "sprites_hi", "ymsnd:adpcma", "ymsnd:adpcmb", "tc0280grd", "cchip:cchip_eprom", "tc0100scn_2", "tc0480scp", "tc0480scp:textrom", "extra", "tc0430grw", "tc0180vcu", "gfx2", "pc080sn", "pc090oj", "adpcm", "pals", "sub", "tc0100scn", "msm", "tc0150rod", "spritemap", "sprites2", "pld", "sprmap_rom", "adpcm_0", "adpcm_1", "piv", "tc0100scn_3", "cpub", "text", "tc0080vco", "slave", "maincpu:gfx", "mcu:mcu", "bmcu:mcu", "tilemap", "tilemap_hi", "taito_en:audiocpu", "taito_en:ensoniq", "palsgame", "palsbase", "tc0620scc", "tc0620scc:hi_gfx", "spritemaphi", "alt_mcus", "altgfx", "unknown", "protdata", "data", "sprite_zoom_table", "cpua", "cpuc", "bg0", "bg1", "prio_prom", "68705:mcu", "bgtiles", "palette", "clut", "playfield", "crow", "ball1", "ball2", "collision_detection", "spot", "gfx3", "gfx4", "gfx5", "tx_tiles", "bg_tiles", "cctl", "ccpu", "ucpu", "csnd", "videocpu", "audio2", "audio3", "mcu1", "mcu2", "mcu3", "sprites_0", "sprites_1", "sprites_2", "road_layout", "gfx_bank", "gfx1pal", "tilemap_data", "sprite_data", "unk_prom", "rombank", "questions", "sprites0", "layer0", "layer1", "layer2", "layer3", "oki1", "oki2", "sprites1", "ymz", "bgmaps"};
 
 const struct ArcRom arcRoms[] = {
 	{0x73e920b7, 0xd986beb3, 0x000000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 1, 0},
@@ -20830,6 +20830,20 @@ const struct ArcRom arcRoms[] = {
 	{0x52b0b2c0, 0xe7237cc1, 0x800000, 0x400000, 0x400000, ARC_ROM_LOAD, 1, 0, 0},
 	{0xa2c599a7, 0x775f1eda, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 1, 0},
 	{0xf205a715, 0x90e733dd, 0x000001, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 1, 0},
+	{0x811f306e, 0x87e92903, 0x000000, 0x010000, 0x010000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x2651bc27, 0x9360a72f, 0x000000, 0x008000, 0x008000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xec4b64b4, 0xdd9315b6, 0x000000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x74aa3de3, 0x4fc60331, 0x020000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x2896331b, 0x39035990, 0x040000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x8fc222af, 0xa521726a, 0x000000, 0x004000, 0x004000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x61050e1e, 0xd3e428cb, 0x004000, 0x004000, 0x004000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x95cac31e, 0xf6291596, 0x000000, 0x010000, 0x010000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x4c634b86, 0xde2a6f62, 0x000000, 0x008000, 0x008000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xde85c664, 0x11ad4992, 0x000000, 0x040000, 0x040000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x8456204e, 0xc6b22ed3, 0x040000, 0x040000, 0x040000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x77632917, 0x8cd537f5, 0x080000, 0x040000, 0x040000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x48d09746, 0xa7fcba5f, 0x000000, 0x004000, 0x004000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xf896efb2, 0xed9ba379, 0x004000, 0x004000, 0x004000, ARC_ROM_LOAD, 1, 0, 0},
 };
 
 const struct ArcRegion arcRegions[] = {
@@ -32793,6 +32807,14 @@ const struct ArcRegion arcRegions[] = {
 	{0x400000, 20820, 1, 229, 0, 0, 0},
 	{0x400000, 20821, 1, 230, 0, 0, 0},
 	{0xc00000, 20822, 3, 235, 0, 0, 0},
+	{0x010000, 20827, 1, 0, 0, 0, 0},
+	{0x008000, 20828, 1, 236, 0, 0, 0},
+	{0x060000, 20829, 3, 192, 0, 0, 0},
+	{0x008000, 20832, 2, 131, 0, 0, 0},
+	{0x010000, 20834, 1, 0, 0, 0, 0},
+	{0x008000, 20835, 1, 236, 0, 0, 0},
+	{0x0c0000, 20836, 3, 192, 0, 0, 0},
+	{0x008000, 20839, 2, 131, 0, 0, 0},
 };
 
 const char* const arcStrings[] = {
@@ -35005,7 +35027,23 @@ const char* const arcStrings[] = {
 	"1 Bet",
 	"Go",
 	"3 Bet",
-	"Chinese"
+	"Chinese",
+	"Unknown SW 0-0&1",
+	"Helps",
+	"SW0",
+	"Demo Sounds?",
+	"SW1",
+	"Attract Music",
+	"Gal Images",
+	"Allow P2 to Join / Always Split Screen",
+	"Level Test +1",
+	"Level Test +2",
+	"Level Test +4",
+	"Level Test +8",
+	"Level Test +16",
+	"Background Test",
+	"Input Test",
+	"Level Test / Debug Mode (use 5 above switches)"
 };
 
 const struct ArcSetting arcSettings[] = {
@@ -38927,6 +38965,30 @@ const struct ArcSetting arcSettings[] = {
 	{0xc000, 98},
 	{0x4000, 2205},
 	{0x00, 101},
+	{0x03, 201},
+	{0x02, 5},
+	{0x01, 6},
+	{0x00, 37},
+	{0x00, 17},
+	{0x10, 18},
+	{0x20, 19},
+	{0x70, 20},
+	{0x60, 21},
+	{0x50, 22},
+	{0x40, 23},
+	{0x30, 24},
+	{0x00, 17},
+	{0x04, 18},
+	{0x08, 19},
+	{0x1c, 20},
+	{0x18, 21},
+	{0x14, 22},
+	{0x10, 23},
+	{0x0c, 24},
+	{0xc0, 13},
+	{0x80, 2223},
+	{0x40, 2224},
+	{0x00, 2225},
 };
 
 const struct ArcField arcFields[] = {
@@ -48889,6 +48951,52 @@ const struct ArcField arcFields[] = {
 	{0x0400, 0x0400, 53, 3898, 2, ARC_FIELD_DIP, 0, 0},
 	{0x2000, 0x2000, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
 	{0xc000, 0xc000, 12, 3914, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_COIN, 0, 1},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_START, 0, 1},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_UP, 0, 0},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_DOWN, 0, 0},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_LEFT, 0, 0},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_RIGHT, 0, 0},
+	{0x0040, 0x0040, 0, 0, 0, ARC_FIELD_BUTTON, 0, 1},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_BUTTON, 0, 2},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_COIN, 1, 2},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_START, 1, 2},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_UP, 1, 0},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_DOWN, 1, 0},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_LEFT, 1, 0},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_RIGHT, 1, 0},
+	{0x0040, 0x0040, 0, 0, 0, ARC_FIELD_BUTTON, 1, 1},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_BUTTON, 1, 2},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_BUTTON, 0, 3},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_BUTTON, 0, 4},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_BUTTON, 1, 3},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_BUTTON, 1, 4},
+	{0x00f0, 0x00f0, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0003, 0x0003, 2210, 3918, 4, ARC_FIELD_DIP, 0, 0},
+	{0x000c, 0x000c, 2211, 3555, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0070, 0x0070, 25, 3922, 8, ARC_FIELD_DIP, 0, 0},
+	{0x0080, 0x0080, 58, 8, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0000, 2213, 28, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0002, 0x0002, 80, 30, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0004, 0x0004, 58, 106, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0008, 0x0008, 58, 85, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0010, 0x0010, 58, 58, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0020, 0x0020, 58, 138, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0040, 0x0040, 58, 52, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0001, 0x0001, 255, 28, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0002, 0x0002, 255, 30, 2, ARC_FIELD_DIP, 0, 0},
+	{0x001c, 0x001c, 120, 3930, 8, ARC_FIELD_DIP, 0, 0},
+	{0x0020, 0x0000, 2215, 138, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0040, 0x0040, 80, 52, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0080, 0x0080, 2216, 612, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0001, 2217, 28, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0002, 0x0002, 2218, 30, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0004, 0x0004, 2219, 106, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0008, 0x0008, 2220, 85, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0010, 0x0010, 2221, 58, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0020, 0x0020, 2222, 138, 2, ARC_FIELD_DIP, 0, 0},
+	{0x00c0, 0x00c0, 594, 3938, 4, ARC_FIELD_DIP, 0, 0},
 };
 
 const struct ArcPort arcPorts[] = {
@@ -53259,6 +53367,16 @@ const struct ArcPort arcPorts[] = {
 	{1, 9890, 16},
 	{2, 9906, 7},
 	{633, 9948, 11},
+	{367, 9959, 8},
+	{369, 9967, 8},
+	{343, 9975, 5},
+	{2212, 9980, 4},
+	{2214, 9984, 8},
+	{367, 9959, 8},
+	{369, 9967, 8},
+	{343, 9975, 5},
+	{2212, 9992, 6},
+	{2214, 9998, 7},
 };
 
 const struct ArcInputList arcInputs[] = {
@@ -53956,6 +54074,8 @@ const struct ArcInputList arcInputs[] = {
 	{4360, 2},
 	{4362, 2},
 	{4364, 3},
+	{4367, 5},
+	{4372, 5},
 };
 
 const struct ArcSet arcSets[] = {
@@ -55973,6 +56093,8 @@ const struct ArcSet arcSets[] = {
 	{"tjumpman", "Tobikose! Jumpman", "Namco", "tjumpman", "tjumpman", 11943, -1, 1999, 692, ARC_BOARD_CAVE, 5, 0, 0},
 	{"theroes", "Thunder Heroes (set 1)", "Primetek Investments", "gaia", "guwange", 11948, -1, 2001, 693, ARC_BOARD_CAVE, 6, 0, 0},
 	{"theroesa", "Thunder Heroes (set 2)", "Primetek Investments", "gaia", "guwange", 11954, 2012, 2001, 693, ARC_BOARD_CAVE, 6, 0, 0},
+	{"iqblock", "IQ-Block (V100U)", "IGS", "iqblock", "iqblock", 11960, -1, 1993, 694, ARC_BOARD_IQBLOCK, 4, 0, 0},
+	{"grndtour", "Grand Tour (V100U)", "IGS", "iqblock", "grndtour", 11964, -1, 1993, 695, ARC_BOARD_IQBLOCK, 4, 0, 0},
 };
 
-const int arcSetCount = 2014;
+const int arcSetCount = 2016;
