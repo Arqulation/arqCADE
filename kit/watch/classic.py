@@ -474,4 +474,9 @@ BOARDS = {
 		"watch": [("work RAM", 0x200), ("map", 0x400)],
 		"places": [":ram", ":videoram"],
 	},
+	"exterm": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x80000), ("video RAM", 0x20000), ("objects", 0x20000), ("colors", 0x1000)],
+		"places": [0x00800000, ":master_videoram", ":slave_videoram", ":palette"],
+	},
 }
