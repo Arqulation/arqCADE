@@ -445,4 +445,13 @@ BOARDS = {
 		"watch": [("work RAM", 0x80000), ("colors", 0x10000)],
 		"places": [0x20000000, ":palette"],
 	},
+	"jack": {
+		"size": "256x224", "sizes": {"unclepoo": "256x240"},
+		"watch": [("work RAM", 0x2000), ("tiles", 0x400), ("tile colors", 0x400), ("sprites", 0x80)],
+		"places": [0x4000, ":videoram", ":colorram", ":spriteram"],
+		"machines": {
+			"joinem": [(0x8000, 0x1000), ":videoram", ":colorram", ":spriteram"], "loverboy": [(0x8000, 0x1000), ":videoram", ":colorram", ":spriteram"],
+			"unclepoo": [(0x8000, 0x1800), ":videoram", ":colorram", ":spriteram"],
+		},
+	},
 }
