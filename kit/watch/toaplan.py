@@ -43,6 +43,14 @@ BOARDS = {
 		"watch": [("work RAM", 0x20000), ("sprite RAM", 0x2000), ("video RAM", 0x8000), ("colors", 0x2000), ("other sound RAM", 0x800)],
 		"places": [0xFE0000, 0x400000, 0x800000, 0x600000, None],
 	},
+	"slapfght": {
+		"size": "296x240",
+		"sizes": {"perfrman": "256x240"},
+		"watch": [("work RAM", 0x800), ("shared RAM", 0x800), ("tiles", 0x800), ("their colors", 0x800), ("sprite RAM", 0x800), ("characters", 0x800),
+			("their colors", 0x800)],
+		"places": [0xC000, 0xC800, 0xD000, 0xD800, 0xE000, 0xF000, 0xF800],
+		"machines": {"perfrman": [0x8000, 0x8800, 0x9000, 0x9800, 0xA000, None, None]},
+	},
 	"psikyosh": {
 		"size": "320x224",
 		"sizes": {"psikyo5_240": "320x240"},
