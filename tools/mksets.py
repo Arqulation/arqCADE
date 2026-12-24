@@ -87,12 +87,14 @@ PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "
 	"GAMBLE_D_UP": "Double Up", "GAMBLE_HALF": "Half Gamble", "GAMBLE_HIGH": "High", "GAMBLE_LOW": "Low", "GAMBLE_STAND": "Stand", "POKER_CANCEL": "Cancel"}
 PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
 PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
+STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
 CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
 OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1}
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
+	"ORIENTATION_SWAP_XY": 3, "ROT90 ^ ORIENTATION_FLIP_Y": 3}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -104,7 +106,33 @@ def crc(text):
 
 def without_comments(text):
 	keep = re.compile(r'("(?:\\.|[^"\\])*")|/\*.*?\*/|//[^\n]*', re.S)
-	return keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text)
+	return without_dropped(keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text))
+
+
+def without_dropped(text):
+	"""Without the lines that the file itself switches off: #if 0, and names that it hasn't defined."""
+	defined, out, open_ = {}, [], []  # (open_: for each #if that is open whether its lines count, and whether that is known)
+	for line in text.split("\n"):
+		if all(counts for counts, _ in open_):
+			for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\b[ \t]*\(?(\d*)", line):
+				defined[m.group(1)] = m.group(2)
+		m = re.match(r"[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*?)[ \t]*$", line)
+		if m and m.group(1) in ("if", "ifdef", "ifndef"):
+			name = re.fullmatch(r"\(?(\w+)\)?", m.group(2))
+			known = name is not None
+			if m.group(1) == "if":
+				word = name.group(1) if known else ""
+				counts = not known or int(word if word.isdigit() else defined.get(word) or 0) != 0
+			else:
+				counts = not known or (name.group(1) in defined) == (m.group(1) == "ifdef")
+			open_.append((counts, known))
+		elif m and m.group(1) == "endif" and open_:
+			open_.pop()
+		elif m and open_:
+			counts, known = open_.pop()
+			open_.append((not counts if known and m.group(1) == "else" else True, known and m.group(1) == "else"))
+		out.append(line if not m and all(counts for counts, _ in open_) else "")
+	return "\n".join(out)
 
 
 def arguments(text, start):
@@ -342,8 +370,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_COCKTAIL":  # (the other side of a table's; its starts are for one player and two as well)
 			dip["player"] = 1 if dip["kind"] != "START" else dip["player"]
 		elif macro == "PORT_TOGGLE":
-			dip["stays"] = dip["kind"] == "BUTTON"
-		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
+			dip["stays"] = STAYS if dip["kind"] == "BUTTON" else 0
+		elif macro == "PORT_IMPULSE" and dip["kind"] in ("COIN", "BUTTON", "START", "SERVICE"):
 			dip["stays"] = int(args[0])
 		elif macro in ("PORT_READ_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_CUSTOM_MEMBER") and dip["kind"] == "DEVICE":  # (who answers it)
 			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])

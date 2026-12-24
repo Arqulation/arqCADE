@@ -104,3 +104,11 @@ turbobl maincpu:41d6=3e35
 dotrikun maincpu:27=3e35
 dotrikun2 maincpu:27=3e35 maincpu:83=18
 fball maincpu:6aee=3e35 maincpu:eaee=3e44 maincpu:1ab32=3e8f
+condor maincpu:269e=3e35 maincpu:30aa=3e44
+condorn maincpu:269e=3e35 maincpu:30aa=3e44
+falconz maincpu:269e=3e35 maincpu:30aa=3e44
+griffon maincpu:269e=3e35 maincpu:30aa=3e44
+griffono maincpu:269e=3e35 maincpu:30aa=3e44
+phoenixi maincpu:269e=3e35 maincpu:30aa=3e44
+vautourz maincpu:269e=3e35 maincpu:30aa=3e44
+vautourza maincpu:30aa=3e44
