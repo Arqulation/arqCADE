@@ -399,4 +399,9 @@ BOARDS = {
 			"sftmj112": "384x256", "sftmk112": "384x256", "shufshot": "384x256", "shufshot139": "384x256", "shufshot138": "384x256", "shufshot137": "384x256",
 			"shufshot135": "384x256", "shoottv": "384x256", "pubball": "384x256"},
 	},
+	"btoads": {
+		"size": "512x224",
+		"watch": [("RAM", 0x80000), ("sound RAM", 0x8000), ("sprites", 0x100000)],
+		"places": [0x0, ":audiocpu@8000", ":vram_fg_data"],
+	},
 }
