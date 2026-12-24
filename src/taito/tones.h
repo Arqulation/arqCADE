@@ -38,7 +38,7 @@ struct TonesWiring {
 	bool yamaha;                          // they are YM2149s
 	bool portLoud;                        // the port A of each sets how loud it is
 	bool blanks;                          // it is interrupted at the picture's blanks, by tonesAsk
-	double psgLoud, dacLoud;              // MAME's authors' balance
+	double psgLoud, dacLoud, okiLoud;     // MAME's authors' balance (the last: 0 for the whole)
 	uint16_t every, everyMame;            // or else how often it is, in its cycles; and as MAME's authors guess it, where they do
 };
 
