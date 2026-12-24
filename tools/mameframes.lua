@@ -54,6 +54,14 @@ if shares[":segaic16road:roadram"] then
 	sega[#sega + 1] = { ":segaic16road:roadram", 0x1000 }
 	sega[#sega + 1] = os.getenv("KIT_BOARD") == "outrun" and { ":sprites#m_buffer", 0x1000 } or nil
 end
+for _, part in ipairs(sega) do  -- (a|b: MAME's versions name some differently, and the first that is there is meant)
+	for name in type(part[1]) == "string" and part[1]:find("|", 1, true) and part[1]:gmatch("[^|]+") or function() end do
+		if shares[name] or part[1]:sub(-#name) == name then
+			part[1] = name
+			break
+		end
+	end
+end
 for _, part in ipairs(places and {} or sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
@@ -77,12 +85,25 @@ local function words(name, size)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
 	local share, w = shares[name], {}
+	if not share then
+		local known = {}
+		for tag in pairs(shares) do
+			known[#known + 1] = tag
+		end
+		table.sort(known)
+		error("MAME has no share " .. name .. ", but " .. table.concat(known, " "))
+	end
 	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
 	local there = math.min(size, share.size)  -- (as much as is asked for, whatever the memory's own size)
 	for i = 0, there // 8 - 1 do
 		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
 	end
 	return table.concat(w) .. string.rep("\0", size - there // 8 * 8)
+end
+for _, part in ipairs(memory and places or {}) do  -- (so that a share that isn't there is told of before the first frame, and not at each)
+	if type(part[1]) == "string" then
+		words(part[1], 8)
+	end
 end
 local function registers(name)
 	local share, words = shares[":" .. name], {}
@@ -291,7 +312,7 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 end
 local function frame()
 	if count < most then
-		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"]
+		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"]
 		if snap == nil then
 			local ok, width, height = pcall(function() return video:snapshot_size() end)
 			if (os.getenv("KIT_VIEW") or "") ~= "" or screen.screen_type == "vector" then  -- (all of the screens: the size is what MAME was asked for; or lines, which it draws at 640x480)

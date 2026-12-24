@@ -116,7 +116,7 @@ def in_mame(name, folder, work, **more):
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
-                 "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
+                 "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
 
 
@@ -128,7 +128,7 @@ def part(name, path, system, more):
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
         call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, *PATCHES.get(name, []), path], 600)
-        _, said, _ = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
+        _, said, error = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
         shots = []
@@ -137,6 +137,7 @@ def part(name, path, system, more):
         pictures, memories = len(streams[0].crcs), len(streams[2].crcs)
         if memories != pictures:
             text.insert(0, "arqCADE's memories (arcWatched) aren't as long as kit/watch has them: %d times that for %d pictures" % (memories, pictures))
+        text += [line for line in error.split("\n") if "mameframes.lua" in line][:1]  # (a fault in the script, such as a place that MAME doesn't have)
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
