@@ -131,11 +131,13 @@ static void unpack(struct I4100* v, const struct I4100Wiring* w) {
 	unsigned const shift = to & 0x80 ? 0 : 8, column = to >> 8 & 0xFF;
 	uint16_t const mask = (uint16_t) (0xFF << shift);
 	to >>= 8;
+	v->work = 0;
 	if (layer > 2) {
 		return;
 	}
 	for (unsigned steps = 0; steps < 0x100000; steps++) {  // (a stream in the ROMs that has no end would go on for ever)
 		unsigned const code = w->rom[from++ % w->size];
+		v->work++;
 		unsigned count = (~code & 0x3F) + 1;
 		if (!code) {
 			return;
@@ -146,6 +148,7 @@ static void unpack(struct I4100* v, const struct I4100Wiring* w) {
 			to += count;
 			continue;
 		}
+		v->work += count;
 		unsigned byte = code >= 0x40 ? w->rom[from++ % w->size] : 0;
 		while (count--) {
 			byte = code >= 0x40 ? byte : w->rom[from++ % w->size];

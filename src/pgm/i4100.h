@@ -40,6 +40,7 @@ struct I4100 {                      // part of a board's state
 	uint8_t unlocked;               // its timing can be written
 	uint8_t level[8], vector[8];    // of each interrupt on the I4300
 	uint8_t spare[3];
+	uint32_t work;                  // that unpacking the last map took: bytes read and places written
 };
 struct I4100Wiring {
 	enum I4100Kind kind;

@@ -157,11 +157,11 @@ static uint64_t micros(unsigned n) {
 
 // --- Interrupts ---
 
-static void asks(void) {
+static void asks(uint64_t ticks) {
 	unsigned level = i4100Level(&board.video, &hw.video);
 	level = hw.is->kind == I4300 ? level : level ? hw.is->level : 0;
 	if (hw.is->s.kind == METRO_OPL4 && level < 2) {
-		level = metroSoundIrq(arcTicks(&board.clock, board.cpu.clock)) ? 2 : level;
+		level = metroSoundIrq(ticks) ? 2 : level;
 	}
 	arc68kIrq(&board.cpu, board.third ? 3 : (int) level);
 }
@@ -177,7 +177,7 @@ static void soundLooked(uint64_t ticks) {
 		board.third = ended != board.ended && board.gate ? ended : board.third;
 		board.ended = ended;
 	}
-	asks();
+	asks(ticks);
 	arc68kStop();
 	board.stopped = 1;
 }
@@ -248,6 +248,13 @@ static uint16_t readOther(uint32_t at, uint16_t mask) {
 
 static void drawTo(int line);
 
+// How long a map takes the unit isn't known. MAME has 500 us for any, with which puzzli's queue of them is only just emptied in time; here it is by the
+// work, a dot's time for each byte read and each place written
+static uint64_t blitTime(void) {
+	enum { LEAST = 10, PART = 150 };
+	return arcMameLike ? micros(BLIT_MICROS) : micros(LEAST) + hw.base / 1000 * board.video.work * PART / 1000000;
+}
+
 static void videoWrite(uint32_t at, uint16_t data, uint16_t mask) {
 	if (hw.is->wants & WANTS_LINES && !arcMameLike && i4100Changes(&board.video, &hw.video, at, data, mask)) {
 		drawTo((int) (now() / TICKS_LINE) + 1 - (LINES - hw.is->height));  // (the line that is being shown stays as it is)
@@ -257,12 +264,12 @@ static void videoWrite(uint32_t at, uint16_t data, uint16_t mask) {
 		board.outside = board.video.control >> 8 & 1;
 	}
 	if (did & I4100_BLITS) {
-		board.blit = (int64_t) (now() + micros(BLIT_MICROS));
+		board.blit = (int64_t) (now() + blitTime());
 		board.stopped = 1;
 		arc68kStop();
 	}
 	if (did & I4100_ASKS) {
-		asks();
+		asks(now());
 	}
 }
 
@@ -327,7 +334,7 @@ static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
 			board.gate = data >> 6 & 1, board.third &= board.gate;
 			arcCoinLocks(2, data & 2);
 			metroSoundBank(0, data >> 4 & 1, now());
-			asks();
+			asks(now());
 		} else if (at - m->sound < 4 && mask & 0xFF) {
 			metroSoundWrite(METRO_VOICE, (uint8_t) data, now());
 		} else if (at - 0x500000 < 14) {
@@ -564,7 +571,7 @@ static void frame(void) {
 		blankStarts();
 	}
 	board.late = 0;
-	asks();
+	asks(0);
 	while (at < TICKS_FRAME) {
 		uint64_t const called = m->period ? arcTicks(&board.periodClock, board.calls + 1) : UINT64_MAX;
 		uint64_t const lineStart = m->wants & WANTS_LINES && line < m->height ? (uint64_t) (LINES - m->height + line) * TICKS_LINE : UINT64_MAX;
@@ -612,7 +619,7 @@ static void frame(void) {
 		if (at > sound) {
 			soundLooked(at);
 		}
-		asks();
+		asks(at);
 	}
 	drawTo(m->height);
 	metroSoundTo(TICKS_FRAME);
