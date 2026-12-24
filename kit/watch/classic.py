@@ -17,4 +17,14 @@ BOARDS = {
 			"drivfrcp": SMALL, "_8bpm": SMALL, "porky": SMALL, "rocktrv2": NO_SPRITES, "bigbucks": NO_SPRITES,
 		},
 	},
+	"dkong": {
+		"size": "256x224",
+		"watch": [("work RAM", 0xC00), ("more RAM", 0x400), ("map", 0x400), ("sprites", 0x400)],
+		"places": [0x6000, None, 0x7400, 0x7000],
+		"machines": {
+			**dict.fromkeys(["dkongjr", "dkj_braze", "ddk_braze", "pestplce", "dkong3b", "dkong3", "dk3_braze", "drktnjr"], [0x6000, 0x6C00, 0x7400, 0x7000]),
+			**dict.fromkeys(["s2650", "herbiedk", "spclforc"], [(0x1600, 0x200), (0x1C00, 0x380), 0x1800, 0x1000]),
+			"jammin": [0x6000, (0x5000, 0x100), 0x7400, 0x7000],
+		},
+	},
 }
