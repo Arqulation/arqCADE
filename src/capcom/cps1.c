@@ -19,8 +19,10 @@
 #include "cpsthread.h"
 #include "cpsvideo.h"
 #include "../eeprom.h"
+#include "../panel.h"
 #include "../m48t35.h"
 #include "kabuki.h"
+#include "kenseim.h"
 
 #include "msm6295.h"
 #include "opm.h"
@@ -83,6 +85,7 @@ static struct {
 	int eeprom;
 	uint32_t cpsB[2];       // where the CPS-B's registers are, 0 for no second place
 	bool hunt;              // one more bootleg's reads
+	bool moles;             // the board that works the moles is on it (kenseim.c)
 	bool wideSwitches;      // the switches are on both halves of the bus
 	uint8_t* clockRam;      // the M48T35's
 	uint16_t* scratch;      // RAM a bootleg has at 0xe00000
@@ -244,6 +247,14 @@ static void soundSync(void) {
 
 // --- The 68000's side ---
 
+static uint16_t playersRead(void) {
+	if (hw.moles) {
+		kenseiTo(arcTicks(&clocks.main, arc68kNow()));
+		return kenseiIn(1, (uint16_t) *hw.in[1]);
+	}
+	return (uint16_t) *hw.in[1];
+}
+
 static void irqs(void) {
 	arc68kIrq(&cpu, board.lines & 1 ? board.lines & 2 ? 6 : 2 : board.lines & 2 ? 4 : 0);
 }
@@ -306,7 +317,11 @@ static void cpsBWrite(unsigned offset, uint16_t data, uint16_t mask) {
 }
 
 static uint16_t switches(unsigned n) {
-	uint16_t const v = (uint16_t) ((n ? *hw.dsw[n - 1] : *hw.in[0]) & 0xFF);
+	uint16_t v = (uint16_t) ((n ? *hw.dsw[n - 1] : *hw.in[0]) & 0xFF);
+	if (hw.moles && !n) {
+		kenseiTo(arcTicks(&clocks.main, arc68kNow()));
+		v = kenseiIn(0, v);
+	}
 	return (uint16_t) (v << 8 | (hw.wideSwitches ? v : 0xFF));
 }
 
@@ -346,7 +361,7 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 			return low >= 0x28 && low < 0x30 ? switches((low - 0x28) >> 1) : 0;
 		}
 		if (low < 8) {
-			return (uint16_t) *hw.in[1];
+			return playersRead();
 		}
 		if (low >= 0x18 && low < 0x20) {
 			return switches((low - 0x18) >> 1);
@@ -472,7 +487,10 @@ static void mainWrite(uint32_t address, uint16_t data, uint16_t mask) {
 			unsigned const n = low == 0x48;
 			board.dialBase[n] = (uint16_t) *hw.dial[n];
 		}
-		if (low >= 0x30 && low < 0x38 && mask & 0xFF00) {
+		if (low >= 0x30 && low < 0x38 && mask & 0xFF00 && hw.moles) {
+			kenseiTo(arcTicks(&clocks.main, arc68kNow()));
+			kenseiAnswer(data);
+		} else if (low >= 0x30 && low < 0x38 && mask & 0xFF00) {
 			arcCoinLocks(3, ~data >> 10);  // (and two coin counters)
 		}
 		return;
@@ -623,10 +641,18 @@ static bool prepare(void) {
 	return true;
 }
 
-static void configureVideo(void) {
-	const struct Cps1Chip* const c = &cps1Chips[hw.game->chip];
-	const struct Cps1Pal* const p = &cps1Pals[hw.game->pal];
-	struct CpsVideoConfig* const v = &hw.video;
+static const struct Cps1Game* gameFind(const char* set) {
+	for (size_t i = 0; i < sizeof(cps1Games) / sizeof(cps1Games[0]); i++) {
+		if (!strcmp(cps1Games[i].name, set)) {
+			return &cps1Games[i];
+		}
+	}
+	return NULL;
+}
+
+static void configure(const struct Cps1Game* game, struct CpsVideoConfig* v) {
+	const struct Cps1Chip* const c = &cps1Chips[game->chip];
+	const struct Cps1Pal* const p = &cps1Pals[game->pal];
 	memset(v, 0, sizeof(*v));
 	v->id = c->id, v->idValue = c->idValue;
 	v->multX = c->product[0], v->multY = c->product[1], v->multLow = c->product[2], v->multHigh = c->product[3];
@@ -651,7 +677,7 @@ static void configureVideo(void) {
 		{ 1, { -12, -14, -16 }, 0x9100 }, { 2, { -16, -16, -16 }, 0x9100 }, { 3, { -8, -11, -12 }, 0 }, { 8, { 4, 6, 10 }, 0 },
 		{ 14, { -70, -64, -70 }, 0 }, { 15, { -64, -64, -64 }, 0 },
 	};
-	uint8_t const quirk = hw.game->quirk;
+	uint8_t const quirk = game->quirk;
 	for (size_t i = 0; i < sizeof(hacks) / sizeof(hacks[0]); i++) {
 		if (hacks[i].quirk == (quirk & 15)) {
 			memcpy(v->moved, hacks[i].moved, sizeof(v->moved));
@@ -661,11 +687,22 @@ static void configureVideo(void) {
 	v->endInY = (quirk & 15) == 3;
 	v->backToFront = quirk >> 6 & 1;
 	v->everyFrame = quirk >> 7;
-	hw.pins = quirk == 0x88;
+	v->likeMame = arcMameLike;
+}
+
+bool cps1Wire(const char* set, struct CpsVideoConfig* to, uint8_t inputs[2]) {
+	const struct Cps1Game *const listed = gameFind(set), *const game = listed ? listed : gameFind("cps2");  // (MAME's own fallback)
+	configure(game, to);
+	inputs[0] = game->in2, inputs[1] = game->in3;
+	return listed != NULL;
+}
+
+static void configureVideo(void) {
+	configure(hw.game, &hw.video);
+	hw.pins = hw.game->quirk == 0x88;
 	// One bootleg sets the sprites' bit 7 and leaves nothing where the CPS-A would look for their colors: with the
 	// table its title is in the wrong ones, so its board's own chips can't have had it.
-	v->noColorTable = strstr(arcGame.set->maker, "bootleg") != NULL;
-	v->likeMame = arcMameLike;
+	hw.video.noColorTable = strstr(arcGame.set->maker, "bootleg") != NULL;
 }
 
 static void stateLoaded(void) {
@@ -702,11 +739,7 @@ static bool load(char* problem, size_t size) {
 	struct ArcMemory* const gfx = arcMemory("gfx");
 	struct ArcMemory* const sound = arcMemory("audiocpu");
 	memset(&hw, 0, sizeof(hw));
-	for (size_t i = 0; i < sizeof(cps1Games) / sizeof(cps1Games[0]); i++) {
-		if (!strcmp(cps1Games[i].name, set->name)) {
-			hw.game = &cps1Games[i];
-		}
-	}
+	hw.game = gameFind(set->name);
 	if (!hw.game || !program || !gfx || !sound || sound->size < 0x18000) {
 		snprintf(problem, size, "arqCADE has no board for this set");
 		return false;
@@ -793,6 +826,12 @@ static bool load(char* problem, size_t size) {
 		arcKept = (struct ArcKept) { hw.clockRam, M48T35_SIZE };
 		arcStatePart(&calendar, sizeof(calendar), NULL);
 	}
+	hw.moles = !strcmp(set->machine, "kenseim");
+	if (hw.moles && !kenseiLoad(TICKS_SECOND)) {
+		snprintf(problem, size, "This set's second program is missing");
+		return false;
+	}
+	arcOutput.panel = hw.moles;
 	if (hw.map == MAP_HACK10) {
 		hw.scratch = calloc(1, 0x100000);
 		if (!hw.scratch) {
@@ -857,9 +896,38 @@ static void power(void) {
 	if (hw.qsound) {
 		cpsqPower();
 	}
+	if (hw.moles) {
+		kenseiPower(TICKS_SECOND);
+	}
 	arc68kPower(&cpu, &mainBus);
 	irqs();
 	hw.stale = true;
+}
+
+// The moles, the lamps of the start buttons and the two meters
+static void molesShow(void) {
+	enum { BACK = 0x43202B, HOLE = 0x0C0C0C, METER = 0xFF2028, DARK = 0x301014, LIT = 0xFFFFFF, UNLIT = 0x585858 };
+	static uint32_t const colors[2] = { 0xFF3850, 0x20A8FF };
+	static struct { double x, y, across; } const holes[6] = { { 36, 13, 18 }, { 12, 21, 15 }, { 60, 21, 15 }, { 12, 45, 15 }, { 36, 42, 15 }, { 60, 45, 15 } };
+	struct KenseiPanel const is = kenseiPanel();
+	if (arcPanelOpen(57, BACK, &is, sizeof(is))) {
+		for (unsigned side = 0; side < 2; side++) {
+			double const left = side ? 320 - 72 - 8 : 8;
+			for (unsigned i = 0; i < 6; i++) {
+				arcPanelDisc(left + holes[i].x, holes[i].y, holes[i].across * 1.3, HOLE);
+				if (is.moles[side] >> i & 1) {
+					arcPanelDisc(left + holes[i].x, holes[i].y, holes[i].across, colors[side]);
+				}
+			}
+			arcPanelBox(88 + 74 * side, 8, 70, 7, HOLE);
+			for (unsigned i = 0; i < 10; i++) {
+				arcPanelBox(90 + 74 * side + 6.8 * i, 9.5, 5, 4, is.meters >> (side ? 19 - i : i) & 1 ? METER : DARK);
+			}
+			arcPanelDisc(123 + 74 * side, 38, 14, HOLE);
+			arcPanelDisc(123 + 74 * side, 38, 11, is.starts[side] ? LIT : UNLIT);
+		}
+	}
+	arcPanelShow();
 }
 
 static void frame(void) {
@@ -937,6 +1005,9 @@ static void frame(void) {
 			board.chipAt[k] -= arcClockFrame(&clocks.chip[k], TICKS_FRAME);
 		}
 	}
+	if (hw.moles) {
+		kenseiFrame(TICKS_FRAME);
+	}
 	if (hw.threaded) {
 		cpsThreadFinish();
 	}
@@ -945,6 +1016,9 @@ static void frame(void) {
 	}
 	eepromFrame(&eeprom, (int32_t) ((int64_t) TICKS_FRAME * 1000000 / TICKS_SECOND));
 	arc68kFrame(&cpu, arcClockFrame(&clocks.main, TICKS_FRAME));
+	if (hw.moles) {
+		molesShow();
+	}
 }
 
 // Fast draws on a thread. The graphics RAM's writes then all come through mainWrite, to be passed on.
