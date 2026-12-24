@@ -126,6 +126,10 @@ int64_t arcZ80Now(void) {
 	return clock_;
 }
 
+uint16_t arcZ80Pc(void) {
+	return cpu.pc;
+}
+
 void arcZ80Wait(int64_t cycles) {
 	clock_ += cycles;
 }
