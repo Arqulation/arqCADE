@@ -10,9 +10,11 @@
 #include "../k051649.h"
 #include "../msm5205.h"
 #include "../psg.h"
+#include "../samples.h"
 #include "../sn.h"
 #include "../vlm5030.h"
 #include "../ym2203.h"
+#include "../ym2610.h"
 #include "../ym3812.h"
 #include "../sega/upd7759.h"
 
@@ -38,10 +40,12 @@ static inline uint8_t okiRom(const struct OkiRom* m, uint32_t address) {
 #define MSM6295_ROM(m, s, a) okiRom(m, a)
 #include "msm6295.inc"
 
-enum { MUSIC = 1, OTHERS = 2, STREAMS = 4 };  // a YM2203's FM; and the second and third output of a PSG, where each goes into the circuit by itself
+enum { MUSIC = 1, OTHERS = 2, STREAMS = 4 };  // the FM of a YM2203 or a YM2608; and the second and third output of a PSG, where each goes into the circuit by itself
 enum { RATE = 50000 };                // about, for chips that are run in larger steps than their own
 enum { OPM_CLOCKS = 64, DAC_CLOCKS = 32, SPEECH_CLOCKS = 8 };  // to a sample
 enum { VLM_BANK = 0x10000 };
+enum { DRUMS = 0x2000 };
+#define DRUMS_CRC 0x23C9E0D8u
 enum { ADPCM_CLOCKS = 8, ADPCM_NIBBLE = 96, ADPCM_LEVEL = 8 };
 enum { OUTPUTS = 3, SETTINGS = 1 << SMALL_CAPS, WHOLE = 28, PARTS = 16 };  // a filter's part of a level: in 2^-28, on 16 bits behind the point
 
@@ -66,6 +70,7 @@ struct Chip {                         // the state of one
 		struct Psg psg;
 		struct Sn sn;
 		struct Ym2203 opn;
+		struct Ym2610 opna;
 		struct Opm opm;
 		struct Ym3812 opl;
 		struct K007232 pcm;
@@ -77,6 +82,7 @@ struct Chip {                         // the state of one
 		struct Msm6295 oki;
 		struct Adpcm adpcm;
 		struct Tc8830f adm;
+		struct ArcSamples recorded;
 	} u;
 };
 static struct Chip chips[SMALL_CHIPS];
@@ -100,6 +106,8 @@ static struct {
 	struct Upd7759Rom speech[SMALL_CHIPS];
 	struct Vlm5030Rom vlm[SMALL_CHIPS];
 	struct OkiRom oki[SMALL_CHIPS];
+	struct Ym2610Rom opna[SMALL_CHIPS];
+	uint8_t* drums;                   // a YM2608's
 	struct Tc8830fRom adm[SMALL_CHIPS];
 	const uint8_t* proms[SMALL_CHIPS];
 	int32_t part[SMALL_CHIPS][SETTINGS];  // of the way that a filtered level goes in a sample
@@ -116,7 +124,7 @@ static struct ArcStream* streamOf(unsigned n, unsigned which) {
 static bool has(unsigned n, unsigned which) {
 	const struct SmallChip* const row = &hw.row[n];
 	bool const psg = row->kind == SMALL_S_PSG || row->kind == SMALL_S_OPN;
-	return which == 0 || (which == MUSIC ? row->kind == SMALL_S_OPN : psg && row->stream);
+	return which == 0 || (which == MUSIC ? row->kind == SMALL_S_OPN || row->kind == SMALL_S_OPNA : psg && row->stream);
 }
 
 static double rateOf(unsigned n, unsigned which) {
@@ -126,6 +134,7 @@ static double rateOf(unsigned n, unsigned which) {
 	case SMALL_S_PSG: return hertz / PSG_CLOCKS / hw.steps[n];
 	case SMALL_S_SN: return hertz / SN_CLOCKS / hw.steps[n];
 	case SMALL_S_OPN: return hertz / (which == MUSIC ? YM2203_FM : YM2203_PSG);
+	case SMALL_S_OPNA: return hertz / (which == MUSIC ? YM2610_FM : YM2610_PSG);
 	case SMALL_S_OPM: return hertz / OPM_CLOCKS;
 	case SMALL_S_OPL: return hertz / YM3812_SAMPLE;
 	case SMALL_S_PCM: return hertz / K007232_CLOCKS;
@@ -135,6 +144,8 @@ static double rateOf(unsigned n, unsigned which) {
 	case SMALL_S_OKI: return hertz / (row->pin7 ? 132 : 165);
 	case SMALL_S_ADPCM: return hertz / ADPCM_CLOCKS;
 	case SMALL_S_ADM: return hertz / TC8830F_CLOCKS;
+	case SMALL_S_RECORDED: return hertz;
+	case SMALL_S_OWN: return hertz / row->clocks;
 	default: return hertz / DAC_CLOCKS;
 	}
 }
@@ -194,6 +205,15 @@ static void speechTo(struct Chip* c, struct Upd7759Rom* rom, int64_t clock, stru
 	}
 }
 
+static void opnaTo(unsigned n, int64_t clock) {
+	struct ArcStream* const fm = streamOf(n, MUSIC);
+	uint32_t const had = fm->count;
+	ym2610To(&chips[n].u.opna, &hw.opna[n], clock, fm, streamOf(n, 0));
+	for (uint32_t i = had; !hw.row[n].sides && i < fm->count; i++) {
+		fm->left[i] = fm->right[i] = fm->left[i] + fm->right[i];
+	}
+}
+
 static void okiTo(unsigned n, int64_t clock, struct ArcStream* s) {
 	static int32_t out[256];
 	struct Chip* const c = &chips[n];
@@ -226,6 +246,13 @@ static void admTo(struct Chip* c, const struct Tc8830fRom* rom, int64_t clock, s
 	for (; c->at + TC8830F_CLOCKS <= clock; c->at += TC8830F_CLOCKS) {
 		int32_t const level = tc8830fStep(&c->u.adm, rom);
 		arcStreamAdd(s, level, level);
+	}
+}
+
+static void recordedTo(struct Chip* c, uint32_t rate, int64_t clock, struct ArcStream* s) {
+	if (clock > c->at) {
+		arcSamplesTo(&c->u.recorded, (unsigned) (clock - c->at), rate, s);
+		c->at = clock;
 	}
 }
 
@@ -274,6 +301,7 @@ static void chipTo(unsigned n, uint64_t ticks) {
 		}
 		break;
 	case SMALL_S_OPN: opnTo(n, clock, &through); break;
+	case SMALL_S_OPNA: opnaTo(n, clock); break;
 	case SMALL_S_OPM: opmTo(c, clock, row, s); break;
 	case SMALL_S_OPL: ym3812To(&c->u.opl, clock, s); break;
 	case SMALL_S_PCM: k007232To(&c->u.pcm, &hw.pcm[n], clock, s); break;
@@ -285,6 +313,13 @@ static void chipTo(unsigned n, uint64_t ticks) {
 	case SMALL_S_OKI: okiTo(n, clock, s); break;
 	case SMALL_S_ADPCM: adpcmTo(c, clock, s); break;
 	case SMALL_S_ADM: admTo(c, &hw.adm[n], clock, s); break;
+	case SMALL_S_RECORDED: recordedTo(c, row->hertz, clock, s); break;
+	case SMALL_S_OWN:
+		if (clock > c->at) {
+			row->run(s, clock - c->at);
+			c->at = clock;
+		}
+		break;
 	default: break;
 	}
 }
@@ -354,6 +389,39 @@ static void dacWrite(struct ArcDac* d, bool sides, unsigned port, uint8_t data) 
 	}
 }
 
+static void opnaWrite(unsigned n, unsigned port, uint8_t data, int64_t clock) {
+	struct Ym2610* const y = &chips[n].u.opna;
+	ym2608Write(y, port, data, clock);
+	if ((port & 3) == 1 && (y->address == 14 || y->address == 15) && hw.row[n].out) {
+		hw.row[n].out(y->address & 1, data);
+	}
+}
+
+static void asksLook(unsigned n) {
+	const struct SmallChip* const row = &hw.row[n];
+	int64_t next;
+	bool asks;
+	if (!row->asks) {
+		return;
+	}
+	switch (row->kind) {
+	case SMALL_S_OPN: next = ym2203Next(&chips[n].u.opn), asks = ym2203Irq(&chips[n].u.opn); break;
+	case SMALL_S_OPNA: next = ym2610Next(&chips[n].u.opna), asks = ym2610Irq(&chips[n].u.opna); break;
+	default: next = ym3812Next(&chips[n].u.opl), asks = ym3812Irq(&chips[n].u.opl); break;
+	}
+	smallAlarm(SMALL_ALARM_CHIP, next < INT64_MAX ? (int64_t) arcTicks(&chips[n].clock, next) : SMALL_NEVER);
+	row->asks(asks);
+}
+
+void smallSoundAlarm(void) {
+	for (unsigned n = 0; n < hw.count; n++) {
+		if (hw.row[n].asks) {
+			chipTo(n, smallNow());
+			asksLook(n);
+		}
+	}
+}
+
 void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 	struct Chip* const c = &chips[n];
 	uint64_t const now = smallNow();
@@ -367,7 +435,14 @@ void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 		}
 		break;
 	case SMALL_S_SN: snWrite(&c->u.sn, data); break;
-	case SMALL_S_OPN: opnWrite(n, port, data, arcCycles(&c->clock, now)); break;
+	case SMALL_S_OPN:
+		opnWrite(n, port, data, arcCycles(&c->clock, now));
+		asksLook(n);
+		break;
+	case SMALL_S_OPNA:
+		opnaWrite(n, port, data, arcCycles(&c->clock, now));
+		asksLook(n);
+		break;
 	case SMALL_S_OPM:
 		if (port & 1) {
 			smallOpmWrite(&c->u.opm, data);
@@ -375,7 +450,10 @@ void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 			smallOpmAddress(&c->u.opm, data);
 		}
 		break;
-	case SMALL_S_OPL: ym3812Write(&c->u.opl, port, data); break;
+	case SMALL_S_OPL:
+		ym3812Write(&c->u.opl, port, data);
+		asksLook(n);
+		break;
 	case SMALL_S_PCM:
 		k007232Write(&c->u.pcm, &hw.pcm[n], port, data);
 		if (port == K007232_PINS && hw.row[n].out) {
@@ -401,6 +479,13 @@ void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 			tc8830fWrite(&c->u.adm, &hw.adm[n], data);
 		}
 		break;
+	case SMALL_S_RECORDED:
+		if (data == SMALL_SILENT) {
+			arcSampleStop(&c->u.recorded, port);
+		} else {
+			arcSampleStart(&c->u.recorded, port, data & ~(unsigned) SMALL_AGAIN, data & SMALL_AGAIN);
+		}
+		break;
 	default: break;
 	}
 }
@@ -413,6 +498,7 @@ uint8_t smallSoundRead(unsigned n, unsigned port) {
 	switch (hw.row[n].kind) {
 	case SMALL_S_PSG: return psgRead(&c->u.psg, &hw.psg[n]);
 	case SMALL_S_OPN: return opnRead(n, port, clock);
+	case SMALL_S_OPNA: return ym2608Read(&c->u.opna, port, clock);
 	case SMALL_S_OPM: return smallOpmStatus(&c->u.opm, (uint32_t) (clock > c->at ? clock - c->at : 0));
 	case SMALL_S_OPL: return ym3812Read(&c->u.opl, port);
 	case SMALL_S_PCM: return k007232Read(&c->u.pcm, &hw.pcm[n], port);
@@ -420,6 +506,7 @@ uint8_t smallSoundRead(unsigned n, unsigned port) {
 	case SMALL_S_VLM: return c->u.vlm.busy;
 	case SMALL_S_SCC: return k051649Read(&c->u.scc, (uint8_t) port);
 	case SMALL_S_OKI: return smallOkiRead(&c->u.oki);
+	case SMALL_S_RECORDED: return arcSamplePlaying(&c->u.recorded, port);
 	case SMALL_S_ADPCM: {
 		uint8_t const taken = c->u.adpcm.taken;
 		c->u.adpcm.taken = 0;
@@ -427,6 +514,10 @@ uint8_t smallSoundRead(unsigned n, unsigned port) {
 	}
 	default: return 0;
 	}
+}
+
+void smallSoundTo(unsigned n) {
+	chipTo(n, smallNow());
 }
 
 void smallSoundVolume(unsigned n, unsigned voice, uint8_t first, uint8_t second) {
@@ -495,9 +586,13 @@ static bool chipLoad(unsigned n) {
 	const struct SmallChip* const row = &hw.row[n];
 	switch (row->kind) {
 	case SMALL_S_PSG:
-		hw.steps[n] = stepsOf(row->hertz, PSG_CLOCKS);
+		hw.steps[n] = row->fine ? 1 : stepsOf(row->hertz, PSG_CLOCKS);
 		hw.psg[n] = (struct PsgWiring) { .tied = row->tied, .steps = hw.steps[n], .in = row->in, .out = row->out, .levels = row->load ? hw.levels[n] : NULL };
-		psgLevelsAt(hw.levels[n], false, row->load ? row->load : 1000);
+		if (row->curve) {
+			psgCurveAt(hw.levels[n], row->load);
+		} else {
+			psgLevelsAt(hw.levels[n], false, row->load ? row->load : 1000);
+		}
 		return true;
 	case SMALL_S_SN:
 		hw.steps[n] = stepsOf(row->hertz, SN_CLOCKS);
@@ -524,6 +619,10 @@ static bool chipLoad(unsigned n) {
 		return samples(row->rom, &hw.proms[n], &size) && size >= K005289_VOICES * K005289_PROM;
 	}
 	case SMALL_S_OKI: return samples(row->rom, &hw.oki[n].data, &hw.oki[n].size);
+	case SMALL_S_OPNA:
+		hw.drums = hw.drums ? hw.drums : arcChipFile("ym2608", DRUMS_CRC, DRUMS);
+		hw.opna[n].a = hw.drums, hw.opna[n].aSize = hw.drums ? DRUMS : 0;
+		return samples(row->rom, &hw.opna[n].b, &hw.opna[n].bSize);
 	case SMALL_S_ADM: return samples(row->rom, &hw.adm[n].data, &hw.adm[n].size) && hw.adm[n].size > 0xFF && !(hw.adm[n].size & (hw.adm[n].size - 1));
 	default: return true;
 	}
@@ -544,7 +643,7 @@ void smallSoundMemory(unsigned n, const uint8_t* data, uint32_t size) {
 	hw.vlm[n].data = data, hw.vlm[n].size = size;
 }
 
-bool smallSoundLoad(const struct SmallChip* row, const struct SmallCircuit* circuit, double rate) {
+bool smallSoundLoad(const struct SmallChip* row, const struct SmallCircuit* circuit, double rate, char* problem, size_t size) {
 	memset(&hw, 0, sizeof(hw));
 	switches = 0;
 	hw.row = row;
@@ -560,6 +659,11 @@ bool smallSoundLoad(const struct SmallChip* row, const struct SmallCircuit* circ
 	if (!good) {
 		return false;
 	}
+	for (unsigned n = 0; n < hw.count; n++) {
+		if (row[n].kind == SMALL_S_RECORDED) {
+			arcSamplesLoad(row[n].rom, row[n].names, problem, size);
+		}
+	}
 	arcOutput.soundRate = rate > 0 ? rate : rateOf(0, 0);
 	arcStatePart(chips, hw.count * sizeof(chips[0]), NULL);
 	arcStatePart(&mix, sizeof(mix), NULL);
@@ -574,6 +678,14 @@ bool smallSoundLoad(const struct SmallChip* row, const struct SmallCircuit* circ
 }
 
 void smallSoundUnload(void) {
+	for (unsigned n = 0; n < hw.count; n++) {
+		if (hw.row[n].kind == SMALL_S_RECORDED) {
+			arcSamplesFree();
+		}
+	}
+	hw.count = 0;
+	free(hw.drums);
+	hw.drums = NULL;
 	free(streams);
 	streams = NULL;
 }
@@ -592,6 +704,7 @@ static void chipPower(unsigned n) {
 	case SMALL_S_PSG: psgPower(&c->u.psg); break;
 	case SMALL_S_SN: snPower(&c->u.sn); break;
 	case SMALL_S_OPN: ym2203Power(&c->u.opn); break;
+	case SMALL_S_OPNA: ym2608Power(&c->u.opna); break;
 	case SMALL_S_OPM:
 		smallOpmPower(&c->u.opm);
 		smallOpmReset(&c->u.opm);
@@ -605,6 +718,7 @@ static void chipPower(unsigned n) {
 	case SMALL_S_WAVES: k005289Power(&c->u.waves); break;
 	case SMALL_S_OKI: smallOkiPower(&c->u.oki, hw.row[n].pin7); break;
 	case SMALL_S_ADM: tc8830fReset(&c->u.adm, &hw.adm[n]); break;
+	case SMALL_S_RECORDED: arcSamplesPower(&c->u.recorded); break;
 	default: break;
 	}
 }
@@ -614,7 +728,7 @@ static double levelOf(unsigned n, unsigned which) {
 	enum { OKI_LEVEL = 16 };
 	// (A PSG's channel is as loud here as two in MAME. And MAME has three that are tied at 3 when all are at their loudest: here they are 0.4.)
 	double const gain = row->tied ? row->gain * 7.48 : row->kind == SMALL_S_PSG && !row->load ? row->gain / 2 : row->kind == SMALL_S_OKI ? row->gain * OKI_LEVEL
-		: row->kind == SMALL_S_ADPCM ? row->gain * ADPCM_LEVEL : row->gain;
+		: row->kind == SMALL_S_ADPCM ? row->gain * ADPCM_LEVEL : row->kind == SMALL_S_OPNA ? row->gain * 2 / 3 : row->gain;
 	return which == MUSIC ? row->music : gain;
 }
 
@@ -656,6 +770,7 @@ static void framed(unsigned n, uint64_t ticks) {
 		break;
 	}
 	case SMALL_S_OPN: ym2203Frame(&c->u.opn, clocks); break;
+	case SMALL_S_OPNA: ym2610Frame(&c->u.opna, clocks); break;
 	case SMALL_S_OPL: ym3812Frame(&c->u.opl, clocks); break;
 	case SMALL_S_PCM: k007232Frame(&c->u.pcm, clocks); break;
 	case SMALL_S_VLM: vlm5030Frame(&c->u.vlm, clocks); break;
@@ -717,6 +832,7 @@ static void chipLoaded(unsigned n) {
 	case SMALL_S_PSG: psgLoaded(&c->u.psg); break;
 	case SMALL_S_SN: snLoaded(&c->u.sn); break;
 	case SMALL_S_OPN: ym2203Loaded(&c->u.opn); break;
+	case SMALL_S_OPNA: ym2610Loaded(&c->u.opna); break;
 	case SMALL_S_OPM: smallOpmLoaded(&c->u.opm); break;
 	case SMALL_S_OPL: ym3812Loaded(&c->u.opl); break;
 	case SMALL_S_PCM: k007232Loaded(&c->u.pcm); break;

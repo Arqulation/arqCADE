@@ -20,6 +20,7 @@ static uint8_t busy;         // those that are in the middle of one: that, and t
 static uint8_t wakes;        // the 68000s that another one has let out of reset, which they come out of when its turn is over
 static uint64_t letGo;       // when it did
 static uint64_t present;     // the time while there is none
+static int64_t aim;          // how far they are to run now
 static unsigned drawn;       // how many of the lines that are seen are drawn in this frame
 
 // An 8039's pins T0 and T1 are the two ports after its own.
@@ -51,8 +52,9 @@ static bool mcsTest(unsigned n) {
 // A 6800's memory: only reading goes by pages in its core.
 static void m6800Write(uint16_t at, uint8_t data) {
 	void (*const other)(uint16_t, uint8_t) = smallHw.machine->cpus[running].write;
-	if (smallHw.written[at >> 8]) {
-		smallHw.written[at >> 8][at & 0xFF] = data;
+	uint8_t* const to = smallHw.written[smallHw.slot[running]][at >> 8];
+	if (to) {
+		to[at & 0xFF] = data;
 	} else if (other) {
 		other(at, data);
 	}
@@ -72,6 +74,10 @@ static struct Arc6809Bus* bus6809Of(unsigned cpu) {
 
 static struct Arc68k* m68000Of(unsigned cpu) {
 	return &small.m68000[smallHw.slot[cpu]];
+}
+
+static struct Arc6801* m6800Of(unsigned cpu) {
+	return &small.m6800[smallHw.slot[cpu]];
 }
 
 static void levelsSet(unsigned cpu) {
@@ -94,7 +100,7 @@ void smallMap(unsigned cpu, unsigned start, unsigned end, const uint8_t* read, u
 	if (kindOf(cpu) == SMALL_6800) {
 		for (unsigned page = start >> 8; page <= end >> 8; page++) {
 			unsigned const from = (page << 8) - start;
-			smallHw.bus6800.pages[page] = read ? read + from : NULL, smallHw.written[page] = write ? write + from : NULL;
+			smallHw.bus6800[h->slot[cpu]].pages[page] = read ? read + from : NULL, smallHw.written[h->slot[cpu]][page] = write ? write + from : NULL;
 		}
 		return;
 	}
@@ -118,7 +124,7 @@ static int64_t clockOf(unsigned cpu) {
 	case SMALL_68000: return running == (int) cpu ? arc68kNow() : m68000Of(cpu)->clock;
 	case SMALL_Z80: return running == (int) cpu ? arcZ80Now() : small.z80[cpu].clock;
 	case SMALL_8039: return small.mcs.clock;
-	case SMALL_6800: return small.m6800.clock;
+	case SMALL_6800: return m6800Of(cpu)->clock;
 	default: return small.m6809[cpu].clock;
 	}
 }
@@ -143,6 +149,27 @@ static bool isBusy(unsigned cpu) {
 	return found;
 }
 
+static void cpuRun(unsigned cpu, int64_t until) {
+	switch (kindOf(cpu)) {
+	case SMALL_052001: arcKonamiRun(&small.m6809[cpu], &smallHw.busKonami, until); break;
+	case SMALL_68000: arc68kRun(m68000Of(cpu), &smallHw.bus68000[smallHw.slot[cpu]], until); break;
+	case SMALL_8039: arc8048Run(&small.mcs, &smallHw.bus8048, until); break;
+	case SMALL_6800: arc6801Run(m6800Of(cpu), &smallHw.bus6800[smallHw.slot[cpu]], until); break;
+	case SMALL_Z80: arcZ80Run(&small.z80[cpu], &smallHw.busZ80[cpu], until); break;
+	default: arc6809Run(&small.m6809[cpu], &smallHw.bus6809[cpu], until); break;
+	}
+}
+
+static void runStop(void) {                      // after this instruction
+	switch (kindOf((unsigned) running)) {
+	case SMALL_Z80: arcZ80Stop(); break;
+	case SMALL_68000: arc68kStop(); break;
+	case SMALL_6800: arc6801Stop(); break;
+	case SMALL_6809: case SMALL_KONAMI1: arc6809Stop(); break;
+	default: break;
+	}
+}
+
 static void runTo(unsigned cpu, uint64_t ticks) {
 	if (!kindOf(cpu) || isBusy(cpu)) {
 		return;
@@ -153,20 +180,14 @@ static void runTo(unsigned cpu, uint64_t ticks) {
 	}
 	int const outer = running;
 	int64_t const until = arcCycles(&small.clock[cpu], ticks);
+	const struct SmallCpu* const c = &smallHw.machine->cpus[cpu];
 	running = (int) cpu, busy |= 1u << cpu;
-	if (kindOf(cpu) == SMALL_052001) {
-		arcKonamiRun(&small.m6809[cpu], &smallHw.busKonami, until);
-	} else if (kindOf(cpu) == SMALL_68000) {
-		arc68kRun(m68000Of(cpu), &smallHw.bus68000[smallHw.slot[cpu]], until);
-	} else if (motorola(cpu)) {
-		arc6809Run(&small.m6809[cpu], &smallHw.bus6809[cpu], until);
-	} else if (kindOf(cpu) == SMALL_8039) {
-		arc8048Run(&small.mcs, &smallHw.bus8048, until);
-	} else if (kindOf(cpu) == SMALL_6800) {
-		arc6801Run(&small.m6800, &smallHw.bus6800, until);
-	} else {
-		arcZ80Run(&small.z80[cpu], &smallHw.busZ80[cpu], until);
+	while (c->beats && small.beat[cpu] <= until) {
+		cpuRun(cpu, small.beat[cpu]);
+		small.beat[cpu] += c->beats;
+		c->beat();
 	}
+	cpuRun(cpu, until);
 	running = outer, busy &= ~(1u << cpu);
 }
 
@@ -181,7 +202,7 @@ void smallIrq(unsigned cpu, bool on) {
 	} else if (kindOf(cpu) == SMALL_8039) {
 		small.mcs.irq = on;
 	} else if (kindOf(cpu) == SMALL_6800) {
-		arc6801Line(&small.m6800, on);
+		arc6801Line(m6800Of(cpu), on);
 	} else {
 		small.level[cpu] = on, small.once[cpu] &= on;
 		small.z80[cpu].irq = on || small.once[cpu];
@@ -198,7 +219,7 @@ void smallNmi(unsigned cpu, bool on) {
 		if (motorola(cpu)) {
 			arc6809Nmi(&small.m6809[cpu]);
 		} else if (kindOf(cpu) == SMALL_6800) {
-			arc6801Nmi(&small.m6800);
+			arc6801Nmi(m6800Of(cpu));
 		} else {
 			small.z80[cpu].nmi = !small.z80[cpu].held;
 		}
@@ -237,14 +258,19 @@ static void cpuReset(unsigned cpu) {
 		arc8048Reset(&small.mcs);
 		small.mcs.irq = 0;
 		break;
-	case SMALL_6800: arc6801Reset(&small.m6800, &smallHw.bus6800); break;
+	case SMALL_6800: arc6801Reset(m6800Of(cpu), &smallHw.bus6800[smallHw.slot[cpu]]); break;
 	case SMALL_Z80: arcZ80Reset(&small.z80[cpu]); break;
 	default: arc6809Reset(&small.m6809[cpu], &smallHw.bus6809[cpu]); break;
 	}
 }
 
 static uint8_t* heldOf(unsigned cpu) {               // whether it is in reset; the others always run
-	return kindOf(cpu) == SMALL_68000 ? &m68000Of(cpu)->held : kindOf(cpu) == SMALL_Z80 ? &small.z80[cpu].held : motorola(cpu) ? &small.m6809[cpu].held : NULL;
+	switch (kindOf(cpu)) {
+	case SMALL_68000: return &m68000Of(cpu)->held;
+	case SMALL_Z80: return &small.z80[cpu].held;
+	case SMALL_6800: return &m6800Of(cpu)->held;
+	default: return motorola(cpu) ? &small.m6809[cpu].held : NULL;
+	}
 }
 
 void smallHold(unsigned cpu, bool held) {
@@ -366,8 +392,14 @@ static void stateLoaded(void) {
 	if (smallHw.bus8048.program) {
 		arc8048Loaded(&small.mcs);
 	}
-	if (smallHw.bus6800.kind == ARC_6802) {
-		arc6801Loaded(&small.m6800);
+	for (unsigned i = 0; i < SMALL_ALARMS; i++) {
+		small.alarm[i] = small.alarm[i] < 0 ? 0 : small.alarm[i];
+	}
+	for (unsigned i = 0; i < SMALL_CPUS; i++) {
+		small.beat[i] = small.beat[i] < 0 || small.beat[i] > 0xFFFF ? 0 : small.beat[i];
+		if (kindOf(i) == SMALL_6800) {
+			arc6801Loaded(m6800Of(i));
+		}
 	}
 	int64_t const frame = (int64_t) smallHw.dots * smallHw.lines;
 	small.kicked = small.kicked > frame || small.kicked < -1000 * frame ? 0 : small.kicked;
@@ -391,7 +423,7 @@ bool smallDecode(unsigned cpu) {
 }
 
 static bool cpusLoad(const struct SmallMachine* m) {
-	unsigned sixteens = 0;
+	unsigned sixteens = 0, eights = 0;
 	bool good = true;
 	for (unsigned i = 0; i < SMALL_CPUS && m->cpus[i].kind; i++) {
 		const struct SmallCpu* const c = &m->cpus[i];
@@ -421,7 +453,8 @@ static bool cpusLoad(const struct SmallMachine* m) {
 			smallHw.busKonami.lines = c->lines ? c->lines : nothingSet;
 		}
 		if (c->kind == SMALL_6800) {
-			smallHw.bus6800 = (struct Arc6801Bus) { .kind = ARC_6802, .read = read, .write = m6800Write };
+			smallHw.slot[i] = (uint8_t) eights++;
+			smallHw.bus6800[smallHw.slot[i]] = (struct Arc6801Bus) { .kind = ARC_6802, .read = read, .write = m6800Write };
 		}
 		good &= c->kind != SMALL_KONAMI1 || smallDecode(i);
 	}
@@ -432,7 +465,7 @@ bool smallLoad(const struct SmallMachine* machines, unsigned count, char* proble
 	const struct ArcSet* const set = arcGame.set;
 	const struct SmallMachine* m = NULL;
 	for (unsigned i = 0; i < count; i++) {
-		m = !strcmp(set->machine, machines[i].name) ? &machines[i] : m;
+		m = !strcmp(set->machine, machines[i].name) && (!machines[i].init || !strcmp(set->init, machines[i].init)) ? &machines[i] : m;
 	}
 	memset(&smallHw, 0, sizeof(smallHw));
 	if (!m) {
@@ -441,14 +474,15 @@ bool smallLoad(const struct SmallMachine* machines, unsigned count, char* proble
 	}
 	struct SmallHw* const h = &smallHw;
 	h->machine = m;
+	memset(&small, 0, sizeof(small));
 	smallMode();
 	for (unsigned i = 0; i < SMALL_PORTS; i++) {
 		h->port[i] = arcPort(m->ports[i] ? m->ports[i] : "");
 	}
 	unsigned const width = m->width * (arcMameLike && m->mameDots ? m->mameDots : 1u);
 	arcWork = (struct ArcWork) { small.ram, m->ram < 0x2000 ? m->ram : 0x2000, m->ramAt };  // (or what the machine's own loading says)
-	if (!konamiPictureLoad(&h->picture, m->left, m->first, (int) width, m->seen) || !cpusLoad(m) || !smallSoundLoad(m->chips, m->circuit, m->soundRate)
-			|| (m->load && !m->load())) {
+	if (!konamiPictureLoad(&h->picture, m->left, m->first, (int) width, m->seen) || !cpusLoad(m)
+			|| !smallSoundLoad(m->chips, m->circuit, m->soundRate, problem, size) || (m->load && !m->load())) {
 		snprintf(problem, size, "This set (%s) lacks some of its ROMs", set->name);
 		return false;
 	}
@@ -498,8 +532,19 @@ static void reset(void) {
 }
 
 void smallPower(void) {
+	static uint8_t kept[0x1000];     // what a battery holds stays
 	const struct SmallMachine* const m = smallHw.machine;
+	size_t const size = arcKept.size <= sizeof(kept) ? arcKept.size : 0;
+	if (size) {
+		memcpy(kept, arcKept.data, size);
+	}
 	memset(&small, 0, sizeof(small));
+	if (size) {
+		memcpy(arcKept.data, kept, size);
+	}
+	for (unsigned i = 0; i < SMALL_ALARMS; i++) {
+		small.alarm[i] = SMALL_NEVER;
+	}
 	running = -1, busy = wakes = 0, present = 0;
 	timeSet();
 	clocksSet();
@@ -516,7 +561,7 @@ void smallPower(void) {
 		} else if (motorola(i)) {
 			arc6809Power(&small.m6809[i], &smallHw.bus6809[i]);
 		} else if (kindOf(i) == SMALL_6800) {
-			arc6801Power(&small.m6800, &smallHw.bus6800);
+			arc6801Power(m6800Of(i), &smallHw.bus6800[smallHw.slot[i]]);
 		} else if (kindOf(i) == SMALL_Z80) {
 			arcZ80Power(&small.z80[i]);
 			small.z80[i].vector = 0xFF, small.z80[i].event = INT64_MAX;
@@ -524,12 +569,15 @@ void smallPower(void) {
 			arc8048Power(&small.mcs);
 		}
 	}
+	for (unsigned i = 0; i < SMALL_CPUS; i++) {
+		small.beat[i] = m->cpus[i].beats;
+	}
 	reset();
 	small.late = arcMameLike;
 }
 
 // Draws what is seen up to a line, but without it
-static void drawTo(unsigned line) {
+void smallDrawTo(unsigned line) {
 	struct KonamiPicture* const p = &smallHw.picture;
 	const struct SmallMachine* const m = smallHw.machine;
 	if (line <= drawn) {
@@ -555,7 +603,7 @@ static void drawTo(unsigned line) {
 
 void smallDraw(void) {
 	unsigned const first = smallHw.machine->first, through = (smallLine() + smallHw.lines - first) % smallHw.lines;
-	drawTo(through < smallHw.machine->seen ? through + 1 : drawn);  // (in the blank there is nothing to do: what is left is drawn at the frame's end)
+	smallDrawTo(through < smallHw.machine->seen ? through + 1 : drawn);  // (in the blank there is nothing to do: what is left is drawn at the frame's end)
 }
 
 void smallChange(void) {
@@ -566,7 +614,8 @@ void smallChange(void) {
 
 static int64_t biteTime(void) {  // when the watchdog is through with waiting, if it goes by the clock
 	const struct SmallMachine* const m = smallHw.machine;
-	return small.watched && !m->dogBlanks ? small.kicked + (m->dog ? (int64_t) m->dog : WAITS * (int64_t) smallHw.hertz) : INT64_MAX;
+	int64_t const waits = m->dog ? (int64_t) m->dog * smallHw.hertz / (m->hertz ? m->hertz : SMALL_HERTZ) : WAITS * (int64_t) smallHw.hertz;
+	return small.watched && !m->dogBlanks ? small.kicked + waits : INT64_MAX;
 }
 
 static bool bites(void) {
@@ -581,11 +630,64 @@ static void biteIfDue(void) {
 	}
 }
 
-static void allTo(uint64_t until) {
+// The next thing that happens by itself, at a time that isn't a line's beginning: the watchdog's bite, or an alarm
+static int64_t soonest(unsigned* which) {
+	int64_t next = biteTime();
+	*which = SMALL_ALARMS;
+	for (unsigned i = 0; i < SMALL_ALARMS; i++) {
+		if (small.alarm[i] < next) {
+			next = small.alarm[i], *which = i;
+		}
+	}
+	return next;
+}
+
+static void happens(unsigned which) {
+	if (which == SMALL_ALARMS) {
+		biteIfDue();
+		return;
+	}
+	small.alarm[which] = SMALL_NEVER;
+	if (which == SMALL_ALARM_CHIP) {
+		smallSoundAlarm();
+	} else {
+		smallHw.machine->alarms[which]();
+	}
+}
+
+void smallAlarm(unsigned n, int64_t time) {
+	small.alarm[n] = time > (int64_t) present ? time : (int64_t) present;
+	if (running >= 0 && small.alarm[n] < aim) {  // (whoever runs now is to go no further than that)
+		runStop();
+	}
+}
+
+// Whether all of them have got there: not if one has set an alarm for a time before that.
+static bool allTo(uint64_t until) {
+	unsigned which;
+	aim = (int64_t) until;
 	for (unsigned cpu = 0; cpu < SMALL_CPUS && smallHw.machine->cpus[cpu].kind; cpu++) {
 		runTo(cpu, until);
+		if (soonest(&which) < (int64_t) until) {
+			return false;
+		}
 	}
 	present = until;
+	return true;
+}
+
+static void turnTo(uint64_t until) {
+	for (;;) {
+		unsigned which;
+		int64_t const next = soonest(&which);
+		bool const before = next < (int64_t) until;
+		if (allTo(before ? (uint64_t) next : until)) {
+			if (!before) {
+				return;
+			}
+			happens(which);
+		}
+	}
 }
 
 void smallFrame(void) {
@@ -603,21 +705,16 @@ void smallFrame(void) {
 			m->line((smallHw.blank + n) % smallHw.lines);
 		}
 		for (unsigned i = 1; i <= turns; i++) {
-			uint64_t const until = (uint64_t) n * dots + i * dots / turns;
-			if (biteTime() < (int64_t) until) {
-				allTo((uint64_t) biteTime());
-				biteIfDue();
-			}
-			allTo(until);
+			turnTo((uint64_t) n * dots + i * dots / turns);
 		}
 		if (small.timed != timed) {  // (the blank began when it did, but beside MAME the lines since then were others)
 			timeSet();
 			n = (unsigned) ((present - 1) / smallHw.dots);
-			allTo((uint64_t) (n + 1) * smallHw.dots);
+			turnTo((uint64_t) (n + 1) * smallHw.dots);
 		}
 	}
 	small.late = 0;
-	drawTo(m->seen);
+	smallDrawTo(m->seen);
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	memset(sums, 0, sizeof(sums));
@@ -625,6 +722,7 @@ void smallFrame(void) {
 	for (unsigned i = 0; i < SMALL_CPUS && m->cpus[i].kind; i++) {
 		int64_t const cycles = arcClockFrame(&small.clock[i], present);
 		small.gone[i] += (uint64_t) cycles;
+		small.beat[i] -= m->cpus[i].beats ? cycles : 0;
 		if (kindOf(i) == SMALL_68000) {
 			arc68kFrame(m68000Of(i), cycles);
 		} else if (motorola(i)) {
@@ -632,13 +730,16 @@ void smallFrame(void) {
 		} else if (kindOf(i) == SMALL_8039) {
 			arc8048Frame(&small.mcs, cycles);
 		} else if (kindOf(i) == SMALL_6800) {
-			arc6801Frame(&small.m6800, cycles);
+			arc6801Frame(m6800Of(i), cycles);
 		} else {
 			arcZ80Frame(&small.z80[i], cycles);
 		}
 	}
 	small.kicked -= (int64_t) present;
 	small.kicked = small.watched ? small.kicked : 0;
+	for (unsigned i = 0; i < SMALL_ALARMS; i++) {
+		small.alarm[i] -= small.alarm[i] < SMALL_NEVER ? (int64_t) present : 0;
+	}
 	present = 0;
 }
 
