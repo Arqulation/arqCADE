@@ -72,7 +72,8 @@ struct Arc68k {
 	uint8_t unmasked;   // the level went up to 7, which is taken once whatever the mask is
 	uint8_t over;       // by how many cycles its last run came past its end, up to 255
 	uint8_t later;      // the interrupt that came waits for one more instruction
-	uint8_t spare[2];
+	uint8_t took;       // the cycles of its last instruction, up to 255
+	uint8_t spare;
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words
