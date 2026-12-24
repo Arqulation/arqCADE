@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { ACTIVE = 0x8000, EVEN = 0x4000, TURN_Y = 0x2000, TURN_X = 0x1000, MIRROR_Y = 0x8000, MIRROR_X = 0x4000 };
+enum { ACTIVE = 0x8000, EVEN = 0x4000, TURN_Y = 0x2000, TURN_X = 0x1000, MORE_ROWS = 0x0C00, MIRROR_Y = 0x8000, MIRROR_X = 0x4000 };
 enum { ROM_LOW = 4, SETUP = 5, ROM_HIGH = 6, ROM_MIDDLE = 7, PICTURE_TURN_X = 1, PICTURE_TURN_Y = 2, HALF_WIDTH = 8 };
 enum { OPTIONS = 6, BIG_IS_NEAR = 0x10, SMALL_PLANE = 0x40, FULL = 0x400000 };
 
@@ -45,18 +45,15 @@ static int32_t zoomOf(unsigned size) {
 	return size ? (int32_t) ((FULL + size / 2) / size) : 2 * FULL;
 }
 
-static void spriteDraw(const struct K053247* k, const struct K053247Wiring* w, struct KonamiPicture* p, const uint16_t* s) {
+unsigned k053247Blocks(const struct K053247* k, const struct K053247Wiring* w, const uint16_t* s, uint32_t code, struct K053247Block blocks[64]) {
 	static const uint8_t acrossOf[8] = { 0, 1, 4, 5, 16, 17, 20, 21 }, downOf[8] = { 0, 2, 8, 10, 32, 34, 40, 42 };
 	const uint8_t* const r = k->registers;
 	unsigned const first = s[0], last = s[6];
 	bool const mirrorX = last & MIRROR_X, mirrorY = last & MIRROR_Y;
 	bool turnX = (first & TURN_X) && !mirrorX, turnY = first & TURN_Y;
 	int const width = 1 << (first >> 8 & 3), height = 1 << (first >> 10 & 3);
-	struct K053247Cell cell = { .is = { .code = s[1], .color = last }, .shadow = last >> 10 & 3 };
-	w->cell(&cell);
 
 	// A sprite may begin anywhere among 8 x 8 blocks, and goes around at their edges
-	uint32_t code = cell.is.code;
 	unsigned const fromX = (code & 1) | (code >> 1 & 2) | (code >> 2 & 4), fromY = (code >> 1 & 1) | (code >> 2 & 2) | (code >> 3 & 4);
 	code &= ~0x3Fu;
 
@@ -74,10 +71,35 @@ static void spriteDraw(const struct K053247* k, const struct K053247Wiring* w, s
 	}
 	bool const small = k->options[OPTIONS] & SMALL_PLANE;
 	int const plane = small ? 512 : 1024, farX = small ? 512 - 64 : 1024 - 384, farY = small ? 512 - 128 : 1024 - 512;
+	x += w->early ? w->right : 0, y -= w->early ? w->up : 0;
 	x = (x - (int16_t) (r[0] << 8 | r[1])) & (plane - 1), y = (-y - (int16_t) (r[2] << 8 | r[3])) & (plane - 1);
 	x -= x >= farX ? plane : 0, y -= y >= farY ? plane : 0;
-	x += w->right - ((zoomX * width) >> 13), y -= w->up + ((zoomY * height) >> 13);
+	x += w->early ? 0 : w->right, y -= w->early ? 0 : w->up;
+	x -= (zoomX * width) >> 13, y -= (zoomY * height) >> 13;
 
+	struct K053247Block* b = blocks;
+	for (int row = 0; row < height; row++) {
+		int const top = y + k05324Edge(zoomY, row), bottom = y + k05324Edge(zoomY, row + 1);
+		bool const over = mirrorY ? !turnY != (2 * row >= height) : turnY;
+		int const down = over ? height - 1 - row : row;
+		for (int column = 0; column < width; column++, b++) {
+			int const left = x + k05324Edge(zoomX, column), right = x + k05324Edge(zoomX, column + 1);
+			bool const aside = mirrorX ? !turnX != (2 * column < width) : turnX;
+			int const across = aside ? width - 1 - column : column;
+			uint32_t const block = code + acrossOf[((unsigned) across + fromX) & 7] + downOf[((unsigned) down + fromY) & 7];
+			*b = (struct K053247Block) { .dots = w->tiles.dots + (size_t) (block % w->tiles.count) * 256, .x = left, .y = top, .width = right - left,
+				.height = bottom - top, .turnX = aside, .turnY = over };
+		}
+	}
+	return (unsigned) (width * height);
+}
+
+static void spriteDraw(const struct K053247* k, const struct K053247Wiring* w, struct KonamiPicture* p, const uint16_t* s) {
+	unsigned const last = s[6];
+	bool const twice = (last & MIRROR_Y) && !(s[0] & MORE_ROWS);  // (a single row is both its halves)
+	struct K053247Block blocks[64];
+	struct K053247Cell cell = { .is = { .code = s[1], .color = last }, .shadow = last >> 10 & 3 };
+	w->cell(&cell);
 	struct KonamiClip const clip = konamiClip(p);
 	struct KonamiStamp stamp = { .color = cell.is.color * 16, .under = cell.is.under, .last = 15, .all = cell.all,
 		.shade = cell.shadow == 2 && w->lights ? KONAMI_BRIGHT : KONAMI_DARK,
@@ -85,22 +107,13 @@ static void spriteDraw(const struct K053247* k, const struct K053247Wiring* w, s
 	if (w->three) {
 		stamp.shade = (uint16_t) ((cell.all ? 1u : cell.shadow) << KONAMI_SHADES);
 	}
-	for (int row = 0; row < height; row++) {
-		int const top = y + k05324Edge(zoomY, row), bottom = y + k05324Edge(zoomY, row + 1);
-		bool const over = mirrorY ? !turnY != (2 * row >= height) : turnY;
-		int const down = over ? height - 1 - row : row;
-		for (int column = 0; column < width; column++) {
-			int const left = x + k05324Edge(zoomX, column), right = x + k05324Edge(zoomX, column + 1);
-			stamp.turnX = mirrorX ? !turnX != (2 * column < width) : turnX;
-			int const across = stamp.turnX ? width - 1 - column : column;
-			uint32_t const block = code + acrossOf[((unsigned) across + fromX) & 7] + downOf[((unsigned) down + fromY) & 7];
-			stamp.dots = w->tiles.dots + (size_t) (block % w->tiles.count) * 256;
-			stamp.turnY = over;
-			konamiStamp(p, &clip, &stamp, left, top, right - left, bottom - top);
-			if (mirrorY && height == 1) {  // a single row is both its halves
-				stamp.turnY = !over;
-				konamiStamp(p, &clip, &stamp, left, top, right - left, bottom - top);
-			}
+	unsigned const count = k053247Blocks(k, w, s, cell.is.code, blocks);
+	for (const struct K053247Block* b = blocks; b < blocks + count; b++) {
+		stamp.dots = b->dots, stamp.turnX = b->turnX, stamp.turnY = b->turnY;
+		konamiStamp(p, &clip, &stamp, b->x, b->y, b->width, b->height);
+		if (twice) {
+			stamp.turnY = !b->turnY;
+			konamiStamp(p, &clip, &stamp, b->x, b->y, b->width, b->height);
 		}
 	}
 }

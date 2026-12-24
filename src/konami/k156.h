@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 // What Konami's boards of 1991 to 1998 have besides what k16.h gives them: the tiles of the 056832 (or of its forerunners 054156 and 054157), the
-// 054338 that mixes colors, the 055555 that chooses among the sources of dots, the 053250's road and the timing chip 053252. A machine's row in k16's tables has these at K16_OWN places with the
-// numbers here; its own begin with K156_BOARD.
+// 054338 that mixes colors, the 055555 that chooses among the sources of dots, the 053250's road and the timing chip 053252. A machine's row in
+// k16's tables has these at K16_OWN places with the numbers here; its own begin with K156_BOARD.
 
 #ifndef ARQCADE_KONAMI_K156_H
 #define ARQCADE_KONAMI_K156_H
@@ -16,7 +16,7 @@
 #include "k056832.h"
 #include "k16.h"
 
-enum { K156_RAM = 0x10000, K156_WORDS = 16 };
+enum { K156_RAM = 0x10000, K156_WORDS = 32 };
 struct K156 {                    // a part of the state of its own
 	struct K056832 tiles;
 	struct K053250 road;
@@ -44,7 +44,8 @@ enum K156Own {
 	K156_BOARD,
 };
 
-bool k156Load(const char* tiles, const struct ArcLayout* layout, const char* road);  // from the machine's `load`; the wirings' other fields are its own to set
+// From the machine's `load`; the wirings' other fields are its own to set. (layout: NULL for tiles of 5 bits a dot)
+bool k156Load(const char* tiles, const struct ArcLayout* layout, const char* road);
 void k156Unload(void);
 void k156Power(void);
 void k156FrameBegins(void);      // from its `line`, at the blank's end: the road takes one list more

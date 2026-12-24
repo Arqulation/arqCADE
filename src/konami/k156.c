@@ -19,7 +19,7 @@ bool k156Load(const char* tiles, const struct ArcLayout* layout, const char* roa
 	memset(&k156Hw, 0, sizeof(k156Hw));
 	k16Hw.memory[0] = (struct K16Memory) { k156.ram, sizeof(k156.ram) };
 	arcStatePart(&k156, sizeof(k156), loaded);
-	return k056832Load(&k156Hw.tiles, tiles, layout) && (!road || k053250Load(&k156Hw.road, road));
+	return (layout ? k056832Load(&k156Hw.tiles, tiles, layout) : k056832LoadFives(&k156Hw.tiles, tiles)) && (!road || k053250Load(&k156Hw.road, road));
 }
 
 void k156Unload(void) {
@@ -72,7 +72,7 @@ void k156Write(unsigned n, unsigned at, uint16_t data, uint16_t mask) {
 	case K156_MIXER: k156Change(&k156.mixer.registers[at & (K054338_REGISTERS - 1)], data, mask); break;
 	case K156_CHOOSER: {
 		uint8_t* const byte = &k156.chooser.registers[at & (K055555_REGISTERS - 1)];
-		uint8_t const value = (uint8_t) (mask & 0xFF ? data : data >> 8);
+		uint8_t const value = (uint8_t) (mask == 0x00FF ? data : data >> 8);
 		if (*byte != value && !arcMameLike) {
 			k16Change();
 		}
@@ -88,6 +88,9 @@ void k156Write(unsigned n, unsigned at, uint16_t data, uint16_t mask) {
 	case K156_BEAM:
 		if (mask & 0xFF) {
 			k053252Write(&k156.beam, at, (uint8_t) data);
+			if (k053252Complete(&k156.beam)) {
+				k16Timed();
+			}
 		}
 		break;
 	default: break;

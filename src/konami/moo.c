@@ -161,8 +161,8 @@ static void power(void) {
 	memset(&more, 0, sizeof(more));
 }
 
-// The numbers that both programs give the 053252. (MAME has 60 Hz.)
-static const struct K16Time mooTime = { 8000000, 512, 264, K16_BLANK, K16_FIRST, K16_SEEN }, mameTime = { 512 * 256 * 60, 512, 256, K16_BLANK, K16_FIRST, K16_SEEN };
+// The numbers that both programs give the 053252. (Until they do, MAME has 60 Hz.)
+static const struct K16Time mooTime = { 8000000, 512, 264, K16_BLANK, K16_FIRST, K16_SEEN }, mameTime = { 48000000, 3125, 256, K16_BLANK, K16_FIRST, K16_SEEN };
 
 #define CHIPS_SPOTS \
 	{ 0x0C0000, 0x0C003F, .what = K16_OWN, .n = K156_SET }, \

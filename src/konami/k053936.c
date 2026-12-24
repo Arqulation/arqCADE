@@ -35,6 +35,9 @@ static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const s
 		} else if (mapX >= width || mapY >= height) {
 			continue;
 		}
+		if (w->clips && (mapX < w->fromX || mapX > w->toX || mapY < w->fromY || mapY > w->toY)) {
+			continue;
+		}
 		unsigned const place = mapY / TILE * w->columns + mapX / TILE;
 		if (place != last) {
 			w->cell(mapX / TILE, mapY / TILE, &cell);
@@ -49,7 +52,7 @@ static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const s
 
 void k053936Draw(const struct K053936* k, const struct K053936Wiring* w, struct KonamiPicture* p, bool solid, uint8_t mark) {
 	const uint16_t* const r = k->registers;
-	bool const lines = r[HOW] & BY_LINES, window = lines && (r[HOW] & WINDOW) && r[RIGHT];
+	bool const lines = r[HOW] & BY_LINES, window = !w->noWindow && lines && (r[HOW] & WINDOW) && r[RIGHT];
 	int left = 0, right = p->width, top = p->from, bottom = p->to;
 	if (window) {
 		int const windowLeft = r[LEFT] + w->right + 2 - p->left, windowRight = r[RIGHT] + w->right + 2 - p->left;

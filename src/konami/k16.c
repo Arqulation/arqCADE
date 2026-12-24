@@ -28,6 +28,18 @@ static uint32_t frameDots(void) {
 	return (uint32_t) k16Hw.time.line * k16Hw.time.lines;
 }
 
+static void timeSet(void) {
+	const struct K16Machine* const m = k16Hw.machine;
+	const struct K16Time* const own = m->time ? m->time : &usual;
+	k16Hw.time = *own;
+	if (arcMameLike && m->mameTime) {
+		unsigned const smaller = m->mameTime->hertz / own->hertz;
+		k16Hw.time.hertz = m->mameTime->hertz, k16Hw.time.line = (uint16_t) (own->line * smaller);
+		k16Hw.time = k16.timed ? k16Hw.time : *m->mameTime;
+	}
+	k16Hw.picture.top = k16Hw.time.first;
+}
+
 // --- Interrupts ---
 
 static void levels(unsigned which) {
@@ -131,6 +143,10 @@ unsigned k16Save(void) {
 
 void k16Watchdog(void) {
 	k16.quiet = 1;
+}
+
+void k16Timed(void) {
+	k16.timed = 1;
 }
 
 // --- The picture ---
@@ -506,6 +522,7 @@ static void clocksSet(void) {
 }
 
 static void stateLoaded(void) {
+	timeSet();
 	clocksSet();
 	k16.clock.rest %= k16.clock.base, k16.secondClock.rest %= k16.secondClock.base;
 	arc68kLoaded(&k16.cpu);
@@ -515,7 +532,7 @@ static void stateLoaded(void) {
 	eepromLoaded(&k16Eeprom);
 	konamiSoundLoaded();
 	k16.quiet = k16.quiet > WATCHDOG ? WATCHDOG : k16.quiet;
-	k16.asks &= 1, k16.begins &= 1;
+	k16.asks &= 1, k16.begins &= 1, k16.timed &= 1;
 	colorsNew = true;
 	if (k16Hw.machine->loaded) {
 		k16Hw.machine->loaded();
@@ -528,7 +545,7 @@ static bool chipsLoad(const struct K16Machine* m) {
 	h->sprites.cell = m->sprite, h->sprites.line = spritesLine;
 	h->zoomed.cell = m->zoomed, h->zoomed.right = m->spritesRight, h->zoomed.up = m->spritesUp, h->zoomed.ignored = m->firstIgnored ? 0 : -1;
 	h->packed.cell = m->packed, h->packed.right = m->spritesRight, h->packed.up = m->spritesUp, h->packed.ignored = -1;
-	h->packed.lineWidth = h->time.line, h->packed.list = arcMameLike && !m->ownList ? k16.packed.ram : k16.shown;
+	h->packed.lineWidth = (m->time ? m->time : &usual)->line, h->packed.list = arcMameLike && !m->ownList ? k16.packed.ram : k16.shown;
 	bool good = !m->tilesRom || k052109Load(&h->tiles, m->tilesRom);
 	good = good && (!m->spritesRom || k051960Load(&h->sprites, m->spritesRom, m->planes));
 	good = good && (!m->zoomedRom || k053245Load(&h->zoomed, m->zoomedRom, NULL)) && (!m->packedRom || k053247Load(&h->packed, m->packedRom));
@@ -551,7 +568,7 @@ static const uint8_t* wordsOf(const char* tag, uint32_t* size) {
 
 bool k16Load(const struct K16Machine* machines, unsigned count, char* problem, size_t size) {
 	static const char* const tags[K16_PORTS] = { "P1", "P2", "P3", "P4", "P1_P2", "P3_P4", "P1_P3", "P2_P4", "P5_P6", "P1_COINS", "P2_EEPROM", "COINS", "SYSTEM",
-		"EEPROM", "DSW1", "DSW2", "DSW3", "DSW1_DSW2", "COINS_DSW3", "IN0", "IN1", "START", "SYSTEM_DSW1", "DSW", "INPUTS" };
+		"EEPROM", "DSW1", "DSW2", "DSW3", "DSW1_DSW2", "COINS_DSW3", "IN0", "IN1", "START", "SYSTEM_DSW1", "DSW", "INPUTS", "IN0_P1" };
 	const struct ArcSet* const set = arcGame.set;
 	struct K16Hw* const h = &k16Hw;
 	memset(h, 0, sizeof(*h));
@@ -563,7 +580,8 @@ bool k16Load(const struct K16Machine* machines, unsigned count, char* problem, s
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", set->machine);
 		return false;
 	}
-	h->time = arcMameLike && m->mameTime ? *m->mameTime : m->time ? *m->time : usual;
+	k16.timed = 0;
+	timeSet();
 	const struct K16Time* const t = &h->time;
 	h->program = wordsOf("maincpu", &h->programSize);
 	h->secondProgram = m->secondSpots ? wordsOf("sub", &h->secondSize) : NULL;
@@ -641,6 +659,7 @@ void k16Power(void) {
 	if (size) {
 		memcpy(arcKept.data, kept, size);
 	}
+	timeSet();
 	clocksSet();
 	runs = 0;
 	k052109Power(&k16.tiles);
@@ -731,11 +750,17 @@ void k16Frame(void) {
 	clocksSet();
 	drawn = 0;
 	for (unsigned n = 0; n < t->lines; n++) {
-		uint64_t const start = (uint64_t) n * t->line;
+		uint64_t const start = (uint64_t) n * t->line, end = start + t->line;
+		uint8_t const timed = k16.timed;
 		if (n || !k16.late) {
 			lineBegins((t->blank + n) % t->lines, start);
 		}
 		lineRun(start, shows);
+		if (k16.timed != timed && arcMameLike) {  // (the blank began when it did, but the lines since then were others)
+			timeSet();
+			n = (unsigned) ((end - 1) / t->line);
+			run((uint64_t) (n + 1) * t->line);
+		}
 	}
 	k16.late = 0;
 	drawTo(t->seen);

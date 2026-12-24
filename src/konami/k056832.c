@@ -12,6 +12,7 @@
 enum { CONTROL = 0x00, TURNS = 0x01, KIND = 0x03, TILES = 0x04, SCROLLS = 0x05, ROWS = 0x08, COLUMNS = 0x0C, SCROLL_Y = 0x10, SCROLL_X = 0x14, SCROLLS_PAGE = 0x18,
 	RAM_PAGE = 0x19, ROM_LOW = 0x1A, ROM_HIGH = 0x1B, BANKS = 0x1C, TURNED_X = 0x1D, TURNED_Y = 0x1E };
 enum { CONTROL_APART = 0x02, CONTROL_TURN_X = 0x10, CONTROL_TURN_Y = 0x20 };
+enum { FIVES_BANK = 0x2800, FIVES_TILE = 40, FIFTH = 4, MORE_ROMS = 2, MORE_FIFTH = 0x08 };  // (five bytes a line, the last of them the fifth bits)
 enum { EACH_LINE = 0, EACH_EIGHT = 2, ROM_BANK = 0x2000, WIDTH = 512, HEIGHT = 256, TILE = 64, SCROLL_WORDS = 0x400, SCROLL_LINES = 512, WIDEST = 1024 };
 
 const struct ArcLayout k056832Fours = { .width = 8, .height = 8, .planes = 4, .step = 256, .plane = { 0, 1, 2, 3 }, .x = { 8, 12, 0, 4, 24, 28, 16, 20 },
@@ -26,6 +27,22 @@ bool k056832Load(struct K056832Wiring* w, const char* tag, const struct ArcLayou
 	its.count = its.count ? its.count : (uint32_t) (rom->size * 8 / its.step);
 	w->rom = rom->data, w->size = (uint32_t) rom->size;
 	return arcTilesLoad(&w->tiles, rom, &its);
+}
+
+bool k056832LoadFives(struct K056832Wiring* w, const char* tag) {
+	static const struct ArcLayout fours = { .width = 8, .height = 8, .planes = 4, .step = 8 * FIVES_TILE, .plane = { 0, 1, 2, 3 }, .x = { 0, 4, 8, 12, 16, 20, 24, 28 },
+		.y = { 0, 40, 80, 120, 160, 200, 240, 280 } };
+	w->fives = true;
+	if (!k056832Load(w, tag, &fours)) {
+		return false;
+	}
+	for (size_t line = 0; line < (size_t) w->tiles.count * 8; line++) {
+		unsigned const fifths = w->rom[line * (FIFTH + 1) + FIFTH];
+		for (unsigned x = 0; x < 8; x++) {
+			w->tiles.dots[line * 8 + x] |= (uint8_t) ((fifths >> (7 - x) & 1) << 4);
+		}
+	}
+	return true;
 }
 
 void k056832Free(struct K056832Wiring* w) {
@@ -62,10 +79,24 @@ uint16_t* k056832Word(struct K056832* k, unsigned n) {
 
 uint32_t k056832RomBank(const struct K056832* k, const struct K056832Wiring* w) {
 	uint32_t const low = k->registers[ROM_LOW], high = k->registers[ROM_HIGH];
-	return (w->banks ? low >> 8 | high << 4 | (uint32_t) k->bank << 6 : low | high << 16) % (w->size / ROM_BANK);
+	return (w->banks ? low >> 8 | high << 4 | (uint32_t) k->bank << 6 : low | high << 16) % (w->size / (w->fives ? FIVES_BANK : ROM_BANK));
+}
+
+// Two dots' four lower bits a byte; or, where a bit of the second chip's registers asks for them, two dots' fifth bits a word
+static uint16_t fivesRom(const struct K056832* k, const struct K056832Wiring* w, unsigned n) {
+	uint32_t const bank = k056832RomBank(k, w) * FIVES_BANK;
+	if (k->more[MORE_ROMS] & MORE_FIFTH) {
+		unsigned const two = w->rom[(bank + n / 4 * (FIFTH + 1) + FIFTH) % w->size] >> (6 - 2 * (n % 4)) & 3;
+		return (uint16_t) ((two & 2) << 11 | (two & 1) << 4);
+	}
+	uint32_t const at = (bank + n / 2 * (FIFTH + 1) + 2 * (n % 2)) % w->size;
+	return (uint16_t) (w->rom[at] << 8 | w->rom[at + 1]);
 }
 
 uint16_t k056832Rom(const struct K056832* k, const struct K056832Wiring* w, unsigned n) {
+	if (w->fives) {
+		return fivesRom(k, w, n);
+	}
 	uint32_t const at = (k056832RomBank(k, w) * ROM_BANK + 2 * n) % w->size;
 	return (uint16_t) (w->rom[at] << 8 | w->rom[at + 1]);
 }
@@ -115,7 +146,7 @@ void k056832Begin(struct K056832Reader* r, const struct K056832* k, const struct
 	r->isLines = !(g[TILES] >> layer & 1), r->scrolls = g[SCROLLS] >> (2 * layer) & 3;
 	// (Counted from the other edge, a turned map begins a page further.)
 	r->right = (r->turnX ? number(g[TURNED_X], 12) - WIDTH : 0) - w->right[layer];
-	r->down = (int16_t) g[SCROLL_Y + layer] + (r->turnY ? number(g[TURNED_Y], 11) - HEIGHT : 0) - w->down;
+	r->down = (int16_t) g[SCROLL_Y + layer] + (r->turnY ? number(g[TURNED_Y], 11) - HEIGHT : 0) - w->down[layer];
 	r->row[0].key = r->row[1].key = -1;
 	r->solid = false;
 	pagesFind(r);
@@ -133,7 +164,8 @@ static int scrollOf(const struct K056832Reader* r, int line, int y) {
 	}
 	unsigned n = (unsigned) line;
 	if (arcMameLike && r->rows == 1) {  // (it counts another way for a map that is one page high)
-		n = (unsigned) (r->turnY ? HEIGHT - 1 - y - (r->scrolls == EACH_EIGHT ? (r->down + r->wiring->down) & 7 : 0) : line + r->wiring->down);
+		int const down = r->wiring->down[r->layer];
+		n = (unsigned) (r->turnY ? HEIGHT - 1 - y - (r->scrolls == EACH_EIGHT ? (r->down + down) & 7 : 0) : line + down);
 	}
 	if (r->scrolls == EACH_EIGHT) {
 		n = (n & ~7u) + (r->wiring->mirrored && r->turnY ? 0x1EE / 2 : 0);

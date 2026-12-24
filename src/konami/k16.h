@@ -32,6 +32,7 @@ enum { K16_RAM = 0x10000, K16_COLORS = 0x2000, K16_REGISTERS = 8, K16_ZOOMS = 3,
 enum K16Port {
 	K16_P1, K16_P2, K16_P3, K16_P4, K16_P1_P2, K16_P3_P4, K16_P1_P3, K16_P2_P4, K16_P5_P6, K16_P1_COINS, K16_P2_EEPROM, K16_COINS, K16_SYSTEM, K16_EEPROM,
 	K16_DSW1, K16_DSW2, K16_DSW3, K16_DSW1_DSW2, K16_COINS_DSW3, K16_IN0, K16_IN1, K16_START, K16_SYSTEM_DSW1, K16_DSW, K16_INPUTS,
+	K16_IN0_P1,
 	K16_PORTS,
 };
 struct K16Time {                     // a board's picture
@@ -62,7 +63,8 @@ struct K16 {                         // the state
 	uint8_t asks;                    // the last state of the line that tells the sound processor
 	uint16_t quiet;                  // frames since the watchdog was last reset; 0 until it is for the first time
 	uint8_t begins;                  // the second processor has been let go
-	uint8_t spare[3];
+	uint8_t timed;                   // the program has given the 053252 its numbers, by which MAME's picture goes from then on
+	uint8_t spare[2];
 	uint32_t event;                  // when in the frame the machine's `event` is to come, 0 for never
 };
 extern struct K16 k16;
@@ -116,7 +118,7 @@ struct K16Machine {
 	const char* name;                // MAME's
 	uint32_t hertz;                  // the 68000's
 	const struct K16Time* time;      // NULL for the usual,
-	const struct K16Time* mameTime;  // and what MAME has instead, where it does
+	const struct K16Time* mameTime;  // and what MAME has instead until k16Timed, in dots so small that the usual ones are a whole number of them
 	uint16_t mameShows;              // the microseconds after the blank's start at which it draws the picture, for a board whose program changes it until then
 	uint16_t left, width;            // what is seen of a line
 	uint16_t colors;
@@ -207,6 +209,7 @@ void k16SaveWrite(unsigned lines);             // the ER5911's: 1 its data, 2 it
 unsigned k16Save(void);                        // 1 for the bit it gives, and 2 if it is ready
 void k16Watchdog(void);                        // is reset
 void k16EventIn(unsigned microseconds);        // from the frame's start
+void k16Timed(void);                           // the picture's timing chip has all its numbers now
 uint16_t k16Read(uint32_t address);            // a word where the first processor has it, for chips that go there themselves
 void k16Write(uint32_t address, uint16_t data);
 static inline uint16_t k16Mixed(uint16_t old, uint16_t data, uint16_t mask) {

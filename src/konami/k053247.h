@@ -31,7 +31,8 @@ struct K053247Wiring {
 	struct ArcTiles tiles;
 	const uint8_t* rom;
 	uint32_t size;
-	int right, up;                                // how far the board's timing moves the sprites
+	int right, up;                                // how far the board's timing moves the sprites:
+	bool early;                                   // before they go around at the plane's edges, or after
 	int ignored;                                  // a depth whose sprites aren't seen, or -1
 	bool lights;                                  // the shadows 2 and 3 differ from the first
 	bool three;                                   // or all three do: KONAMI_SHADES
@@ -51,5 +52,13 @@ static inline bool k053246Takes(const struct K053247* k) {  // it copies the boa
 	return k->registers[5] & 0x10;
 }
 void k053247Draw(const struct K053247* k, const struct K053247Wiring* w, struct KonamiPicture* p);
+
+// The blocks of a sprite, whose words in the list are `s` and whose tiles are `code`'s: how many, row by row
+struct K053247Block {
+	const uint8_t* dots;                          // 16 x 16
+	int x, y, width, height;                      // in the picture
+	bool turnX, turnY;
+};
+unsigned k053247Blocks(const struct K053247* k, const struct K053247Wiring* w, const uint16_t* s, uint32_t code, struct K053247Block blocks[64]);
 
 #endif

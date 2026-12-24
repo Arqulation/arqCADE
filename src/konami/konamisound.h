@@ -1,15 +1,15 @@
-/* Copyright (c) Nicola Salmoria, Manuel Abadia, Ernesto Corvi, Bryan McPhail, Olivier Galibert, R. Belmont, Acho A. Tang
+/* Copyright (c) Nicola Salmoria, Manuel Abadia, Ernesto Corvi, Bryan McPhail, Olivier Galibert, R. Belmont, Acho A. Tang, Phil Stroffolino
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
  * After the sound maps of MAME's konami/thunderx.cpp, aliens.cpp, crimfght.cpp, ajax.cpp, 88games.cpp, blockhl.cpp, bottom9.cpp, chqflag.cpp,
  * mainevt.cpp, parodius.cpp, rollerg.cpp, simpsons.cpp, spy.cpp, surpratk.cpp, vendetta.cpp, tmnt.cpp, tmnt2.cpp, gradius3.cpp, xmen.cpp,
- * ultraman.cpp, asterix.cpp, gijoe.cpp, xexex.cpp and moo.cpp, and MAME's devices/sound/k054321.cpp (BSD-3-Clause). */
+ * ultraman.cpp, asterix.cpp, gijoe.cpp, xexex.cpp, moo.cpp and mystwarr.cpp, and MAME's devices/sound/k054321.cpp (BSD-3-Clause). */
 
 // The sound of Konami's boards from 1987 on: a Z80 with a YM2151 beside it, or a YM3812, and one or two 007232s or 054539s, a 053260, or a chip
-// that speaks; or a YM2151, an MSM6295 or a YMZ280B alone. What is where is a table of the board's. Times are in the board's ticks from the frame's start, in the Z80's cycles, and in each
-// chip's own clocks.
+// that speaks; or a YM2151, an MSM6295 or a YMZ280B alone. What is where is a table of the board's. Times are in the board's ticks from the frame's
+// start, in the Z80's cycles, and in each chip's own clocks.
 
 #ifndef ARQCADE_KONAMISOUND_H
 #define ARQCADE_KONAMISOUND_H
@@ -32,6 +32,7 @@ enum KonamiSoundWhat {
 	KONAMI_S_KDSC,       // the 053260
 	KONAMI_S_ARM,        // its next sample makes an NMI
 	KONAMI_S_ROM,        // a bank of the program
+	KONAMI_S_RAM,        // more of the RAM than what lies in one piece (`ramSize` counts from `ram` to its end)
 	KONAMI_S_SPEECH,     // the number of what is to be said
 	KONAMI_S_SPEAK,      // the speech chips' lines
 	KONAMI_S_BUSY,
@@ -59,6 +60,7 @@ struct KonamiSoundKind {
 	const struct KonamiSoundSpot* spots;
 	uint32_t z80, chips;          // the clocks of the processor and of what plays beside it, if they aren't 3,579,545 Hz. (The sound is made at a 64th.)
 	uint32_t okiHertz;
+	uint32_t okiWindow;           // how much of what the MSM6295 plays from is a bank, at its end; 0 for the usual 64 KB
 	bool okiPin7;
 	uint16_t rom, ram, ramLast;   // where the program ends, and where the RAM begins and ends; no `rom`: there is no Z80
 	uint16_t ramSize;             // 0 for the usual 2 KB
@@ -66,6 +68,7 @@ struct KonamiSoundKind {
 	bool romLast;                 // the same, but eight, and only the last six of them, from 10000 on
 	uint8_t waits;                // cycles for which each access to the ROM and to the RAM holds up the Z80
 	struct KonamiSoundOut opm, pcm[2], kdsc, speech[2], opl, adpcm[2], oki, title, ymz;
+	const float* voices[2];       // how loud each of the 054539s' eight voices is beside the others; NULL where they are alike
 	void (*banks)(uint8_t data);
 	void (*volume)(uint8_t data);
 	void (*pins)(unsigned pins);          // the YM2151's two
@@ -75,7 +78,8 @@ struct KonamiSoundKind {
 	bool opmNmi;                          // the YM2151's timers make the NMI,
 	bool opmIrq;                          // or hold the interrupt
 	bool oplNmi;                          // or the YM3812's
-	bool adpcmNmi;                        // or the first 054539's
+	bool adpcmNmi;                        // or the first 054539's,
+	bool nmiLatched;                      // through a latch, which bit 4 of the byte for KONAMI_S_ROM lets go while it is set, and else holds at rest
 	bool opmPlaced;                       // the YM2151 goes through that one, which places it between left and right
 	bool kdscIrq;                         // the 053260's pin TIM2 makes the interrupt
 	bool latchAsks;                       // the byte's arrival is the interrupt
@@ -88,7 +92,8 @@ extern const struct KonamiSoundKind konamiSoundThunderx, konamiSoundScontra, kon
 	konamiSoundVendetta, konamiSoundSpy, konamiSoundRollerg, konamiSoundSurpratk, konamiSoundCuebrick, konamiSoundMia, konamiSoundTmnt, konamiSoundTmntucbl,
 	konamiSoundPunkshot, konamiSoundLgtnfght, konamiSoundBlswhstl, konamiSoundTmnt2, konamiSoundSsriders, konamiSoundGlfgreat, konamiSoundThndrx2,
 	konamiSoundPrmrsocr, konamiSoundSunsetbl, konamiSoundGradius3, konamiSoundXmen, konamiSoundXmenabl, konamiSoundUltraman, konamiSoundAsterix,
-	konamiSoundGijoe, konamiSoundXexex, konamiSoundMoo, konamiSoundDbz, konamiSoundBishi, konamiSoundLethal;
+	konamiSoundGijoe, konamiSoundXexex, konamiSoundMoo, konamiSoundDbz, konamiSoundBishi, konamiSoundLethal, konamiSoundMystwarr, konamiSoundViostorm,
+	konamiSoundViostormbl, konamiSoundMetamrph, konamiSoundMartchmp, konamiSoundGaiapols;
 
 struct KonamiSoundRoms {
 	const char* program;
@@ -117,7 +122,7 @@ uint8_t konamiSoundYmzRead(unsigned n);
 void konamiSoundOki(uint8_t data);              // the MSM6295 of such a board
 uint8_t konamiSoundOkiRead(void);
 void konamiSoundMute(bool on);                  // of a board that can silence everything
-void konamiSoundOkiBank(unsigned bank);         // what is at 30000 for it: a bank of 64 KB
+void konamiSoundOkiBank(unsigned bank);         // the one at the end of what it plays from
 uint8_t konamiSoundMainRead(unsigned n);        // the 053260's other side
 void konamiSoundMainWrite(unsigned n, uint8_t data);
 uint8_t konamiSoundBothRead(unsigned n);        // the 054321's

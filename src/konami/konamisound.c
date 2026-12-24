@@ -1,12 +1,13 @@
 /* Copyright (c) Nicola Salmoria, Manuel Abadia, Ernesto Corvi, Bryan McPhail, Olivier Galibert, R. Belmont, Acho A. Tang, David Haywood,
- * Pierpaolo Prazzoli
+ * Pierpaolo Prazzoli, Phil Stroffolino
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
  * After the sound maps of MAME's konami/thunderx.cpp, aliens.cpp, crimfght.cpp, ajax.cpp, 88games.cpp, blockhl.cpp, bottom9.cpp, chqflag.cpp,
  * mainevt.cpp, parodius.cpp, rollerg.cpp, simpsons.cpp, spy.cpp, surpratk.cpp, vendetta.cpp, tmnt.cpp, tmnt2.cpp, gradius3.cpp, xmen.cpp,
- * ultraman.cpp, asterix.cpp, gijoe.cpp, lethal.cpp, xexex.cpp, moo.cpp, dbz.cpp and bishi.cpp, and MAME's devices/sound/k054321.cpp (BSD-3-Clause). */
+ * ultraman.cpp, asterix.cpp, gijoe.cpp, lethal.cpp, xexex.cpp, moo.cpp, dbz.cpp, bishi.cpp and mystwarr.cpp, and MAME's
+ * devices/sound/k054321.cpp (BSD-3-Clause). */
 
 #include "konamisound.h"
 #include "../k007232.h"
@@ -34,7 +35,8 @@ enum { ADPCM_HERTZ = 18432000, YMZ_HERTZ = 16934400, TITLE_HERTZ = 640000 / 32, 
 enum { SPEECH_SAMPLE = 8, RAM = 0x800, RAM_MOST = 0x4000, ROM_WINDOW = 0x8000, ROM_BANK = 0x4000, ROM_LAST_AT = 0x10000 };
 enum { ARM_BLIND = 4 };           // cycles after a write to KONAMI_S_ARM for which a sample's beginning goes unnoticed: until the processor waits
 enum { TITLE_RESET = 2, TITLE_PLAYS = 4 };
-enum { OKI_WINDOW = 0x30000, OKI_BANK = 0x10000, OKI_BANKS = 63 };
+enum { OKI_ALL = 0x40000, OKI_BANK = 0x10000, OKI_BANKS = 63 };
+enum { LATCH_OPEN = 0x10, LATCHED_BANK = 2 };  // of the boards with `nmiLatched`: the bit that lets it go, and the bank that MAME starts with
 enum { VOLUMES = 65, VOLUME_FULL = 40, VOLUME_TWICE = 10, VOLUME_LEFT = 2, VOLUME_RIGHT = 1, VOLUME_ONE = 0x10000, CHANGES = 80 };  // of the 054321
 
 static struct {
@@ -95,8 +97,12 @@ static struct {              // how loud everything was from the frame's samples
 	struct { unsigned from; int32_t left, right; } change[CHANGES];
 } volumes;
 
+static uint32_t okiWindow(void) {
+	return hw.kind->okiWindow ? hw.kind->okiWindow : OKI_BANK;
+}
+
 static inline uint8_t okiRom(const struct OkiRom* m, uint32_t address) {
-	uint32_t const at = address < OKI_WINDOW ? address : (uint32_t) side.okiBank * OKI_BANK + address % OKI_BANK;
+	uint32_t const window = okiWindow(), at = address < OKI_ALL - window ? address : side.okiBank * window + address % window;
 	return at < m->size ? m->data[at] : 0;
 }
 #define MSM6295_NAME(x) konamiOki##x
@@ -278,7 +284,13 @@ static void event(int64_t now) {
 		side.cpu.irq = side.fmLine = konamiOpmIrq(&side.opm, 0) != 0;
 	}
 	if (k->adpcmNmi) {
-		side.cpu.nmi |= k054539Timer(&adpcm[0], clockOf(CLOCK_ADPCM, now));
+		bool const rises = k054539Timer(&adpcm[0], clockOf(CLOCK_ADPCM, now));
+		if (rises && k->nmiLatched) {
+			side.cpu.nmi |= side.nmiOn && !side.nmiLine;
+			side.nmiLine |= side.nmiOn;
+		} else {
+			side.cpu.nmi |= rises;
+		}
 	}
 	if (side.armed && now >= side.armedAt) {
 		side.cpu.nmi = 1, side.armed = 0;
@@ -369,6 +381,7 @@ static uint8_t readOther(uint16_t address) {
 		return k054539Read(&adpcm[which], &hw.adpcm[which], at);
 	}
 	case KONAMI_S_BOTH: return n == 2 || n == 3 ? side.latch[n - 2] : 0;
+	case KONAMI_S_RAM: return ram[(address - hw.kind->ram) % RAM_MOST];
 	case KONAMI_S_OKI:
 		okiTo(now);
 		return konamiOkiRead(&side.oki);
@@ -466,7 +479,12 @@ static void writeOther(uint16_t address, uint8_t data) {
 	case KONAMI_S_ROM:
 		side.romBank = data & (hw.kind->romLast ? 7 : hw.kind->romBanks - 1);
 		mapRom();
+		if (hw.kind->nmiLatched) {
+			side.nmiOn = (data & LATCH_OPEN) != 0;
+			side.nmiLine &= side.nmiOn;
+		}
 		break;
+	case KONAMI_S_RAM: ram[(address - hw.kind->ram) % RAM_MOST] = data; break;
 	case KONAMI_S_SPEECH:
 		speechTo(side.chip, now);
 		side.speech[side.chip].fifo = data;
@@ -638,6 +656,7 @@ static const struct KonamiSoundSpot noSpots[] = { { 0, 0, KONAMI_S_END } };
 const struct KonamiSoundKind konamiSoundSurpratk = { .spots = noSpots, .opm = { KONAMI_S_SIDES, 1.0 } };
 const struct KonamiSoundKind konamiSoundCuebrick = { .spots = noSpots, .opm = { KONAMI_S_TIED, 1.0 } };
 const struct KonamiSoundKind konamiSoundSunsetbl = { .spots = noSpots, .okiHertz = 1056000, .okiPin7 = true, .oki = { KONAMI_S_TIED, 1.0 } };
+const struct KonamiSoundKind konamiSoundViostormbl = { .spots = noSpots, .okiHertz = 1056000, .okiPin7 = true, .okiWindow = 0x20000, .oki = { KONAMI_S_TIED, 1.0 } };
 const struct KonamiSoundKind konamiSoundBishi = { .spots = noSpots, .z80 = YMZ_HERTZ, .chips = 44100 * KONAMI_SOUND_SAMPLE, .ymz = { KONAMI_S_SIDES, 1.0 } };
 const struct KonamiSoundKind konamiSoundXmenabl = { .spots = noSpots, .okiHertz = 1000000, .oki = { KONAMI_S_TIED, 1.0 }, .mutes = true };
 
@@ -724,6 +743,23 @@ static const struct KonamiSoundSpot dbzSpots[] = { { 0xC000, 0xC001, KONAMI_S_OP
 const struct KonamiSoundKind konamiSoundDbz = { .spots = dbzSpots, .z80 = 4000000, .chips = 4000000, .okiHertz = 1056000, .okiPin7 = true, .rom = 0x8000,
 	.ram = 0x8000, .ramLast = 0xBFFF, .ramSize = 0x4000, .opm = { KONAMI_S_SIDES, 1.0 }, .oki = { KONAMI_S_TIED, 1.0 }, .opmIrq = true };
 
+// Two 054539s, or one, with RAM behind their registers
+static const struct KonamiSoundSpot mystwarrSpots[] = { { 0xE000, 0xE22F, KONAMI_S_ADPCM_0 }, { 0xE230, 0xE3FF, KONAMI_S_RAM }, { 0xE400, 0xE62F, KONAMI_S_ADPCM_1 },
+	{ 0xE630, 0xE7FF, KONAMI_S_RAM }, { 0xF000, 0xF003, KONAMI_S_BOTH }, { 0xF800, 0xF800, KONAMI_S_ROM }, { 0, 0, KONAMI_S_END } };
+static const struct KonamiSoundSpot martchmpSpots[] = { { 0xE000, 0xE22F, KONAMI_S_ADPCM_0 }, { 0xE230, 0xE3FF, KONAMI_S_RAM }, { 0xE630, 0xE7FF, KONAMI_S_RAM },
+	{ 0xF000, 0xF003, KONAMI_S_BOTH }, { 0xF800, 0xF800, KONAMI_S_ROM }, { 0, 0, KONAMI_S_END } };
+// (How loud the voices are is MAME's: by ear)
+static const float mystwarrFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 2, 2, 2, 2 }, mystwarrSecond[K054539_VOICES] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f },
+	metamrphFirst[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 1.8f, 1.8f, 1.8f, 1.8f }, metamrphSecond[K054539_VOICES] = { 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f },
+	viostormFirst[K054539_VOICES] = { 1, 1, 1, 1, 2, 2, 2, 2 }, martchmpFirst[K054539_VOICES] = { 1, 1, 1, 1, 1.4f, 1.4f, 1.4f, 1.4f },
+	gaiapolsFirst[K054539_VOICES] = { 1, 1, 1, 1, 1, 2, 2, 2 };
+#define MYSTWARR_SIDE .z80 = 8000000, .chips = 3072000, .rom = 0x8000, .romBanks = 16, .ram = 0xC000, .ramLast = 0xDFFF, .ramSize = 0x2800, .adpcmNmi = true, .nmiLatched = true
+#define MYSTWARR_CHIPS .spots = mystwarrSpots, .adpcm = { { KONAMI_S_SWAPPED, 1.0 }, { KONAMI_S_SWAPPED, 1.0 } }
+const struct KonamiSoundKind konamiSoundMystwarr = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { mystwarrFirst, mystwarrSecond } };
+const struct KonamiSoundKind konamiSoundViostorm = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { viostormFirst } };
+const struct KonamiSoundKind konamiSoundMetamrph = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { metamrphFirst, metamrphSecond } };
+const struct KonamiSoundKind konamiSoundGaiapols = { MYSTWARR_SIDE, MYSTWARR_CHIPS, .voices = { gaiapolsFirst } };
+const struct KonamiSoundKind konamiSoundMartchmp = { MYSTWARR_SIDE, .spots = martchmpSpots, .adpcm = { { KONAMI_S_SWAPPED, 1.0 } }, .voices = { martchmpFirst } };
 // --- Loading ---
 
 static bool samples(const char* tag, const uint8_t** data, uint32_t* size) {
@@ -748,6 +784,9 @@ static bool chipsLoad(const struct KonamiSoundKind* k, const struct KonamiSoundR
 			good &= samples(roms->adpcm[i], &rom, &size);
 			if (good) {
 				k054539Rom(&hw.adpcm[i], rom, size);
+			}
+			for (unsigned n = 0; k->voices[i] && n < K054539_VOICES; n++) {
+				hw.adpcm[i].gain[n] = k->voices[i][n];
 			}
 		}
 	}
@@ -867,7 +906,8 @@ void konamiSoundPower(void) {
 	ym3812Power(&side.opl);
 	konamiOkiPower(&side.oki, k->okiPin7);
 	ymz280bPower(&ymz);
-	side.okiBank = OKI_WINDOW / OKI_BANK;
+	side.okiBank = (uint8_t) (OKI_ALL / okiWindow() - 1);
+	side.romBank = k->nmiLatched ? LATCHED_BANK : 0;
 	for (unsigned i = 0; i < 2; i++) {
 		k007232Power(&side.pcm[i]);
 		upd7759Power(&side.speech[i]);

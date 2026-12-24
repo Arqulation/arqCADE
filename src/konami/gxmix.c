@@ -1,0 +1,366 @@
+/* Copyright (c) R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert, David Haywood
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's konami/konamigx_v.cpp, k053246_k053247_k055673.cpp and k054338.cpp (BSD-3-Clause). */
+
+#include "gxmix.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum { MAPS = K056832_LAYERS, FIRST = 4, SECOND = 5, LAYERS = 6, SPRITES = K053247_SPRITES, WORDS = K053247_WORDS };
+enum { WIDEST = 576, HIGHEST = 256, FULL = 255, SHADOWS = 3, FIXED = 19, SIDE = 16 };
+enum { SETUP = 5, SHADOW_1_ON = 0x20, OPTIONS = 6, BIG_IS_NEAR = 0x10, OWN_NUMBER = 0x20 };  // registers of the 053246 and the 055673
+enum { BRIGHTS = 11, NOTHING_ELSE = 0xFF, BLACKER = -80, THRESHOLD = 7 };
+enum How { SOLID, SOLID_BUT_LAST, MIXED, SHADOW_LAST = 4, SHADOW_ALL };  // (MIXED: with one of the first two)
+
+// How much of a dot in front is seen, and of the one behind it. Each part of the color is the sum, over `all`.
+struct Share {
+	unsigned front, back, all, half;
+};
+struct Item {
+	uint64_t key;                             // the largest is drawn first
+	int layer;                                // or -1 for a sprite,
+	unsigned sprite;                          // its place in the list,
+	uint8_t how, shadow;
+};
+
+static uint8_t deep[WIDEST * HIGHEST], fell[WIDEST * HIGHEST], fellFrom[WIDEST * HIGHEST];  // the depths of sprites' dots and of shadows, and those's numbers
+
+void gxPower(struct GxMix* m) {
+	memset(m, 0, sizeof(*m));
+	m->bright = FULL;
+}
+
+static unsigned shareByte(const struct K054338* k, unsigned code) {
+	return k->registers[13 + (code >> 1)] >> (code & 1 ? 0 : 8) & 0xFF;
+}
+
+// --- MAME's reckoning, in 256ths ---
+
+enum { ADDS = 0x100, AROUND = 0x200 };
+static struct Share mameShare(unsigned level) {
+	return (struct Share) { level, 256 - level, 256, 0 };
+}
+
+static unsigned mameLevel(const struct GxChips* c, unsigned code) {
+	if (!code) {
+		return FULL;
+	}
+	unsigned const byte = shareByte(c->mixer, code), share = c->shareIsFront ? byte & 31 : 31 - (byte & 31);
+	return share << 3 | share >> 2 | (byte & 0x20 ? ADDS : 0) | (c->mixer->registers[K054338_CONTROL] & K054338_MIXES ? AROUND : 0);
+}
+
+static struct Share const whole = { 256, 0, 256, 0 };
+
+static struct Share mameSprite(const struct GxChips* c, unsigned code) {
+	unsigned const level = mameLevel(c, code);
+	return level == FULL ? whole : level & ADDS ? (struct Share) { 256 - (level & FULL), 256, 256, 0 } : mameShare(level & FULL);
+}
+
+static unsigned mameMap(const struct GxChips* c, unsigned code, bool inside) {  // (a map that is to be added is mixed the other way round)
+	unsigned const level = mameLevel(c, code), low = level & FULL;
+	return !(level & ADDS) || (inside && !low) ? low : FULL - low;
+}
+
+static uint32_t mameBright(uint32_t color, unsigned bright) {
+	float const share = (float) (bright / 255.0);
+	uint32_t shown = 0;
+	for (int shift = 16; shift >= 0; shift -= 8) {
+		shown = shown << 8 | (uint32_t) ((float) (color >> shift & 0xFF) * share);
+	}
+	return shown;
+}
+
+// --- The chips' ---
+
+// A mix has a number of 0 to 31, and the control register's MIXES says whose share it is: the front dot's, or the one's behind. Where dots
+// are added, that number is of the other one, and the first is whole.
+static struct Share share(const struct GxChips* c, unsigned code) {
+	struct Share s = { K054338_WHOLE, 0, K054338_WHOLE, K054338_WHOLE / 2 };
+	if (code) {
+		unsigned const byte = shareByte(c->mixer, code), number = byte & 31;
+		bool const front = c->mixer->registers[K054338_CONTROL] & K054338_MIXES;
+		if (byte & 0x20) {
+			s.front = front ? K054338_WHOLE : number, s.back = front ? number : K054338_WHOLE;
+		} else {
+			s.front = front ? number : K054338_WHOLE - number, s.back = K054338_WHOLE - s.front;
+		}
+	}
+	return s;
+}
+
+static uint32_t mixed(const struct Share* s, uint32_t front, uint32_t back) {
+	if (!s->back) {
+		return front;
+	}
+	uint32_t sum = 0;
+	for (unsigned shift = 0; shift < 24; shift += 8) {
+		unsigned const part = ((front >> shift & 0xFF) * s->front + (back >> shift & 0xFF) * s->back + s->half) / s->all;
+		sum |= (part < 255 ? part : 255u) << shift;
+	}
+	return sum;
+}
+
+static uint32_t exactBright(uint32_t color, unsigned bright) {
+	uint32_t shown = 0;
+	for (int shift = 16; shift >= 0; shift -= 8) {
+		shown = shown << 8 | ((color >> shift & 0xFF) * bright + 127) / 255;
+	}
+	return shown;
+}
+
+// The colors as bright as one of the 054338's three numbers says. The table stays until another one is asked for.
+static const uint32_t* brightColors(const struct GxChips* c, const uint32_t* colors, unsigned bright) {
+	static uint32_t table[KONAMI_COLORS];
+	if (bright == FULL) {
+		return colors;
+	}
+	for (unsigned i = 0; i < c->colors; i++) {
+		table[i] = (arcMameLike ? mameBright : exactBright)(colors[i], bright);
+	}
+	return table;
+}
+
+static unsigned brightOf(const struct GxChips* c, unsigned code) {
+	return code ? c->mixer->registers[BRIGHTS + code / 2] >> (code & 1 ? 0 : 8) & 0xFF : FULL;
+}
+
+// --- The maps ---
+
+static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors, unsigned map, unsigned asked) {
+	static uint16_t dots[WIDEST];
+	static uint8_t kinds[WIDEST];
+	const uint8_t* const r = c->chooser->registers;
+	unsigned const always = r[K055555_BLENDS_ALWAYS] >> 2 * map & 3, inside = r[K055555_BLENDS] >> 2 * map & always, last = c->colors - 1;
+	struct Share shares[4];
+	if (arcMameLike) {
+		bool const forced = c->forced >> map & 1;
+		unsigned const near = mameMap(c, forced ? 1 : inside, true), other = mameMap(c, forced ? 0 : asked & ~always, false);
+		shares[0] = near < FULL ? mameShare(near) : whole;
+		shares[1] = shares[2] = shares[3] = other < FULL ? mameShare(other) : shares[0];
+	} else {
+		for (unsigned kind = 0; kind < 4; kind++) {
+			shares[kind] = share(c, (kind & ~always) | inside);
+		}
+	}
+	struct K056832Reader reader;
+	k056832Begin(&reader, c->maps, c->mapsWiring, p, map);
+	for (int line = p->from; line < p->to; line++) {
+		uint32_t* const to = arcPicture + (size_t) line * (size_t) p->width;
+		k056832Line(&reader, p->top + line, dots, kinds);
+		for (int x = 0; x < p->width; x++) {
+			m->kind = kinds[x] ? kinds[x] : m->kind;
+			if (dots[x] != ARC_CLEAR) {
+				to[x] = mixed(&shares[kinds[x]], colors[dots[x] & last], to[x]);
+			}
+		}
+	}
+}
+
+// SUB1 has been drawn into the picture's own dots.
+static void firstDraw(const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors) {
+	const uint8_t* const r = c->chooser->registers;
+	unsigned const code = r[K055555_OTHER_BLENDS] == NOTHING_ELSE ? 0 : r[K055555_OTHER_BLENDS] >> 2 & 3;
+	unsigned const level = mameLevel(c, code) & FULL;
+	struct Share const mix = !arcMameLike ? share(c, code) : level < FULL && c->firstMixes ? mameShare(level) : whole;
+	if (arcMameLike && !level) {
+		return;
+	}
+	for (size_t at = (size_t) p->from * (size_t) p->width; at < (size_t) p->to * (size_t) p->width; at++) {
+		if (p->marks[at]) {
+			arcPicture[at] = mixed(&mix, colors[p->dots[at] & (c->colors - 1)], arcPicture[at]);
+		}
+	}
+}
+
+// --- The sprites ---
+
+struct Brush {
+	const uint32_t* colors;                   // of its dots
+	struct Share share;
+	const struct K054338Shadow* shadow;       // or what it does to what is there
+	uint8_t depth, number;
+	uint8_t from, to;                         // the dots that are drawn, by their numbers
+};
+
+static void blockDraw(const struct KonamiPicture* p, const struct K053247Block* b, const struct Brush* s) {
+	if (b->width <= 0 || b->height <= 0) {
+		return;
+	}
+	int const stepX = (SIDE << FIXED) / b->width, stepY = (SIDE << FIXED) / b->height;
+	int const left = b->x > p->left ? b->x : p->left, right = b->x + b->width < p->left + p->width ? b->x + b->width : p->left + p->width;
+	int const top = b->y > p->top + p->from ? b->y : p->top + p->from, bottom = b->y + b->height < p->top + p->to ? b->y + b->height : p->top + p->to;
+	unsigned const turnX = b->turnX ? SIDE - 1 : 0, turnY = b->turnY ? SIDE - 1 : 0;
+	for (int y = top; y < bottom; y++) {
+		const uint8_t* const dots = b->dots + (((unsigned) ((y - b->y) * stepY) >> FIXED) ^ turnY) * SIDE;
+		size_t at = (size_t) (y - p->top) * (size_t) p->width + (size_t) (left < right ? left - p->left : 0);
+		for (int x = left; x < right; x++, at++) {
+			unsigned const dot = dots[((unsigned) ((x - b->x) * stepX) >> FIXED) ^ turnX];
+			if (dot < s->from || dot > s->to) {
+				continue;
+			}
+			if (!s->shadow) {
+				if (deep[at] >= s->depth) {
+					deep[at] = s->depth, arcPicture[at] = mixed(&s->share, s->colors[dot], arcPicture[at]);
+				}
+			} else if (fell[at] >= s->depth && fellFrom[at] > s->number) {
+				fell[at] = s->depth, fellFrom[at] = s->number;
+				arcPicture[at] = k054338Shade(s->shadow, arcPicture[at], arcMameLike);
+			}
+		}
+	}
+}
+
+static void spriteDraw(const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors, const struct Item* item, const struct GxSprite* is,
+		const struct K054338Shadow* shadows) {
+	struct K053247Block blocks[64];
+	unsigned const last = (1u << c->bits) - 1;
+	struct Brush brush = { .colors = colors + (is->color << c->bits & (c->colors - 1)), .share = whole, .depth = (uint8_t) (item->key >> 48),
+		.number = (uint8_t) (item->key >> 56), .from = 1, .to = (uint8_t) last };
+	if (item->how >= SHADOW_LAST) {
+		brush.shadow = &shadows[item->shadow], brush.from = (uint8_t) (item->how == SHADOW_ALL ? 1 : last);
+	} else {
+		brush.to = (uint8_t) (item->how == SOLID ? last : last - 1);
+		if (item->how & MIXED) {
+			brush.share = arcMameLike ? mameSprite(c, is->mix) : share(c, is->mix);
+			// (MAME leaves the last dot out of all that are mixed, unless their mix is none.)
+			brush.to = (uint8_t) (arcMameLike && !brush.share.back && !(item->how & SOLID_BUT_LAST) ? last : last - 1);
+			if (arcMameLike ? !mameLevel(c, is->mix) : !brush.share.front) {
+				return;
+			}
+		}
+	}
+	const uint16_t* const list = c->spritesWiring->list ? c->spritesWiring->list : c->sprites->ram;
+	unsigned const count = k053247Blocks(c->sprites, c->spritesWiring, &list[item->sprite * WORDS], is->code, blocks);
+	for (unsigned i = 0; i < count; i++) {
+		blockDraw(p, &blocks[i], &brush);
+	}
+}
+
+// --- The order ---
+
+static struct Item items[LAYERS + 2 * SPRITES];
+static unsigned itemCount;
+
+static void itemAdd(uint32_t order, unsigned tie, int layer, unsigned sprite, enum How how, unsigned shadow) {
+	items[itemCount++] = (struct Item) { .key = (uint64_t) order << 32 | tie, .layer = layer, .sprite = sprite, .how = (uint8_t) how, .shadow = (uint8_t) shadow };
+}
+
+static int byKey(const void* a, const void* b) {
+	uint64_t const first = ((const struct Item*) a)->key, second = ((const struct Item*) b)->key;
+	return (first < second) - (first > second);
+}
+
+static void layersAdd(const struct GxChips* c) {
+	const uint8_t* const r = c->chooser->registers;
+	uint8_t number[LAYERS] = { r[K055555_NUMBER_A], r[K055555_NUMBER_B], r[K055555_NUMBER_C], r[K055555_NUMBER_D], r[K055555_NUMBER_1], r[K055555_NUMBER_2] };
+	uint8_t layer[LAYERS] = { 0, 1, 2, 3, FIRST, SECOND };
+	for (unsigned a = 0; a < LAYERS - 1; a++) {
+		for (unsigned b = a + 1; b < LAYERS; b++) {
+			if (number[a] <= number[b]) {
+				uint8_t const n = number[a], l = layer[a];
+				number[a] = number[b], number[b] = n, layer[a] = layer[b], layer[b] = l;
+			}
+		}
+	}
+	for (unsigned i = 0; i < LAYERS; i++) {
+		if (layer[i] < MAPS || (layer[i] == FIRST && c->first)) {
+			itemAdd((uint32_t) number[i] << 24, LAYERS - i, layer[i], 0, SOLID, 0);
+		}
+	}
+}
+
+static void spritesAdd(const struct GxChips* c, struct GxSprite* seen, const bool on[SHADOWS]) {
+	const uint16_t* const list = c->spritesWiring->list ? c->spritesWiring->list : c->sprites->ram;
+	const uint8_t* const r = c->chooser->registers;
+	unsigned const options = c->sprites->options[OPTIONS];
+	for (unsigned i = 0; i < SPRITES; i++) {
+		const uint16_t* const words = &list[i * WORDS];
+		if (!(words[0] & 0x8000)) {
+			continue;
+		}
+		struct GxSprite* const s = &seen[i];
+		*s = (struct GxSprite) { .code = words[1], .word = words[6] };
+		c->sprite(s);
+		unsigned const code = s->word >> 10 & 3, depth = c->flat ? 0 : options & BIG_IS_NEAR ? 0xFFu ^ (words[0] & 0xFF) : words[0] & 0xFFu;
+		uint32_t const place = depth << 16 | i << 8;
+		bool const allShadow = s->shadow || (code == 1 && !(c->sprites->registers[SETUP] & SHADOW_1_ON));
+		if (allShadow) {
+			// (One that the board makes a shadow has a darkness that MAME guesses.)
+			unsigned const which = s->shadow ? SHADOWS : 0;
+			if (s->shadow || (on[0] && !s->bare)) {
+				uint32_t const number = s->shadow || options & OWN_NUMBER ? s->number : r[K055555_SHADOW_NUMBER];
+				itemAdd(number << 24 | place | SHADOW_ALL << 4 | which, LAYERS + 1, -1, i, SHADOW_ALL, which);
+			}
+			continue;
+		}
+		enum How const how = (code ? SOLID_BUT_LAST : SOLID) | (s->mix ? MIXED : 0);
+		itemAdd((uint32_t) s->number << 24 | place | (uint32_t) how << 4, LAYERS + 1, -1, i, how, 0);
+		if (code && on[code - 1] && !s->bare) {
+			uint32_t const number = options & OWN_NUMBER ? s->number : r[K055555_SHADOW_NUMBER + code - 1];
+			itemAdd(number << 24 | place | SHADOW_LAST << 4 | (code - 1), LAYERS + 1, -1, i, SHADOW_LAST, code - 1);
+		}
+	}
+}
+
+// --- All of it ---
+
+static void shadowsFind(struct GxMix* m, const struct GxChips* c, struct K054338Shadow shadows[SHADOWS + 1], bool on[SHADOWS]) {
+	for (unsigned i = 0; i < SHADOWS; i++) {
+		shadows[i] = k054338Shadow(c->mixer, i + 1);
+		on[i] = false;
+		for (unsigned part = 0; part < 3; part++) {  // (MAME looks at the values that it had in the picture before.)
+			int const adds = arcMameLike ? m->shadows[3 * i + part] : shadows[i].add[part], least = arcMameLike ? THRESHOLD : 0;
+			on[i] = on[i] || adds > least || adds < -least;
+			m->shadows[3 * i + part] = (int16_t) shadows[i].add[part];
+		}
+	}
+	shadows[SHADOWS] = (struct K054338Shadow) { .add = { BLACKER, BLACKER, BLACKER } };
+}
+
+void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors) {
+	static struct GxSprite seen[SPRITES];
+	const uint8_t* const r = c->chooser->registers;
+	size_t const first = (size_t) p->from * (size_t) p->width, count = (size_t) (p->to - p->from) * (size_t) p->width;
+	uint32_t const behind = k054338Behind(c->mixer);
+	for (size_t i = first; i < first + count; i++) {
+		arcPicture[i] = behind;
+	}
+	if (!r[K055555_SOURCES] || !(c->mixer->registers[K054338_CONTROL] & K054338_ON) || first + count > sizeof(deep)) {
+		return;
+	}
+	memset(deep + first, 0xFF, count), memset(fell + first, 0xFF, count), memset(fellFrom + first, 0xFF, count);
+	struct K054338Shadow shadows[SHADOWS + 1];
+	bool on[SHADOWS];
+	shadowsFind(m, c, shadows, on);
+	itemCount = 0;
+	layersAdd(c);
+	if (r[K055555_SOURCES] & K055555_SPRITES) {
+		spritesAdd(c, seen, on);
+	}
+	qsort(items, itemCount, sizeof(items[0]), byKey);
+
+	unsigned const asked = m->kind;
+	const uint32_t* now = brightColors(c, colors, m->bright);
+	for (unsigned i = 0; i < itemCount; i++) {
+		const struct Item* const item = &items[i];
+		if (item->layer < 0) {
+			spriteDraw(c, p, arcMameLike ? now : colors, item, &seen[item->sprite], shadows);
+		} else if (!(r[K055555_SOURCES] >> item->layer & 1) && item->layer != FIRST) {
+			continue;
+		} else if (item->layer == FIRST) {
+			if (r[K055555_SOURCES] & K055555_SOURCE_1) {
+				firstDraw(c, p, arcMameLike ? now : colors);
+			}
+		} else {
+			unsigned const bright = brightOf(c, r[K055555_BRIGHT] >> 2 * item->layer & 3);
+			if (bright != m->bright) {
+				now = brightColors(c, colors, bright), m->bright = (uint8_t) bright;
+			}
+			mapDraw(m, c, p, now, (unsigned) item->layer, asked);
+		}
+	}
+}

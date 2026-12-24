@@ -12,10 +12,10 @@
 
 #include "picture.h"
 
-enum { K053250_RAM = 0x1000, K053250_LINES = 0x800, K053250_REGISTERS = 8 };
+enum { K053250_RAM = 0x2000, K053250_LINES = 0x800, K053250_REGISTERS = 8 };
 
 struct K053250 {                         // part of a board's state
-	uint16_t ram[K053250_RAM];           // four words a line, of which the chip takes the first half
+	uint16_t ram[K053250_RAM];           // four words a line, of which the chip takes the first quarter (and of which xexex' board has half)
 	uint16_t lines[2][K053250_LINES];    // its last two copies
 	uint8_t registers[K053250_REGISTERS];
 	uint8_t next;                        // where the next copy goes, and which is seen until then
