@@ -163,12 +163,20 @@ int64_t k053260Rises(const struct K053260* k, int64_t from) {
 	return from < first ? first : first + ((from - first) / K053260_CLOCKS + 1) * K053260_CLOCKS;
 }
 
+// (It rises with every 112th fall of SH1.)
+int64_t k053260Tim2(const struct K053260* k, int64_t from) {
+	enum { PERIOD_TIM2 = K053260_TIM2 * K053260_CLOCKS };
+	int64_t const first = k->at + K053260_FALLS + (K053260_TIM2 - 1 - k->samples) * K053260_CLOCKS;
+	return from <= first ? first : first + ((from - first + PERIOD_TIM2 - 1) / PERIOD_TIM2) * PERIOD_TIM2;
+}
+
 void k053260Frame(struct K053260* k, int64_t clocks) {
 	k->at -= clocks;
 }
 
 void k053260Loaded(struct K053260* k) {
 	k->at = k->at < -100000 || k->at > 1000000 ? 0 : k->at;
+	k->samples %= K053260_TIM2;
 	for (unsigned i = 0; i < K053260_VOICES; i++) {
 		struct K053260Voice* const v = &k->voices[i];
 		v->place &= 7, v->volume &= 0x7F, v->pitch &= 0xFFF, v->start &= 0x1FFFFF, v->position &= 0x3FFFF;

@@ -14,7 +14,7 @@
 
 #include "board.h"
 
-enum { K053260_CLOCKS = 64, K053260_RISES = 16, K053260_VOICES = 4 };  // to a sample; from one's start to SH1's edge
+enum { K053260_CLOCKS = 64, K053260_RISES = 16, K053260_FALLS = 32, K053260_VOICES = 4 };  // to a sample; from one's start to SH1's edges
 enum { K053260_TIM2 = 112 };                                           // samples from one edge of its pin TIM2 to the next
 
 struct K053260 {           // part of a board's state
@@ -45,6 +45,8 @@ void k053260Write(struct K053260* k, unsigned n, uint8_t data);  // after k05326
 uint8_t k053260Read(struct K053260* k, const struct K053260Wiring* w, unsigned n);
 // The first time after `from` at which SH1 rises
 int64_t k053260Rises(const struct K053260* k, int64_t from);
+// And the first from `from` on at which TIM2 does
+int64_t k053260Tim2(const struct K053260* k, int64_t from);
 static inline uint8_t k053260MainRead(const struct K053260* k, unsigned n) {
 	return k->ports[2 + (n & 1)];
 }
