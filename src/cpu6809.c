@@ -85,8 +85,10 @@ void arc6809Nmi(struct Arc6809* p) {
 }
 
 void arc6809Reset(struct Arc6809* p, const struct Arc6809Bus* b) {
+	enum { CYCLES = 4 };  // the vector's two bytes, and a cycle without the bus before and after them
 	const struct Lines lines = { b, p };
 	arc6809CpuReset(&lines, &p->cpu);
+	p->clock += CYCLES;
 }
 
 void arc6809Power(struct Arc6809* p, const struct Arc6809Bus* b) {
@@ -97,5 +99,5 @@ void arc6809Power(struct Arc6809* p, const struct Arc6809Bus* b) {
 void arc6809Loaded(struct Arc6809* p) {
 	arc6809CpuLoaded(&p->cpu);
 	p->held = p->held != 0;
-	p->clock = p->clock < 0 || p->clock > 1000000 ? 0 : p->clock;
+	p->clock = p->clock < -2 || p->clock > 1000000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }

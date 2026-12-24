@@ -12,7 +12,6 @@
 
 #include "tumbleb.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +20,7 @@
 #include "../tiles.h"
 #include "deco52.h"
 #include "decosound.h"
+#include "../slices.h"
 
 enum {
 	TOP = 8, BOTTOM = 248, WIDTH = 320, HEIGHT = BOTTOM - TOP,
@@ -92,12 +92,17 @@ static struct {
 	struct Arc8051Bus hidingBus;
 	struct ArcMemory samples;  // jumpkids' two memories in one
 	uint32_t length, remainder, blank, ticks;
+	bool began;               // the frame began a part of a tick later
 	uint16_t ramAt[16];        // where each part of the RAM is in it
 	bool hides;
 } hw;
 static struct Arc68kBus bus;
 
 // --- The time ---
+
+static uint64_t mameRate(void) {      // its dots or pictures a second
+	return hw.machine->refresh > 0 ? (uint64_t) hw.machine->refresh : HERTZ / 2;
+}
 
 static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, arc68kNow());
@@ -179,7 +184,9 @@ static uint16_t systemRead(void) {
 	if (hw.machine->fourCoins) {
 		return (uint16_t) word;
 	}
-	return (uint16_t) ((word & ~(uint32_t) BLANK) | (nowTicks() < hw.blank ? BLANK : 0));
+	bool const blank = !isOverPart(&board.clock, readCycle68k(), hw.blank, hw.began, 2, mameRate())
+		|| isTherePart(&board.clock, readCycle68k(), hw.ticks, board.rest != 0, 2, mameRate());  // (an instruction may end after the frame)
+	return (uint16_t) ((word & ~(uint32_t) BLANK) | (blank ? BLANK : 0));
 }
 
 static uint16_t noise(void) {  // (MAME's numbers, in MAME's order)
@@ -631,7 +638,7 @@ static bool load(char* problem, size_t size) {
 	hw.length = LINES * LINE, hw.blank = (LINES - HEIGHT) * LINE;
 	if (!real) {
 		double const exact = HERTZ / m->refresh;
-		hw.length = (uint32_t) exact, hw.remainder = (uint32_t) lround((exact - hw.length) * 4294967295.0);
+		hw.length = (uint32_t) exact, hw.remainder = partOfTick(exact);
 		hw.blank = (uint32_t) ((uint64_t) m->blank * HERTZ / MICRO);
 	}
 
@@ -685,12 +692,13 @@ static void runTo(uint64_t ticks) {
 	if (!board.hidden) {
 		arc8051Run(&board.hiding, &hw.hidingBus, arcCycles(&board.hidingClock, ticks));
 	}
-	arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, ticks));
+	arc68kRun(&board.cpu, &bus, cyclesBefore(&board.clock, ticks, mameRate()));
 }
 
 // From one blank's start to the next
 static void frame(void) {
 	uint64_t const rest = (uint64_t) board.rest + hw.remainder;
+	hw.began = board.rest != 0;
 	clocksSet();
 	hw.ticks = hw.length + (uint32_t) (rest >> 32), board.rest = (uint32_t) rest;
 	if (!board.late) {

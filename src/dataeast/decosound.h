@@ -19,7 +19,7 @@
 
 enum DecoCpu { DECO_6502, DECO_6280, DECO_Z80, DECO_6809, DECO_NOBODY };  // the last: the chips are the main processor's own
 enum DecoPart {       // what is somewhere in the sound processor's memory
-	DECO_NOTHING, DECO_OPN, DECO_OPL, DECO_OPM, DECO_OKI, DECO_OKI_2, DECO_OKI_3,
+	DECO_NOTHING, DECO_OPN, DECO_OPN_2, DECO_OPL, DECO_OPM, DECO_OKI, DECO_OKI_2, DECO_OKI_3,
 	DECO_LATCH,       // what the main processor wrote
 	DECO_WAITS,       // whether that is still to be read: 0 if so, 1 if not
 	DECO_VOICE,       // the byte for the MSM5205
@@ -27,7 +27,7 @@ enum DecoPart {       // what is somewhere in the sound processor's memory
 };
 enum { DECO_OKIS = 3 };
 struct DecoPlace {
-	uint32_t from, to;
+	uint32_t from, to;    // a Z80's ports have 10000 added
 	enum DecoPart part;
 };
 enum DecoVoice {      // how the MSM5205 asks for its next byte, of which it plays the upper half first
@@ -41,13 +41,16 @@ struct DecoSound {
 	uint32_t hertz;                        // its cycles in a second, a HuC6280's at high speed
 	uint32_t mameHertz;                    // what MAME gives it where that is something else, or 0
 	uint8_t mameSlow;                      // and how much slower MAME has a HuC6280's timer, or 0
+	uint32_t mameRate;                     // the dots or pictures a second of MAME's screen (slices.h), of the board's only processor or its main one; or 0
 	const uint8_t* program;                // as large as the processor's addresses go, 64 KB
+	uint8_t portMask;                      // the lines of a Z80's ports that count, or 0 if the board has the ports
 	uint32_t programFrom;                  // where in them it begins
 	uint32_t programTo;                    // and its last byte, if that isn't FFFF (or 7FFF, of a Z80's that begins at 0)
 	uint32_t ramFrom, ramSize;
 	const struct DecoPlace* places;
 	unsigned count;
 	uint32_t opn, opl, opm, oki[DECO_OKIS], voice;  // the chips' clocks, 0 for one that isn't there
+	bool opnTwice;                         // there are two YM2203s, of which the first has its interrupts and its ports wired
 	bool opl2;                             // a YM3812, not a YM3526
 	bool okiLow;                           // the MSM6295s' pin 7 is low: 165 clocks to a sample, not 132
 	bool portsProgram;                     // a Z80 reads its program through its ports too
@@ -60,6 +63,7 @@ struct DecoSound {
 	bool latchNmi;                         // the latch asks for an NMI
 	bool latchEach;                        // each time, not only if what was there has been read
 	bool latchIrq;                         // or for an interrupt, a HuC6280's first or a 6809's fast one
+	bool chipsFast;                        // a 6809 has the chips on its fast interrupt, and the latch on the other
 	enum DecoVoice voiceKind;
 	uint8_t (*read)(uint32_t address);     // DECO_BOARD's, and a Z80's ports from 10000 on; may be NULL
 	void (*write)(uint32_t address, uint8_t data);
@@ -81,11 +85,15 @@ void decoSoundPlaces(const struct DecoPlace* places, unsigned count);
 void decoSoundOkiBank(unsigned chip, uint32_t from);        // from where on in its samples the chip reads
 void decoSoundVoice(bool silent, bool asks);                // the MSM5205 is held in reset; its interrupts reach the processor
 uint8_t* decoSoundRam(void);
+uint8_t decoSoundLatched(void);                              // what is in the latch, which stays unread; and that it is read now
+void decoSoundTaken(void);
 
 // Where this processor is the board's only one, or its main one
 void decoSoundShare(uint32_t from, uint32_t to, uint8_t* ram);  // more RAM, of the board's
 void decoSoundNmi(void);
 uint64_t decoSoundNow(void);                                // the time it is at, in ticks
+bool decoSoundSees(uint64_t ticks);                         // whether what comes at a time is there when the access under way begins,
+bool decoSoundIsOver(uint64_t ticks);                       // and whether what ends then is over (slices.h)
 
 // A YM2151 and an MSM6295 that the main processor has to itself
 uint8_t decoSoundOpmRead(uint64_t ticks, unsigned port);

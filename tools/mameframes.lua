@@ -248,6 +248,10 @@ local AXES = { AD_STICK_X = "x", PADDLE = "x", AD_STICK_Y = "y", PADDLE_V = "y",
 local WAYS = { UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right" }
 -- A mahjong panel's keys behind A to N, by their numbers in sets.h
 local PANEL = { KAN = 14, PON = 15, CHI = 16, REACH = 17, RON = 18, BET = 19, LAST_CHANCE = 20, SCORE = 21, DOUBLE_UP = 22, FLIP_FLOP = 23, BIG = 24, SMALL = 25 }
+-- A gambling cabinet's keys: tools/mksets.py has them as the player's next buttons (where KIT_WIRES says nothing else), in the order of the ports and of the bits
+local GAMBLES = { GAMBLE_PAYOUT = 1, GAMBLE_KEYIN = 1, GAMBLE_KEYOUT = 1, GAMBLE_BET = 1, GAMBLE_DEAL = 1, GAMBLE_TAKE = 1, GAMBLE_D_UP = 1, GAMBLE_HALF = 1,
+	GAMBLE_HIGH = 1, GAMBLE_LOW = 1, GAMBLE_STAND = 1, POKER_CANCEL = 1, POKER_HOLD1 = 1, POKER_HOLD2 = 1, POKER_HOLD3 = 1, POKER_HOLD4 = 1, POKER_HOLD5 = 1,
+	SLOT_STOP1 = 1, SLOT_STOP2 = 1, SLOT_STOP3 = 1, SLOT_STOP4 = 1 }
 local function fields(port)  -- those in use, a bit at a time: port.fields is by name, and has one of two that share theirs
 	local all, seen = {}, {}
 	for n = 0, 31 do
@@ -268,8 +272,32 @@ for line in io.lines(os.getenv("KIT_WIRES") or "/dev/null") do
 		named[tag .. " " .. mask] = { player = tonumber(player), what = what }
 	end
 end
+local function numbered(io)  -- by a port's tag and a bit, the button that a key of GAMBLES is
+	local tags, last, numbers = {}, {}, {}
+	for tag in pairs(io.ports) do
+		tags[#tags + 1] = tag
+	end
+	table.sort(tags)
+	for turn = 1, 2 do                     -- (the buttons proper first)
+		for _, tag in ipairs(tags) do
+			for _, f in ipairs(fields(io.ports[tag])) do
+				local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
+				local kind = ok and token:gsub("^P%d+_", "") or ""
+				local n = tonumber(kind:match("^BUTTON(%d+)$") or "")
+				if turn == 1 and n then
+					last[f.player] = math.max(last[f.player] or 0, n)
+				elseif turn == 2 and GAMBLES[kind] then
+					last[f.player] = (last[f.player] or 0) + 1
+					numbers[tag .. " " .. f.mask] = last[f.player]
+				end
+			end
+		end
+	end
+	return numbers
+end
 local function wire()  -- every field that something is pressed on: a function from what is held to its value, nil to leave it alone
 	local io, stick, counted = manager.machine.ioport, {}, false
+	local keysOf, positions = numbered(manager.machine.ioport), {}
 	wires = {}
 	for _, chip in pairs(manager.machine.devices) do  -- (this one looks at its balls and dials between frames, so that they come a frame later)
 		counted = counted or chip.shortname:match("^upd4701") ~= nil
@@ -303,6 +331,24 @@ local function wire()  -- every field that something is pressed on: a function f
 				local named = kind:sub(9)
 				local key = "key" .. (#named == 1 and named:byte() - 65 or PANEL[named] or "")
 				value = function(all) return all[1][key] end
+			elseif GAMBLES[kind] then
+				local key = "b" .. keysOf[tag .. " " .. f.mask]
+				value = function(all) return all[player][key] end
+			elseif kind == "POSITIONAL" then
+				-- A switch that goes round. MAME takes what is set for the whole port, after its table of what each position reads as (which can't be
+				-- asked for: where there is a bit for each position, that one is low), so the port's other bits are put in, too.
+				local turned, rest, step = 0, port:read() & ~f.mask, f.mask & -f.mask
+				local lines = f.mask // step >= (1 << f.maxvalue) - 1
+				analog, positions[port] = true, {}
+				value = function(all)
+					turned = turned + all[player].turn
+					local at = (f.analog_reverse and -turned or turned) % f.maxvalue
+					local whole = rest
+					for _, other in ipairs(positions[port]) do
+						whole = other.value(all) and whole ~ other.field.mask or whole
+					end
+					return turned ~= 0 and (whole | (lines and ~(1 << at) or at) * step & f.mask) or nil
+				end
 			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)
 				local named = number > 1 and not f.name:match("^Service")
 				value = function(all) return all[1]["service" .. (named and number or "")] end
@@ -366,12 +412,17 @@ local function wire()  -- every field that something is pressed on: a function f
 				end
 			end
 			local own = named[tag:gsub("^:", "") .. " " .. string.format("%x", f.mask)]
-			if not value and own then
+			if own and (not value or GAMBLES[kind]) then
 				value = function(all) return all[own.player] and all[own.player][own.what] end
 			end
 			if value then
-				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind:match("^DIAL") or kind:match("^TRACKBALL")) }
+				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind:match("^DIAL") or kind:match("^TRACKBALL")), port = port }
 			end
+		end
+	end
+	for _, w in ipairs(wires) do
+		if positions[w.port] and not w.analog then
+			table.insert(positions[w.port], w)
 		end
 	end
 end

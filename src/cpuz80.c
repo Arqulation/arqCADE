@@ -153,6 +153,10 @@ uint16_t arcZ80Hl(void) {
 	return cpu.hl.word;
 }
 
+uint16_t arcZ80Bc(void) {
+	return cpu.bc.word;
+}
+
 void arcZ80Stop(void) {
 	until_ = clock_;
 }
@@ -171,5 +175,5 @@ void arcZ80Loaded(struct ArcZ80* p) {
 	z80Loaded();
 	p->cpu = cpu;
 	p->irq = p->irq != 0, p->nmi = p->nmi != 0, p->held = p->held != 0;
-	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+	p->clock = p->clock < -2 || p->clock > 100000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }

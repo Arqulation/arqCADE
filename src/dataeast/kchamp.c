@@ -17,9 +17,10 @@
 #include "../msm5205.h"
 #include "../psg.h"
 #include "../tiles.h"
+#include "../slices.h"
 
 enum {
-	CRYSTAL = 12000000, TICKS_LINE = 768, LINES = 264, TICKS_FRAME = TICKS_LINE * LINES,
+	CRYSTAL = 12000000, DOTS_HERTZ = CRYSTAL / 2, TICKS_LINE = 768, LINES = 264, TICKS_FRAME = TICKS_LINE * LINES,
 	WIDTH = 256, TOP = 16, HEIGHT = 224, CELLS = 32, LETTERS = CELLS * CELLS, LETTER_HUES = 128, HUES = 256,
 	RAM = 0x4000, RAM_AT = 0xC000, SOUND_RAM = 0xA000, SOUND_RAM_AT = 0x6000, SPRITE_BYTES = 0x100, BANKS = 3,
 	VCK = 384, TAKEN = 48,       // of the MSM5205, in the sound Z80's cycles: half a period, and from its end until the half byte is taken
@@ -38,7 +39,7 @@ static struct {
 	uint8_t flip, asks, asking;              // the main Z80's NMI is wanted, and its line
 	uint8_t latch, soundAsks, soundAsking;
 	uint8_t silent, voice, lower, taking;    // the MSM5205 is in reset; its byte, whether that one's lower half is next, and whether it is about to be taken
-	uint8_t late, spare[3];
+	uint8_t late, asked, spare[2];           // whether the NMI was wanted when the blank came
 } board;
 static struct {
 	bool versus;
@@ -175,6 +176,9 @@ static void out(uint16_t port, uint8_t data) {
 		board.flip = data & 1;
 	} else if (at == latches + ASKS) {
 		board.asks = data & 1, board.asking &= board.asks;
+		if (arcZ80Now() <= cyclesBefore(&board.clock, TICKS_FRAME, DOTS_HERTZ)) {
+			board.asked = board.asks;
+		}
 	} else if (at == latches + SOUND_RUNS && hw.versus && (data & 1) == board.sound.held) {
 		soundHold(!(data & 1));
 	}
@@ -392,11 +396,12 @@ static void power(void) {
 // From one blank's start to the next
 static void frame(void) {
 	clocksSet();
-	if (board.asks && !board.late) {
-		board.main.nmi |= !board.asking, board.asking = 1;
+	if (board.asked && !board.late) {
+		board.main.nmi |= !board.asking, board.asking = board.asks;
 	}
+	board.asked = board.asks;
 	board.late = 0;
-	arcZ80Run(&board.main, &bus, arcCycles(&board.clock, TICKS_FRAME));
+	arcZ80Run(&board.main, &bus, cyclesBefore(&board.clock, TICKS_FRAME, DOTS_HERTZ));
 	soundTo(TICKS_FRAME);
 	show();
 

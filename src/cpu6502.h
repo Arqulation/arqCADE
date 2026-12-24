@@ -26,7 +26,9 @@ struct Arc6502 {          // part of a board's state
 	struct M6502 cpu;     // (its irq has a bit for each of the board's sources)
 	uint8_t held;         // in reset
 	uint8_t wrote;        // the CPU7's: something was written since the last instruction began
-	uint8_t spare[6];
+	uint8_t irq, nmi;     // the interrupts that there were when it stopped
+	uint8_t inTime;       // one that comes now is taken before its next instruction
+	uint8_t spare[3];
 };
 struct Arc6502Bus {
 	const uint8_t* read[256];  // memory, in pages of 256 bytes; where there is none, the calls below

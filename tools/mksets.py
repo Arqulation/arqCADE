@@ -33,7 +33,7 @@ DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
-	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h"]
+	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h", "src/mame/alpha/alpha68k.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
@@ -432,6 +432,7 @@ def ports_of(name, blocks, constants, have=None):
 				put(mask, rest_of(mask, args[1]), "PANEL" if word in PANEL else "CLERK" if word in CLERK else word, 0, PANEL.get(word) or CLERK.get(word) or "")
 			else:
 				put(mask, rest_of(mask, args[1]), m.group(1) if m else KINDS[word], int(m.group(2)) if m else 0)
+				dip["idle"] = args[2] in ("IPT_UNUSED", "IPT_UNKNOWN")
 			target = dip
 			if m and m.group(1) in ("START", "COIN"):
 				dip["player"] = int(m.group(2)) - 1
@@ -497,11 +498,18 @@ def ports_of(name, blocks, constants, have=None):
 
 
 def settled(have):
-	"""A field takes the place of an earlier one on its bits, unless they hang on another switch in different ways."""
+	"""A field takes the place of an earlier one that has a bit of its own, unless they hang on another switch in different ways. Of one that is unused or
+	unknown it takes only those bits, and the others stay (emu/ioport.cpp's insert_field)."""
 	for tag, all_ in have.items():
 		kept = []
 		for new in all_:
-			kept = [f for f in kept if not f["mask"] & new["mask"] or (f.get("when") and new.get("when") and f["when"] != new["when"])] + [new]
+			left = []
+			for f in kept:
+				if not f["mask"] & new["mask"] or (f.get("when") and new.get("when") and f["when"] != new["when"]):
+					left.append(f)
+				elif f.get("idle") and f["mask"] & ~new["mask"]:
+					left.append(dict(f, mask=f["mask"] & ~new["mask"], value=f["value"] & ~new["mask"]))
+			kept = left + [new]
 		have[tag] = kept
 	return have
 
