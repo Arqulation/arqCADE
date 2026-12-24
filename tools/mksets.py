@@ -102,7 +102,29 @@ def crc(text):
 
 def without_comments(text):
 	keep = re.compile(r'("(?:\\.|[^"\\])*")|/\*.*?\*/|//[^\n]*', re.S)
-	return keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text)
+	return without_left_out(keep.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n"), text))
+
+
+def without_left_out(text):  # code between #if and #endif that the preprocessor leaves out: for a 0, a name that is 0 here, or one that isn't defined here
+	values = dict(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+\(?(\w+)\)?[ \t]*$", text, re.M))
+	names = set(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)", text, re.M))
+	lines, parts = [], []  # of each #if that is open: whether its present part counts, and whether one of its parts has
+	for line in text.split("\n"):
+		order = re.match(r"[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*?)[ \t]*$", line)
+		if not order:
+			lines.append(line if all(counts for counts, _ in parts) else "")
+			continue
+		what, given = order.groups()
+		counts = values.get(given, given) != "0" if what in ("if", "elif") else (given in names) == (what == "ifdef")
+		if what in ("if", "ifdef", "ifndef"):
+			parts.append((counts, counts))
+		elif what == "endif":
+			parts.pop()
+		else:
+			had = parts.pop()[1]
+			parts.append((not had and (counts or what == "else"), had or counts or what == "else"))
+		lines.append("")
+	return "\n".join(lines)
 
 
 def arguments(text, start):
