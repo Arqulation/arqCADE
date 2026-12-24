@@ -219,13 +219,13 @@ static void show(void) {
 			continue;
 		}
 		int const wideOne = d[i] >> 2 & 1, high = d[i] >> 3 & 1;
-		bool const flipX = d[i] & 1, flipY = d[i] >> 1 & 1;
+		bool const flipX = (d[i] & 1) ^ board.flipped, flipY = (d[i] >> 1 & 1) ^ board.flipped;
 		unsigned const tile = a[i] & ~(unsigned) (wideOne | high << 1);
 		int const left = b[i + 1] + (d[i + 1] << 8) - 71, top = HEIGHT - 7 - b[i] - 16 * high;
 		for (int y = 0; y <= high; y++) {
 			for (int x = 0; x <= wideOne; x++) {
 				unsigned const part = (unsigned) ((flipX ? wideOne - x : x) | (flipY ? high - y : y) << 1);
-				arcDraw(&canvas, &hw.sprites, tile + part, hw.shapes[a[i + 1] & 63], flipX ^ board.flipped, flipY ^ board.flipped, left + 16 * x, top + 16 * y);
+				arcDraw(&canvas, &hw.sprites, tile + part, hw.shapes[a[i + 1] & 63], flipX, flipY, left + 16 * x, top + 16 * y);
 			}
 		}
 	}

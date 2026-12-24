@@ -266,12 +266,12 @@ static void spritesShow(void) {
 		}
 		unsigned const tile = a[i] | (d[i] & 0x40u) << 2;
 		int const wide = d[i] >> 3 & 1, high = d[i] >> 5 & 1;
-		bool const flipX = d[i] & 1, flipY = d[i] >> 1 & 1, again = d[i] & 0x80;  // again: the same shape at each place
+		bool const flipX = (d[i] & 1) ^ board.flipped, flipY = (d[i] >> 1 & 1) ^ board.flipped, again = d[i] & 0x80;  // again: the same shape at each place
 		int const left = b[i + 1] + 0x100 * (d[i + 1] & 1) - 71, top = ((256 - b[i] - 8 - 16 * high) & 0xFF) - 32;
 		for (int y = 0; y <= high; y++) {
 			for (int x = 0; x <= wide; x++) {
 				unsigned const part = again ? 0 : (unsigned) ((flipX ? wide - x : x) | (flipY ? high - y : y) << 1);
-				arcDraw(&canvas, &hw.sprites, tile + part, hw.shapes[a[i + 1] & 63], flipX ^ board.flipped, flipY ^ board.flipped, left + 16 * x, top + 16 * y);
+				arcDraw(&canvas, &hw.sprites, tile + part, hw.shapes[a[i + 1] & 63], flipX, flipY, left + 16 * x, top + 16 * y);
 			}
 		}
 	}

@@ -375,7 +375,7 @@ static void frame(void) {
 	arcZ80Frame(&board.cpu, cycles);
 	arcZ80Frame(&board.audio, sounds);
 	psgFrame(&board.psg, steps);
-	board.beat -= FRAME;
+	board.beat -= hw.kind == COLUMNS ? FRAME : 0;
 	board.past = (uint32_t) ((board.past + (uint64_t) sounds) % CIRCLE);
 }
 

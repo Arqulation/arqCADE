@@ -256,7 +256,7 @@ static void spritesShow(struct ArcCanvas* c) {
 		bool const small = hw.m->kind == PHOZON;
 		static const uint8_t sizes[4] = { 1, 0, 3, 0 };
 		int const size = small ? 8 : 16, wide = small ? sizes[d[i] >> 2 & 3] : d[i] >> 2 & 1, high = small ? sizes[d[i] >> 4 & 3] : d[i] >> 3 & 1;
-		bool const flipX = d[i] & 1, flipY = d[i] >> 1 & 1;
+		bool const flipX = (d[i] & 1) ^ board.flipped, flipY = (d[i] >> 1 & 1) ^ board.flipped;
 		unsigned const tile = small ? (unsigned) a[i] << 2 | d[i] >> 6 : a[i] & ~(unsigned) (wide | high << 1);
 		int const left = b[i + 1] + 0x100 * (d[i + 1] & 1) - (small ? 69 : 40);
 		int const top = ((256 - b[i] + (small ? 0 : 1) - size * high) & 0xFF) - 32;
@@ -264,7 +264,7 @@ static void spritesShow(struct ArcCanvas* c) {
 			for (int x = 0; x <= wide; x++) {
 				unsigned const u = (unsigned) (flipX ? wide - x : x), v = (unsigned) (flipY ? high - y : y);
 				unsigned const part = (u & 1) | (v & 1) << 1 | (u & 2) << 1 | (v & 2) << 2;
-				arcDraw(c, &hw.sprites, tile + part, hw.shapes[a[i + 1] % hw.shapeSets], flipX ^ board.flipped, flipY ^ board.flipped, left + size * x, top + size * y);
+				arcDraw(c, &hw.sprites, tile + part, hw.shapes[a[i + 1] % hw.shapeSets], flipX, flipY, left + size * x, top + size * y);
 			}
 		}
 	}
