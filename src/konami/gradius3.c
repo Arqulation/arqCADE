@@ -130,6 +130,7 @@ static void sprite(struct K051960Cell* c) {
 static void show(struct KonamiPicture* p) {
 	static const uint8_t orders[2][3] = { { 1, 2, 0 }, { 0, 1, 2 } };
 	const uint8_t* const order = orders[k16.registers[CONTROL] & CONTROL_PRIORITY ? 1 : 0];
+	konamiPictureUnmark(p);
 	for (unsigned i = 0; i < 3; i++) {
 		k052109Draw(&k16.tiles, &k16Hw.tiles, p, order[i], K052109_ALL, i == 0, (uint8_t) (1 << order[i]));
 	}

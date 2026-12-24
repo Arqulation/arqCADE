@@ -72,7 +72,9 @@ static void sprite(struct K051960Cell* c) {
 // A map that doesn't go around ends at its edges. What the board shows beside the last one isn't known: here it is that map's first color. (In MAME the
 // picture of two frames before stays there.)
 static void show(struct KonamiPicture* p) {
-	if (!arcMameLike) {
+	if (arcMameLike) {
+		konamiPictureUnmark(p);
+	} else {
 		konamiPictureFill(p, 16 * MAP_COLORS * (K16_ZOOMS - 1));
 	}
 	for (unsigned i = K16_ZOOMS; i-- > 0;) {
