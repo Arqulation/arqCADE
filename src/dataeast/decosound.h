@@ -93,4 +93,7 @@ uint8_t decoSoundOkiRead(uint64_t ticks, unsigned chip);
 void decoSoundOkiWrite(uint64_t ticks, unsigned chip, uint8_t data);
 void decoSoundOkiFrom(uint64_t ticks, unsigned chip, uint32_t from);  // from where on in its samples it reads
 
+// How loud a board has an MSM6295, or the YM2151 (chip DECO_OKIS), on each side, of 256. At first as loud as can be
+void decoSoundLevel(uint64_t ticks, unsigned chip, unsigned left, unsigned right);
+
 #endif

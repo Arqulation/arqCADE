@@ -18,7 +18,7 @@
 #define OPM_NAME(x) decoOpm##x
 #include "opm.inc"
 
-enum { OKI_SIZE = 0x40000, OPM_CLOCKS = 64, VOICE_CLOCKS = 48, VOICE_TAKES = 30, SLOW_OPN = 2500000, PLAIN_RATE = 48000, RAM_SIZE = 0x2000 };
+enum { OKI_SIZE = 0x40000, OPM_CLOCKS = 64, VOICE_CLOCKS = 48, VOICE_TAKES = 30, SLOW_OPN = 2500000, PLAIN_RATE = 48000, RAM_SIZE = 0x2000, FULL = 256 };
 struct Samples {
 	const uint8_t* rom;
 	uint32_t size, from, fixed;
@@ -58,6 +58,7 @@ static struct {
 	                                  // when it is about to be taken.)
 	uint8_t silent, voiceAsks;
 	uint8_t spare;
+	uint16_t level[DECO_OKIS + 1][2];  // of 256, how loud each MSM6295 and the YM2151 are on each side
 } side;
 static struct DecoSound set;
 static struct Samples samples[DECO_OKIS];
@@ -106,8 +107,8 @@ static void opmTo(uint64_t ticks) {
 		int64_t const some = clock - side.opmAt < OPM_CLOCKS * 1000 ? clock - side.opmAt : OPM_CLOCKS * 1000;
 		unsigned const n = decoOpmRun(&side.opm, (uint32_t) some, out);
 		for (unsigned i = 0; i < n; i++) {
-			int32_t const left = out[2 * i], right = out[2 * i + 1];
-			arcStreamAdd(&opm, set.stereo ? left : left + right, set.stereo ? right : left + right);
+			int32_t const left = set.stereo ? out[2 * i] : out[2 * i] + out[2 * i + 1], right = set.stereo ? out[2 * i + 1] : left;
+			arcStreamAdd(&opm, left * side.level[DECO_OKIS][0] / FULL, right * side.level[DECO_OKIS][1] / FULL);
 		}
 		side.opmAt += some;
 	}
@@ -123,7 +124,7 @@ static void okiTo(unsigned chip, uint64_t ticks) {
 			memset(out, 0, n * sizeof(out[0]));
 		}
 		for (unsigned i = 0; i < n; i++) {
-			arcStreamAdd(&oki[chip], out[i], out[i]);
+			arcStreamAdd(&oki[chip], out[i] * side.level[chip][0] / FULL, out[i] * side.level[chip][1] / FULL);
 		}
 		side.okiAt[chip] += n * each;
 	}
@@ -557,6 +558,15 @@ void decoSoundOkiFrom(uint64_t ticks, unsigned chip, uint32_t from) {
 	samples[chip].from = side.okiFrom[chip] = from;
 }
 
+void decoSoundLevel(uint64_t ticks, unsigned chip, unsigned left, unsigned right) {
+	if (chip < DECO_OKIS) {
+		okiTo(chip, ticks);
+	} else {
+		opmTo(ticks);
+	}
+	side.level[chip][0] = (uint16_t) left, side.level[chip][1] = (uint16_t) right;
+}
+
 // --- Loading, and the frame ---
 
 static unsigned psgClocks(void) {
@@ -607,6 +617,9 @@ static void loaded(void) {
 	side.rest %= (uint32_t) base;
 	side.pending = side.pending != 0, side.second &= set.voiceKind == DECO_VOICE_LATE ? 3 : 1, side.silent = side.silent != 0, side.voiceAsks = side.voiceAsks != 0;
 	side.asks &= 31;
+	for (unsigned i = 0; i < 2 * (DECO_OKIS + 1); i++) {
+		side.level[i / 2][i % 2] = side.level[i / 2][i % 2] > FULL ? FULL : side.level[i / 2][i % 2];
+	}
 	arcStreamLoaded(&fm);
 	arcStreamLoaded(&psg);
 	arcStreamLoaded(&opl);
@@ -679,6 +692,9 @@ void decoSoundPower(void) {
 		arcStreamSet(&oki[i], (double) set.oki[i] / decoOkiDivider(&side.oki[i]), rate, set.okiGain[i] * 16);
 	}
 	side.voiceAt = VOICE_CLOCKS, side.voiceAsks = 1;
+	for (unsigned i = 0; i < 2 * (DECO_OKIS + 1); i++) {
+		side.level[i / 2][i % 2] = FULL;
+	}
 	switch (set.cpu) {
 	case DECO_6502: arc6502Power(&side.m6502, &bus6502); break;
 	case DECO_6280:
