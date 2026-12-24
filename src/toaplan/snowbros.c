@@ -103,6 +103,7 @@ static struct {
 	uint16_t word;                       // the guard's
 	uint32_t ticks, line, lines;         // a second's, a line's, and those of a frame
 	uint16_t guardWords;                 // where in the RAM the 8052 writes
+	bool upright;                        // nothing turns the picture
 	uint8_t crossed;                     // 1 where the list of its words has their bytes the other way round
 	struct ArcTiles sprites, backs;
 	struct PandoraWiring wiring;
@@ -292,7 +293,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		}
 		break;
 	case TURN:
-		if (mask & 0xFF00) {
+		if (mask & 0xFF00 && !hw.upright) {
 			board.turned = !(data & 0x8000);
 			pandora.turned = board.turned;
 		}
@@ -578,6 +579,8 @@ static bool partsLoad(void) {
 	for (unsigned i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
 		hw.word = !strcmp(arcGame.set->init, words[i].init) ? words[i].word : hw.word;
 	}
+
+	hw.upright = !strcmp(arcGame.set->init, "ballboy3p");  // (a third player's controls are where the switch was)
 
 	arcWordsToHost(program->data, program->size);
 	memset(&bus, 0, sizeof(bus));

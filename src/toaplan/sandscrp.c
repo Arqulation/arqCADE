@@ -67,7 +67,7 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	switch (address >> 16) {
 	case 0x20: return at < 0x10 ? calcRead(&calc, CALC1, at) : 0;
 	case 0x30: return at < VIEW2_REGISTERS ? maps.registers[at] : 0;
-	case 0x50: return at < PANDORA_LIST ? pandora.list[at] : 0;
+	case 0x50: return at < PANDORA_LIST ? pandora.list[at] * 0x101 : 0;  // (its program tests for the byte in both halves)
 	case 0x80: return at ? 0 : board.causes;
 	case 0xB0: return at < 4 ? (uint16_t) *hw.inputs[at] : 0;
 	case 0xE0:
@@ -109,8 +109,8 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		}
 		break;
 	case 0x50:
-		if (low && at < PANDORA_LIST) {
-			pandora.list[at] = (uint8_t) data;
+		if (at < PANDORA_LIST) {
+			pandora.list[at] = (uint8_t) (low ? data : data >> 8);
 		}
 		break;
 	case 0xE0:
