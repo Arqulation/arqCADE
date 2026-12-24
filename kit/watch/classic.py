@@ -17,6 +17,17 @@ BOARDS = {
 			"drivfrcp": SMALL, "_8bpm": SMALL, "porky": SMALL, "rocktrv2": NO_SPRITES, "bigbucks": NO_SPRITES,
 		},
 	},
+	"phoenix": {
+		"size": "256x208",
+		"watch": [("RAM, first page", 0x1000), ("second page", 0x1000)],
+		"places": [":#m_videoram_pg[0]", ":#m_videoram_pg[1]"],
+		"machines": { "safarir": [":vram", None] },
+	},
+	"naughtyb": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x800), ("map before", 0x800), ("map behind", 0x800), ("place", 1)],
+		"places": [0x4000, 0x8000, 0x8800, 0x9800],
+	},
 	"dkong": {
 		"size": "256x224",
 		"watch": [("work RAM", 0xC00), ("more RAM", 0x400), ("map", 0x400), ("sprites", 0x400)],
