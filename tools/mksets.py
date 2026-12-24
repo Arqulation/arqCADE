@@ -77,6 +77,8 @@ STEP = 0x40    # a trackball or a dial that reads as how far it has moved since 
 UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
+# Rare ones, as what they are pressed like: a slot for bank notes, a card game's button to deal, one behind the door that forgets the high scores
+LIKE = {"BILL1": "COIN2", "GAMBLE_DEAL": "START1", "MEMORY_RESET": "SERVICE2"}
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
 AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|TILT$")
 # A gambling cabinet's keys: the player's next free buttons, and those of who runs it: the next free service switches. Each has this name unless
@@ -229,7 +231,7 @@ def hash_of(argument):
 
 def memories(body, macros, constants):
 	"""A set's memories: (tag, size, fill, optional, its rows in arcRoms, inverted)."""
-	out, rows, last = [], None, None
+	out, rows, last, seen = [], None, None, 0
 
 	def value(text):
 		return number(text, constants)
@@ -260,13 +262,14 @@ def memories(body, macros, constants):
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
 				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + name[13:]] if "_NIB_" in name else []) + flags) or "0"]
 			rows.append(last)
+			seen = last[4]
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
 			if last is None:
 				continue  # (of a choice that isn't taken)
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
 			rows.append([0, 0, at, length, 0, name[4:]] + last[6:])
-			if name != "ROM_RELOAD":
-				last[4] += length  # the file is as long as what is read or passed over in all
+			seen = length if name == "ROM_RELOAD" else seen + length  # (which begins the file again)
+			last[4] = max(last[4], seen)  # the file is as long as what is read or passed over in all
 		elif name == "ROM_FILL":
 			rows.append([value(args[2]), 0, value(args[0]), value(args[1]), 0, "FILL", 1, 0, "0"])
 		elif name == "ROM_COPY":
@@ -302,6 +305,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_BIT":
 			mask, word = number(args[0], constants), args[2].replace("IPT_", "").replace("JOYSTICKLEFT", "JOYSTICK")
 			word = "UNUSED" if AT_REST.match(word) else word
+			word = LIKE.get(word, word)
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
 			if not m and word not in KINDS and word not in AXES and key not in MAHJONG and word not in PANEL and word not in CLERK and word != "OTHER":
