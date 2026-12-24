@@ -43,7 +43,7 @@ static int32_t dac(int32_t x) {
 	int shift = 0;
 	for (int32_t const size = x < 0 ? ~x : x; size >> shift >= 0x200; shift++) {
 	}
-	return x >> shift << shift;
+	return (x >> shift) * (1 << shift);
 }
 
 static void musicTo(struct Ym2203* y, int64_t clock, struct ArcStream* fm, const uint8_t* percent) {
