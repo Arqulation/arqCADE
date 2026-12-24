@@ -27,6 +27,7 @@ enum { ARCHIVES = 8, CANDIDATES = 128 };
 static struct ArcArchive archives[ARCHIVES];
 static int archiveCount;
 static char gamePath[4096], systemPath[4096];
+static bool isRenamed;                 // the game's zip isn't called what its set is
 
 static void folderOf(const char* path, char* folder, size_t size) {
 	snprintf(folder, size, "%s", path);
@@ -127,6 +128,70 @@ static bool findDisc(const struct ArcSet* set, const char* disc, char* path, siz
 	return false;
 }
 
+static bool lists(const struct ArcSet* set, uint32_t crc, uint32_t size) {
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		for (unsigned i = 0; i < region->count; i++) {
+			const struct ArcRom* const rom = &arcRoms[region->first + i];
+			if (rom->op == ARC_ROM_LOAD && rom->crc == crc && rom->size == size) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// Of the files a set needs, or only of its own, which its parent hasn't: how many there are, and how many of them the archive
+// holds, by checksum or (byName) also by their listed name and size
+struct Held { int all, here; };
+static struct Held held(const struct ArcSet* set, const struct ArcArchive* a, bool ownOnly, bool byName) {
+	struct Held h = { 0, 0 };
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		for (unsigned i = 0; !region->optional && i < region->count; i++) {
+			const struct ArcRom* const rom = &arcRoms[region->first + i];
+			if (rom->op != ARC_ROM_LOAD || rom->flags & ARC_ROM_NODUMP || (ownOnly && set->parent >= 0 && lists(&arcSets[set->parent], rom->crc, rom->size))) {
+				continue;
+			}
+			h.all++;
+			h.here += arcArchiveFind(a, rom->crc, rom->size) || (byName && arcArchiveNamed(a, rom->name, rom->size));
+		}
+	}
+	return h;
+}
+
+// Whether an archive with a set's name can be that set at all: it holds one of the files that only this set has, if there are any
+static bool canBe(const struct ArcSet* set, const struct ArcArchive* a) {
+	struct Held const own = held(set, a, true, true);
+	return own.here || !own.all;
+}
+
+// The set that an archive under a strange name looks like, though not all of it is there: the one that knows the most of its files,
+// and of several, the one that lacks the fewest of its own. NULL where most of the archive and most of the set have nothing to do with
+// one another. Its loading finds the rest in its parent's zip, or says what is missing.
+static const struct ArcSet* likely(const struct ArcArchive* a) {
+	const struct ArcSet* best = NULL;
+	int most = 0, lacks = 0;
+	for (int i = 0; i < arcSetCount; i++) {
+		struct Held const h = held(&arcSets[i], a, false, false);
+		if (!h.here) {
+			continue;
+		}
+		int known = 0;  // of the archive's files, those not needed too; once each, however often the set loads it
+		for (int k = 0; k < a->count; k++) {
+			known += lists(&arcSets[i], a->members[k].crc, a->members[k].size);
+		}
+		if (known < most || (known * 2 < a->count && h.here * 2 < h.all)) {
+			continue;
+		}
+		struct Held const own = held(&arcSets[i], a, true, false);
+		if (known > most || own.all - own.here < lacks) {
+			best = &arcSets[i], most = known, lacks = own.all - own.here;
+		}
+	}
+	return best;
+}
+
 static int root(const struct ArcSet* set) {
 	while (set->parent >= 0) {
 		set = &arcSets[set->parent];
@@ -196,7 +261,7 @@ int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** 
 	snprintf(systemPath, sizeof(systemPath), "%s", systemFolder ? systemFolder : "");
 	char name[256];
 	nameOf(path, name, sizeof(name));
-	const struct ArcSet* const named = arcSetNamed(name);
+	const struct ArcSet* named = arcSetNamed(name);
 	int count = 0;
 	if (isDisc(path)) {  // the set its folder is called, then the others with this disc
 		char folder[4096], in[256];
@@ -213,15 +278,24 @@ int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** 
 		}
 		return playable(path, found, count, to, most);
 	}
+	struct ArcArchive a;
+	if (!arcArchiveOpen(&a, path)) {
+		if (named) {
+			found[count++] = named;
+		}
+		return playable(path, found, count, to, most);
+	}
+	// What is in it decides; its name does where several sets have the same files, or for a zip that holds several.
+	const struct ArcSet* const called = named;
+	if (named && !canBe(named, &a)) {
+		named = NULL;
+	}
 	if (named) {
 		found[count++] = named;
 	}
 	// A clone's own zip is that clone, whatever else it happens to complete.
 	if (named && (named->parent >= 0 || *named->lender)) {
-		return playable(path, found, count, to, most);
-	}
-	struct ArcArchive a;
-	if (!arcArchiveOpen(&a, path)) {
+		arcArchiveClose(&a);
 		return playable(path, found, count, to, most);
 	}
 	for (int i = 0; i < arcSetCount && count < CANDIDATES; i++) {
@@ -233,6 +307,12 @@ int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** 
 	// (A zip named after a set but holding only other versions of it offers just those.)
 	if (named && count > 1 && !complete(named, &a, 1)) {
 		memmove(found, found + 1, sizeof(*found) * (size_t) --count);
+	}
+	if (!count) {
+		const struct ArcSet* const like = likely(&a);
+		if (like || called) {
+			found[count++] = like ? like : called;
+		}
 	}
 	arcArchiveClose(&a);
 	return playable(path, found, count, to, most);
@@ -255,8 +335,16 @@ struct ArcMemory* arcMemory(const char* tag) {
 	return NULL;
 }
 
-// A file by its checksum in any of the archives, or failing that by its name. in: the archive it's in
+// A file by its checksum in any of the archives, or failing that by its name. in: the archive it's in. In a zip that isn't called
+// what the set is, a file with the listed name that no list of the set's has is a change somebody made: it goes before the parent's.
 static const struct ArcMember* find(uint32_t crc, uint32_t name, uint32_t size, struct ArcArchive** in, bool* byName) {
+	if (archiveCount > 1 && isRenamed && !arcArchiveFind(&archives[0], crc, size)) {
+		const struct ArcMember* const m = arcArchiveNamed(&archives[0], name, size);
+		if (m && !lists(arcGame.set, m->crc, m->size)) {
+			*in = &archives[0], *byName = true;
+			return m;
+		}
+	}
 	for (int pass = 0; pass < 2; pass++) {
 		for (int k = 0; k < archiveCount; k++) {
 			const struct ArcMember* const m = pass ? arcArchiveNamed(&archives[k], name, size) : arcArchiveFind(&archives[k], crc, size);
@@ -377,6 +465,9 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	snprintf(gamePath, sizeof(gamePath), "%s", path);
 	snprintf(systemPath, sizeof(systemPath), "%s", systemFolder ? systemFolder : "");
 	arcGame.set = set;
+	char name[256];
+	nameOf(path, name, sizeof(name));
+	isRenamed = !isDisc(path) && !arcSetNamed(name);
 	if (isDisc(path)) {
 		snprintf(arcGame.disc, sizeof(arcGame.disc), "%s", path);
 		openForDisc(set, path);

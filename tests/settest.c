@@ -183,6 +183,52 @@ static void family(const char* parentName, const char* cloneName) {
 	one(at("full", "renamed"), &ofClone, NULL);
 	n = arcSetsIn(at("full", "renamed"), NULL, found, 64);
 	CHECK(n == 1 && found[0] == clone);
+	// So does one with another set's name, be it a stranger's, its parent's or its clone's
+	static const char* const others[] = { "1941", "dino", "ffightu" };
+	for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+		CHECK(arcSetNamed(others[i]));
+		one(at("wrong", others[i]), &ofClone, NULL);
+		n = arcSetsIn(at("wrong", others[i]), NULL, found, 64);
+		CHECK(n == 1 && found[0] == clone);
+	}
+	one(at("wrong", cloneName), &ofParent, NULL);
+	n = arcSetsIn(at("wrong", cloneName), NULL, found, 64);
+	CHECK(n >= 1 && found[0] == parent);
+	// A clone's zip with only what its parent's hasn't, under another name: it is found, and its loading finds the parent's or asks for it
+	qsoundZip("lone");
+	one(at("lone", "renamed"), &ofClone, &ofParent);
+	n = arcSetsIn(at("lone", "renamed"), NULL, found, 64);
+	CHECK(n == 1 && found[0] == clone);
+	CHECK(!arcLoad(at("lone", "renamed"), "", NULL, problem, sizeof(problem)) && strstr(problem, parentName) && strstr(problem, clone->title));
+	one(at("lone", parentName), &ofParent, NULL);
+	CHECK(arcLoad(at("lone", "renamed"), "", NULL, problem, sizeof(problem)) && arcGame.set == clone && !*problem);
+	arcUnload();
+	// One of its parent's files changed by somebody, under the listed name: that one is used, not the parent's beside it, and it is said
+	for (int i = 0; i < ofClone.count; i++) {
+		if (ofClone.file[i].crc != 0xF9A5CE83) {  // (its parent has it too; the lists hold no names, so this one's is written here)
+			continue;
+		}
+		struct MadeFile const before = ofClone.file[i];
+		uint8_t* const other = malloc(before.size);
+		memcpy(other, before.data, before.size);
+		other[0] ^= 0xFF;
+		madeForge(other, before.size, 0x13572468);
+		ofClone.file[i] = (struct MadeFile) { 0x13572468, before.size, other, "ff36.bin" };
+		one(at("lone", "changed"), &ofClone, NULL);
+		CHECK(arcLoad(at("lone", "changed"), "", NULL, problem, sizeof(problem)) && arcGame.set == clone && arcGame.renamed == 1 && strstr(problem, "by name"));
+		arcUnload();
+		ofClone.file[i] = before;
+		free(other);
+	}
+	// Nothing of any set's: none, but under a set's name that set, which says what is missing
+	uint8_t nothing[64] = "nothing";
+	struct MadeFile strange = { 0x12345678, sizeof(nothing), nothing, NULL };
+	madeForge(nothing, sizeof(nothing), strange.crc);
+	struct MadeFiles const only = { &strange, 1 };
+	one(at("lone", "nothing"), &only, NULL);
+	CHECK(!arcSetsIn(at("lone", "nothing"), NULL, found, 64));
+	one(at("lone", cloneName), &only, NULL);
+	CHECK(arcSetsIn(at("lone", cloneName), NULL, found, 64) == 1 && found[0] == clone);
 
 	// A file missing: said, by its checksum
 	uint32_t const lost = ofParent.file[0].crc;
