@@ -357,7 +357,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["number"] |= STEP
 		elif macro in ("PORT_WRAPS", "PORT_INVERT") and dip["kind"] == "POSITION":
 			dip[macro] = True
-		elif macro == "PORT_MINMAX" and dip["kind"] in ("STICK", "GUN"):
+		elif macro == "PORT_MINMAX" and dip and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
 		elif macro == "PORT_POSITIONS":
 			dip["number"] = int(args[0])
@@ -540,9 +540,9 @@ def main():
 		print("\t{%d, %d}," % row)
 	print("};\n\nconst struct ArcSet arcSets[] = {")
 	for s in sets:
-		print("\t{%s, %s, %s, %s, %s, %d, %d, %d, %d, ARC_BOARD_%s, %d, %d, %s}," % (quoted(s["name"]), quoted(s["title"]), quoted(s["maker"]),
-			quoted(s["machine"]), quoted(s["init"]), s["first"], index.get(s["parent"], -1), s["year"], s["inputs"], s["board"], s["regions"],
-			s["turn"], s["flags"]))
+		print("\t{%s, %s, %s, %s, %s, %s, %d, %d, %d, %d, ARC_BOARD_%s, %d, %d, %s}," % (quoted(s["name"]), quoted(s["title"]), quoted(s["maker"]),
+			quoted(s["machine"]), quoted(s["init"]), quoted("" if s["parent"] == "0" or s["parent"] in index else s["parent"]), s["first"],
+			index.get(s["parent"], -1), s["year"], s["inputs"], s["board"], s["regions"], s["turn"], s["flags"]))
 	print("};\n\nconst int arcSetCount = %d;" % len(sets))
 	print("mksets: %d sets, %d memories, %d files, %d cabinets" % (len(sets), len(regions.items), len(roms.items), len(cabinet_rows)), file=sys.stderr)
 

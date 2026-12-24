@@ -62,6 +62,7 @@ struct ArcSet {
 	const char* maker;
 	const char* machine;  // which variant of its board it runs on, by MAME's name for it
 	const char* init;     // what is done to it at load, by MAME's name for it ("" for nothing)
+	const char* lender;   // the zip that may hold the rest of its files, where its parent isn't one of these sets ("" for none)
 	uint32_t firstRegion;
 	int16_t parent;       // in arcSets, -1 for none
 	uint16_t year;        // 0 when it isn't known

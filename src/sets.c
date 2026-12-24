@@ -217,7 +217,7 @@ int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** 
 		found[count++] = named;
 	}
 	// A clone's own zip is that clone, whatever else it happens to complete.
-	if (named && named->parent >= 0) {
+	if (named && (named->parent >= 0 || *named->lender)) {
 		return playable(path, found, count, to, most);
 	}
 	struct ArcArchive a;
@@ -382,10 +382,15 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	} else {
 		return fail(problem, size, "the file couldn't be read as a zip or a 7z");
 	}
-	bool parentThere = set->parent < 0 || (isDisc(path) && archiveCount);
+	bool parentThere = (set->parent < 0 && !*set->lender) || (isDisc(path) && archiveCount);
 	for (int p = set->parent; p >= 0 && !isDisc(path); p = arcSets[p].parent) {
 		int const before = archiveCount;
 		openBeside(arcSets[p].name);
+		parentThere |= archiveCount > before;
+	}
+	if (*set->lender && !isDisc(path)) {
+		int const before = archiveCount;
+		openBeside(set->lender);
 		parentThere |= archiveCount > before;
 	}
 	struct Missing missing = { 0 }, extra = { 0 };
@@ -413,7 +418,7 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	if (missing.count) {
 		return fail(problem, size, "%d of the files of \"%s\" %s missing (by checksum: %s)%s%s", missing.count, set->title,
 			missing.count == 1 ? "is" : "are", missing.list, parentThere ? "" : "; its parent's zip isn't beside it: ",
-			parentThere ? "" : arcSets[set->parent].name);
+			parentThere ? "" : set->parent < 0 ? set->lender : arcSets[set->parent].name);
 	}
 	if (arcGame.renamed) {
 		snprintf(problem, size, "%d file%s found by name, with another checksum than listed", arcGame.renamed, arcGame.renamed == 1 ? "" : "s");
