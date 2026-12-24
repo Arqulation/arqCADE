@@ -45,7 +45,7 @@ struct ArcRom {
 struct ArcRegion {
 	uint32_t size, first;  // first: in arcRoms
 	uint16_t count;
-	uint8_t tag;           // in arcTags
+	uint16_t tag;          // in arcTags
 	uint8_t fill;
 	uint8_t optional;      // nothing the emulation needs: missing files are no problem
 	uint8_t inverted;      // every bit the other way once it is filled
@@ -81,9 +81,9 @@ enum ArcFieldKind {
 	ARC_FIELD_TEST,       // the service mode switch
 	ARC_FIELD_SELECT,
 	ARC_FIELD_DIP,        // a DIP switch: `name` and its settings
-	ARC_FIELD_DIAL,       // a count that goes up as it turns right, or down (ARC_AXIS_REVERSE)
+	ARC_FIELD_DIAL,       // a count that goes up as it turns right, or down (ARC_AXIS_REVERSE), or ARC_TRACK_STEP
 	ARC_FIELD_POSITION,   // a switch of `number` positions; what each reads as is in its settings, if it has any
-	ARC_FIELD_DEVICE,     // a chip's output line, the board's to answer
+	ARC_FIELD_DEVICE,     // a chip's output line, the board's to answer (arcPortLines); `name` is what MAME's list has for who does
 	ARC_FIELD_UP2, ARC_FIELD_DOWN2, ARC_FIELD_LEFT2, ARC_FIELD_RIGHT2,  // a second stick
 	ARC_FIELD_TRACK,      // a trackball's count: `number` 0 across (right is more, unless ARC_AXIS_REVERSE), 1 down, and ARC_TRACK_STEP
 	ARC_FIELD_STICK,      // a lever's or pedal's place, `value` at rest: `number` is one of enum ArcAxis, its two settings the ends
@@ -91,7 +91,7 @@ enum ArcFieldKind {
 	ARC_FIELD_GUN,        // where a light gun points: `number` 0 across, 1 down, and ARC_GUN_UNSEEN; its settings what it reads at the picture's two edges
 };
 enum { ARC_GUN_UNSEEN = 0x40 };  // the game doesn't show where it points
-enum { ARC_TRACK_STEP = 0x40 };  // it reads as how far it has rolled since the frame before
+enum { ARC_TRACK_STEP = 0x40 };  // it reads as how far it has rolled, or turned, since the frame before
 enum ArcAxis { ARC_AXIS_X, ARC_AXIS_Y, ARC_AXIS_Z, ARC_AXIS_PEDAL, ARC_AXIS_PEDAL2, ARC_AXIS_REVERSE = 0x80 };
 enum ArcKey {
 	ARC_KEY_A, ARC_KEY_N = 13, ARC_KEY_KAN, ARC_KEY_PON, ARC_KEY_CHI, ARC_KEY_REACH, ARC_KEY_RON, ARC_KEY_BET, ARC_KEY_LAST_CHANCE, ARC_KEY_SCORE,
@@ -144,7 +144,7 @@ extern const char* const arcStrings[];
 struct ArcMemory {
 	uint8_t* data;
 	uint32_t size;
-	uint8_t tag;
+	uint16_t tag;
 };
 
 enum { ARC_MEMORIES = 48 };
