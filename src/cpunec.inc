@@ -171,6 +171,7 @@ static void cutsFrame(struct ArcNec* p, int64_t cycles) {
 static void lines(void) {
 	struct ArcNec* const p = self;
 	necIrq(p->irq);
+	cpu.poll = !p->polls;
 	if (p->nmi) {
 		p->nmi = 0;
 		necNmi(true), necNmi(false);

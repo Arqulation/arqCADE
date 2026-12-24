@@ -1,4 +1,4 @@
-/* Copyright (c) Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
+/* Copyright (c) Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -14,6 +14,9 @@ enum { CHIRP = 52, PARTS = 12, LAST_TURN = 7, FIRST_STAGES = 4, BEATS = 0x1FF };
 static const uint8_t loudness[16] = {
 	0, 1, 2, 3, 4, 6, 8, 11, 16, 23, 33, 47, 63, 85, 114, 0,
 };
+static const uint8_t loudness0280[16] = {
+	0, 0, 1, 1, 2, 3, 5, 7, 10, 15, 21, 30, 43, 61, 86, 0,
+};
 static const uint8_t pitch0280[32] = {
 	0, 41, 43, 45, 47, 49, 51, 53, 55, 58, 60, 63, 66, 70, 73, 76, 79, 83, 87, 90, 94, 99, 103, 107, 112, 118, 123, 129, 134, 140, 147, 153,
 };
@@ -27,6 +30,20 @@ static const uint8_t pitch2501[64] = {
 static const uint8_t pitch5220[64] = {
 	0, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 46, 48, 50, 52, 53, 56,
 	58, 60, 62, 65, 68, 70, 72, 76, 78, 80, 84, 86, 91, 94, 98, 101, 105, 109, 114, 118, 122, 127, 132, 137, 142, 148, 153, 159,
+};
+static const int16_t filter0280[TI_STAGES][32] = {
+	{ -501, -497, -493, -488, -480, -471, -460, -446, -427, -405, -378, -344, -305, -259, -206, -148, -86, -21, 45, 110, 171, 227, 277, 320, 357, 388,
+	  413, 434, 451, 464, 474, 498 },
+	{ -349, -328, -305, -280, -252, -223, -192, -158, -124, -88, -51, -14, 23, 60, 97, 133, 167, 199, 230, 259, 286, 310, 333, 354, 372, 389, 404,
+	  417, 429, 439, 449, 506 },
+	{ -397, -365, -327, -282, -229, -170, -104, -36, 35, 104, 169, 228, 281, 326, 364, 396 },
+	{ -369, -334, -293, -245, -191, -131, -67, -1, 64, 128, 188, 243, 291, 332, 367, 397 },
+	{ -319, -286, -250, -211, -168, -122, -74, -25, 24, 73, 121, 167, 210, 249, 285, 318 },
+	{ -290, -252, -209, -163, -114, -62, -9, 44, 97, 147, 194, 238, 278, 313, 344, 371 },
+	{ -291, -256, -216, -174, -128, -80, -31, 19, 69, 117, 163, 206, 246, 283, 316, 345 },
+	{ -218, -133, -38, 59, 152, 235, 305, 361 },
+	{ -226, -157, -82, -3, 76, 151, 220, 280 },
+	{ -179, -122, -61, 1, 62, 123, 179, 231 },
 };
 static const int16_t filter2801[TI_STAGES][32] = {
 	{ -501, -498, -495, -490, -485, -478, -469, -459, -446, -431, -412, -389, -362, -331, -295, -253, -207, -156, -102, -45, 13, 70, 126, 179, 228,
@@ -56,6 +73,10 @@ static const int16_t filter5110[TI_STAGES][32] = {
 	{ -256, -176, -96, -15, 65, 146, 226, 307 },
 	{ -205, -132, -59, 14, 87, 160, 234, 307 },
 };
+static const int8_t chirp0280[CHIRP] = {
+	0, 42, -44, 50, -78, 18, 37, 20, 2, -31, -59, 2, 95, 90, 5, 15, 38, -4, -91, -91, -42, -35, -36, -4, 37, 43, 34, 33, 15, -1, -8, -18, -19, -17,
+	-9, -10, -6, 0, 3, 2, 1,
+};
 static const int8_t chirp2801[CHIRP] = {
 	0, 43, -44, 51, -77, 18, 37, 20, 2, -30, -58, 3, 96, 91, 5, 15, 38, -4, -90, -91, -42, -35, -35, -3, 37, 43, 35, 34, 15, -1, -8, -17, -19, -17,
 	-9, -9, -6, 1, 4, 3, 1,
@@ -67,15 +88,16 @@ static const uint8_t bitsOf[TI_STAGES] = { 5, 5, 4, 4, 4, 4, 4, 3, 3, 3 };
 static const uint8_t glide[8] = { 0, 3, 3, 3, 2, 2, 1, 1 };  // how much of the way is left out at each turn, as a shift
 
 static const struct {
-	const uint8_t* pitch;
+	const uint8_t *loudness, *pitch;
 	const int16_t (*stage)[32];
 	const int8_t* chirp;
 	uint8_t pitchBits;
 } kinds[] = {
-	[TI_5110A] = { pitch5110, filter5110, chirpLater, 5 },
-	[TI_M58817] = { pitch0280, filter2801, chirp2801, 5 },
-	[TI_5200] = { pitch2501, filter2801, chirpLater, 6 },
-	[TI_5220] = { pitch5220, filter5110, chirpLater, 6 },
+	[TI_5100] = { loudness0280, pitch0280, filter0280, chirp0280, 5 },
+	[TI_5110A] = { loudness, pitch5110, filter5110, chirpLater, 5 },
+	[TI_M58817] = { loudness, pitch0280, filter2801, chirp2801, 5 },
+	[TI_5200] = { loudness, pitch2501, filter2801, chirpLater, 6 },
+	[TI_5220] = { loudness, pitch5220, filter5110, chirpLater, 6 },
 };
 
 // The chip multiplies a number of 10 bits by one of 15, and what is above them is lost.
@@ -106,7 +128,7 @@ static int16_t glided(const struct TiVoice* v, int16_t now, int32_t to, bool not
 static void move(struct TiVoice* v, enum TiKind kind) {
 	if (v->part == 0) {
 		v->still = v->turn ? v->still : 0;
-		v->loudness = glided(v, v->loudness, loudness[v->frame.loudness], v->clear);
+		v->loudness = glided(v, v->loudness, kinds[kind].loudness[v->frame.loudness], v->clear);
 	} else if (v->part == 1) {
 		v->pitch = glided(v, v->pitch, kinds[kind].pitch[v->frame.pitch], v->clear);
 	} else if (v->part < PARTS) {

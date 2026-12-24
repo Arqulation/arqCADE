@@ -125,4 +125,29 @@ BOARDS = {
 		"places": [0x8000, ":videoram"],
 	},
 	"pengadvb": {"size": "280x216", "watch": [("work RAM", 0x4000)], "places": [0xC000]},
+	"vampire": {
+		"size": "256x224", "watch": [("work RAM", 0x2000), ("shapes", 0x1000), ("sound RAM", 0x400)], "places": [0x2000, 0x1000, ":audiocpu@0000"],
+	},
+	"mole": {
+		"size": "320x200", "watch": [("work RAM", 0x400), ("map", 0x800)], "places": [0x0000, ":tileram"],
+	},
+	"mrflea": {
+		"size": "256x248", "watch": [("work RAM", 0x1000), ("map", 0x800), ("objects", 0x100), ("colors", 0x40), ("sound RAM", 0x100)],
+		"places": [0xC000, 0xE000, 0xEC00, 0xE800, ":subcpu@8000"],
+	},
+	"cvs": {
+		"size": "240x248", "watch": [("work RAM", 0x400), ("text", 0x400), ("colors", 0x400), ("shots", 0x100), ("characters", 0x1800)],
+		"places": [0x1C00, ":video_ram", ":color_ram", ":bullet_ram", ":character_ram"],
+	},
+	"fantland": {
+		"size": "352x256", "sizes": {"wheelrun": "256x224"},
+		"watch": [("work RAM", 0x8000), ("objects", 0x2800), ("offsets", 0x10000), ("colors", 0x200), ("other: sound RAM", 0x2000)],
+		"places": [0, ":spriteram", ":spriteram2", ":palette", ":audiocpu@0"],
+		"machines": {"wheelrun": [0, ":spriteram", ":spriteram2", ":palette", (":audiocpu@8000", 0x800)], "borntofi": [0, ":spriteram", ":spriteram2", ":palette", (":audiocpu@0", 0x400)]},
+	},
+	"lockon": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x4000), ("words", 0x1000), ("glass", 0x200), ("sky", 0x1000), ("ground", 0x1000), ("objects", 0x200), ("other: ground RAM", 0x4000), ("other: sound RAM", 0x800)],
+		"places": [0, ":char_ram", ":hud_ram", ":scene_ram", ":ground_ram", ":object_ram", ":ground@0", ":audiocpu@7800"],
+	},
 }

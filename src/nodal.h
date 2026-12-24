@@ -12,7 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { ARC_NODAL_NODES = 20, ARC_NODAL_DRIVEN = 7, ARC_NODAL_CAPS = 8, ARC_NODAL_JUNCTIONS = 4, ARC_NODAL_SEEN = 3 };
+enum { ARC_NODAL_NODES = 20, ARC_NODAL_DRIVEN = 8, ARC_NODAL_CAPS = 8, ARC_NODAL_JUNCTIONS = 4, ARC_NODAL_SEEN = 3 };
 enum ArcPartKind { ARC_OHMS = 1, ARC_FARADS, ARC_DIODE, ARC_NPN, ARC_AMPLIFIER };
 struct ArcPart {
 	uint8_t kind;

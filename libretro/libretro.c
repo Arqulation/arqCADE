@@ -30,7 +30,7 @@ static retro_log_printf_t log_cb;
 static bool loaded, picking;
 static char gamePath[4096], systemFolder[4096];
 
-// Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
+// Options (Arqulators' docs/OPTIONS.md): these, and the cabinet's DIP switches behind System's
 
 enum { SWITCHES = 48, OWN = 13 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
@@ -88,14 +88,15 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 		"A crosshair where each gun points, in its player's color, in games that don't show one.",
 		NULL, "input", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 };
-static struct retro_core_option_v2_category categories[] = {
+static const struct retro_core_option_v2_category allCategories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
-	{ "switches", "DIP Switches", "The switches on this game's board." },
+	{ "system_switches", "System: DIP Switches", "The switches on this game's board." },
 	{ "video", "Video", "Vector monitors, vertical games, and cabinets with two screens." },
 	{ "input", "Input", "Light guns." },
 	{ NULL, NULL, NULL },
 };
+static struct retro_core_option_v2_category categories[sizeof(allCategories) / sizeof(allCategories[0])];
 static struct retro_core_option_v2_definition optionDefinitions[OWN + SWITCHES + 1];
 static struct retro_core_options_v2 options = { categories, optionDefinitions };
 static struct {
@@ -120,7 +121,11 @@ static void slug(char* to, size_t size, const char* from) {
 
 static void giveOptions(void) {
 	memset(optionDefinitions, 0, sizeof(optionDefinitions));
-	memcpy(optionDefinitions, ownOptions, sizeof(ownOptions));
+	int systems = 0;
+	while (!strncmp(ownOptions[systems].category_key, "system", 6)) {
+		optionDefinitions[systems] = ownOptions[systems];
+		systems++;
+	}
 	switchCount = 0;
 	for (int i = 0; loaded && i < arcSwitches() && switchCount < SWITCHES; i++) {
 		const struct ArcField* const f = arcSwitch(i);
@@ -128,7 +133,7 @@ static void giveOptions(void) {
 		if (f->settings < 2 || !strcasecmp(name, "Unused") || !strcasecmp(name, "Unknown")) {
 			continue;
 		}
-		struct retro_core_option_v2_definition* const d = &optionDefinitions[OWN + switchCount];
+		struct retro_core_option_v2_definition* const d = &optionDefinitions[systems + switchCount];
 		char part[48];
 		slug(part, sizeof(part), name);
 		snprintf(switchOptions[switchCount].key, sizeof(switchOptions[0].key), "arq_cade_dip_%s_%s", arcGame.set->name, part);
@@ -144,7 +149,7 @@ static void giveOptions(void) {
 		d->key = switchOptions[switchCount].key;
 		d->desc = switchOptions[switchCount].name;
 		d->info = "A switch on the game's board. Most are read only when the game starts: Restart after a change.";
-		d->category_key = "switches";
+		d->category_key = "system_switches";
 		int n = 0;
 		for (int k = 0; k < f->settings && n < RETRO_NUM_CORE_OPTION_VALUES_MAX - 1; k++) {
 			const struct ArcSetting* const s = &arcSettings[f->first + k];
@@ -156,6 +161,13 @@ static void giveOptions(void) {
 			}
 		}
 		switchCount++;
+	}
+	memcpy(&optionDefinitions[systems + switchCount], &ownOptions[systems], (size_t) (OWN - systems) * sizeof(ownOptions[0]));
+	int n = 0;
+	for (size_t i = 0; i < sizeof(allCategories) / sizeof(allCategories[0]); i++) {
+		if (switchCount || !allCategories[i].key || strcmp(allCategories[i].key, "system_switches")) {
+			categories[n++] = allCategories[i];
+		}
 	}
 	optionsGive(environ_cb, &options);
 	optionsForget();

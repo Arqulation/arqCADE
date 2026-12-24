@@ -48,6 +48,16 @@ static uint8_t latch(uint8_t n) {
 	return port(n) ? S(n) : get(n);
 }
 
+static uint8_t outside(uint16_t address) {
+	return bus->read ? bus->read(address) : 0xFF;
+}
+
+static void toOutside(uint16_t address, uint8_t data) {
+	if (bus->write) {
+		bus->write(address, data);
+	}
+}
+
 static void set(uint8_t n, uint8_t data) {
 	if (n < 0x80) {
 		p->ram[n] = data;
@@ -388,10 +398,10 @@ static unsigned instruction(void) {
 	case 0xD3: setCarry(true); return 1;
 	case 0xC0: push(get(next())); return 2;
 	case 0xD0: n = next(), set(n, pop()); return 2;
-	case 0xE0: A = bus->read(dptr()); return 2;
-	case 0xE2: case 0xE3: A = bus->read((uint16_t) (S(P2) << 8 | *reg(op & 1))); return 2;
-	case 0xF0: bus->write(dptr(), A); return 2;
-	case 0xF2: case 0xF3: bus->write((uint16_t) (S(P2) << 8 | *reg(op & 1)), A); return 2;
+	case 0xE0: A = outside(dptr()); return 2;
+	case 0xE2: case 0xE3: A = outside((uint16_t) (S(P2) << 8 | *reg(op & 1))); return 2;
+	case 0xF0: toOutside(dptr(), A); return 2;
+	case 0xF2: case 0xF3: toOutside((uint16_t) (S(P2) << 8 | *reg(op & 1)), A); return 2;
 	default: return 1;
 	}
 }

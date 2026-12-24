@@ -163,7 +163,6 @@ struct ArcZ80 {
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write);
 void arcZ80Power(struct ArcZ80* p);
 void arcZ80Reset(struct ArcZ80* p);  // from its own bus's `event` too, but none of its other calls
-uint16_t arcZ80Pc(void);             // where its program is: behind what it has fetched of the instruction that asks
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
 uint16_t arcZ80Pc(void);          // where its program is: behind what it has fetched of the instruction that asks
