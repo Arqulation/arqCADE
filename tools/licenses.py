@@ -60,6 +60,8 @@ for path in sorted(glob.glob("src/**/*.[ch]", recursive=True) + glob.glob("src/*
 		for name in re.findall(r"[\w/-]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
 			if os.path.basename(name) in ours and os.path.basename(name) not in index:
 				continue
+			if name.startswith("src/") and os.path.exists(name):  # (one of ours by its whole path)
+				continue
 			if "/" not in name and os.path.exists(os.path.join(os.path.dirname(path), name)):  # (a header beside it)
 				continue
 			full = look(name, near, path)

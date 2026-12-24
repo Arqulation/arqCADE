@@ -2,10 +2,24 @@ Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/
 f34f02505e32c1993c6a782b6814232cbfc74e36), which are under the GNU General Public License, version 2 or any later one,
 as arqCADE itself is. The list is made by tools/licenses.py from what each source says of itself.
 
+src/classic/galaxian.c:
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
+src/classic/galaxianmaps.c:
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
+src/classic/galaxianrom.c:
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
+src/classic/galaxiansets.c:
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
+src/classic/galaxianvideo.c:
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
 src/classic/mmagic.c:
   src/mame/nintendo/mmagic.cpp                  Copyright Dirk Best
 src/classic/phoenixsound.c:
   src/mame/phoenix/pleiads.cpp                  Copyright Juergen Buchmueller
+src/classic/warpwarp.c:
+  src/mame/namco/geebee.cpp                     Copyright Juergen Buchmueller
+  src/mame/namco/warpwarp_a.cpp                 Copyright Juergen Buchmueller
 src/dataeast/decocass.c:
   src/mame/dataeast/decocass.cpp                Copyright Juergen Buchmueller, David Haywood
   src/mame/dataeast/decocass_m.cpp              Copyright Juergen Buchmueller, David Haywood
@@ -23,6 +37,7 @@ src/misc/wallc.c and src/misc/wallc.h:
 src/msm5232.c and src/msm5232.h:
   src/devices/sound/msm5232.cpp                 Copyright Jarek Burczynski, Hiromitsu Shioya
 src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
+  src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
   src/mame/nintendo/mmagic.cpp                  Copyright Dirk Best
   src/mame/dataeast/decocass.cpp                Copyright Juergen Buchmueller, David Haywood
   src/mame/valadon/tankbust.cpp                 Copyright Jarek Burczynski

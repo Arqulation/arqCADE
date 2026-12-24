@@ -1,4 +1,4 @@
-/* Copyright (c) K.Wilkins
+/* Copyright (c) K.Wilkins, Brad Oliver, Bernd Wiebelt, Allard van der Bas
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
