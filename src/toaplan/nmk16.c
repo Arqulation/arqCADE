@@ -184,6 +184,7 @@ enum {
 	BANKED = 1 << 10,        // register 8 is the samples' part, 1E the MSM6295 (tdragonb2)
 	SWITCHED = 1 << 11,      // two switches turn the picture (Afega's)
 	ANSWERS_LAST = 1 << 12,  // the sound side's answer is read where its commands are written (manybloc)
+	LATCH_ALONE = 1 << 13,   // of the registers that are written there is only the sound's latch (Afega's: some programs write to the others all the same)
 };
 enum AfegaMaps { AFEGA_USUAL, AFEGA_LOWER, AFEGA_REDHAWKI, AFEGA_FIREHAWK };
 
@@ -243,14 +244,14 @@ static const struct Machine {
 	{ FIGHTER(powerinsc, powerinsbSound, COPIED), 0 },
 	{ LARGER(tomagic, tomagic, usual, gunnailLook, tomagicSound, 12000000), 0 },
 	{ MACHINE(twinactn, mustang, older, macrossLook, twinactnSound, 12000000), 0 },
-	{ AFEGA(stagger1, staggerLook, STEADY, AFEGA_USUAL), SWITCHED },
-	{ AFEGA(redhawki, redhawkiLook, STEADY, AFEGA_REDHAWKI), 0 },
-	{ AFEGA(redhawkb, staggerLook, STEADY, AFEGA_LOWER), 0 },
-	{ AFEGA(grdnstrm, grdnstrmLook, STEADY, AFEGA_FIREHAWK), 0 },
-	{ AFEGA(grdnstrmk, grdnstrmLook, SLOWER, AFEGA_USUAL), SWITCHED },
-	{ AFEGA(popspops, grdnstrmLook, STEADY, AFEGA_USUAL), 0 },
-	{ "spec2k", afega, older, &grdnstrmLook, &firehawkSound, 12000000, 0x80000, 0xFFFFF, STEADY, AFEGA_FIREHAWK, 0, 0 },
-	{ "firehawk", firehawk, older, &grdnstrmLook, &firehawkSound, 12000000, 0x100000, 0x3FFFFF, STEADY, AFEGA_FIREHAWK, 0, 0 },
+	{ AFEGA(stagger1, staggerLook, STEADY, AFEGA_USUAL), LATCH_ALONE | SWITCHED },
+	{ AFEGA(redhawki, redhawkiLook, STEADY, AFEGA_REDHAWKI), LATCH_ALONE },
+	{ AFEGA(redhawkb, staggerLook, STEADY, AFEGA_LOWER), LATCH_ALONE },
+	{ AFEGA(grdnstrm, grdnstrmLook, STEADY, AFEGA_FIREHAWK), LATCH_ALONE },
+	{ AFEGA(grdnstrmk, grdnstrmLook, SLOWER, AFEGA_USUAL), LATCH_ALONE | SWITCHED },
+	{ AFEGA(popspops, grdnstrmLook, STEADY, AFEGA_USUAL), LATCH_ALONE },
+	{ "spec2k", afega, older, &grdnstrmLook, &firehawkSound, 12000000, 0x80000, 0xFFFFF, STEADY, AFEGA_FIREHAWK, 0, LATCH_ALONE },
+	{ "firehawk", firehawk, older, &grdnstrmLook, &firehawkSound, 12000000, 0x100000, 0x3FFFFF, STEADY, AFEGA_FIREHAWK, 0, LATCH_ALONE },
 };
 
 // --- The board ---
@@ -367,6 +368,9 @@ static void placesSet(void);
 static void registerWrite(unsigned at, uint16_t data, uint16_t mask) {
 	static const uint8_t places[8] = { 3, 2, 0xFF, 0xFF, 0xFF, 1, 0, 0xFF };
 	bool const low = mask & 0xFF;
+	if (is(LATCH_ALONE) && at != 0x0F) {
+		return;
+	}
 	if (is(PLACES) && at >= 8 && at < 16 && places[at - 8] < 4) {
 		uint16_t* const word = &board.scroll[0][places[at - 8]];
 		*word = (uint16_t) ((*word & ~mask) | (data & mask));
