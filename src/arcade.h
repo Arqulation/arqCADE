@@ -17,8 +17,9 @@
 #define ARQ_CADE_VERSION "0.1"
 
 enum {
-	ARC_WIDTH_MAX = 864,
+	ARC_WIDTH_MAX = 864,   // of a board whose picture is made of dots
 	ARC_HEIGHT_MAX = 512,
+	ARC_VECTOR_LINES = 1440, ARC_PICTURE = ARC_VECTOR_LINES * 4 / 3 * ARC_VECTOR_LINES,  // of one whose picture is made of lines
 	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame
 	ARC_PLAYERS = 4,
 	ARC_BUTTONS = 10, ARC_SERVICES = 4,
@@ -31,9 +32,10 @@ struct ArcOutput {
 	double frameRate, soundRate;
 	double aspect;         // of the screen as it stands in the cabinet, or of those side by side
 	int screens;           // how many the cabinet has side by side, 0 for one
+	bool vector;           // a vector monitor, whose picture is as large as it was asked for (arcVectorLook)
 };
 extern struct ArcOutput arcOutput;
-extern uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];  // XRGB8888, arcOutput.width to a line
+extern uint32_t arcPicture[ARC_PICTURE];     // XRGB8888, arcOutput.width to a line
 extern int16_t arcSound[2 * ARC_SOUND_MAX];                  // pairs, left first
 extern unsigned arcSoundCount;                               // the pairs this frame
 
@@ -76,6 +78,9 @@ void arcCpuSpeed(unsigned percent);
 // Which screens a cabinet with two shows, side by side when all: arcOutput says how large that is
 enum ArcScreens { ARC_SCREENS_ALL, ARC_SCREENS_FIRST, ARC_SCREENS_SECOND };
 void arcSetScreens(int which);
+// How a vector monitor's picture is made: the lines that it is high (its width follows: arcOutput changes at once), and how wide the beam is and
+// how far its glow goes, in 480ths of the height
+void arcVectorLook(int lines, double width, double glow);
 // The time a board's calendar starts from at power on, in seconds since 2000 began (0 unless set)
 void arcSetTime(int64_t seconds);
 // For comparisons with MAME: the board leaves out what MAME's doesn't have (docs/SOURCES.md says what).

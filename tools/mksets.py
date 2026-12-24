@@ -90,7 +90,7 @@ CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR
 OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0}
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"

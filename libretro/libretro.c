@@ -32,7 +32,7 @@ static char gamePath[4096], systemFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
 
-enum { SWITCHES = 48, OWN = 9 };
+enum { SWITCHES = 48, OWN = 12 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -53,6 +53,18 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 		"Fast mode's picture drawn on a thread of its own, as the device's cores allow. Off keeps it on the "
 		"main thread, for devices whose cores are busy.",
 		NULL, "system_performance", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_cade_vector_resolution", "Vector Resolution", NULL,
+		"For games with a vector monitor, whose picture is made of lines instead of dots: how large it is drawn. "
+		"More makes the lines finer and smoother on a big screen, and takes longer.",
+		NULL, "video", { { "480", "640x480" }, { "720", "960x720" }, { "960", "1280x960" }, { "1080", "1440x1080" }, { "1440", "1920x1440" },
+			{ NULL, NULL } }, "960" },
+	{ "arq_cade_vector_width", "Vector Line Width", NULL,
+		"How wide a vector monitor's beam is. It looks the same at every resolution.",
+		NULL, "video", { { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" }, { "300", "300%" },
+			{ NULL, NULL } }, "100" },
+	{ "arq_cade_vector_glow", "Vector Line Glow", NULL,
+		"A soft light on both sides of a vector monitor's lines, as its glass spreads it. Wider takes longer to draw.",
+		NULL, "video", { { "0", "Off" }, { "2", "Narrow" }, { "4", "Medium" }, { "8", "Wide" }, { NULL, NULL } }, "0" },
 	{ "arq_cade_rotate", "Rotate Vertical Games", NULL,
 		"Games made for a screen on its side are turned upright. Off leaves them as the board draws them, for a "
 		"screen that is on its side too. Applies when a game is opened.",
@@ -76,7 +88,7 @@ static struct retro_core_option_v2_category categories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
 	{ "switches", "DIP Switches", "The switches on this game's board." },
-	{ "video", "Video", "Vertical games, and cabinets with two screens." },
+	{ "video", "Video", "Vector monitors, vertical games, and cabinets with two screens." },
 	{ "input", "Input", "Light guns." },
 	{ NULL, NULL, NULL },
 };
@@ -150,16 +162,38 @@ static bool guns;  // whether the set has any
 static bool showOptions(void) {
 	struct retro_core_option_display display = { "arq_cade_threads", optionIs(environ_cb, "arq_cade_mode", "fast") };
 	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
-	display = (struct retro_core_option_display) { "arq_cade_screens", loaded && arcOutput.screens > 1 };
-	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
-	bool const gun = loaded && guns;
-	struct retro_core_option_display const aims[] = { { "arq_cade_gun_aim", gun }, { "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") },
-		{ "arq_cade_crosshair", gun } };
-	for (size_t i = 0; i < sizeof(aims) / sizeof(aims[0]); i++) {
-		display = aims[i];
+	bool const gun = loaded && guns, vector = loaded && arcOutput.vector;
+	struct retro_core_option_display const some[] = { { "arq_cade_screens", loaded && arcOutput.screens > 1 }, { "arq_cade_gun_aim", gun },
+		{ "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") }, { "arq_cade_crosshair", gun },
+		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector } };
+	for (size_t i = 0; i < sizeof(some) / sizeof(some[0]); i++) {
+		display = some[i];
 		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
 	}
 	return true;
+}
+
+// What a vector monitor's picture looks like, before a game is loaded and whenever it changes
+static void vectorOptions(void) {
+	static const char* const keys[3] = { "arq_cade_vector_resolution", "arq_cade_vector_width", "arq_cade_vector_glow" };
+	static int looks[3] = { 960, 100, 0 };
+	bool changed = false;
+	for (unsigned i = 0; i < 3; i++) {
+		const char* const value = optionValue(environ_cb, keys[i]);
+		int const look = value ? atoi(value) : looks[i];
+		changed |= look != looks[i];
+		looks[i] = look;
+	}
+	if (!changed) {
+		return;
+	}
+	int const lines = arcOutput.height;
+	arcVectorLook(looks[0], looks[1] / 100.0, looks[2]);
+	if (loaded && arcOutput.vector && arcOutput.height != lines) {
+		struct retro_system_av_info info;
+		retro_get_system_av_info(&info);
+		environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
+	}
 }
 
 static void readOptions(void) {
@@ -185,6 +219,7 @@ static void readOptions(void) {
 			environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
 		}
 	}
+	vectorOptions();
 	const char* const clock = optionValue(environ_cb, "arq_cade_cpu_clock");
 	arcCpuSpeed(clock ? (unsigned) atoi(clock) : 100);
 	for (int i = 0; i < switchCount; i++) {
@@ -264,7 +299,8 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
 		return;
 	}
 	// (The frontend turns the picture, so its shape is given as the board draws it.)
-	info->geometry = (struct retro_game_geometry) { (unsigned) arcOutput.width, (unsigned) arcOutput.height, ARC_WIDTH_MAX, ARC_HEIGHT_MAX,
+	unsigned const width = (unsigned) arcOutput.width, height = (unsigned) arcOutput.height;
+	info->geometry = (struct retro_game_geometry) { width, height, arcOutput.vector ? width : ARC_WIDTH_MAX, arcOutput.vector ? height : ARC_HEIGHT_MAX,
 		(float) (upright() ? 1 / arcOutput.aspect : arcOutput.aspect) };
 	info->timing.fps = arcOutput.frameRate;
 	info->timing.sample_rate = arcOutput.soundRate;
@@ -399,6 +435,7 @@ static void setDescriptors(void) {
 
 static bool start(const char* set) {
 	char problem[1024];
+	vectorOptions();
 	if (!arcLoad(gamePath, set, systemFolder, problem, sizeof(problem))) {
 		arqLoadError(environ_cb, log_cb, "arqCADE", "%s", problem);
 		return false;

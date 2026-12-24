@@ -26,6 +26,8 @@ BOARDS = {
 		"places": [0xFF0000, ":videoram", ":textram", ":spriteram", ":palette"]},
 	"zaxxon": {"size": "256x224", "watch": [("work RAM", 0x1000), ("characters", 0x400), ("objects", 0x100), ("their colors", 0x400)],
 		"places": [0x6000, ":videoram", ":spriteram", None], "machines": {"congo": [0x8000, ":videoram", ":spriteram", ":colorram"]}},
+	"segag80v": {"size": "640x480", "watch": [("work RAM", 0x800), ("vectors", 0x1000)], "places": [":mainram", ":vectorram"]},
+	"segag80r": {"size": "256x224", "watch": [("work RAM", 0x800), ("characters", 0x2000)], "places": [":mainram", ":videoram"]},
 	"turbo": {"size": "512x224", "watch": [("work RAM", 0x800), ("characters", 0x800), ("starts", 0x400), ("objects", 0x80), ("stars", 0xE000)],
 		"places": [0xF000, ":videoram", ":spritepos", ":spriteram", None],
 		"machines": {"subroc3d": [0xB000, ":videoram", ":spritepos", ":spriteram", None], "buckrogu": [0xF800, ":videoram", ":spritepos", ":spriteram", ":bitmap_ram"],

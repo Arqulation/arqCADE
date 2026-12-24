@@ -486,7 +486,7 @@ static bool chipLoad(unsigned n) {
 	switch (row->kind) {
 	case SMALL_S_PSG:
 		hw.steps[n] = stepsOf(row->hertz, PSG_CLOCKS);
-		hw.psg[n] = (struct PsgWiring) { false, row->tied, hw.steps[n], row->in, row->out, row->load ? hw.levels[n] : NULL };
+		hw.psg[n] = (struct PsgWiring) { .tied = row->tied, .steps = hw.steps[n], .in = row->in, .out = row->out, .levels = row->load ? hw.levels[n] : NULL };
 		psgLevelsAt(hw.levels[n], false, row->load ? row->load : 1000);
 		return true;
 	case SMALL_S_SN:
