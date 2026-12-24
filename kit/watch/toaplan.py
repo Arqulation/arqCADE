@@ -88,4 +88,16 @@ BOARDS = {
 			"fireshrk": [(0xC0000, 0x4000), (":spriteram", 0x800), ":spritesizeram", ":paletteram_0+:paletteram_1", ":bcu:vram_0+:bcu:vram_1+:bcu:vram_2+:bcu:vram_3", None],
 		},
 	},
+	"snowbros": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("colors", 0x200), ("sprite RAM", 0x1000)],
+		"places": [0x100000, 0x600000, ":pandora#m_spriteram"],
+		"machines": {
+			"wintbob": [0x100000, 0x600000, ":spriteram"],
+			"honeydol": [0x100000, 0xA00000, ":spriteram"],
+			"twinadv": [0x100000, 0x600000, ":spriteram"],
+			"snowbro3": [0x100000, 0x600000, ":spriteram"],
+			"yutnori": [0x700000, 0x500000, ":pandora#m_spriteram"],
+		},
+	},
 }
