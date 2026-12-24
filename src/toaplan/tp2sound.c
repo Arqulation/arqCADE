@@ -342,6 +342,8 @@ static uint64_t vNow(void) {
 	return arcTicks(&side.clock, v25.clock);
 }
 
+static int loud;  // whether it has done more since its loop's last round than read what stays as it is
+
 // The chips' place in its memory, and the MSM6295's
 static unsigned chipsAt(void) {
 	return with.side == TP2_KBASH ? 0x4000 : with.side == TP2_FIXEIGHT ? 0x0A : 0;
@@ -357,14 +359,17 @@ static uint8_t vRead(uint32_t at) {
 	} else if (with.side == TP2_KBASH && at < 0x800) {
 		return tp2Shared[at];
 	} else if ((at & ~1u) == chipsAt()) {
+		loud = 1;
 		return tp2ChipRead(vNow(), at & 1);
 	} else if (at == okiAt() && with.oki[0]) {
+		loud = 1;
 		return tp2OkiRead(vNow(), 0);
 	}
 	return with.side == TP2_FIXEIGHT && at < 6 && !(at & 1) ? (uint8_t) *switches[3 + at / 2] : 0;
 }
 
 static void vWrite(uint32_t at, uint8_t data) {
+	loud = 1;
 	if (at & V25_PROGRAM) {
 		if (with.side != TP2_KBASH) {
 			tp2Shared[at & (V25_SIZE - 1)] = data;
@@ -380,12 +385,14 @@ static void vWrite(uint32_t at, uint8_t data) {
 
 static uint8_t vPort(unsigned n) {
 	if (with.side == TP2_FIXEIGHT) {
+		loud = 1;
 		return n ? 0xFF : tp2PinsRead(vNow());
 	}
 	return n == 2 ? 0xFF : (uint8_t) ~*switches[n == 3 ? 0 : 1 + n];
 }
 
 static void vPins(unsigned n, uint8_t data) {
+	loud = 1;
 	if (with.side == TP2_FIXEIGHT && !n) {
 		tp2Pins(vNow(), data);
 	}
@@ -397,6 +404,7 @@ static void vPins(unsigned n, uint8_t data) {
 #define NEC_PORT_IN(n) vPort(n)
 #define NEC_PORT_OUT(n, data) vPins((n), (data))
 #define NEC_OPCODES opcodes
+#define NEC_LOUD loud
 #include "nec.inc"
 #undef nec
 
