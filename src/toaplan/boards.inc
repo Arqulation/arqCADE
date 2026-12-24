@@ -2,6 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+ARC_BOARD(TOAPLAN2, tp2Board, "toaplan/batsugun.cpp toaplan/dogyuun.cpp toaplan/enmadaio.cpp toaplan/fixeight.cpp toaplan/ghox.cpp toaplan/kbash.cpp toaplan/pipibibi.cpp toaplan/raizing.cpp toaplan/raizing_batrider.cpp toaplan/snowbro2.cpp toaplan/tekipaki.cpp toaplan/truxton2.cpp toaplan/vfive.cpp")
 ARC_BOARD(PSIKYO, psikyoBoard, "psikyo/psikyo.cpp")
 ARC_BOARD(TWINCOBR, twincobrBoard, "toaplan/twincobr.cpp toaplan/wardner.cpp")
 ARC_BOARD(TOAPLAN1, toaplan1Board, "toaplan/toaplan1.cpp toaplan/rallybik.cpp toaplan/fireshrk.cpp")

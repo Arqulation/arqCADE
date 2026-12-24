@@ -13,6 +13,31 @@ TEXT = "+".join(":tx_tilemap:" + part for part in ("videoram", "lineselect", "li
 SHARED = (":shared_ram", 0x2000)
 
 BOARDS = {
+	"toaplan2": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("video RAM", 0x3800), ("second video RAM", 0x3800), ("colors", 0x1000), ("text", 0x3200), ("characters", 0x10000),
+			("other shared RAM", 0x8000)],
+		"places": [0x100000, *VIDEO, ":palette", None, None, None],
+		"machines": {
+			"truxton2": [0x100000, *VIDEO, ":palette", TEXT, ":tx_gfxram", None],
+			"kbash2": [(0x100000, 0x5000), *VIDEO, ":palette", None, None, None],
+			"kbash": [(0x100000, 0x4000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+			"batsugun": [0x100000, *PAIR, ":palette", None, None, ":shared_ram"],
+			"dogyuun": [(0x100000, 0x4000), *PAIR, ":palette", None, None, ":shared_ram"],
+			"dogyuunto": [(0x100000, 0x4000), *PAIR, ":palette", None, None, (":shared_ram", 0x800)],
+			"vfive": [(0x100000, 0x4000), *VIDEO, ":palette", None, None, ":shared_ram"],
+			"fixeight": [(0x100000, 0x4000), *VIDEO, ":palette", TEXT, ":tx_gfxram", ":shared_ram"],
+			"pipibibs": [(0x80000, 0x3000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+			"mahoudai": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"shippumd": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"bgaregga": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"bgareggabl": [0x100000, *VIDEO, ":palette", TEXT, None, SHARED],
+			"batrider": [0x200000, *VIDEO, ":palette", TEXT, (":tx_gfxram", 0x8000), None],
+			"bbakraid": [0x200000, *VIDEO, ":palette", TEXT, (":tx_gfxram", 0x8000), None],
+			"tekipaki": [(0x80000, 0x3000), *VIDEO, ":palette", None, None, None],
+			"ghox": [(0x80000, 0x4000), *VIDEO, ":palette", None, None, (":shared_ram", 0x800)],
+		},
+	},
 	"psikyo": {
 		"size": "320x224",
 		"watch": [("work RAM", 0x20000), ("sprite RAM", 0x2000), ("video RAM", 0x8000), ("colors", 0x2000), ("other sound RAM", 0x800)],
