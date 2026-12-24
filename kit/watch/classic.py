@@ -474,6 +474,16 @@ BOARDS = {
 		"watch": [("work RAM", 0x200), ("map", 0x400)],
 		"places": [":ram", ":videoram"],
 	},
+	"omegrace": {
+		"size": "400x300",
+		"watch": [("work RAM", 0xC00), ("list", 0x1000), ("kept", 0x100), ("the sound's RAM", 0x400)],
+		"places": [0x4000, 0x8000, ":nvram", ":audiocpu@1000"],
+	},
+	"gridlee": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x800), ("picture", 0x7800), ("kept", 0x100)],
+		"places": [":spriteram", ":videoram", ":nvram"],
+	},
 	"exterm": {
 		"size": "256x240",
 		"watch": [("work RAM", 0x80000), ("video RAM", 0x20000), ("objects", 0x20000), ("colors", 0x1000)],
