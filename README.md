@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,732 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,802 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -33,8 +33,8 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 | Toaplan, Psikyo, Kaneko, NMK and Korean makers | 700 | 263 | With a 68000, a Z80, an SH-2 or a Hyperstone |
 | Taito | 694 | 242 | The F2, B, Z, H, X, L, SZ and F3 systems, the boards with several screens, and most of the smaller ones from 1980 on |
 | Sega | 690 | 203 | System 16A, 16B, 18, 24, 32 and Multi 32, the boards with scaled sprites and copies of them; System 1 and 2, VIC Dual, the G-80 with dots and with lines, and others from 1976 on |
-| Konami and others | 540 | 161 | From 1982 to its last boards for sprites, and boards of American makers |
-| IGS, Cave, Metro and Seta | 486 | 157 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3, the SSV |
+| Konami and others | 577 | 177 | From 1982 to its last boards for sprites, and boards of American makers |
+| IGS, Cave, Metro and Seta | 519 | 183 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3, the SSV |
 | Small makers | 395 | 175 | 70 boards of 1971 to 2002 |
 
 Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).

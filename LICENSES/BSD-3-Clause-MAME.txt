@@ -1039,6 +1039,11 @@ src/irem/z80sound.c and src/irem/z80sound.h:
   src/mame/irem/m72_a.cpp                       Copyright Nicola Salmoria
 src/itech/capbowl.c:
   src/mame/itech/capbowl.cpp                    Copyright Zsolt Vasvari
+src/itech/itech8.c:
+  src/mame/itech/itech8.cpp                     Copyright Aaron Giles
+  src/mame/itech/itech8_v.cpp                   Copyright Aaron Giles
+  src/mame/itech/itech8_m.cpp                   Copyright Aaron Giles
+  src/devices/video/tlc34076.cpp                Copyright Philip Bennett
 src/itech/sensors.c and src/itech/sensors.h:
   src/mame/itech/itech8_m.cpp                   Copyright Aaron Giles
 src/k005289.c and src/k005289.h:
@@ -1545,6 +1550,12 @@ src/pgm/setavideo.c and src/pgm/setavideo.h:
   src/mame/seta/downtown.cpp                    Copyright Luca Elia
 src/pgm/sprite013.c and src/pgm/sprite013.h:
   src/mame/atlus/sprite013.cpp                  Copyright Luca Elia
+src/pgm/ssv.c and src/pgm/ssv.h:
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
+src/pgm/ssvsub.c and src/pgm/ssvsub.h:
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
+src/pgm/ssvvideo.c and src/pgm/ssvvideo.h:
+  src/mame/seta/ssv_v.cpp                       Copyright Luca Elia, Roberto Zandona, David Haywood
 src/pgm/tile038.c and src/pgm/tile038.h:
   src/devices/video/tmap038.cpp                 Copyright Luca Elia, Paul Priest, David Haywood
   src/mame/atlus/cave_v.cpp                     Copyright Luca Elia
@@ -2082,6 +2093,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/stern/berzerk.cpp                    Copyright Zsolt Vasvari, Aaron Giles, R. Belmont, Jonathan Gevaryahu
   src/mame/zaccaria/zaccaria.cpp                Copyright Nicola Salmoria
   src/mame/itech/capbowl.cpp                    Copyright Zsolt Vasvari
+  src/mame/itech/itech8.cpp                     Copyright Aaron Giles
   src/mame/misc/freekick.cpp                    Copyright Tomasz Slanina, David Haywood
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
   src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
@@ -2176,6 +2188,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/seta/downtown.cpp                    Copyright Luca Elia
   src/mame/seta/kiwame.cpp                      Copyright Luca Elia
   src/mame/seta/seta2.cpp                       Copyright Luca Elia, David Haywood
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
   src/mame/sega/segas16b_isgsm.cpp              Copyright David Haywood
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
@@ -2323,6 +2336,8 @@ src/sn76477.c:
   src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
 src/sp0250.c:
   src/devices/sound/sp0250.cpp                  Copyright Olivier Galibert
+src/st0020.c and src/st0020.h:
+  src/mame/seta/st0020.cpp                      Copyright Luca Elia, David Haywood
 src/stern/berzerk.c:
   src/mame/stern/berzerk.cpp                    Copyright Zsolt Vasvari, Aaron Giles, R. Belmont, Jonathan Gevaryahu
 src/taito/arkanoid.c:
@@ -2717,6 +2732,8 @@ src/universal/universal.c and src/universal/universal.h:
   src/mame/universal/zerohour_stars.cpp         Copyright Frank Palazzolo
 src/universal/zerohour.c:
   src/mame/universal/zerohour.cpp               Copyright David Haywood
+src/upd7001.h:
+  src/devices/machine/upd7001.cpp               Copyright AJR
 src/upi41.c and src/upi41.h:
   src/devices/cpu/mcs48/mcs48.cpp               Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud
 src/v3021.c and src/v3021.h:
