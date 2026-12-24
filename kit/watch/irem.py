@@ -4,6 +4,10 @@
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
 
+def m62(layout, text=None):
+	return [0xE000, layout, text, (":spriteram", 0x100), ":#m_m62_background_hscroll", ":#m_m62_background_vscroll"]
+
+
 BOARDS = {
 	"olibochu": {"size": "256x240", "watch": [("work RAM", 0x1000), ("map", 0x800)], "places": [0xF000, 0x8000]},
 	"m52": {
@@ -21,6 +25,14 @@ BOARDS = {
 	},
 	"m58": {
 		"size": "256x224", "watch": [("work RAM", 0x1000), ("map", 0x1000), ("sprites", 0x60)], "places": [0xE000, 0x8000, ":spriteram"],
+	},
+	"m62": {
+		"size": "384x256", "sizes": dict.fromkeys(["kungfum", "battroad", "youjyudn", "horizon"], "256x256"),
+		"watch": [("work RAM", 0x1000), ("map", 0x2000), ("text", 0x1000), ("sprites", 0x200), ("scroll across", 4), ("scroll down", 4)],
+		"places": m62((0xD000, 0x1000)),
+		"machines": {"battroad": m62((0xD000, 0x1000), (0xC800, 0x800)), "lotlot": m62((0xD000, 0x1000), 0xA000), "kidniki": m62((0xA000, 0x1000), 0xD000),
+			"spelunkr": m62(0xA000, (0xC800, 0x800)), "spelunk2": m62(0xA000, (0xC800, 0x800)), "youjyudn": m62((0xD000, 0x800), (0xC800, 0x800)),
+			"horizon": [0xE000, (0xD000, 0x1000), (0xC800, 0x40), 0xC000, ":#m_m62_background_hscroll", ":#m_m62_background_vscroll"]},
 	},
 	"m80": {
 		"size": "512x256", "watch": [("work RAM", 0x2000), ("map", 0x1000), ("colors", 0x300)], "places": [0xE000, 0xD000, 0xC800],
