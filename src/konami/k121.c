@@ -791,7 +791,7 @@ static void labyrunrShow(struct KonamiPicture* p) {
 		// The two maps are one of 64 columns, of which 32 are seen, or 30.
 		int const next = place + 256 - r[0], chopped = r[3] & CHOPS ? CHOPPED : 0;
 		sprites = between(konamiClip(p), place + chopped, place + 256 - chopped);
-		clips[r[1] & 1] = between(sprites, 0, next), clips[~r[1] & 1] = between(sprites, next, WIDE);
+		clips[r[1] & 1] = between(sprites, 0, next), clips[~r[1] & 1] = between(sprites, next - arcMameLike, WIDE);  // (there they share a column)
 		text.x = map.x, text.y = map.y;
 	}
 	map.opaque = !(r[3] & 0x20);

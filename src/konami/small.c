@@ -500,7 +500,7 @@ static void reset(void) {
 void smallPower(void) {
 	const struct SmallMachine* const m = smallHw.machine;
 	memset(&small, 0, sizeof(small));
-	running = -1, busy = 0, present = 0;
+	running = -1, busy = wakes = 0, present = 0;
 	timeSet();
 	clocksSet();
 	smallSoundPower();
@@ -564,10 +564,21 @@ void smallChange(void) {
 	}
 }
 
-static bool bites(void) {
+static int64_t biteTime(void) {  // when the watchdog is through with waiting, if it goes by the clock
 	const struct SmallMachine* const m = smallHw.machine;
-	int64_t const waits = m->dog ? (int64_t) m->dog : WAITS * (int64_t) smallHw.hertz;
-	return small.watched && (m->dogBlanks ? small.blanks >= m->dogBlanks : (int64_t) present - small.kicked >= waits);
+	return small.watched && !m->dogBlanks ? small.kicked + (m->dog ? (int64_t) m->dog : WAITS * (int64_t) smallHw.hertz) : INT64_MAX;
+}
+
+static bool bites(void) {
+	uint8_t const blanks = smallHw.machine->dogBlanks;
+	return blanks ? small.watched && small.blanks >= blanks : (int64_t) present >= biteTime();
+}
+
+static void biteIfDue(void) {
+	if (bites()) {
+		smallSoundPower();
+		reset();
+	}
 }
 
 static void allTo(uint64_t until) {
@@ -587,15 +598,16 @@ void smallFrame(void) {
 		unsigned const dots = smallHw.dots;
 		uint8_t const timed = small.timed;
 		present = (uint64_t) n * dots;
-		if (bites()) {
-			smallSoundPower();
-			reset();
-		}
+		biteIfDue();
 		if (n || !small.late) {
 			m->line((smallHw.blank + n) % smallHw.lines);
 		}
 		for (unsigned i = 1; i <= turns; i++) {
 			uint64_t const until = (uint64_t) n * dots + i * dots / turns;
+			if (biteTime() < (int64_t) until) {
+				allTo((uint64_t) biteTime());
+				biteIfDue();
+			}
 			allTo(until);
 		}
 		if (small.timed != timed) {  // (the blank began when it did, but beside MAME the lines since then were others)
