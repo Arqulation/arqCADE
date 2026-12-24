@@ -45,7 +45,7 @@ struct ArcRom {
 struct ArcRegion {
 	uint32_t size, first;  // first: in arcRoms
 	uint16_t count;
-	uint8_t tag;           // in arcTags
+	uint16_t tag;          // in arcTags
 	uint8_t fill;
 	uint8_t optional;      // nothing the emulation needs: missing files are no problem
 	uint8_t inverted;      // every bit the other way once it is filled
@@ -144,7 +144,7 @@ extern const char* const arcStrings[];
 struct ArcMemory {
 	uint8_t* data;
 	uint32_t size;
-	uint8_t tag;
+	uint16_t tag;
 };
 
 enum { ARC_MEMORIES = 48 };
