@@ -33,7 +33,7 @@ DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
-	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
+	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/shared/seibusound.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
@@ -51,6 +51,12 @@ OUR_INPUTS = {
 		PORT_CONFSETTING( 0x00, "Out" )
 		PORT_CONFSETTING( 0x01, "In" )
 	""",
+	# And what a device brings to its cabinets: the T5182 reads the coins itself
+	**{("src/mame/seibu/%s.cpp" % f, f): """
+		PORT_START("T5182_COIN")
+		PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 ) PORT_IMPULSE(2)
+		PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 ) PORT_IMPULSE(2)
+	""" for f in ("mustache", "darkmist", "metlfrzr")},
 }
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
@@ -65,7 +71,7 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
-	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL",
+	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL", "DIAL_V": "DIAL",
 	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
@@ -97,7 +103,7 @@ OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
 
 # (A screen seen in a mirror is its board's to turn over.)
 ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
-	"ROT270 | ORIENTATION_FLIP_X": 1, "ORIENTATION_SWAP_XY": 3, "ROT90 ^ ORIENTATION_FLIP_Y": 3}
+	"ROT0 | ORIENTATION_FLIP_X": 0, "ROT270 | ORIENTATION_FLIP_X": 1, "ORIENTATION_SWAP_XY": 3, "ROT90 ^ ORIENTATION_FLIP_Y": 3}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -308,7 +314,7 @@ def memories(body, macros, constants):
 		elif name == "DISK_REGION":
 			rows = []
 			out.append([text_of(args[0]), 0, 0, False, rows, False])
-		elif name == "DISK_IMAGE_READONLY":
+		elif name in ("DISK_IMAGE", "DISK_IMAGE_READONLY"):
 			check = re.search(r"SHA1\((\w{8})", args[2])
 			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
 		elif name in LOADS or name == "ROMX_LOAD":
@@ -434,6 +440,11 @@ def ports_of(name, blocks, constants, have=None):
 			mask = number(args[0], constants)
 			put(mask, number(args[1], constants), "DIP", 0, text_of(args[2]))
 			target = dip
+		elif macro in ("PORT_SPECIAL_ONOFF", "PORT_SPECIAL_ONOFF_DIPLOC"):
+			mask, off = number(args[0], constants), number(args[1], constants)
+			put(mask, off, "DIP", 0, text_of("DEF_STR(%s)" % args[2]))
+			dip["settings"] = [dict(value=off & mask, name=text_of("DEF_STR(Off)")), dict(value=~off & mask, name=text_of("DEF_STR(On)"))]
+			target = dip
 		elif macro in ("PORT_DIPSETTING", "PORT_CONFSETTING"):
 			target = dict(value=number(args[0], constants), name=text_of(args[1]))
 			dip["settings"].append(target)
@@ -470,7 +481,8 @@ def as_delivered(have):
 	def holds(when):
 		tag, mask, how, value = when
 		rest = sum(f["value"] for f in have.get(tag, []) if not f.get("when")) & mask
-		return {"EQUALS": rest == value, "NOTEQUALS": rest != value}[how]
+		return {"EQUALS": rest == value, "NOTEQUALS": rest != value, "GREATERTHAN": rest > value, "NOTGREATERTHAN": rest <= value,
+			"LESSTHAN": rest < value, "NOTLESSTHAN": rest >= value}[how]
 
 	for tag in have:
 		have[tag] = [f for f in have[tag] if not f.get("when") or holds(f["when"])]
