@@ -10,6 +10,8 @@
 
 #include <string.h>
 
+#include "board.h"
+
 enum { FROM_PORT_0 = 0x67, FROM_PORT_1 = 0x4B, TO_PORT_0 = 0x8F };  // the CPU16's opcodes that do something
 
 struct Lines {
@@ -81,8 +83,8 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 	}
 }
 
-// The opcodes that the CPU16's logic takes for itself: two bytes each. The others that a 6502 hasn't got pass in one cycle each, as MAME has it (one
-// board's program starts among some). False for one of the 6502's.
+// The opcodes that the CPU16's logic takes for itself: two bytes each, and a third cycle for those with a port. The others that a 6502 hasn't got pass in
+// one cycle each, as MAME has it (one board's program starts among some). False for one of the 6502's.
 static bool own(struct Lines* l) {
 	static const uint16_t empty[16] = {  // for each upper half, a bit for each lower one
 		0x909C, 0x9C94, 0x8884, 0x1C9C, 0x809C, 0x9C9C, 0x881C, 0x9C9C, 0x0A0D, 0xD88C, 0x8880, 0x808C, 0x888C, 0x9C9C, 0x888C, 0x9C9C,
@@ -106,17 +108,40 @@ static bool own(struct Lines* l) {
 	uint8_t const operand = arc6502CpuRead(l, c, c->pc++);
 	if (opcode == TO_PORT_0) {
 		l->bus->out(0, operand);
+		l->chip->clock++;
 	} else if (opcode == FROM_PORT_0 || opcode == FROM_PORT_1) {
 		c->a = l->bus->in(opcode == FROM_PORT_1);
+		l->chip->clock++;
 	}
 	return true;
 }
 
+// An interrupt that comes while an instruction runs is taken after it if that has two cycles to go, and otherwise after the next one. (The core looks
+// at its lines in every cycle, but those that change between two instructions changed in the course of the first.) MAME's is taken after it always.
+enum { NOTICE = 2 };
+static bool isInTime(const struct Arc6502* p, int64_t came) {
+	return arcMameLike || p->clock - came >= NOTICE;
+}
+
+static void stopped(struct Arc6502* p, bool inTime) {
+	p->irq = p->cpu.irq, p->nmi = p->cpu.nmi, p->inTime = inTime;
+}
+
+static void goesOn(struct Arc6502* p) {
+	struct M6502* const c = &p->cpu;
+	if (p->inTime && ((c->nmi && !p->nmi) || (c->irq & ~p->irq && !(c->p & FLAG_I)))) {
+		c->intNow = c->intPrev = true;
+	}
+}
+
 void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
 	struct Lines lines = { b, p, false };
+	goesOn(p);
 	while (p->clock < until) {
 		if (p->clock >= p->event) {
+			stopped(p, isInTime(p, p->event));
 			b->event(p->clock);
+			goesOn(p);
 		}
 		if (p->held) {
 			p->clock = p->event < until ? (p->event > p->clock ? p->event : p->clock + 1) : until;
@@ -129,6 +154,7 @@ void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
 			arc6502CpuStep(&lines, &p->cpu);
 		}
 	}
+	stopped(p, isInTime(p, until));
 }
 
 void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {
@@ -140,7 +166,7 @@ void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {
 		arc6502CpuReset(&lines, &p->cpu);
 		p->cpu.s += b->kind == ARC_DECO_CPU16 ? 3 : 0;  // (MAME's leaves its stack as it was)
 	}
-	p->clock = now;  // (it takes seven cycles, in which nothing on these boards can happen)
+	p->clock = b->kind == ARC_DECO_CPU16 ? now + 2 : p->clock;  // (it takes seven cycles, and that one two, as MAME has it)
 	p->wrote = 0;
 }
 
@@ -158,6 +184,6 @@ void arc6502Frame(struct Arc6502* p, int64_t cycles) {
 
 void arc6502Loaded(struct Arc6502* p) {
 	arc6502CpuLoaded(&p->cpu);
-	p->held = p->held != 0, p->wrote = p->wrote != 0;
-	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+	p->held = p->held != 0, p->wrote = p->wrote != 0, p->nmi = p->nmi != 0, p->inTime = p->inTime != 0;
+	p->clock = p->clock < -2 || p->clock > 100000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }

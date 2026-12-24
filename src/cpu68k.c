@@ -305,7 +305,7 @@ void arc68kLoaded(struct Arc68k* p) {
 	p->cpu = cpu;
 	p->phase %= 10;
 	p->irq &= 7, p->unmasked &= 1, p->later &= 1;
-	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+	p->clock = p->clock < -2 || p->clock > 100000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }
 
 uint8_t arc68kByteRead(struct Arc68kBus* b, uint32_t address) {
