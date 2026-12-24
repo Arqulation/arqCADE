@@ -32,7 +32,7 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/irem/iremipt.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 
@@ -67,7 +67,7 @@ MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", 
 AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|OTHER$|TILT$")
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0}
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ROT270 | ORIENTATION_FLIP_X": 1}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -221,11 +221,23 @@ def memories(body, macros, constants):
 		elif name == "DISK_IMAGE_READONLY":
 			check = re.search(r"SHA1\((\w{8})", args[2])
 			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
-		elif name in LOADS:
-			group, swap, skip = LOADS[name]
+		elif name in LOADS or name == "ROMX_LOAD":
+			group, swap, skip = LOADS[name] if name in LOADS else (1, False, 0)
+			half = name[13:] if "_NIB_" in name else None
+			for flag in re.split(r"\s*\|\s*", args[4]) if name == "ROMX_LOAD" else ():
+				if re.match(r"ROM_SKIP\(", flag):
+					skip = value(flag[9:-1])
+				elif re.match(r"ROM_GROUPSIZE\(", flag):
+					group = value(flag[14:-1])
+				elif flag == "ROM_REVERSE":
+					swap = True
+				elif flag in ("ROM_SHIFT_NIBBLE_HI", "ROM_SHIFT_NIBBLE_LO"):
+					half = {"HI": "HIGH", "LO": "LOW"}[flag[-2:]]
+				elif flag != "ROM_NIBBLE":
+					sys.exit("mksets: a way to load a file it doesn't know: " + flag)
 			check, flags = hash_of(args[3])
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
-				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + name[13:]] if "_NIB_" in name else []) + flags) or "0"]
+				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + half] if half else []) + flags) or "0"]
 			rows.append(last)
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
