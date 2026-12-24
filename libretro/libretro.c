@@ -32,7 +32,7 @@ static char gamePath[4096], systemFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
 
-enum { SWITCHES = 48, OWN = 12 };
+enum { SWITCHES = 48, OWN = 13 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -65,6 +65,10 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_vector_glow", "Vector Line Glow", NULL,
 		"A soft light on both sides of a vector monitor's lines, as its glass spreads it. Wider takes longer to draw.",
 		NULL, "video", { { "0", "Off" }, { "2", "Narrow" }, { "4", "Medium" }, { "8", "Wide" }, { NULL, NULL } }, "0" },
+	{ "arq_cade_panel", "Cabinet Lamps", NULL,
+		"For cabinets with lamps or digits beside the screen, which show the score of some games: they are drawn under the picture. Off leaves "
+		"the picture alone.",
+		NULL, "video", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 	{ "arq_cade_rotate", "Rotate Vertical Games", NULL,
 		"Games made for a screen on its side are turned upright. Off leaves them as the board draws them, for a "
 		"screen that is on its side too. Applies when a game is opened.",
@@ -165,7 +169,8 @@ static bool showOptions(void) {
 	bool const gun = loaded && guns, vector = loaded && arcOutput.vector;
 	struct retro_core_option_display const some[] = { { "arq_cade_screens", loaded && arcOutput.screens > 1 }, { "arq_cade_gun_aim", gun },
 		{ "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") }, { "arq_cade_crosshair", gun },
-		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector } };
+		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector },
+		{ "arq_cade_panel", loaded && arcOutput.panel } };
 	for (size_t i = 0; i < sizeof(some) / sizeof(some[0]); i++) {
 		display = some[i];
 		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
@@ -206,6 +211,7 @@ static void readOptions(void) {
 		modeWas = mode, threadsWere = threads;
 		arcSetMode(mode, threads);
 	}
+	arcSetPanel(!optionIs(environ_cb, "arq_cade_panel", "disabled"));
 	int const screens = optionIs(environ_cb, "arq_cade_screens", "left") ? ARC_SCREENS_FIRST
 		: optionIs(environ_cb, "arq_cade_screens", "right") ? ARC_SCREENS_SECOND : ARC_SCREENS_ALL;
 	static int screensWere = -1;
@@ -290,6 +296,8 @@ static bool upright(void) {
 	return loaded && arcOutput.rotate & 1 && !optionIs(environ_cb, "arq_cade_rotate", "disabled");
 }
 
+static double shape;  // the picture's, as the frontend knows it
+
 void retro_get_system_av_info(struct retro_system_av_info* info) {
 	memset(info, 0, sizeof(*info));
 	if (!loaded) {
@@ -304,6 +312,7 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
 		(float) (upright() ? 1 / arcOutput.aspect : arcOutput.aspect) };
 	info->timing.fps = arcOutput.frameRate;
 	info->timing.sample_rate = arcOutput.soundRate;
+	shape = arcOutput.aspect;
 }
 
 static bool lightGun[ARC_PLAYERS];  // the ports that are one
@@ -692,6 +701,11 @@ void retro_run(void) {
 	readOptions();
 	readInput();
 	arcRunFrame();
+	if (arcOutput.aspect != shape) {                   // (a cabinet's lamps under the picture)
+		struct retro_system_av_info info;
+		retro_get_system_av_info(&info);
+		environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
+	}
 	if (guns && !optionIs(environ_cb, "arq_cade_crosshair", "disabled")) {
 		drawCrosshairs();
 	}
