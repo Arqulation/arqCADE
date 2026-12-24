@@ -87,7 +87,8 @@ local function words(name, size)
 	if cpu or type(name) == "number" then
 		local space = manager.machine.devices[cpu or device .. ":maincpu"].spaces["program"]
 		from = cpu and tonumber(from, 16) or name
-		local bytes = space:read_range(from, from + size - 1, 8)
+		local shift = math.max(space.shift, 0)  -- (a TMS34010 counts bits)
+		local bytes = shift > 0 and space:read_range(from, from + (size << shift) - 1, 8, 1 << shift) or space:read_range(from, from + size - 1, 8)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
 	local share, w = shares[name], {}
@@ -237,6 +238,8 @@ local function wire()  -- every field that something is pressed on: a function f
 			if kind:match("^COIN%d") or kind:match("^START%d") then
 				local key = kind:match("^COIN") and "coin" or "start"
 				value = function(all) return all[number] and all[number][key] end
+			elseif kind == "START" then  -- (a start button by its player)
+				value = function(all) return all[player].start end
 			elseif kind:match("^BUTTON%d") then
 				value = function(all) return all[player]["b" .. number] end
 			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)

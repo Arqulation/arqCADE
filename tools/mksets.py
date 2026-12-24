@@ -32,13 +32,14 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
 MORE_INPUTS = {
 	"src/mame/igs/pgm.cpp": ["src/mame/igs/pgmprot_%s.cpp" % f for f in ("orlegend", "igs025_igs012", "igs025_igs022", "igs025_igs028", "igs027a_type1", "igs027a_type2", "igs027a_type3")],
 	"src/mame/igs/igs011.cpp": ["src/mame/igs/igsmahjong.cpp"],
+	"src/mame/atari/badlands.cpp": ["src/mame/atari/badlands_m.cpp"],
 }
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
@@ -49,6 +50,26 @@ OUR_INPUTS = {
 		PORT_CONFSETTING( 0x01, "In" )
 	""",
 }
+# Boards whose coin slots are on a sound board of its own, which has inputs like a cabinet: which of its lists goes with which of theirs
+SOUND_BOARDS = {
+	"src/mame/atari/atarijsa.cpp": {
+		"src/mame/atari/vindictr.cpp": {"vindictr": "jsa_i_ioports"},
+		"src/mame/atari/blstroid.cpp": {"blstroid": "jsa_i_ioports"},
+		"src/mame/atari/xybots.cpp": {"xybots": "jsa_i_ioports_swapped_coins"},
+		"src/mame/atari/toobin.cpp": {"toobin": "jsa_i_ioports"},
+		"src/mame/atari/eprom.cpp": {"eprom": "jsa_i_ioports", "klaxp": "jsa_ii_ioports", "guts": "jsa_ii_ioports"},
+		"src/mame/atari/thunderj.cpp": {"thunderj": "jsa_ii_ioports"},
+		"src/mame/atari/batman.cpp": {"batman": "jsa_iii_ioports"},
+		"src/mame/atari/offtwall.cpp": {"offtwall": "jsa_iii_ioports"},
+		"src/mame/atari/skullxbo.cpp": {"skullxbo": "jsa_ii_ioports"},
+		"src/mame/atari/atarig1.cpp": {"hydra": "jsa_ii_ioports", "pitfight": "jsa_ii_ioports", "pitfightp2": "jsa_ii_ioports"},
+		"src/mame/atari/marblmd2.cpp": {"marblmd2": "jsa_iii_ioports_swapped_coins"},
+	},
+}
+for listed, drivers_ in SOUND_BOARDS.items():
+	for path_, lists_ in drivers_.items():
+		MORE_INPUTS[path_] = MORE_INPUTS.get(path_, []) + [listed]
+		OUR_INPUTS |= {(path_, name_): "PORT_INCLUDE( %s )\n" % included for name_, included in lists_.items()}
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
@@ -62,7 +83,7 @@ OPTIONAL = re.compile(r"plds?$|^pal$|^protection_pic$")
 
 KINDS = {
 	"JOYSTICK_UP": "UP", "JOYSTICK_DOWN": "DOWN", "JOYSTICK_LEFT": "LEFT", "JOYSTICK_RIGHT": "RIGHT",
-	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL",
+	"UNKNOWN": "FIXED", "UNUSED": "FIXED", "OUTPUT": "FIXED", "CUSTOM": "DEVICE", "DIAL": "DIAL", "DIAL_V": "DIAL",
 	"POSITIONAL": "POSITION", "SELECT": "SELECT", "SERVICE": "TEST", "VOLUME_DOWN": "FIXED", "VOLUME_UP": "FIXED",
 }
 KINDS.update({"JOYSTICKRIGHT_" + d: d + "2" for d in ("UP", "DOWN", "LEFT", "RIGHT")})
@@ -345,6 +366,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 			mask, word = number(args[0], constants), args[2].replace("IPT_", "").replace("JOYSTICKLEFT", "JOYSTICK")
 			word = "UNUSED" if AT_REST.match(word) else word
 			word = LIKE.get(word, word)
+			is_players = word == "START"  # (a start button by its player, as consoles have them)
+			word = "START1" if is_players else word
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
 			if not m and word not in KINDS and word not in AXES and key not in MAHJONG and word not in PANEL and word not in CLERK and word != "OTHER":
@@ -363,8 +386,10 @@ def ports_of(name, blocks, macros, constants, have=None):
 			target = dip
 			if m and m.group(1) in ("START", "COIN"):
 				dip["player"] = int(m.group(2)) - 1
+			dip["players"] = is_players
 		elif macro == "PORT_PLAYER":
 			dip["player"] = number(args[0], constants) - 1
+			dip["number"] = dip["player"] + 1 if dip.get("players") else dip["number"]
 		elif macro == "PORT_NAME":
 			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
 		elif macro == "PORT_COCKTAIL":  # (the other side of a table's; its starts are for one player and two as well)
