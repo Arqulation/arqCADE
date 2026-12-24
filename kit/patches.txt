@@ -96,3 +96,7 @@ firetrap maincpu:c05=7e8787863c77
 firetrapa maincpu:c05=7e8787863c77
 firetrapj maincpu:c05=7e8787863c77
 firetrapbl maincpu:c05=7e8787863c77
+horizon maincpu:35a3=3e35 maincpu:39e0=3e44 maincpu:3a6c=3e8f maincpu:498e=3e06 maincpu:5083=3e59 maincpu:56ed=3ef8 maincpu:5ba8=3e13 maincpu:5c46=3e9a maincpu:5ccb=3e3d maincpu:5d32=3e6c maincpu:5d52=3e57 maincpu:5d83=3eee maincpu:5da1=3ee1 maincpu:5e64=3ea0
+travrusab maincpu:247d=3e35 maincpu:2495=3e44 maincpu:290d=3e8f maincpu:3146=3e06 maincpu:630f=3e59 maincpu:6349=3ef8
+travrusab2 maincpu:247d=3e35 maincpu:2495=3e44 maincpu:290d=3e8f maincpu:3146=3e06 maincpu:630f=3e59 maincpu:6349=3ef8
+motorace maincpu:247d=3e35 maincpu:2495=3e44 maincpu:290d=3e8f maincpu:314d=3e06 maincpu:6346=3e59 maincpu:6380=3ef8 maincpu:3580=ffffff2d maincpu:6e80=cb
