@@ -30,7 +30,7 @@ target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulat
 # (-ffp-contract=off: arithmetic in doubles, as the V60's and the sound circuits', the same on every machine)
 target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi -ffp-contract=off)
 # (its loops over the dots of a line, in vectors)
-set_source_files_properties(src/taito/tc0630fdp.c PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(src/taito/tc0630fdp.c src/pgm/cv1kdraw.c PROPERTIES COMPILE_OPTIONS "-O3")
 
 # ARQ_CADE_SANITIZE checks the memory and the arithmetic of all but the processors' generated code (memory only there, as
 # the other checks take the compiler many minutes).
