@@ -47,6 +47,7 @@ void ics2115Reset(struct Ics2115* s);  // while the board runs
 void ics2115To(struct Ics2115* s, const struct Ics2115Rom* rom, int64_t clock, struct ArcStream* out);
 void ics2115Write(struct Ics2115* s, unsigned port, uint8_t data, int64_t now);  // after ics2115To, as the two below
 uint8_t ics2115Read(struct Ics2115* s, unsigned port);
+uint16_t ics2115ReadWord(struct Ics2115* s);  // ports 2 and 3 at once: reading some registers clears what they show
 bool ics2115Irq(const struct Ics2115* s);
 int64_t ics2115Next(const struct Ics2115* s);  // when it can next ask for an interrupt, or a time before that; INT64_MAX for never
 static inline unsigned ics2115Each(const struct Ics2115* s) {  // the clocks to a sample

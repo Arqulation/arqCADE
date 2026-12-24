@@ -425,6 +425,10 @@ uint8_t ics2115Read(struct Ics2115* s, unsigned port) {
 	}
 }
 
+uint16_t ics2115ReadWord(struct Ics2115* s) {
+	return registerRead(s);
+}
+
 void ics2115Frame(struct Ics2115* s, int64_t cycles) {
 	s->at -= cycles;
 	for (unsigned i = 0; i < 2; i++) {

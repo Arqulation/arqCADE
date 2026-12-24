@@ -620,5 +620,9 @@ void ymz770Loaded(struct Ymz770* y) {
 			}
 		}
 	}
+	y->bank &= 1;
+	for (unsigned n = 0; n < YMZ770_LISTS; n++) {
+		y->list[n].bank &= 1;
+	}
 	tablesMake();
 }
