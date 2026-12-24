@@ -55,4 +55,16 @@ BOARDS = {
 		"watch": [("work RAM", 0x800), ("map and registers", 0x800), ("sprites", 0x1000), ("lower screen", 0x1000), ("kept RAM", 0x400)],
 		"places": [0xD000, 0xD800, 0xE000, 0xF000, 0xC000],
 	},
+	"invaders": {
+		"size": "260x224",
+		"sizes": {"cosmo": "1040x224", "spacecom": "256x224", "shuttlei": "256x192"},
+		"watch": [("RAM", 0x2000), ("colors", 0x800)],
+		"places": [":main_ram", None],
+		"machines": {
+			**dict.fromkeys(["schaser", "crashrd", "schasercv", "lupin3a", "polaris", "orbite", "sflush"], [":main_ram", ":#m_scattered_colorram"]),
+			**dict.fromkeys(["rollingc", "mraker"], [":main_ram", (":#m_scattered_colorram", 0x400)]),
+			"cosmo": [":main_ram", (":colorram", 0x400)],
+			"shuttlei": [(":main_ram", 0x1800), None],
+		},
+	},
 }
