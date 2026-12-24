@@ -600,6 +600,8 @@ static void power(void) {
 		arc68kPower(&board.m68, &bus);
 	}
 	board.late = arcMameLike;  // (its screens start at a blank that nobody is told of)
+	// The TMS320C10's /INT is high until the first sum: fshark's program never sets it before that, and needs the fall that the sum begins with
+	board.latch[1] = hw.machine->coins && !arcMameLike;
 }
 
 // From one blank to the next. The sprites' memory is copied at each, and that copy is in the picture that follows.
