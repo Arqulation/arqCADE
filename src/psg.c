@@ -39,9 +39,19 @@ static int64_t nano(uint32_t ohms) {
 }
 
 // Where the wire of `outputs` of them is between ground (0) and the supply (2^30), when their levels pull as much as this together
-static int64_t wire(unsigned kind, unsigned outputs, int64_t levels) {
+static int64_t wireAt(unsigned kind, unsigned outputs, int64_t levels, uint32_t load) {
 	int64_t const up = nano(kinds[kind].up) * outputs + levels;
-	return (up << 30) / (up + nano(kinds[kind].down) * outputs + nano(LOAD));
+	return (up << 30) / (up + nano(kinds[kind].down) * outputs + nano(load));
+}
+
+static int64_t wire(unsigned kind, unsigned outputs, int64_t levels) {
+	return wireAt(kind, outputs, levels, LOAD);
+}
+
+void psgLevelsAt(int32_t levels[32], bool yamaha, uint32_t ohms) {
+	for (unsigned i = 0; i < 32; i++) {
+		levels[i] = kinds[yamaha].level[i] ? (int32_t) (wireAt(yamaha, 1, nano(kinds[yamaha].level[i]), ohms) >> 15) : 0;
+	}
 }
 
 void psgPower(struct Psg* p) {
@@ -59,10 +69,10 @@ void psgPower(struct Psg* p) {
 	}
 }
 
-static int32_t loudness(const struct Psg* p, const struct PsgWiring* w, const uint8_t level[3]) {
+// Each output by itself; or the wire that they are tied to, as the first of them
+static void loudness(const struct Psg* p, const struct PsgWiring* w, const uint8_t level[3], int32_t now[3]) {
 	unsigned const k = w->yamaha;
 	int64_t pulls = 0;
-	int32_t sum = 0;
 	for (unsigned c = 0; c < 3; c++) {
 		unsigned at = level[c];
 		if (w->yamaha) {
@@ -70,18 +80,20 @@ static int32_t loudness(const struct Psg* p, const struct PsgWiring* w, const ui
 			bool const follows = p->chip.regs[8 + c] & ENVELOPE, rising = p->chip.envelopeAttack != 0;
 			at = at * 2 + (!follows || (at && (p->chip.envelopeHolding || p->chip.envelopeHalf == rising)));
 		}
-		pulls += pull[k][at], sum += alone[k][at];
+		pulls += pull[k][at], now[c] = w->levels ? w->levels[at] : alone[k][at];
 	}
-	return w->tied ? (int32_t) ((wire(k, 3, pulls) - wire(k, 3, 3 * pull[k][0])) >> 15) : sum;
+	if (w->tied) {
+		now[0] = (int32_t) ((wire(k, 3, pulls) - wire(k, 3, 3 * pull[k][0])) >> 15), now[1] = now[2] = 0;
+	}
 }
 
-void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s) {
+void psgToThrough(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s, PsgThrough* through, void* of) {
 	int64_t left = (step - p->at) / w->steps * w->steps;
 	if (left <= 0) {
 		return;
 	}
 	p->at += left;
-	int64_t sum = 0;
+	int64_t sums[3] = { 0 };
 	unsigned have = 0;
 	const uint8_t* const r = p->chip.regs;
 	bool const halves = w->yamaha && ((r[8] | r[9] | r[10]) & ENVELOPE);
@@ -99,18 +111,30 @@ void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStr
 			n = 1;
 		}
 		left -= n;
-		int64_t const now = loudness(p, w, level);
+		int32_t now[3];
+		loudness(p, w, level, now);
 		while (n) {
 			unsigned const part = n < w->steps - have ? n : w->steps - have;
-			sum += now * part, have += part, n -= part;
+			for (unsigned c = 0; c < 3; c++) {
+				sums[c] += (int64_t) now[c] * part;
+			}
+			have += part, n -= part;
 			if (have == w->steps) {
-				int32_t const sound = (int32_t) (sum / w->steps - (p->rest >> DC));
-				p->rest += sound;
-				arcStreamAdd(s, sound, sound);
-				sum = 0, have = 0;
+				int32_t const out[3] = { (int32_t) (sums[0] / w->steps), (int32_t) (sums[1] / w->steps), (int32_t) (sums[2] / w->steps) };
+				int32_t const all = through ? through(of, out) : (int32_t) ((sums[0] + sums[1] + sums[2]) / w->steps);
+				if (s) {
+					int32_t const sound = all - (int32_t) (p->rest >> DC);
+					p->rest += sound;
+					arcStreamAdd(s, sound, sound);
+				}
+				sums[0] = sums[1] = sums[2] = 0, have = 0;
 			}
 		}
 	}
+}
+
+void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s) {
+	psgToThrough(p, w, step, s, NULL, NULL);
 }
 
 void psgAddress(struct Psg* p, uint8_t data) {

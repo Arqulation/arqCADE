@@ -27,11 +27,18 @@ struct PsgWiring {
 	uint8_t steps;             // to a sample
 	uint8_t (*in)(unsigned port);              // what drives a port's pins; NULL for nothing
 	void (*out)(unsigned port, uint8_t data);  // NULL for a board that takes nothing from them
+	const int32_t* levels;     // of psgLevelsAt, for outputs by themselves with another resistor behind them than the usual; or NULL
 };
 
 void psgPower(struct Psg* p);
 // A channel at its loudest is 32,768 when each goes by itself. Three that are tied together come to 13,000 at the most, a YM2149's to 9,000.
 void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s);
+// The same for a board with parts of its own behind each channel: it is given the three levels of each sample, and gives back what is heard of
+// them (which nobody wants if s is NULL).
+typedef int32_t PsgThrough(void* of, const int32_t level[3]);
+void psgToThrough(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s, PsgThrough* through, void* of);
+// How high each of its levels is, 32,768 being the supply, on an output by itself with so many ohms to ground (1,000 is usual)
+void psgLevelsAt(int32_t levels[32], bool yamaha, uint32_t ohms);
 void psgAddress(struct Psg* p, uint8_t data);
 void psgWrite(struct Psg* p, const struct PsgWiring* w, uint8_t data);  // after psgTo
 uint8_t psgRead(struct Psg* p, const struct PsgWiring* w);
