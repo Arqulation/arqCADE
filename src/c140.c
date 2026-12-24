@@ -92,9 +92,6 @@ static void sample(struct C140* c, const struct C140Wiring* w, struct ArcStream*
 
 void c140To(struct C140* c, const struct C140Wiring* w, int64_t until, struct ArcStream* to) {
 	for (; c->at < until; c->at++) {
-		if (c->rings <= c->at) {
-			c->rings = NEVER, c->irq = 1;
-		}
 		sample(c, w, to);
 	}
 }
@@ -113,7 +110,7 @@ static void start(struct C140* c, const struct C140Wiring* w, unsigned n) {
 	c->voice[n] = (struct C140Voice) { .on = 1, .mode = r[MODE], .bank = r[BANK], .start = pair(r, START) << twice, .end = pair(r, END) << twice, .loop = pair(r, LOOP) << twice };
 }
 
-void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8_t data) {
+void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8_t data, int64_t now) {
 	which &= C140_REGISTERS - 1;
 	which -= w->isC219 && which >= TIMER && which & 1 ? 8 : 0;
 	c->registers[which] = data;
@@ -130,7 +127,7 @@ void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8
 	} else if (!w->isC219 && which == TAKEN) {
 		c->irq = 0;
 		if (c->registers[TIMER_ON] & 1) {
-			c->rings = c->at + (c->registers[TIMER] + 1) * 2;
+			c->rings = now + ((c->registers[TIMER] + 1) * 2ll * w->second + w->rate - 1) / w->rate;
 		}
 	} else if (!w->isC219 && which == TIMER_ON) {
 		if (!(data & 1)) {
@@ -141,15 +138,25 @@ void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8
 	}
 }
 
+int64_t c140Next(const struct C140* c) {
+	return c->rings == NEVER ? INT64_MAX : c->rings;
+}
+bool c140Asks(struct C140* c, int64_t now) {
+	if (c->rings <= now) {
+		c->rings = NEVER, c->irq = 1;
+	}
+	return c->irq;
+}
+
 void c140Power(struct C140* c) {
 	tables();
 	memset(c, 0, sizeof(*c));
 	c->rings = NEVER, c->noise = SEEDED;
 }
 
-void c140Frame(struct C140* c, int64_t samples) {
+void c140Frame(struct C140* c, int64_t samples, int64_t units) {
 	c->at -= samples;
-	c->rings -= c->rings < NEVER ? samples : 0;
+	c->rings -= c->rings < NEVER ? units : 0;
 }
 
 void c140Loaded(struct C140* c) {

@@ -17,7 +17,7 @@ enum { C140_VOICES = 24, C219_VOICES = 16, C140_REGISTERS = 0x200, C140_CLOCKS =
 
 struct C140 {                    // part of a board's state
 	int64_t at;                  // how far it has run, in samples from the frame's start
-	int64_t rings;               // when its timer does, in the same
+	int64_t rings;               // when its timer does, in the board's units
 	struct C140Voice {
 		int32_t place;           // in its sample
 		uint32_t start, end, loop;
@@ -34,13 +34,16 @@ struct C140 {                    // part of a board's state
 struct C140Wiring {
 	bool isC219;
 	uint16_t (*read)(uint32_t at);  // a word of the C140's ROM; or a byte of what the C219 sees
+	uint32_t second, rate;       // the board's units of time in a second, and the samples, of which the C140's timer counts two at a time
 };
 
 void c140Power(struct C140* c);
 void c140To(struct C140* c, const struct C140Wiring* w, int64_t sample, struct ArcStream* to);  // before anything is written or read
 uint8_t c140Read(const struct C140* c, const struct C140Wiring* w, unsigned which);
-void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8_t data);
-void c140Frame(struct C140* c, int64_t samples);
+void c140Write(struct C140* c, const struct C140Wiring* w, unsigned which, uint8_t data, int64_t now);  // now: in the board's units
+int64_t c140Next(const struct C140* c);        // when its timer asks for an interrupt; INT64_MAX for never
+bool c140Asks(struct C140* c, int64_t now);    // whether one is asked for by then
+void c140Frame(struct C140* c, int64_t samples, int64_t units);
 void c140Loaded(struct C140* c);
 
 #endif
