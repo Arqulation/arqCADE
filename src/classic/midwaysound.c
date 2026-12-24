@@ -681,9 +681,9 @@ void midwayPower(void) {
 	for (unsigned i = 0; i < 2; i++) {
 		arcStreamSet(&sides[i], (double) SSIO_HERTZ / PSG_CLOCKS / PSG_STEPS, rate, 0.165 * hw.w.gain[MIDWAY_SSIO]);
 	}
-	arcStreamSet(&voices[DAC_SQUEAK], DAC_RATE, rate, 0.5 * hw.w.gain[MIDWAY_SQUEAK]);
-	arcStreamSet(&voices[DAC_GOOD], DAC_RATE, rate, 0.5 * hw.w.gain[has(MIDWAY_GOOD) ? MIDWAY_GOOD : MIDWAY_DELUXE]);
-	arcStreamSet(&voices[DAC_TALK], TALK_CRYSTAL / 4.0 / TALK_STEPS, rate, 0.375 * hw.w.gain[MIDWAY_TALK]);
+	arcStreamSet(&voices[DAC_SQUEAK], DAC_RATE, rate, hw.w.gain[MIDWAY_SQUEAK]);
+	arcStreamSet(&voices[DAC_GOOD], DAC_RATE, rate, hw.w.gain[has(MIDWAY_GOOD) ? MIDWAY_GOOD : MIDWAY_DELUXE]);
+	arcStreamSet(&voices[DAC_TALK], TALK_CRYSTAL / 4.0 / TALK_STEPS, rate, 0.75 * hw.w.gain[MIDWAY_TALK]);
 	arcStreamSet(&speech, (double) WORDS_HERTZ / TMS5220_CLOCKS, rate, hw.w.gain[MIDWAY_TALK]);
 }
 

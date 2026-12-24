@@ -120,7 +120,7 @@ void galaxianSpeechPower(void) {
 		sp0250Power(&s->filters);
 		s->pins = 0xFF;
 	} else {
-		arcStreamSet(&voice, (double) PLAYER_HERTZ / PLAYER_STEPS, arcOutput.soundRate, 0.5);
+		arcStreamSet(&voice, (double) PLAYER_HERTZ / PLAYER_STEPS, arcOutput.soundRate, 1.0);  // (its level goes to both sides of the middle)
 	}
 }
 

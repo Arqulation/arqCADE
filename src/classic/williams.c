@@ -1167,11 +1167,11 @@ static void power(void) {
 			paintSet(i);
 		}
 	}
-	double const loud = hw.m->family == SECOND ? 0.25 : 0.125;  // (a DAC here goes from nothing up)
+	double const loud = hw.m->family == SECOND ? 0.5 : 0.25;
 	arcStreamSet(&tones, hw.soundHertz / STEPS, arcOutput.soundRate, loud);
 	arcStreamSet(&others, hw.soundHertz / STEPS, arcOutput.soundRate, loud);
 	arcStreamSet(&speech, hw.soundHertz / STEPS, arcOutput.soundRate, 0.8);
-	arcStreamSet(&tune, (double) TUNE_HERTZ / TUNE_STEPS, arcOutput.soundRate, 0.117);
+	arcStreamSet(&tune, (double) TUNE_HERTZ / TUNE_STEPS, arcOutput.soundRate, 0.234);
 	arcStreamSet(&words, (double) TUNE_HERTZ / TUNE_STEPS, arcOutput.soundRate, 0.936);
 	arcStreamSet(&notes, (double) FM_HERTZ / YM2151_SAMPLE, arcOutput.soundRate, 0.234);
 	board.late = arcMameLike;                            // (MAME's screens start at a blank that nobody is told of)
