@@ -154,3 +154,10 @@ griffono maincpu:269e=3e35 maincpu:30aa=3e44
 phoenixi maincpu:269e=3e35 maincpu:30aa=3e44
 vautourz maincpu:269e=3e35 maincpu:30aa=3e44
 vautourza maincpu:30aa=3e44
+skyarmy maincpu:1340=3e35 maincpu:1381=3e44 maincpu:14c3=3e8f maincpu:1a5b=3e06 maincpu:1ed4=3e59 maincpu:310c=3ef8 maincpu:388e=3e13 maincpu:3bc9=3e9a maincpu:3c09=3e3d maincpu:3eb7=3e6c maincpu:4645=3e57 maincpu:477f=3eee
+beaminv maincpu:534=3e35 maincpu:7cc=3e44 maincpu:bbb=3e8f
+ctainv maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+pacominv maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+pacominva maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+worldinv maincpu:534=3e35 maincpu:7cc=3e44 maincpu:bbb=3e8f
+dorachan maincpu:239=3e35 maincpu:23d=3e44 maincpu:de4=3e8f maincpu:e59=3e06 maincpu:62f9=3e59 maincpu:6306=3ef8 maincpu:65bd=3e13 maincpu:6909=3e9a maincpu:6bd9=3e3d maincpu:6de0=3e6c maincpu:6df3=3e57 maincpu:6e95=3eee maincpu:6e9b=3ee1 maincpu:6ec1=3ea0 maincpu:7359=3e5b maincpu:74c7=3e02
