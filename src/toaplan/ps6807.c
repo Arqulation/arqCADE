@@ -34,12 +34,13 @@ static void sprite(const struct Ps6807Rom* rom, uint32_t place, uint32_t look, b
 		flipX = !flipX, flipY = !flipY;
 	}
 	unsigned const color = (look >> 24 & 0x3F) * 32;
+	uint32_t const all = rom->size / TILE;
 	for (int row = y < 0 ? -y : 0; row < high * 16 && y + row < lines; row++) {
 		int const line = flipY ? high * 16 - 1 - row : row;
 		for (int column = 0; column < across; column++) {
 			int const left = x + column * 16;
 			uint32_t const tile = (look & 0x7FFFF) + (uint32_t) ((line >> 4) * across + (flipX ? across - 1 - column : column));
-			const uint8_t* const from = rom->data + (size_t) (tile % (rom->size / TILE)) * TILE + (line & 15) * 16;
+			const uint8_t* const from = rom->data + (size_t) (tile < all ? tile : tile % all) * TILE + (line & 15) * 16;
 			for (int i = left < 0 ? -left : 0; i < 16 && left + i < WIDTH; i++) {
 				uint8_t const pen = from[flipX ? 15 - i : i];
 				if (pen) {
