@@ -12,6 +12,8 @@
 
 enum { SAR0 = 0x20, DAR0 = 0x23, BCR0 = 0x26, DSTAT = 0x30, DMODE = 0x31 };  // its registers for the DMA's channel 0: three bytes, three and two
 enum { DE1 = 0x80, DE0 = 0x40, DWE1 = 0x20, DWE0 = 0x10, DIE = 0x0C, DME = 0x01, BURST = 0x02 };  // DSTAT's bits, and one of DMODE's
+enum { CNTLA = 0x00, CNTLB = 0x02, STAT = 0x04, RDR = 0x08, TMDR0 = 0x0C, RLDR0 = 0x0E, TCR = 0x10, TMDR1 = 0x14, RLDR1 = 0x16, FRC = 0x18, CCR = 0x1F };  // for the serial ports
+                              // and the timers, and the Z8S180's clock
 enum { IL = 0x33, ITC = 0x34, DCNTL = 0x32, RCR = 0x36, CBR = 0x38, BBR = 0x39, CBAR = 0x3A, OMCR = 0x3E, IOCR = 0x3F };  // its registers
 enum { CCSR = 0x50, RMCR = 0x51, ODRA = 0x60, IDRG = 0x66, DDRA = 0x70, PORTS = 6, PORT_D = 3, PORT_E = 4, PORT_G = 6 };  // the HD647180X's
 
@@ -21,6 +23,44 @@ static const struct ArcZ180Bus* bus;
 static int64_t clock_;
 static unsigned steps, waits;  // the Z80's states of an instruction, and the waits it had
 static unsigned accesses;      // and its machine cycles on the bus
+
+// --- Its timers ---
+
+// Each counts down every 20 states, and once more past 0, which loads it anew and sets its flag.
+static void timersCount(void) {
+	uint8_t* const io = self->io;
+	for (unsigned n = 0; n < 2; n++) {
+		if (io[TCR] >> n & 1) {
+			uint8_t *const count = &io[n ? TMDR1 : TMDR0], *const anew = &io[n ? RLDR1 : RLDR0];
+			if (!(count[0] | count[1])) {
+				count[0] = anew[0], count[1] = anew[1];
+				io[TCR] |= (uint8_t) (0x40 << n);
+			} else if (!count[0]--) {
+				count[1]--;
+			}
+		}
+		if (io[TCR] >> (6 + n) & io[TCR] >> (4 + n) & 1 && cpu.iff1 && !cpu.ei) {
+			self->calls |= (uint8_t) (1 << n);
+		}
+	}
+}
+
+static void spend(unsigned states) {
+	clock_ += bus->fast && !(self->io[CCR] & 0x80) ? 2 * states : states;
+	for (states += self->phase; states >= 10; states -= 10) {
+		if (!(--self->io[FRC] & 1)) {
+			timersCount();
+		}
+	}
+	self->phase = (uint8_t) states;
+}
+
+static void timerSeen(unsigned n) {      // its flag goes when both its control and its count have been read
+	if (self->seen >> n & 1) {
+		self->io[TCR] &= (uint8_t) ~(0x40 << n);
+	}
+	self->seen ^= (uint8_t) (1 << n);
+}
 
 // --- Its memory ---
 
@@ -106,7 +146,28 @@ static uint8_t pins(unsigned port) {
 
 static uint8_t ownRead(unsigned port) {
 	const uint8_t* const io = self->io;
+	uint8_t data;
 	switch (port) {
+	case CNTLA: case CNTLA + 1: case CNTLB + 1: case STAT: case STAT + 1: case RDR: case RDR + 1: case RLDR0: case RLDR0 + 1: case RLDR1: case RLDR1 + 1:
+	case FRC:
+		return io[port];
+	case CNTLB:
+		return (uint8_t) ((io[CNTLB] & 0xDF) | (bus->alone ? 0x20 : 0));
+	case CCR:
+		return bus->fast ? io[CCR] : 0xFF;
+	case TMDR0: case TMDR1:
+		data = io[port];
+		self->high[port == TMDR1] = io[port + 1];
+		timerSeen(port == TMDR1);
+		return data;
+	case TMDR0 + 1: case TMDR1 + 1:
+		data = self->high[port == TMDR1 + 1];
+		timerSeen(port == TMDR1 + 1);
+		return data;
+	case TCR:
+		data = io[TCR];
+		timerSeen(0), timerSeen(1);
+		return data;
 	case IL:
 		return io[IL] & 0xE0;
 	case ITC:
@@ -150,6 +211,26 @@ static void ownWrite(unsigned port, uint8_t data) {
 		uint8_t const which = (uint8_t) ((data & DWE1 ? 0 : DE1) | (data & DWE0 ? 0 : DE0));
 		io[DSTAT] = (uint8_t) ((before & ~(which | DIE)) | (data & (which | DIE)) | (data & which ? DME : 0));
 		return;
+	}
+	switch (port) {
+	case CNTLA: case CNTLA + 1:
+		io[port] = data & 0xE7;
+		return;
+	case STAT: case STAT + 1:                // (what is sent is gone at once)
+		io[port] = (uint8_t) (0x02 | (data & 0x09));
+		return;
+	case RDR: case RDR + 1: case FRC:
+		return;
+	case TCR:                                // (the flags stay; MAME: one that starts is at its end)
+		for (unsigned n = 0; n < 2 && arcMameLike; n++) {
+			if (data & ~before & 1 << n) {
+				io[n ? TMDR1 : TMDR0] = io[(n ? TMDR1 : TMDR0) + 1] = 0;
+			}
+		}
+		io[TCR] = (uint8_t) ((before & 0xC0) | (data & 0x3F));
+		return;
+	default:
+		break;
 	}
 	io[port] = data;
 	if (port == CBR || port == BBR || port == CBAR) {
@@ -398,14 +479,14 @@ static void wakes(void) {
 	}
 }
 
-// /INT1 and /INT2 go through a table, wherever I and IL say.
+// /INT1, /INT2 and the timers go through a table, wherever I and IL say.
 static void vectored(unsigned n) {
 	uint16_t const at = (uint16_t) (cpu.ir.byte.hi << 8 | (self->io[IL] & 0xE0) | (n - 1) * 2);
 	wakes();
 	cpu.halt = 0, cpu.iff1 = cpu.iff2 = 0;
 	zpush(cpu.pc);
 	cpu.pc = (uint16_t) (busRead(at) | busRead((uint16_t) (at + 1)) << 8);
-	clock_ += (arcMameLike ? 16 : 18) + waits;
+	spend((arcMameLike ? 16 : 18) + waits);
 }
 
 static bool interrupted(void) {
@@ -415,23 +496,31 @@ static bool interrupted(void) {
 		self->io[DSTAT] &= (uint8_t) ~DME;
 		wakes();
 		z80Nmi();
-		clock_ += 11 + waits;
+		spend(11 + waits);
 		return true;
-	} else if (!cpu.iff1 || cpu.ei) {
-		return false;
-	} else if (self->irq[0] && self->io[ITC] & 1) {
+	}
+	bool const open = cpu.iff1 && !cpu.ei;
+	if (open && self->irq[0] && self->io[ITC] & 1) {
 		wakes();
 		unsigned const mode = cpu.im;
 		z80Irq(self->vector);
-		clock_ += (arcMameLike ? mode == 2 ? 16 : 9 : mode == 2 ? 18 : 11) + waits;
+		spend((arcMameLike ? mode == 2 ? 16 : 9 : mode == 2 ? 18 : 11) + waits);
 		if (bus->acknowledge) {
 			bus->acknowledge();
 		}
 		return true;
 	}
 	for (unsigned n = 1; n < 3; n++) {
-		if (self->irq[n] && self->io[ITC] >> n & 1) {
+		if (open && self->irq[n] && self->io[ITC] >> n & 1) {
 			vectored(n);
+			return true;
+		}
+	}
+	for (unsigned n = 0; n < 2; n++) {         // (MAME: from when a timer counts next on, and then in any case)
+		uint8_t const control = self->io[TCR];
+		if (arcMameLike ? self->calls >> n & 1 : open && control >> (6 + n) & control >> (4 + n) & 1) {
+			self->calls &= (uint8_t) ~(1 << n);
+			vectored(3 + n);
 			return true;
 		}
 	}
@@ -460,7 +549,7 @@ void arcZ180Run(struct ArcZ180* p, const struct ArcZ180Bus* b, int64_t until) {
 		}
 		bool const copies = dmaRuns();
 		if (copies && p->io[DMODE] & BURST) {  // (the processor has to wait until it is through)
-			clock_ += dma((unsigned) (until - clock_) / 6 + 1);
+			spend(dma((unsigned) (until - clock_) / 6 + 1));
 			continue;
 		}
 		if (interrupted()) {
@@ -469,7 +558,7 @@ void arcZ180Run(struct ArcZ180* p, const struct ArcZ180Bus* b, int64_t until) {
 		if (cpu.halt || p->sleeps) {
 			cpu.ei = 0;
 			cpu.ir.byte.lo = (uint8_t) ((cpu.ir.byte.lo & 0x80) | ((cpu.ir.byte.lo + 1) & 0x7F));
-			clock_ += 3;
+			spend(3);
 			continue;
 		}
 		uint16_t const at = cpu.pc;
@@ -480,9 +569,9 @@ void arcZ180Run(struct ArcZ180* p, const struct ArcZ180Bus* b, int64_t until) {
 			waits = accesses = 0;
 			z80Instruction();
 		}
-		clock_ += states + further(code, (uint16_t) (cpu.pc - at)) + waits;
+		spend(states + further(code, (uint16_t) (cpu.pc - at)) + waits);
 		if (copies && dmaRuns()) {             // a byte after each of its machine cycles; MAME: after each instruction
-			clock_ += dma(arcMameLike ? 1 : accesses);
+			spend(dma(arcMameLike ? 1 : accesses));
 		}
 	}
 	p->cpu = cpu, p->clock = clock_;
@@ -513,9 +602,12 @@ void arcZ180Reset(struct ArcZ180* p) {
 	cpu.sp = 0;
 	p->cpu = cpu;
 	cpu = outer;
-	p->nmi = p->sleeps = 0;
+	p->nmi = p->sleeps = p->phase = p->seen = p->calls = 0;
 	memset(p->io, 0, sizeof(p->io));
 	p->io[DCNTL] = 0xF0, p->io[ITC] = 0x01, p->io[RCR] = 0xC0, p->io[CBAR] = 0xF0, p->io[OMCR] = 0xE0, p->io[CCSR] = 0x2C;
+	p->io[CNTLB] = p->io[CNTLB + 1] = 0x07, p->io[STAT] = p->io[STAT + 1] = 0x02;
+	memset(&p->io[TMDR0], 0xFF, 4), memset(&p->io[TMDR1], 0xFF, 5);  // (the free counter's too)
+	p->high[0] = p->high[1] = 0xFF;
 	pagesSet(p);
 }
 
@@ -540,5 +632,6 @@ void arcZ180Loaded(struct ArcZ180* p) {
 	}
 	p->nmi = p->nmi != 0, p->held = p->held != 0, p->sleeps = p->sleeps != 0;
 	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+	p->phase %= 10, p->seen &= 3, p->calls &= 3;
 	pagesSet(p);
 }

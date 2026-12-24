@@ -532,4 +532,9 @@ BOARDS = {
 			"luckywld": [0x100000, ":slave@100000", ":dpram", 0x400000, 0x800000, ":audiocpu@8000"],
 		},
 	},
+	"pacgal": {
+		"size": "288x224",
+		"watch": [("video RAM", 0x800), ("work RAM", 0x1700), ("characters", 0x1000), ("waves", 0x100)],
+		"places": [0x44000, 0x44800, ":char_gfx_ram", ":waveram"],
+	},
 }

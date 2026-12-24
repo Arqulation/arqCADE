@@ -387,6 +387,8 @@ src/classic/naughtyb.c:
   src/mame/phoenix/naughtyb_v.cpp               Copyright Brad Oliver, Sal and John Bugliarisi, Paul Priest
 src/classic/omegrace.c:
   src/mame/bally/omegrace.cpp                   Copyright Bernd Wiebelt
+src/classic/pacgal.c and src/classic/pacgal.h:
+  src/mame/namco/20pacgal.cpp                   Copyright Nicola Salmoria
 src/classic/pacman.c:
   src/mame/pacman/pacman.cpp                    Copyright Nicola Salmoria, Stephane Humbert
   src/mame/pacman/pacman_v.cpp                  Copyright Nicola Salmoria
@@ -1835,6 +1837,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/bally/astrocde.cpp                   Copyright Nicola Salmoria, Mike Coates, Frank Palazzolo, Aaron Giles
   src/mame/bally/mcr68.cpp                      Copyright Aaron Giles, Bryan McPhail
   src/mame/bally/zwackery.cpp                   Copyright Aaron Giles, Bryan McPhail
+  src/mame/namco/20pacgal.cpp                   Copyright Nicola Salmoria
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

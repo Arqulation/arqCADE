@@ -8,9 +8,11 @@
 
 // Hitachi's HD64180, which Zilog sells as the Z80180, and the HD647180X, the same with 16 KiB of ROM, 512 bytes of RAM and seven ports inside: a Z80
 // with some instructions more and fewer states for the others, and a memory management unit that maps its 64 KiB into 1 MiB. The Z80's instructions are
-// Arqulators'; what is here is the rest. Its serial ports, its timers, and the DMA from and to ports aren't: no board uses them yet.
+// Arqulators'; what is here is the rest. Its two timers are, but of its serial ports only what a program sees when nobody is at the other end, and the DMA
+// from and to ports isn't: no board uses them yet.
 //
-// It runs at half its crystal. Times are in its states from the frame's start, as with struct ArcZ80.
+// It runs at half its crystal. Times are in its states from the frame's start, as with struct ArcZ80. Zilog's Z8S180 (`fast`) can run at the whole crystal, if
+// its program says so: its times are in the crystal's clocks.
 
 #ifndef ARQCADE_Z180_H
 #define ARQCADE_Z180_H
@@ -29,6 +31,8 @@ struct ArcZ180Bus {
 	const uint8_t* rom;                     // the HD647180X's 16 KiB, which this is then
 	uint8_t (*pins)(unsigned port);         // what comes in at its ports, A to G; NULL for all high
 	void (*drives)(unsigned port, uint8_t data, uint8_t which);  // and what goes out, on the pins whose bits are set in `which`; may be NULL
+	bool fast;                              // it is a Z8S180
+	bool alone;                             // no cable is at its first serial port, whose /CTS is high then
 };
 struct ArcZ180 {
 	struct Z80 cpu;
@@ -37,10 +41,13 @@ struct ArcZ180 {
 	uint8_t vector;                         // on the bus when /INT0 is taken
 	uint8_t held;                           // by /RESET
 	uint8_t sleeps;                         // after SLP
-	uint8_t spare[1];
+	uint8_t phase;                          // of the ten states in which its free counter counts once, and its timers every other time
 	uint8_t io[128];                        // the registers of its own
 	uint8_t ram[512];
 	uint32_t pages[16];                     // where the 4 KiB pages of its 64 KiB are, from the registers
+	uint8_t high[2];                        // the timers' upper bytes, as they were when the lower ones were read
+	uint8_t seen, calls;                    // a bit for each timer: its control or its count has been read since its flag; MAME: it interrupts
+	uint8_t spare[4];
 };
 
 void arcZ180Map(struct ArcZ180Bus* bus, uint32_t start, uint32_t end, const void* read, void* write);
