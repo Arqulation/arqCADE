@@ -16,9 +16,11 @@ end
 if os.getenv("KIT_PATCHES") then  -- (kit/patches.txt: bytes that both emulators put into a set's memories before it starts)
 	for line in io.lines(os.getenv("KIT_PATCHES")) do
 		if line:match("^(%S+)") == manager.machine.system.name then
-			for region, at, bytes in line:gmatch("(%S+):(%x+)=(%x+)") do
-				for n = 0, #bytes / 2 - 1 do
-					manager.machine.memory.regions[":" .. region]:write_u8(tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
+			for place, at, bytes in line:gmatch("(%S+):(%x+)=(%x+)") do
+				local who, name = place:match("^(%l+)/(.+)$")
+				name = ":" .. (name or place)
+				for n = 0, who == "ours" and -1 or #bytes / 2 - 1 do
+					(manager.machine.memory.regions[name] or manager.machine.memory.shares[name]):write_u8(tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
 				end
 			end
 		end
@@ -61,8 +63,12 @@ local function words(name, size)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
-	if tag then  -- (what a chip keeps to itself, in words)
-		local ok, bytes = pcall(function() return emu.item(manager.machine.devices[tag].items["0/" .. item]):read_block(0, size) end)
+	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
+		local ok, bytes = pcall(function()
+			local it = emu.item(manager.machine.devices[tag].items["0/" .. item])
+			local there = math.min(size, it.size * it.count)
+			return it:read_block(0, there) .. string.rep("\0", size - there)
+		end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	if type(name) == "number" then
