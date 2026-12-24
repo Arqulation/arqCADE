@@ -62,6 +62,7 @@ struct ArcSet {
 	const char* maker;
 	const char* machine;  // which variant of its board it runs on, by MAME's name for it
 	const char* init;     // what is done to it at load, by MAME's name for it ("" for nothing)
+	const char* lender;   // the zip that may hold the rest of its files, where its parent isn't one of these sets ("" for none)
 	uint32_t firstRegion;
 	int16_t parent;       // in arcSets, -1 for none
 	uint16_t year;        // 0 when it isn't known
@@ -76,8 +77,9 @@ struct ArcSet {
 enum ArcFieldKind {
 	ARC_FIELD_FIXED,      // nothing: always `value`
 	ARC_FIELD_UP, ARC_FIELD_DOWN, ARC_FIELD_LEFT, ARC_FIELD_RIGHT,
-	ARC_FIELD_BUTTON,     // `number` from 1; `first` is 1 for one that stays in until it is pressed again (a gear shift)
-	ARC_FIELD_START, ARC_FIELD_COIN, ARC_FIELD_SERVICE,  // `number` from 1; a coin's `first` is how many frames its switch closes for, 0 for as long as it is held
+	// `number` from 1; `first` is how many frames the switch closes for (a coin that drops through, a trigger that fires once), 0 for as long as it is held;
+	// or ARC_STAYS for a button that stays in until it is pressed again (a gear shift)
+	ARC_FIELD_BUTTON, ARC_FIELD_START, ARC_FIELD_COIN, ARC_FIELD_SERVICE,
 	ARC_FIELD_TEST,       // the service mode switch
 	ARC_FIELD_SELECT,
 	ARC_FIELD_DIP,        // a DIP switch: `name` and its settings
@@ -90,6 +92,7 @@ enum ArcFieldKind {
 	ARC_FIELD_KEY,        // a mahjong panel's key: `number` is one of enum ArcKey
 	ARC_FIELD_GUN,        // where a light gun points: `number` 0 across, 1 down, and ARC_GUN_UNSEEN; its settings what it reads at the picture's two edges
 };
+enum { ARC_STAYS = 0xFFFF };
 enum { ARC_GUN_UNSEEN = 0x40 };  // the game doesn't show where it points
 enum { ARC_TRACK_STEP = 0x40 };  // it reads as how far it has rolled, or turned, since the frame before
 enum ArcAxis { ARC_AXIS_X, ARC_AXIS_Y, ARC_AXIS_Z, ARC_AXIS_PEDAL, ARC_AXIS_PEDAL2, ARC_AXIS_REVERSE = 0x80 };

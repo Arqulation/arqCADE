@@ -307,6 +307,9 @@ local function wire()  -- every field that something is pressed on: a function f
 					elseif kind == "DIAL" or kind:match("^TRACKBALL") then
 						local far = kind == "DIAL" and p.turn * 256 or pushed(p) * 10
 						rolled = rolled + (kind == "DIAL" and far or far < 0 and -(-far // 128) or far // 128)
+						if rolled == 0 then  -- (once a value is set MAME gives it as the whole port's, and the switches beside it read as zeros)
+							return nil
+						end
 						local n = rolled >> 8
 						n = f.analog_reset and (back and last - n or n - last) or back and ~n or n
 						last = rolled >> 8
