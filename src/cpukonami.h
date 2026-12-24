@@ -25,5 +25,6 @@ struct ArcKonamiBus {
 void arcKonamiPower(struct Arc6809* p, const struct ArcKonamiBus* b);
 void arcKonamiReset(struct Arc6809* p, const struct ArcKonamiBus* b);
 void arcKonamiRun(struct Arc6809* p, const struct ArcKonamiBus* b, int64_t until);  // (may not be called from its own bus)
+unsigned arcKonamiInto(void);  // for a board's functions, which it calls: how many cycles of the instruction have passed, that of the access included
 
 #endif

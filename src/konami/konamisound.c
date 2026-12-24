@@ -52,6 +52,7 @@ static struct {
 	int64_t speechAt[2];
 	int64_t armedAt;         // when an armed NMI comes, in the Z80's cycles
 	int64_t tim2At;          // and the 053260's next interrupt
+	uint64_t past;           // the chips' clocks before this frame, since the board was switched on
 	uint32_t titlePlace;
 	uint8_t latch[4];        // two from the main processor and one to it
 	uint8_t masks, chip;     // the last write to the speech chips' lines, and which of them listens
@@ -146,6 +147,22 @@ static void opmTo(int64_t clock) {
 		}
 		side.opmAt += some;
 	}
+}
+
+// A write to the YM2151's data. Timer B's first period is shorter by what the divider ahead of it, which goes on by itself, has counted of the chip's
+// samples. MAME takes a whole number of samples a second and counts the one that has begun, too: a program that waits for this timer shows that.
+static uint32_t opmWrite(int64_t clock, uint8_t data) {
+	enum { TIMERS = 0x14, TIMER_A = 0, TIMER_B = 1, SAMPLE = 64, DIVIDER = 16 };
+	opmTo(clock);
+	bool const starts = side.opm.address == TIMERS && (data >> TIMER_B & 1) && !side.opm.running[TIMER_B];
+	bool const other = side.opm.address == TIMERS && (data >> TIMER_A & 1) && !side.opm.running[TIMER_A];
+	konamiOpmWrite(&side.opm, data);
+	if (starts && arcMameLike) {
+		uint64_t const samples = (side.past + (uint64_t) clock) * (hw.chips / SAMPLE) / hw.chips + 1;
+		side.opm.left[TIMER_B] += (side.opm.samples - (uint32_t) (samples % DIVIDER)) * SAMPLE;
+	}
+	uint32_t const left = starts || other ? konamiOpmNextIrq(&side.opm) : UINT32_MAX;
+	return left == UINT32_MAX ? 0 : left;
 }
 
 static void pcmTo(unsigned n, int64_t clock) {
@@ -411,9 +428,8 @@ static void writeOther(uint16_t address, uint8_t data) {
 	switch (s->what) {
 	case KONAMI_S_OPM:
 		if (n & 1) {
-			opmTo(clock);
 			unsigned const pins = konamiOpmPins(&side.opm);
-			konamiOpmWrite(&side.opm, data);
+			opmWrite(clock, data);
 			side.fmLine = konamiOpmIrq(&side.opm, 0) != 0;
 			side.cpu.irq = hw.kind->opmIrq ? side.fmLine : side.cpu.irq;
 			plan();
@@ -1009,13 +1025,17 @@ uint8_t konamiSoundMasks(void) {
 	return side.masks;
 }
 
-void konamiSoundOpm(unsigned n, uint8_t data) {
+uint32_t konamiSoundOpm(unsigned n, uint8_t data) {
 	if (n & 1) {
-		opmTo(chips(side.cpu.clock));
-		konamiOpmWrite(&side.opm, data);
-	} else {
-		konamiOpmAddress(&side.opm, data);
+		return opmWrite(chips(side.cpu.clock), data);
 	}
+	konamiOpmAddress(&side.opm, data);
+	return 0;
+}
+
+void konamiSoundOpmSoon(void) {
+	uint32_t const left = konamiOpmNextIrq(&side.opm);
+	opmTo(side.opmAt + (left <= 2 ? left : 0));
 }
 
 uint8_t konamiSoundOpmRead(void) {
@@ -1178,6 +1198,7 @@ unsigned konamiSoundFrame(uint64_t ticks, int32_t* sums) {
 		clocks[i] = arcClockFrame(&side.clocks[i], (uint64_t) passed);
 	}
 	side.mixAt += (int64_t) count * KONAMI_SOUND_SAMPLE - clocks[CLOCK_CHIPS];
+	side.past += (uint64_t) clocks[CLOCK_CHIPS];
 	arcZ80Frame(&side.cpu, passed);
 	side.armedAt -= side.armed ? passed : side.armedAt;
 	side.tim2At -= k->kdscIrq ? passed : 0;
