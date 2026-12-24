@@ -342,4 +342,32 @@ BOARDS = {
 		"watch": [("work RAM", 0x10000), ("map", 0x1000), ("colors", 0x4000), ("sprites", 0x2000)],
 		"places": [0x100000, 0x400000, 0x600000, 0x700000],
 	},
+	"galspnbl": {
+		"size": "512x224",
+		"watch": [("work RAM", 0x4000), ("sprites", 0x1000), ("attributes", 0x1000), ("codes", 0x1000), ("colors", 0x800)],
+		"places": [0x700000, 0x880000, 0x900000, 0x904000, ":palette"],
+		"machines": {"hotpinbl": [0x800000, 0x880000, 0x900000, 0x904000, ":palette"]},
+	},
+	"zerozone": {
+		"size": "368x224",
+		"watch": [("work RAM", 0x10000), ("map", 0x3200), ("colors", 0x200)],
+		"places": [0x0C0000, 0x09CE00, 0x088000],
+	},
+	"funybubl": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x2000), ("map", 0x1000), ("sprites", 0x1000), ("colors", 0xC00)],
+		"places": [0xE000, ":tilemapram", ":spriteram", 0xC400],
+	},
+	"cultures": {
+		"size": "384x240",
+		"watch": [("work RAM", 0x2000), ("RAM at F000", 0x1000), ("map", 0x4000), ("colors", 0x3000), ("scroll", 24)],
+		"places": [0xC000, 0xF000, ":bg0_videoram", ":palette", ":bg0_regs_x+:bg0_regs_y+:bg1_regs_x+:bg1_regs_y+:bg2_regs_x+:bg2_regs_y"],
+	},
+	"macrossp": {
+		"size": "384x240",
+		"sizes": {"quizmoon": "384x224"},
+		"watch": [("work RAM", 0x20000), ("sprites", 0x3000), ("maps", 0x10000), ("line sizes", 0x800), ("scroll", 48), ("colors", 0x4000)],
+		"places": [0xF00000, 0x800000, ":scr0_videoram+:scr1_videoram+:scr2_videoram+:text_videoram", ":scr0_linezoom+:scr1_linezoom+:scr2_linezoom+:text_linezoom",
+			":scr0_videoregs+:scr1_videoregs+:scr2_videoregs+:text_videoregs", 0xA00000],
+	},
 }
