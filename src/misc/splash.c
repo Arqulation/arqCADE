@@ -477,7 +477,7 @@ static void programSet(uint16_t* words, size_t count) {
 				words[i] = bits(words[i] ^ parts[n].turned, parts[n].order);
 			}
 		}
-	} else if (!strcmp(arcGame.set->init, "init_rebus")) { // (its chip hasn't been read out: MAME's way around it)
+	} else if (!strcmp(arcGame.set->init, "rebus")) { // (its chip hasn't been read out: MAME's way around it)
 		static uint32_t const patches[][2] = {
 			{ 0x196C0, 0x7200 }, { 0x196C2, 0x4CDF }, { 0x196C4, 0x7080 }, { 0x196C6, 0x4E73 }, { 0x3FFCAC, 0x4EF9 }, { 0x3FFCAE, 0x0001 }, { 0x3FFCB0, 0x96C0 },
 			{ 0x3FF2FC, 0x4E71 }, { 0x3FF2FE, 0x4E71 }, { 0x3FF300, 0x4E71 }, { 0x3FF302, 0x4E71 }, { 0x3FF304, 0x4E71 }, { 0x3FF306, 0x4E71 },
@@ -555,7 +555,7 @@ static bool load(char* problem, size_t size) {
 	hw.base = frames * TICKS_FRAME;
 	hw.left = asked() ? 0 : 16, hw.width = asked() ? 384 : 368;
 	hw.sample = hw.kind == PAINTED ? YM3812_SAMPLE : hw.kind == COPIED ? YM2203_FM : 120;
-	hw.shift = !strcmp(arcGame.set->init, "init_splash") || !strcmp(arcGame.set->init, "init_roldfrog") ? 8 : 0;
+	hw.shift = !strcmp(arcGame.set->init, "splash") || !strcmp(arcGame.set->init, "roldfrog") ? 8 : 0;
 	arcWordsToHost(program->data, program->size);
 	programSet((uint16_t*) program->data, program->size / 2);
 	memoriesMap(program);

@@ -406,13 +406,13 @@ static bool planesPart(const char* init, const struct ArcMemory* to) {
 		const char* init;
 		uint32_t from, size, even, odd;
 	} const parts[] = {
-		{ "init_alighunt", 0x000000, 0x400000, 0x000000, 0x400000 }, { "init_alighunt", 0x400000, 0x400000, 0x200000, 0x600000 },
-		{ "init_alighunt", 0x800000, 0x400000, 0x800000, 0xC00000 }, { "init_alighunt", 0xC00000, 0x400000, 0xA00000, 0xE00000 },
-		{ "init_touchgo", 0x000000, 0x400000, 0x000000, 0x400000 }, { "init_touchgo", 0x400000, 0x200000, 0x200000, 0x600000 },
-		{ "init_touchgo", 0x800000, 0x400000, 0x800000, 0xC00000 },
-		{ "init_snowboara", 0x000000, 0x400000, 0x000000, 0x400000 }, { "init_snowboara", 0x400000, 0x400000, 0x200000, 0x600000 },
-		{ "init_snowboara", 0x800000, 0x400000, 0x800000, 0xC00000 },
-		{ "init_wrally2", 0x000000, 0x400000, 0x000000, 0x200000 }, { "init_wrally2", 0x400000, 0x200000, 0x400000, 0x600000 },
+		{ "alighunt", 0x000000, 0x400000, 0x000000, 0x400000 }, { "alighunt", 0x400000, 0x400000, 0x200000, 0x600000 },
+		{ "alighunt", 0x800000, 0x400000, 0x800000, 0xC00000 }, { "alighunt", 0xC00000, 0x400000, 0xA00000, 0xE00000 },
+		{ "touchgo", 0x000000, 0x400000, 0x000000, 0x400000 }, { "touchgo", 0x400000, 0x200000, 0x200000, 0x600000 },
+		{ "touchgo", 0x800000, 0x400000, 0x800000, 0xC00000 },
+		{ "snowboara", 0x000000, 0x400000, 0x000000, 0x400000 }, { "snowboara", 0x400000, 0x400000, 0x200000, 0x600000 },
+		{ "snowboara", 0x800000, 0x400000, 0x800000, 0xC00000 },
+		{ "wrally2", 0x000000, 0x400000, 0x000000, 0x200000 }, { "wrally2", 0x400000, 0x200000, 0x400000, 0x600000 },
 	};
 	const struct ArcMemory* const from = arcMemory("gfx_temp");
 	for (unsigned n = 0; n < sizeof(parts) / sizeof(parts[0]); n++) {
@@ -480,9 +480,9 @@ static bool load(char* problem, size_t size) {
 	if (m->guns) {
 		hw.gun[0][0] = arcPort("LIGHT0_X"), hw.gun[0][1] = arcPort("LIGHT0_Y"), hw.gun[1][0] = arcPort("LIGHT1_X"), hw.gun[1][1] = arcPort("LIGHT1_Y");
 	}
-	hw.right = !strcmp(init, "init_play2000"), hw.colors = m->wires == SLOTS ? COLORS / 2 : COLORS;
+	hw.right = !strcmp(init, "play2000"), hw.colors = m->wires == SLOTS ? COLORS / 2 : COLORS;
 	arcWordsToHost(program->data, program->size);
-	if (!strcmp(init, "init_luckyclrs")) {              // (nobody has read out its DS5002FP: MAME leaves out the tests of what that says)
+	if (!strcmp(init, "luckyclrs")) {              // (nobody has read out its DS5002FP: MAME leaves out the tests of what that says)
 		static uint32_t const tests[] = { 0x0081A, 0x01D92, 0x08106, 0x17654, 0x1768E };
 		for (unsigned i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
 			((uint16_t*) program->data)[tests[i] / 2] = 0x4E71;

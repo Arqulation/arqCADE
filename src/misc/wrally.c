@@ -327,7 +327,7 @@ static bool load(char* problem, size_t size) {
 		hw.port[2] = arcPort("OPT_WHEEL"), hw.port[3] = arcPort("UNK"), hw.wheel[0] = arcPort("POT_WHEEL");
 	}
 	arcWordsToHost(program->data, program->size);
-	if (!strcmp(arcGame.set->init, "init_blmbycar")) {
+	if (!strcmp(arcGame.set->init, "blmbycar")) {
 		uint16_t* const words = (uint16_t*) program->data;
 		for (size_t i = 0; i < program->size / 2; i++) {
 			words[i] = (uint16_t) ((words[i] & ~0x0606) | (words[i] & 0x0202) << 1 | (words[i] & 0x0404) >> 1);

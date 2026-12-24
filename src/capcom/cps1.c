@@ -616,7 +616,7 @@ static bool prepare(void) {
 			decryptMach(program->data, program->size);
 		}
 		hw.eeprom = EEPROM_CPSB;
-	} else if (!strcmp(init, "ganbare") || !strcmp(init, "rasters")) {
+	} else if (!strcmp(init, "ganbare")) {
 		hw.raster = true;
 	} else if (!strcmp(init, "dinohunt")) {
 		hw.hunt = true;
