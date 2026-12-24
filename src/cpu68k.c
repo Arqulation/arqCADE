@@ -209,7 +209,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 		self->later = 0;
 		do {
 			instruction();
-		} while (clock_ <= seen && !cpu.r.stop && !cpu.r.halt);
+		} while (clock_ < seen && !cpu.r.stop && !cpu.r.halt);
 	}
 	while (clock_ < until_) {
 		if (__builtin_expect(self->irq > cpu.r.i || self->unmasked, 0) && !cpu.r.halt) {
@@ -246,7 +246,7 @@ void arc68kWait(unsigned cycles) {
 
 void arc68kIrq(struct Arc68k* p, int level) {
 	if (level != p->irq) {
-		p->later = arcMameLike && p != self && level > p->irq && p->over <= BUS_CYCLE && !p->cpu.r.stop && !p->cpu.r.halt;
+		p->later = arcMameLike && p != self && level > p->irq && p->over < BUS_CYCLE && !p->cpu.r.stop && !p->cpu.r.halt;
 	}
 	p->unmasked |= level == 7 && p->irq != 7;
 	p->irq = level;
