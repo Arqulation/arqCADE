@@ -286,8 +286,10 @@ roms, settings, fields, ports = Pool(), Pool(), Pool(), Pool()
 
 
 def hash_of(argument):
-	m = re.search(r"CRC\(\s*([0-9a-fA-F]+)\s*\)", argument)
+	m = re.search(r"CRC\s*\(\s*([0-9a-fA-F]+)\s*\)", argument)
 	flags = [f for f, word in (("NODUMP", "NO_DUMP"), ("BADDUMP", "BAD_DUMP")) if word in argument]
+	if not m and "NODUMP" not in flags:
+		sys.exit("mksets.py: no checksum in %r" % argument)
 	return int(m.group(1), 16) if m else 0, ["ARC_ROM_" + f for f in flags]
 
 
