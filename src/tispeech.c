@@ -164,22 +164,23 @@ int16_t tiVoiceSample(struct TiVoice* v, enum TiKind kind, void (*next)(struct T
 	return (int16_t) (sample * 16 | (sample & 0x7F0) >> 3 | (sample & 0x400) >> 10);
 }
 
-void tiVoiceFrame(struct TiVoice* v, enum TiKind kind, unsigned (*bits)(unsigned count)) {
+void tiVoiceFrame(struct TiVoice* v, enum TiKind kind, unsigned (*bits)(unsigned count), bool (*dry)(void)) {
 	v->clear = v->clearLast = 0;
 	v->frame.loudness = (uint8_t) bits(4);
-	if (v->frame.loudness == TI_SILENCE || v->frame.loudness == TI_STOP) {
+	if (v->frame.loudness == TI_SILENCE || v->frame.loudness == TI_STOP || (dry && dry())) {
 		return;
 	}
 	bool const again = bits(1);  // with the stages of the frame before
 	v->frame.pitch = (uint8_t) bits(kinds[kind].pitchBits);
 	v->clearLast = v->frame.pitch == 0;
-	for (unsigned i = 0; !again && i < (v->frame.pitch ? TI_STAGES : FIRST_STAGES); i++) {
+	for (unsigned i = 0; !again && !(dry && dry()) && i < (v->frame.pitch ? TI_STAGES : FIRST_STAGES); i++) {
 		v->frame.stage[i] = (uint8_t) bits(bitsOf[i]);
 	}
 }
 
 void tiVoiceSpeak(struct TiVoice* v, bool slow) {
 	v->asked = v->talks = 1;
+	v->frame = (struct TiFrame) { 0, 0, { 0, 0, 0, 0, 15, 15, 15, 7, 7, 7 } };
 	v->clear = v->clearLast = v->quiet = v->noisy = 1;
 	v->first = !slow;
 }
