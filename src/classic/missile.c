@@ -354,6 +354,7 @@ static void frame(void) {
 		} else {
 			board.asks = !(board.irqLine >> 5 & 1);
 			drawTo(rowOf(board.irqLine));
+			pokeySlice(event / FAST);
 			board.irqLine = (uint8_t) (board.turned ? (board.irqLine - 32) | 0x10 : (board.irqLine + 32) & ~0x10);
 			board.irqAt = whenOf(board.irqLine, event);
 		}

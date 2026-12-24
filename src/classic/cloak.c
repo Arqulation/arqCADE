@@ -225,6 +225,7 @@ static void happen(int64_t now) {
 		if (board.asks[n] <= now) {
 			board.cpu[n].cpu.irq = 1;
 			arc6502Seen(&board.cpu[n]);
+			pokeySlice((board.asks[n] + board.voiceEarly) / VOICE_CLOCK);
 			board.asks[n] += n == MAIN ? FIRST_ASKS : SECOND_ASKS;
 		}
 	}

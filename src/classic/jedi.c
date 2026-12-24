@@ -317,6 +317,7 @@ static void happen(int64_t now) {
 				board.cpu[n].cpu.irq = !(board.askings & 1);
 				arc6502Seen(&board.cpu[n]);
 			}
+			pokeySlice((at + board.early[AUDIO]) / VOICE_CLOCK);
 			board.askings++;
 		} else {
 			unsigned const which = board.converter.input;

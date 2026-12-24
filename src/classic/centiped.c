@@ -466,6 +466,7 @@ static void banksOut(uint8_t port, uint8_t data) {
 static void event(int64_t cycles) {          // a sixteenth of the frame has gone: from the blank on, which is the first
 	(void) cycles;
 	int const line = (int) board.band * 16 - 16;
+	pokeySlice((int64_t) board.band * BAND);
 	if ((line & 16)) {
 		board.cpu.cpu.irq = ((line - 1) & 32) != 0;
 		if (board.cpu.cpu.irq) {

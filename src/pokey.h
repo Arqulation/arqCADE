@@ -136,6 +136,7 @@ static inline int64_t pokeyNext(const struct Pokey* p, const struct PokeySound* 
 	return s->at + 1 + pokeyIrqQuiet(p);
 }
 void pokeyBoardFrame(struct PokeySound* s, int64_t cycles);
+void pokeySlice(int64_t cycle);     // one of the machine's timers in MAME, which ends a time slice there (see pokey.c)
 void pokeyBoardLoaded(struct Pokey* p, struct PokeySound* s);
 
 #endif

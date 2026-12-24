@@ -350,6 +350,7 @@ static void event(int64_t cycles) {          // a line at which an interrupt com
 	board.cpu.cpu.irq = 1;
 	arc6502Seen(&board.cpu);
 	drawTo(board.asksLine);
+	pokeySlice(board.asksAt);
 	unsigned const next = nextAsking(board.asksLine);
 	board.asksAt += (((next - board.asksLine - 1) & (LINES - 1)) + 1) * LINE;
 	board.asksLine = (uint8_t) next;

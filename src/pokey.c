@@ -1076,10 +1076,16 @@ void pokeyWire(struct PokeyWiring* w, enum PokeyOut out, double ohms, double far
 	w->volts = (int32_t) (volts / 5 * 65536 + 0.5);
 }
 
+// MAME's chips only run between two of its time slices: a program that reads a random number gets the one of the last slice's
+// end. One ends at each access of any of them, at each of the machine's timers, and sixty times a frame for the sound. Only
+// for the comparisons (arcMameLike), so it is no part of a state. In cycles from the frame's start.
+static int64_t reached, slice, slices;
+
 void pokeyPower(struct Pokey* p, struct PokeySound* s) {
 	memset(p, 0, sizeof(*p));
 	memset(s, 0, sizeof(*s));
 	pokeyReset(p);
+	slice = slices = 0;
 	p->skctl = 0, p->shutOff = 16;  // as if held since long ago: a program that lets it go without holding it first has its random numbers all the same
 }
 
@@ -1117,7 +1123,21 @@ static void take(const struct Pokey* p, struct PokeySound* s, const struct Pokey
 	}
 }
 
+void pokeySlice(int64_t cycle) {
+	slice = cycle - 1;             // (an access ends its slice a cycle later than it counts)
+}
+
+static uint8_t slicedRandom(struct Pokey* p) {
+	if (slices && reached / slices * slices - 1 > slice) {
+		slice = reached / slices * slices - 1;
+	}
+	uint32_t const behind = reached > slice ? (uint32_t) (reached - slice) : 0;
+	pay(p);
+	return (uint8_t) ~(p->audctl & AUDCTL_POLY9 ? jump(p->poly9, POLY9 - behind % POLY9, poly9Seq, poly9At, POLY9) : poly17High(poly17On(p->poly17, POLY17 - behind % POLY17)));
+}
+
 void pokeyTo(struct Pokey* p, struct PokeySound* s, const struct PokeyWiring* w, int64_t cycle, struct ArcStream* to) {
+	reached = cycle;
 	while (s->at < cycle) {
 		int64_t const left = cycle - s->at;
 		int cycles = pokeyQuietCycles(p, left < 65536 ? (int) left : 65536);
@@ -1131,7 +1151,9 @@ void pokeyTo(struct Pokey* p, struct PokeySound* s, const struct PokeyWiring* w,
 }
 
 uint8_t pokeyBoardRead(struct Pokey* p, const struct PokeyWiring* w, unsigned which) {
-	return (which & 15) == 8 && w->all && p->skctl & 3 ? w->all() : pokeyRead(p, (uint16_t) which);
+	uint8_t const data = (which & 15) == 8 && w->all && p->skctl & 3 ? w->all() : (which & 15) == 10 && arcMameLike && p->skctl & 3 ? slicedRandom(p) : pokeyRead(p, (uint16_t) which);
+	slice = reached;
+	return data;
 }
 
 void pokeyBoardWrite(struct Pokey* p, const struct PokeyWiring* w, unsigned which, uint8_t data) {
@@ -1141,14 +1163,17 @@ void pokeyBoardWrite(struct Pokey* p, const struct PokeyWiring* w, unsigned whic
 		}
 	}
 	pokeyWrite(p, (uint16_t) which, data);
+	slice = reached;
 }
 
 void pokeyBoardFrame(struct PokeySound* s, int64_t cycles) {
+	slices = cycles / 60, slice = -1, reached = 0;
 	s->at -= cycles;
 }
 
 void pokeyBoardLoaded(struct Pokey* p, struct PokeySound* s) {
 	pokeyLoaded(p);
+	slice = -1;
 	s->at = 0;
 	s->have %= POKEY_SAMPLE;
 }
