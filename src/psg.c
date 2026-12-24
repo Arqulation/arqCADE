@@ -113,6 +113,25 @@ void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStr
 	}
 }
 
+void psgLevels(struct Psg* p, unsigned whole, int64_t step, void (*take)(const uint8_t level[3], unsigned steps)) {
+	int64_t left = (step - p->at) / whole * whole;
+	if (left <= 0) {
+		return;
+	}
+	p->at += left;
+	while (left) {
+		uint8_t level[3];
+		psgAyLevels(&p->chip, level);
+		unsigned n = psgAySkip(&p->chip, left < 4096 ? (unsigned) left : 4096, 7);
+		if (!n) {
+			psgAyStep(&p->chip, level);
+			n = 1;
+		}
+		take(level, n);
+		left -= n;
+	}
+}
+
 void psgAddress(struct Psg* p, uint8_t data) {
 	p->chip.address = data;
 }
