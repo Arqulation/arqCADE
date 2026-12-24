@@ -260,7 +260,7 @@ static void loaded(struct ArcNec* p, struct ArcNecBus* b) {
 	cpu = p->cpu;
 	necLoaded();
 	p->cpu = cpu;
-	p->gap = p->gap < 0x10000 || p->gap >> 40 || p->cut < -p->gap || p->cut >> 40 ? 0 : p->gap;
+	p->gap = p->gap < 0x10000 || p->gap >> 40 || (p->cut >> 40 && p->cut >> 40 != -1) ? 0 : p->gap;
 }
 
 const struct ArcNecCore CORE = { reset, run, now, stop, frame, loaded };

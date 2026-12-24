@@ -269,9 +269,9 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		board.scroll[address >> 1 & 3] = data & 0x1FF;
 	} else if (!(mask & 0xFF)) {
 		return;
-	} else if (address == 0xC0008) {
+	} else if (address == 0xC0028) {
 		board.chosen = low & 15;
-	} else if (address == 0xC0028 && board.chosen == 0x0B) {
+	} else if (address == 0xC0008 && board.chosen == 0x0B) {
 		board.asks = low == TWICE ? 2 : 1, board.half = 0;  // (from the next blank on)
 	} else if (address == (hw.machine->copy ? 0xB0000 : 0xC000E)) {
 		soundSend(low);
@@ -315,7 +315,7 @@ static bool tilesLoad(void) {
 	static const char* const tags[2] = { "tiles1", "tiles2" };
 	bool const copy = hw.machine->copy;
 	struct ArcLayout tile = { .width = 8, .height = 8, .planes = 4, .count = 0x4000, .step = 256 };
-	struct ArcLayout body = { .width = 16, .height = 32, .planes = 4, .count = 0x400, .step = 2048 };
+	struct ArcLayout body = { .width = 16, .height = 32, .planes = 4, .count = 0x800, .step = 2048 };
 	for (unsigned i = 0; i < 4; i++) {
 		tile.plane[i] = body.plane[i] = copy ? i * 8 : i;
 	}

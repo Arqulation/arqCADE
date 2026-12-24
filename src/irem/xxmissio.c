@@ -42,6 +42,7 @@ static struct {
 static struct {
 	const uint32_t* port[PORTS];
 	const uint8_t* banks;
+	unsigned banked;                         // how many of the eight there are ROMs for
 	struct ArcTiles frontTiles, backTiles, bodies;
 	uint32_t colors[PALETTE];
 	uint16_t pens[PALETTE / 16][16], clear[PALETTE / 16][16];
@@ -141,7 +142,7 @@ static uint8_t readOther(uint16_t a) {
 }
 
 static void bankSet(void) {
-	arcZ80Map(&bus[1], 0x4000, 0x7FFF, hw.banks + board.bank * BANK, NULL);
+	arcZ80Map(&bus[1], 0x4000, 0x7FFF, board.bank < hw.banked ? hw.banks + board.bank * BANK : NULL, NULL);
 }
 
 static void tell(uint8_t data) {
@@ -234,13 +235,13 @@ static bool load(char* problem, size_t size) {
 	static const char* const tags[PORTS] = { "P1", "P2", "DSW1", "DSW2" };
 	const struct ArcMemory *const program = arcMemory("maincpu"), *const second = arcMemory("sub"), *const banks = arcMemory("bankedroms");
 	memset(&hw, 0, sizeof(hw));
-	if (strcmp(arcGame.set->machine, "xxmissio") || !program || program->size < CODE || !second || second->size < CODE_2 || !banks || banks->size < BANKS * BANK
+	if (strcmp(arcGame.set->machine, "xxmissio") || !program || program->size < CODE || !second || second->size < CODE_2 || !banks || banks->size < 6 * BANK
 			|| !tilesLoad()) {
 		unload();
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", arcGame.set->machine);
 		return false;
 	}
-	hw.banks = banks->data;
+	hw.banks = banks->data, hw.banked = (unsigned) banks->size / BANK;
 	for (unsigned i = 0; i < PALETTE; i++) {
 		hw.pens[i / 16][i % 16] = (uint16_t) i, hw.clear[i / 16][i % 16] = i % 16 ? (uint16_t) i : ARC_CLEAR;
 	}

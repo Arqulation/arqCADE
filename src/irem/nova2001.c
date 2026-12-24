@@ -349,7 +349,23 @@ static bool tilesFrom(struct ArcTiles* t, const struct ArcMemory* all, uint32_t 
 	return arcTilesLoad(t, &part, &l);
 }
 
+// On two of the boards the lower fourteen address lines of the graphics' ROMs are crossed: each is two further than its number says.
+static void uncross(const char* tag) {
+	static uint8_t before[0x4000];
+	const struct ArcMemory* const rom = arcMemory(tag);
+	for (size_t part = 0; rom && part + sizeof(before) <= rom->size; part += sizeof(before)) {
+		memcpy(before, rom->data + part, sizeof(before));
+		for (unsigned at = 0; at < sizeof(before); at++) {
+			rom->data[part + ((at << 2 | at >> 12) & 0x3FFF)] = before[at];
+		}
+	}
+}
+
 static bool tilesLoad(void) {
+	const char* const init = arcGame.set->init;
+	if (!strcmp(init, "pkunwar") || !strcmp(init, "raiders5")) {
+		uncross("gfx1"), uncross("gfx2");
+	}
 	const struct ArcMemory *const first = arcMemory("gfx1"), *const second = arcMemory("gfx2");
 	if (!first || first->size < 0x8000 || !tilesFrom(&hw.bodies, first, 0, (uint32_t) first->size, true)) {
 		return false;

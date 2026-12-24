@@ -23,8 +23,8 @@ struct Nb1414 {                  // part of a board's state
 };
 
 void nb1414Power(struct Nb1414* c);
-// Does what the map's first two bytes say. frame: the pictures shown so far. map: the letters and their looks. rom: 16 KiB
-void nb1414Run(struct Nb1414* c, uint8_t* map, const uint8_t* rom, uint32_t frame);
+// Does what the map's first two bytes say. frame: the pictures shown so far. map: the letters and their looks, of so many bytes. rom: 16 KiB
+void nb1414Run(struct Nb1414* c, uint8_t* map, unsigned size, const uint8_t* rom, uint32_t frame);
 void nb1414Loaded(struct Nb1414* c);
 
 #endif

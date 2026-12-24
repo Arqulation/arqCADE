@@ -328,7 +328,7 @@ void vsCopyFrame(uint32_t length) {
 			ym2151Frame(&sound.fm, passed);
 		} else if (wires.kind >= VS_COPY_3812) {
 			ym3812Frame(&sound.opl, arcClockFrame(&sound.oplClock, length));
-			sound.speechAt -= arcClockFrame(&sound.speechClock, length);
+			sound.speechAt -= wires.kind == VS_COPY_SPEECH ? arcClockFrame(&sound.speechClock, length) : 0;
 			pins();
 		}
 	}

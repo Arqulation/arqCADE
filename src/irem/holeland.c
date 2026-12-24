@@ -313,7 +313,7 @@ static void power(void) {
 	}
 	sp256Power(&board.speech);
 	arcStreamSet(&spoken, (double) SPEECH_HERTZ / SP0256_CLOCKS_PER_SAMPLE, SOUND_RATE, 1);
-	board.asks = hw.machine->speaks, board.cpu.nmi = board.asks;  // it asks for its first address at once
+	board.asks = hw.machine->speaks;         // (it asks for its first address from the start, before the Z80 can see an edge)
 	board.late = arcMameLike;        // (MAME's screens start at a blank that nobody is told of)
 }
 

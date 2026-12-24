@@ -206,6 +206,7 @@ BOARDS = {
 	},
 	"bnstars": {
 		"size": "640x224",
+		"view": "Dual Side-by-Side (Gapless)",
 		"watch": [("work RAM", 0x20000), ("palette", 0x20000), ("text", 0x4000), ("large tiles", 0x4000), ("turning map", 0x10000), ("sprites", 0x10000)],
 		"places": [0xFEE00000, ":paletteram.0", ":ascii_vram_0", ":scroll_vram_0", ":rotate_vram_0", ":objram_0"],
 	},

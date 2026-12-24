@@ -382,6 +382,7 @@ static void power(void) {
 	if (hw.machine->large) {
 		soundPlan();
 	}
+	board.takes = 1;                 // (the latch is cleared, so nothing holds the interrupts back)
 	board.late = arcMameLike;        // (MAME's screens start at a blank that nobody is told of)
 }
 

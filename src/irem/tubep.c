@@ -277,7 +277,7 @@ static void voiceEvent(int64_t at) {
 			msm5205Reset(&board.voice);
 		}
 		int const level = board.silent ? 0 : msm5205Next(&board.voice, board.second4 ? board.byte >> 4 : board.byte & 15);
-		arcDacTo(&board.dac, STEPS, arcCycles(&board.stepClock, (uint64_t) at), &spoken);
+		arcDacTo(&board.dac, STEPS, arcCycles(&board.stepClock, at > 0 ? (uint64_t) at : 0), &spoken);  // (it may have been due in the last frame's last cycle)
 		arcDacLevels(&board.dac, (int16_t) level, (int16_t) level);
 		board.capture = NEVER;
 	}

@@ -311,11 +311,8 @@ firebatl maincpu:fbf=3e35 maincpu:14c8=3e44
 clshroad maincpu:3ca6=3e35
 clshroads maincpu:3ca6=3e35
 clshroadd maincpu:3ca6=3e35
-cop01 maincpu:6646=3e35
-cop01a maincpu:664c=3e35
 dacholer maincpu:7a0=3e35
 kickboy maincpu:10fd=3e35
-itaten maincpu:16b6=3e35 maincpu:1717=3e44 maincpu:176a=3e8f maincpu:17d7=3e06 maincpu:26c8=3e59 maincpu:2d72=3ef8 maincpu:3ecd=3e13 maincpu:542d=3e9a
 drmicro maincpu:1de6=3e35 maincpu:3742=3e44 maincpu:3745=3e8f maincpu:384b=3e06 maincpu:3942=3e59 maincpu:71f5=3ef8
 fcombat audiocpu:838=3e35 audiocpu:c73=3e44 audiocpu:c7a=3e8f audiocpu:e51=3e06
 galivan maincpu:50c1=3e35 maincpu:52f4=3e44 maincpu:8a64=3e8f maincpu:8aa1=3e06 maincpu:9f19=3e59
@@ -352,15 +349,11 @@ ninjakun maincpu:30fc=3e35 maincpu:3378=3e44 maincpu:3455=3e8f maincpu:348b=3e06
 pkunwar maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d35=3e59 maincpu:3d70=3ef8 maincpu:3f84=3e13 maincpu:3f8c=3e9a maincpu:44e0=3e3d maincpu:4567=3e6c maincpu:64ff=3e57 maincpu:6a1e=3eee maincpu:6ac3=3ee1 maincpu:6b65=3ea0 maincpu:ecea=3e5b
 pkunwarj maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d78=3e59 maincpu:3db3=3ef8 maincpu:3fc7=3e13 maincpu:3fcf=3e9a maincpu:4523=3e3d maincpu:45aa=3e6c maincpu:6542=3e57 maincpu:6a5e=3eee maincpu:6b03=3ee1 maincpu:6ba5=3ea0 maincpu:ecea=3e5b
 pkunwarja maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d7b=3e59 maincpu:3db6=3ef8 maincpu:3fca=3e13 maincpu:3fd2=3e9a maincpu:4526=3e3d maincpu:45ad=3e6c maincpu:6545=3e57 maincpu:6a6e=3eee maincpu:6b13=3ee1 maincpu:6bb5=3ea0 maincpu:ecea=3e5b
-raiders5 maincpu:3762=3e35 maincpu:37b5=3e44
-raiders5t maincpu:370b=3e35 maincpu:375e=3e44
-raiders5ta maincpu:3479=3e35 maincpu:34cc=3e44
 pipedrm maincpu:3972=3e35
 pipedrmu maincpu:3972=3e35
 pipedrmj maincpu:481c=3e35
 pipedrmt maincpu:3972=3e35
 bombsa maincpu:5f15=3e35 maincpu:5f5c=3e44 maincpu:5f63=3e8f maincpu:5f71=3e06 maincpu:5f83=3e59 maincpu:5fdd=3ef8 maincpu:5fe4=3e13
-pturn maincpu:335b=3e35 maincpu:48f4=3e44
 route16 cpu1:1183=3e35 cpu1:1552=3e44 cpu1:1605=3e8f cpu1:161c=3e06 cpu1:176c=3e59 cpu1:17bb=3ef8 cpu1:28d2=3e13
 route16d cpu1:1187=3e35 cpu1:1556=3e44 cpu1:1609=3e8f cpu1:1620=3e06 cpu1:1770=3e59 cpu1:17bf=3ef8 cpu1:28d7=3e13
 route16a cpu1:118a=3e35 cpu1:1559=3e44 cpu1:160c=3e8f cpu1:1623=3e06 cpu1:1773=3e59 cpu1:17c2=3ef8 cpu1:293e=3e13
