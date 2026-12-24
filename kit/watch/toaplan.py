@@ -43,6 +43,20 @@ BOARDS = {
 		"watch": [("work RAM", 0x20000), ("sprite RAM", 0x2000), ("video RAM", 0x8000), ("colors", 0x2000), ("other sound RAM", 0x800)],
 		"places": [0xFE0000, 0x400000, 0x800000, 0x600000, None],
 	},
+	"psikyosh": {
+		"size": "320x224",
+		"sizes": {"psikyo5_240": "320x240"},
+		"watch": [("work RAM", 0x10000), ("video RAM", 0x10000), ("colors", 0x5000), ("sprite steps", 0x200), ("registers", 0x20)],
+		"places": [0x6000000, 0x4000000, 0x4040000, 0x4050000, 0x405FFE0],
+		"machines": {"psikyo3v1": [0x6000000, 0x3000000, 0x3040000, 0x3050000, 0x305FFE0]},
+	},
+	"psikyo4": {
+		"size": "640x224",
+		"sizes": {"ps4small": "640x240"},
+		"view": "Left-to-Right (Gapless)",
+		"watch": [("work RAM", 0x10000), ("sprite RAM", 0x3800), ("colors", 0x2000), ("registers", 8)],
+		"places": [0x6000000, 0x3000000, 0x3004000, 0x3003FE8],
+	},
 	"twincobr": {
 		"size": "320x240",
 		"watch": [("work RAM", 0x4000), ("sprite RAM", 0x1000), ("colors", 0x1000), ("text", 0x1000), ("back", 0x4000), ("front", 0x2000), ("other shared RAM", 0x800)],
