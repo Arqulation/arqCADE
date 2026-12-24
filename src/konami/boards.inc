@@ -5,6 +5,7 @@
 ARC_BOARD(KONAMI88, k88Board, "konami/thunderx.cpp konami/aliens.cpp konami/crimfght.cpp konami/ajax.cpp konami/88games.cpp konami/blockhl.cpp konami/bottom9.cpp konami/mainevt.cpp konami/chqflag.cpp konami/spy.cpp")
 ARC_BOARD(KONAMI90, k90Board, "konami/parodius.cpp konami/surpratk.cpp konami/rollerg.cpp konami/simpsons.cpp konami/vendetta.cpp")
 ARC_BOARD(TMNT, tmntBoard, "konami/tmnt.cpp")
+ARC_BOARD(TMNT2, tmnt2Board, "konami/tmnt2.cpp")
 ARC_BOARD(GRADIUS3, gradius3Board, "konami/gradius3.cpp")
 ARC_BOARD(XMEN, xmenBoard, "konami/xmen.cpp")
 ARC_BOARD(KONAMI121, k121Board, "konami/contra.cpp konami/combatsc.cpp konami/flkatck.cpp konami/fastlane.cpp konami/labyrunr.cpp konami/hcastle.cpp")
