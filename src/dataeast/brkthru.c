@@ -661,7 +661,7 @@ static bool shootoutPictures(void) {
 	static const struct Shape letters = { 8, 2, 2, 1024, 64, { 0, 4 }, { 0x2000 * 8, 0 }, false, false };
 	static const struct Shape tiles = { 8, 2, 2, 2048, 64, { 0, 4 }, { 0x4000 * 8, 0 }, false, false };
 	static const struct Shape sprites = { 16, 3, 2, 2048, 256, { 0, 0x10000 * 8, 0x20000 * 8 }, { 128, 0 }, false, false };
-	return tilesLoad(LETTERS, "chars", &letters) && tilesLoad(TILES, "tiles", &tiles) && tilesLoad(SPRITES, "sprites", &sprites) && huesOld(!arcMameLike);  // (MAME 0.285 has other resistors)
+	return tilesLoad(LETTERS, "chars", &letters) && tilesLoad(TILES, "tiles", &tiles) && tilesLoad(SPRITES, "sprites", &sprites) && huesOld(true);
 }
 
 // --- pcktgal ---
