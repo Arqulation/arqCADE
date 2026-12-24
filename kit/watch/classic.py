@@ -49,4 +49,10 @@ BOARDS = {
 		"places": [(0x8800, 0x400), 0x8C00, ":videoram", ":colorram", ":#m_background_ram"],
 		"machines": dict.fromkeys(["skyskipr", "popeyej", "popeyejo", "popeyebl", "popeyeb2"], [0x8000, 0x8C00, ":videoram", ":colorram", ":#m_background_ram"]),
 	},
+	"punchout": {
+		"size": "256x448",
+		"view": "Dual Over-Under (Gapless)",
+		"watch": [("work RAM", 0x800), ("map and registers", 0x800), ("sprites", 0x1000), ("lower screen", 0x1000), ("kept RAM", 0x400)],
+		"places": [0xD000, 0xD800, 0xE000, 0xF000, 0xC000],
+	},
 }
