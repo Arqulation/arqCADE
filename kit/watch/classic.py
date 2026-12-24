@@ -424,4 +424,15 @@ BOARDS = {
 		"watch": [("work RAM", 0x9000), ("objects", 0x1000), ("other RAM", 0x3000), ("map", 0x2000), ("letters", 0x1000), ("palette", 0xA00)],
 		"places": [0xFF7000, 0xFF0000, 0xFF1000, 0xFF4000, 0xFF6000, 0xFE8000],
 	},
+	"midyunit": {
+		"size": "410x256",
+		"sizes": {"zunit": "512x400"},
+		"watch": [("work RAM", 0x20000), ("colors", 0x4000)],
+		"places": [":mainram", ":paletteram"],
+	},
+	"midtunit": {
+		"size": "400x254",
+		"watch": [("work RAM", 0x80000), ("colors", 0x10000)],
+		"places": [0x01000000, ":palette"],
+	},
 }
