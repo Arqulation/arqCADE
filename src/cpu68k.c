@@ -19,13 +19,24 @@ static int64_t clock_, until_;
 static uint16_t last;  // the last word on the data bus, what a read that nothing answers gives
 static jmp_buf fault;
 
+// A program that waits goes round a short loop that only reads memory. Nothing else runs while a processor does, so that once a round has left everything
+// as it was, without a write and without asking the board, all further ones up to the end of the run do too: they are skipped.
+static struct {
+	struct M68000 cpu;  // at the branch back, a round ago,
+	int64_t clock;      // and when that was
+	uint32_t at;        // where that branch is
+	bool whole;         // cpu and clock are of this loop
+	bool busy;          // something was written or asked since
+} turn;
+enum { NOWHERE = 1 };
+
 static inline uint16_t pageRead(const uint8_t* const* pages, unsigned upper, unsigned lower, uint32_t address) {
 	const uint8_t* const page = pages[address >> ARC_68K_PAGE];
 	uint16_t data;
 	if (__builtin_expect(page != NULL, 1)) {
 		memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
 	} else {
-		self->bus = last;
+		self->bus = last, turn.busy = true;
 		data = bus->readOther(address & ~1u, (uint16_t) ((upper ? 0xFF00 : 0) | (lower ? 0x00FF : 0)));
 	}
 	return last = data;
@@ -44,7 +55,7 @@ static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address)
 
 static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data) {
 	uint8_t* const page = bus->write[address >> ARC_68K_PAGE];
-	last = data;
+	last = data, turn.busy = true;
 	if (__builtin_expect(page != NULL, 1)) {
 		uint8_t* const at = page + (address & ((1 << ARC_68K_PAGE) - 2));
 		if (upper & lower) {
@@ -183,6 +194,23 @@ static inline void instruction(void) {
 	}
 }
 
+static inline bool branchesBack(void) {
+	return cpu.r.ir >> 12 == 6 && (cpu.r.ir & 0xFF ? cpu.r.ir & 0x80 : cpu.r.irc & 0x8000);
+}
+
+static void turnEnds(void) {
+	if (turn.at != cpu.r.pc || turn.busy) {
+		turn.at = cpu.r.pc, turn.whole = turn.busy = false;
+	} else if (turn.whole && !memcmp(&turn.cpu, &cpu, sizeof(cpu))) {
+		int64_t const length = clock_ - turn.clock;
+		clock_ += (until_ - 1 - clock_) / length * length;
+		turn.whole = false;
+	} else {
+		memcpy(&turn.cpu, &cpu, sizeof(cpu));
+		turn.clock = clock_, turn.whole = true;
+	}
+}
+
 static inline uint8_t past(int64_t clock, int64_t until) {
 	return (uint8_t) (clock - until < 255 ? clock - until : 255);
 }
@@ -243,7 +271,7 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 		return;
 	}
 	enter(p, b);
-	until_ = until;
+	until_ = until, turn.at = NOWHERE;
 	setjmp(fault);  // an address error comes back here, its exception due before the next instruction
 	int64_t before = clock_;
 	data_ = bus->read;
@@ -266,6 +294,10 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 		if (cpu.r.stop || cpu.r.halt) {
 			clock_ = until_;
 			break;
+		}
+		if (__builtin_expect(branchesBack() && !bus->key, 0)) {  // (an FD1094's key may change in a round)
+			turnEnds();
+			before = clock_;
 		}
 		instruction();
 	}
