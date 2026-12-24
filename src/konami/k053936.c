@@ -1,0 +1,75 @@
+/* Copyright (c) David Haywood
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's devices/video/k053936.cpp (BSD-3-Clause). */
+
+#include "k053936.h"
+
+enum { X, Y, LINE_X, LINE_Y, DOT_X, DOT_Y, COARSE, HOW, LEFT, RIGHT, TOP, BOTTOM };  // the registers
+enum { COARSE_LINE = 0x4000, COARSE_DOT = 0x0040, COARSE_TABLE_X = 0x8000, COARSE_TABLE_Y = 0x0080 };
+enum { BY_LINES = 0x0040, WINDOW = 0x0002 };
+enum { FRACTION = 11, TILE = 16 };
+
+struct Walk {
+	uint32_t x, y;                                   // of the picture's left edge, in 2^-FRACTION dots
+	uint32_t stepX, stepY;
+};
+
+static int32_t step(uint16_t word, bool coarse) {
+	return (int16_t) word * (coarse ? 256 : 1);
+}
+
+static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const struct Walk* a, int line, int from, int to, bool solid, uint8_t mark) {
+	struct K053936Cell cell = { 0 };
+	unsigned last = UINT32_MAX;
+	unsigned const width = w->columns * TILE, height = w->rows * TILE;
+	uint32_t x = a->x + (uint32_t) from * a->stepX, y = a->y + (uint32_t) from * a->stepY;
+	uint16_t* const dots = p->dots + (size_t) line * (size_t) p->width;
+	uint8_t* const marks = p->marks + (size_t) line * (size_t) p->width;
+	for (int i = from; i < to; i++, x += a->stepX, y += a->stepY) {
+		unsigned mapX = x >> FRACTION, mapY = y >> FRACTION;
+		if (w->endless) {
+			mapX &= width - 1, mapY &= height - 1;
+		} else if (mapX >= width || mapY >= height) {
+			continue;
+		}
+		unsigned const place = mapY / TILE * w->columns + mapX / TILE;
+		if (place != last) {
+			w->cell(mapX / TILE, mapY / TILE, &cell);
+			last = place;
+		}
+		uint8_t const dot = cell.dots[mapY % TILE * TILE + (mapX % TILE ^ cell.turnX)];
+		if (dot || solid) {
+			dots[i] = (uint16_t) (cell.color + dot), marks[i] |= mark;
+		}
+	}
+}
+
+void k053936Draw(const struct K053936* k, const struct K053936Wiring* w, struct KonamiPicture* p, bool solid, uint8_t mark) {
+	const uint16_t* const r = k->registers;
+	bool const lines = r[HOW] & BY_LINES, window = lines && (r[HOW] & WINDOW) && r[RIGHT];
+	int left = 0, right = p->width, top = p->from, bottom = p->to;
+	if (window) {
+		int const windowLeft = r[LEFT] + w->right + 2 - p->left, windowRight = r[RIGHT] + w->right + 2 - p->left;
+		int const windowTop = r[TOP] + w->down - 2 - p->top, windowBottom = r[BOTTOM] + w->down - 2 - p->top;
+		left = windowLeft > left ? windowLeft : left, right = windowRight < right ? windowRight : right;
+		top = windowTop > top ? windowTop : top, bottom = windowBottom < bottom ? windowBottom : bottom;
+	}
+	for (int line = top; line < bottom; line++) {
+		int const y = p->top + line - w->down, x = p->left - w->right;
+		struct Walk a;
+		if (lines) {
+			const uint16_t* const entry = &k->lines[4 * ((unsigned) y & (K053936_LINES - 1))];
+			a.stepX = (uint32_t) step(entry[2], r[COARSE] & COARSE_TABLE_X), a.stepY = (uint32_t) step(entry[3], r[COARSE] & COARSE_TABLE_Y);
+			a.x = (uint32_t) (256 * (int16_t) (entry[0] + r[X])), a.y = (uint32_t) (256 * (int16_t) (entry[1] + r[Y]));
+		} else {
+			a.stepX = (uint32_t) step(r[DOT_X], r[COARSE] & COARSE_DOT), a.stepY = (uint32_t) step(r[DOT_Y], r[COARSE] & COARSE_DOT);
+			a.x = (uint32_t) (256 * (int16_t) r[X] + y * step(r[LINE_X], r[COARSE] & COARSE_LINE));
+			a.y = (uint32_t) (256 * (int16_t) r[Y] + y * step(r[LINE_Y], r[COARSE] & COARSE_LINE));
+		}
+		a.x += (uint32_t) x * a.stepX, a.y += (uint32_t) x * a.stepY;
+		walk(w, p, &a, line, left, right, solid, mark);
+	}
+}

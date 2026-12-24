@@ -14,6 +14,8 @@ enum {
 	KONAMI_DARK = 0x8000,         // of a dot's color: a shadow lies on it
 	KONAMI_BRIGHT = 0x4000,       // or a light
 	KONAMI_COLORS = 0x4000,
+	KONAMI_SHADES = 14,           // on boards with three kinds of shadows: how far their number, 1 to 3, is up in a dot
+	KONAMI_MIXED = 0x2000,        // on boards that mix two dots, whose colors' numbers are smaller: what is in `beneath` shines through this one
 	KONAMI_SPRITE = 31,           // what a sprite's dot leaves as the mark, seen or not
 	KONAMI_SHADED = 0x80,         // a shadow has been cast here, and no other follows
 	KONAMI_SHADED_FAR = 0xC0,     // and it falls on sprites further back too
@@ -29,8 +31,10 @@ struct KonamiPicture {
 	bool turnX, turnY;               // it is shown the other way round
 	uint16_t* dots;                  // width to a line
 	uint8_t* marks;
+	uint16_t* beneath;               // NULL for boards that don't mix
 };
 bool konamiPictureLoad(struct KonamiPicture* p, int left, int top, int width, int height);
+bool konamiPictureMixes(struct KonamiPicture* p);  // it is one of a board that mixes
 void konamiPictureFree(struct KonamiPicture* p);
 void konamiPictureFill(struct KonamiPicture* p, unsigned color);  // and nothing drawn yet
 // Into arcPicture: the colors as they are, under a shadow and under a light (these two may be NULL where nothing casts any)
@@ -62,8 +66,9 @@ void konamiColors(const uint8_t* words, unsigned count, uint32_t* colors);
 // The same from the host's words; or of red, green and blue
 void konamiColorsBgr(const uint16_t* words, unsigned count, uint32_t* colors);
 void konamiColorsRgb(const uint16_t* words, unsigned count, uint32_t* colors);
-// Those of 8 bits for each part, in two words
+// Those of 8 bits for each part, in two words: red, green, blue; or the other way round
 void konamiColorsWide(const uint16_t* words, unsigned count, uint32_t* colors);
+void konamiColorsWideBgr(const uint16_t* words, unsigned count, uint32_t* colors);
 // And what a shadow or a light makes of them: each part times a factor. (MAME has 0.6, and one over that, for boards that nobody has measured.)
 void konamiShade(const uint32_t* colors, unsigned count, float factor, uint32_t* shaded);
 

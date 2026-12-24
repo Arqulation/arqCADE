@@ -16,10 +16,16 @@ bool konamiPictureLoad(struct KonamiPicture* p, int left, int top, int width, in
 	return p->dots && p->marks;
 }
 
+bool konamiPictureMixes(struct KonamiPicture* p) {
+	p->beneath = calloc((size_t) p->width * (size_t) p->height, sizeof(p->beneath[0]));
+	return p->beneath;
+}
+
 void konamiPictureFree(struct KonamiPicture* p) {
 	free(p->dots);
 	free(p->marks);
-	p->dots = NULL, p->marks = NULL;
+	free(p->beneath);
+	p->dots = NULL, p->marks = NULL, p->beneath = NULL;
 }
 
 void konamiPictureFill(struct KonamiPicture* p, unsigned color) {
@@ -50,7 +56,7 @@ static inline void dotDraw(const struct KonamiStamp* s, unsigned dot, uint16_t* 
 	if (dot == 0) {
 		return;
 	}
-	unsigned const kind = s->all ? KONAMI_SHADOW : dot == s->last ? s->kind : KONAMI_OPAQUE;
+	unsigned const kind = s->all || dot == s->last ? s->kind : KONAMI_OPAQUE;
 	bool const hidden = (s->under | 1u << KONAMI_SPRITE) >> (*mark & KONAMI_MARKS) & 1;  // (by a sprite in front of it, whatever else)
 	if (s->plain) {
 		*to = (uint16_t) (kind != KONAMI_OPAQUE ? *to | s->shade : s->color + dot);
@@ -61,7 +67,8 @@ static inline void dotDraw(const struct KonamiStamp* s, unsigned dot, uint16_t* 
 		}
 	} else {
 		if (!hidden) {
-			*to = (uint16_t) ((s->color + dot) | ((*mark & KONAMI_SHADED_FAR) == KONAMI_SHADED_FAR ? s->shade : 0));
+			unsigned const shaded = (*mark & KONAMI_SHADED_FAR) == KONAMI_SHADED_FAR ? *to & (KONAMI_DARK | KONAMI_BRIGHT) : 0;
+			*to = (uint16_t) ((s->color + dot) | shaded);
 		}
 		*mark = KONAMI_SPRITE;
 	}
@@ -115,6 +122,12 @@ void konamiColorsRgb(const uint16_t* words, unsigned count, uint32_t* colors) {
 void konamiColorsWide(const uint16_t* words, unsigned count, uint32_t* colors) {
 	for (unsigned i = 0; i < count; i++) {
 		colors[i] = (words[2 * i] & 0xFFu) << 16 | words[2 * i + 1];
+	}
+}
+
+void konamiColorsWideBgr(const uint16_t* words, unsigned count, uint32_t* colors) {
+	for (unsigned i = 0; i < count; i++) {
+		colors[i] = (words[2 * i + 1] & 0xFFu) << 16 | (words[2 * i + 1] & 0xFF00u) | (words[2 * i] & 0xFFu);
 	}
 }
 
