@@ -114,10 +114,15 @@ def in_mame(name, folder, work, **more):
     with open("%s/cfg/%s.cfg" % (work, name), "w") as f:  # (without the marks that MAME draws where a light gun points)
         f.write('<?xml version="1.0"?><mameconfig version="10"><system name="%s"><crosshairs>%s</crosshairs></system></mameconfig>'
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
-    environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
+    # A recording with nothing in it but its date, which MAME then starts at: 2000-01-01, as arcrun does. (No dot in its name: the libretro core takes
+    # what has one for a file beside the set.)
+    with open(work + "/start", "wb") as f:
+        f.write(struct.pack("<8sQBB2x12s32s", b"MAMEINP", 946684800, 3, 0, name[:11].encode(), b"") + zlib.compress(b""))
+    environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, TZ="UTC0", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
-                 "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram"], 900, env=environment, cwd=work)
+                 "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram", "-input_directory", work,
+                 "-playback", "start"], 900, env=environment, cwd=work)
 
 
 def part(name, path, system, more):
@@ -134,6 +139,7 @@ def part(name, path, system, more):
         shots = []
         said = [line for line in said.split("\n") if line.startswith("MAME reset")]
         text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
+        text += [line for line in error.split("\n") if "mameframes.lua" in line][:1]  # (a fault in the script, such as a place that MAME doesn't have)
         pictures, memories = len(streams[0].crcs), len(streams[2].crcs)
         if memories != pictures:
             text.insert(0, "arqCADE's memories (arcWatched) aren't as long as kit/watch has them: %d times that for %d pictures" % (memories, pictures))

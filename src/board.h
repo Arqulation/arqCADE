@@ -26,6 +26,9 @@ struct ArcClock {
 static inline void arcClockSet(struct ArcClock* c, uint64_t hertz, uint64_t base) {
 	c->hertz = hertz, c->base = base, c->rest = 0;
 }
+static inline void arcClockRate(struct ArcClock* c, uint64_t hertz, uint64_t base) {  // the same while it runs, or for one from a state
+	c->hertz = hertz, c->base = base, c->rest %= base;
+}
 // The cycles from the frame's start to a time
 static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
 	return (int64_t) ((ticks * c->hertz + c->rest) / c->base);
@@ -75,6 +78,10 @@ struct Arc68k {
 	uint16_t bus;       // the last word on its data bus
 	uint8_t held;       // held in reset
 	uint8_t unmasked;   // the level went up to 7, which is taken once whatever the mask is
+	uint8_t over;       // by how many cycles its last run came past its end, up to 255
+	uint8_t later;      // the interrupt that came waits for one more instruction
+	uint8_t took;       // the cycles of its last instruction, up to 255
+	uint8_t spare;
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words
