@@ -30,9 +30,9 @@ static retro_log_printf_t log_cb;
 static bool loaded, picking;
 static char gamePath[4096], systemFolder[4096];
 
-// Options (Arqulators' docs/OPTIONS.md): these, then the cabinet's DIP switches
+// Options (Arqulators' docs/OPTIONS.md): these, and the cabinet's DIP switches behind System's
 
-enum { SWITCHES = 48, OWN = 12 };
+enum { SWITCHES = 48, OWN = 13 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -65,6 +65,10 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_vector_glow", "Vector Line Glow", NULL,
 		"A soft light on both sides of a vector monitor's lines, as its glass spreads it. Wider takes longer to draw.",
 		NULL, "video", { { "0", "Off" }, { "2", "Narrow" }, { "4", "Medium" }, { "8", "Wide" }, { NULL, NULL } }, "0" },
+	{ "arq_cade_panel", "Cabinet Lamps", NULL,
+		"For cabinets with lamps or digits beside the screen, which show the score of some games: they are drawn under the picture. Off leaves "
+		"the picture alone.",
+		NULL, "video", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 	{ "arq_cade_rotate", "Rotate Vertical Games", NULL,
 		"Games made for a screen on its side are turned upright. Off leaves them as the board draws them, for a "
 		"screen that is on its side too. Applies when a game is opened.",
@@ -84,14 +88,15 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 		"A crosshair where each gun points, in its player's color, in games that don't show one.",
 		NULL, "input", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 };
-static struct retro_core_option_v2_category categories[] = {
+static const struct retro_core_option_v2_category allCategories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
-	{ "switches", "DIP Switches", "The switches on this game's board." },
+	{ "system_switches", "System: DIP Switches", "The switches on this game's board." },
 	{ "video", "Video", "Vector monitors, vertical games, and cabinets with two screens." },
 	{ "input", "Input", "Light guns." },
 	{ NULL, NULL, NULL },
 };
+static struct retro_core_option_v2_category categories[sizeof(allCategories) / sizeof(allCategories[0])];
 static struct retro_core_option_v2_definition optionDefinitions[OWN + SWITCHES + 1];
 static struct retro_core_options_v2 options = { categories, optionDefinitions };
 static struct {
@@ -116,7 +121,11 @@ static void slug(char* to, size_t size, const char* from) {
 
 static void giveOptions(void) {
 	memset(optionDefinitions, 0, sizeof(optionDefinitions));
-	memcpy(optionDefinitions, ownOptions, sizeof(ownOptions));
+	int systems = 0;
+	while (!strncmp(ownOptions[systems].category_key, "system", 6)) {
+		optionDefinitions[systems] = ownOptions[systems];
+		systems++;
+	}
 	switchCount = 0;
 	for (int i = 0; loaded && i < arcSwitches() && switchCount < SWITCHES; i++) {
 		const struct ArcField* const f = arcSwitch(i);
@@ -124,7 +133,7 @@ static void giveOptions(void) {
 		if (f->settings < 2 || !strcasecmp(name, "Unused") || !strcasecmp(name, "Unknown")) {
 			continue;
 		}
-		struct retro_core_option_v2_definition* const d = &optionDefinitions[OWN + switchCount];
+		struct retro_core_option_v2_definition* const d = &optionDefinitions[systems + switchCount];
 		char part[48];
 		slug(part, sizeof(part), name);
 		snprintf(switchOptions[switchCount].key, sizeof(switchOptions[0].key), "arq_cade_dip_%s_%s", arcGame.set->name, part);
@@ -140,7 +149,7 @@ static void giveOptions(void) {
 		d->key = switchOptions[switchCount].key;
 		d->desc = switchOptions[switchCount].name;
 		d->info = "A switch on the game's board. Most are read only when the game starts: Restart after a change.";
-		d->category_key = "switches";
+		d->category_key = "system_switches";
 		int n = 0;
 		for (int k = 0; k < f->settings && n < RETRO_NUM_CORE_OPTION_VALUES_MAX - 1; k++) {
 			const struct ArcSetting* const s = &arcSettings[f->first + k];
@@ -152,6 +161,13 @@ static void giveOptions(void) {
 			}
 		}
 		switchCount++;
+	}
+	memcpy(&optionDefinitions[systems + switchCount], &ownOptions[systems], (size_t) (OWN - systems) * sizeof(ownOptions[0]));
+	int n = 0;
+	for (size_t i = 0; i < sizeof(allCategories) / sizeof(allCategories[0]); i++) {
+		if (switchCount || !allCategories[i].key || strcmp(allCategories[i].key, "system_switches")) {
+			categories[n++] = allCategories[i];
+		}
 	}
 	optionsGive(environ_cb, &options);
 	optionsForget();
@@ -165,7 +181,8 @@ static bool showOptions(void) {
 	bool const gun = loaded && guns, vector = loaded && arcOutput.vector;
 	struct retro_core_option_display const some[] = { { "arq_cade_screens", loaded && arcOutput.screens > 1 }, { "arq_cade_gun_aim", gun },
 		{ "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") }, { "arq_cade_crosshair", gun },
-		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector } };
+		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector },
+		{ "arq_cade_panel", loaded && arcOutput.panel } };
 	for (size_t i = 0; i < sizeof(some) / sizeof(some[0]); i++) {
 		display = some[i];
 		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
@@ -206,6 +223,7 @@ static void readOptions(void) {
 		modeWas = mode, threadsWere = threads;
 		arcSetMode(mode, threads);
 	}
+	arcSetPanel(!optionIs(environ_cb, "arq_cade_panel", "disabled"));
 	int const screens = optionIs(environ_cb, "arq_cade_screens", "left") ? ARC_SCREENS_FIRST
 		: optionIs(environ_cb, "arq_cade_screens", "right") ? ARC_SCREENS_SECOND : ARC_SCREENS_ALL;
 	static int screensWere = -1;
@@ -290,6 +308,8 @@ static bool upright(void) {
 	return loaded && arcOutput.rotate & 1 && !optionIs(environ_cb, "arq_cade_rotate", "disabled");
 }
 
+static double shape;  // the picture's, as the frontend knows it
+
 void retro_get_system_av_info(struct retro_system_av_info* info) {
 	memset(info, 0, sizeof(*info));
 	if (!loaded) {
@@ -304,6 +324,7 @@ void retro_get_system_av_info(struct retro_system_av_info* info) {
 		(float) (upright() ? 1 / arcOutput.aspect : arcOutput.aspect) };
 	info->timing.fps = arcOutput.frameRate;
 	info->timing.sample_rate = arcOutput.soundRate;
+	shape = arcOutput.aspect;
 }
 
 static bool lightGun[ARC_PLAYERS];  // the ports that are one
@@ -692,6 +713,11 @@ void retro_run(void) {
 	readOptions();
 	readInput();
 	arcRunFrame();
+	if (arcOutput.aspect != shape) {                   // (a cabinet's lamps under the picture)
+		struct retro_system_av_info info;
+		retro_get_system_av_info(&info);
+		environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
+	}
 	if (guns && !optionIs(environ_cb, "arq_cade_crosshair", "disabled")) {
 		drawCrosshairs();
 	}

@@ -76,7 +76,9 @@ static void qsoundZip(const char* sub) {
 static void tables(void) {
 	for (int i = 0; i < arcSetCount; i++) {
 		const struct ArcSet* const s = &arcSets[i];
-		bool good = s->parent < arcSetCount && s->parent != i && (s->parent < 0 || arcSets[s->parent].parent < 0) && s->board < ARC_BOARDS;
+		// (a clone's parent may have a parent itself, but no further: the set with the board's own program, as PGM's)
+		int const board = s->parent >= 0 && s->parent < arcSetCount ? arcSets[s->parent].parent : -1;
+		bool good = s->parent < arcSetCount && s->parent != i && board < arcSetCount && (board < 0 || arcSets[board].parent < 0) && s->board < ARC_BOARDS;
 		good = good && *s->title && *s->name && arcSetNamed(s->name) == s;
 		for (unsigned r = 0; good && r < s->regions; r++) {
 			const struct ArcRegion* const region = &arcRegions[s->firstRegion + r];
@@ -212,7 +214,7 @@ static const char* discOf(const struct ArcSet* set) {
 static bool installed(void) {
 	for (uint32_t A = 0x06000000; A < 0x06000000 + MADE_DISC_FILE; A += 2) {
 		uint32_t const at = A - 0x06000000;
-		uint16_t const word = cps3Opcode(A, *(const uint16_t*) (cps3Fetch[A >> 16] + A));
+		uint16_t const word = cps3Opcode(A, *(const uint16_t*) (arcSh2Fetch[A >> 16] + A));
 		if (word != (madeDiscByte('1', at) << 8 | madeDiscByte('1', at + 1))) {
 			return false;
 		}

@@ -141,7 +141,7 @@ void tms36xxLoaded(struct Tms36xx* t) {
 	t->tune = t->tune > NOTES ? 0 : t->tune, t->place = t->place > TUNE ? TUNE : t->place, t->octave &= 3, t->second &= 1;
 	t->beat = t->beat < 0 ? 0 : t->beat, t->wait = t->wait < 0 ? 0 : t->wait;
 	for (unsigned i = 0; i < 2 * TMS36XX_VOICES; i++) {
-		t->level[i] &= MOST, t->fall[i] = t->fall[i] < 0 ? 0 : t->fall[i], t->count[i] = t->count[i] < 0 ? 0 : t->count[i];
+		t->level[i] &= MOST, t->fall[i] = t->fall[i] < -MOST * 1000 ? 0 : t->fall[i], t->count[i] = t->count[i] < 0 ? 0 : t->count[i];
 		t->pitch[i] = t->pitch[i] < 0 || t->pitch[i] > 0xFFFF ? 0 : t->pitch[i];
 	}
 }

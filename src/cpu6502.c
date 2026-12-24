@@ -1,0 +1,163 @@
+/* Copyright (c) David Haywood, Olivier Galibert
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * What Data East's logic does to the program: after MAME's dataeast/deco222.cpp, decocpu6.cpp and decocpu7.cpp (David Haywood) and
+ * cpu/m6502/odeco16.lst (Olivier Galibert), all BSD-3-Clause. */
+
+#include "cpu6502.h"
+
+#include <string.h>
+
+enum { FROM_PORT_0 = 0x67, FROM_PORT_1 = 0x4B, TO_PORT_0 = 0x8F };  // the CPU16's opcodes that do something
+
+struct Lines {
+	const struct Arc6502Bus* bus;
+	struct Arc6502* chip;
+	bool taken;  // the instruction under way is an interrupt
+};
+
+static inline uint8_t readAt(struct Lines* l, uint16_t at) {
+	const uint8_t* const page = l->bus->read[at >> 8];
+	l->chip->clock++;
+	return page ? page[at & 0xFF] : l->bus->readOther(at);
+}
+
+static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
+	uint8_t* const page = l->bus->write[at >> 8];
+	l->chip->clock++;
+	l->chip->wrote = 1;
+	if (page) {
+		page[at & 0xFF] = data;
+	} else {
+		l->bus->writeOther(at, data);
+	}
+}
+
+static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
+	uint8_t const data = readAt(l, at);
+	const uint8_t* const page = l->bus->opcodes[at >> 8];
+	bool const wrote = l->chip->wrote;
+	l->chip->wrote = 0;
+	switch (l->bus->kind) {
+	case ARC_DECO_222:
+		return (uint8_t) ((data & 0x9F) | (data & 0x20) << 1 | (data & 0x40) >> 1);
+	case ARC_DECO_CPU6:
+		return at & 1 ? (uint8_t) ((data & 0x0F) | (data & 0x40) << 1 | (data & 0x10) << 2 | (data & 0x80) >> 2 | (data & 0x20) >> 1) : data;
+	case ARC_DECO_CPU7:
+		return wrote && (at & 0x0104) == 0x0104
+			? (uint8_t) ((data & 0x13) | (data & 0x64) << 1 | (data & 0x08) << 2 | (data & 0x80) >> 5) : data;
+	default:
+		return page ? page[at & 0xFF] : data;
+	}
+}
+
+static inline uint8_t vectorAt(struct Lines* l, uint16_t at) {
+	if (at == 0xFFFE && l->taken && l->bus->acknowledge) {
+		l->bus->acknowledge();
+	}
+	return readAt(l, l->bus->kind != ARC_DECO_CPU16 ? at : (uint16_t) (0xFFF0 | (at < 0xFFFC ? 4 : 0) | ((at & 3) ^ 1)));
+}
+
+#define M6502_NAME(x) arc6502Cpu##x
+#define M6502_BUS struct Lines
+#define M6502_RD(m, a) readAt(m, a)
+#define M6502_WR(m, a, v) writeAt(m, a, v)
+#define M6502_OPCODE(m, a) opcodeAt(m, a)
+#define M6502_VECTOR(m, a) vectorAt(m, a)
+#include "m6502.inc"
+
+#undef M6502_NAME
+#undef M6502_CMOS
+#define M6502_NAME(x) arc65C02Cpu##x
+#define M6502_CMOS 2
+#include "m6502.inc"
+
+void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
+	for (unsigned page = start >> 8; page <= end >> 8; page++) {
+		b->read[page] = read ? read + ((page << 8) - start) : NULL;
+		b->write[page] = write ? write + ((page << 8) - start) : NULL;
+	}
+}
+
+// The opcodes that the CPU16's logic takes for itself: two bytes each. The others that a 6502 hasn't got pass in one cycle each, as MAME has it (one
+// board's program starts among some). False for one of the 6502's.
+static bool own(struct Lines* l) {
+	static const uint16_t empty[16] = {  // for each upper half, a bit for each lower one
+		0x909C, 0x9C94, 0x8884, 0x1C9C, 0x809C, 0x9C9C, 0x881C, 0x9C9C, 0x0A0D, 0xD88C, 0x8880, 0x808C, 0x888C, 0x9C9C, 0x888C, 0x9C9C,
+	};
+	struct M6502* const c = &l->chip->cpu;
+	const uint8_t* const apart = l->bus->opcodes[c->pc >> 8];
+	const uint8_t* const page = apart ? apart : l->bus->read[c->pc >> 8];
+	uint8_t const opcode = page ? page[c->pc & 0xFF] : 0xEA;
+	switch (opcode) {
+	case FROM_PORT_0: case FROM_PORT_1: case TO_PORT_0:
+	case 0x0B: case 0x13: case 0x23: case 0x3F: case 0x87: case 0xA3: case 0xBB:
+		break;
+	default:
+		if (empty[opcode >> 4] >> (opcode & 15) & 1) {
+			arc6502CpuFetch(l, c, c->pc++);
+			return true;
+		}
+		return false;
+	}
+	arc6502CpuFetch(l, c, c->pc++);
+	uint8_t const operand = arc6502CpuRead(l, c, c->pc++);
+	if (opcode == TO_PORT_0) {
+		l->bus->out(0, operand);
+	} else if (opcode == FROM_PORT_0 || opcode == FROM_PORT_1) {
+		c->a = l->bus->in(opcode == FROM_PORT_1);
+	}
+	return true;
+}
+
+void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
+	struct Lines lines = { b, p, false };
+	while (p->clock < until) {
+		if (p->clock >= p->event) {
+			b->event(p->clock);
+		}
+		if (p->held) {
+			p->clock = p->event < until ? (p->event > p->clock ? p->event : p->clock + 1) : until;
+			continue;
+		}
+		lines.taken = p->cpu.intPrev && !p->cpu.jammed;
+		if (b->kind == ARC_65C02) {
+			arc65C02CpuStep(&lines, &p->cpu);
+		} else if (b->kind != ARC_DECO_CPU16 || lines.taken || !own(&lines)) {
+			arc6502CpuStep(&lines, &p->cpu);
+		}
+	}
+}
+
+void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b) {
+	struct Lines lines = { b, p, false };
+	int64_t const now = p->clock;
+	if (b->kind == ARC_65C02) {
+		arc65C02CpuReset(&lines, &p->cpu);
+	} else {
+		arc6502CpuReset(&lines, &p->cpu);
+		p->cpu.s += b->kind == ARC_DECO_CPU16 ? 3 : 0;  // (MAME's leaves its stack as it was)
+	}
+	p->clock = now;  // (it takes seven cycles, in which nothing on these boards can happen)
+	p->wrote = 0;
+}
+
+void arc6502Power(struct Arc6502* p, const struct Arc6502Bus* b) {
+	memset(p, 0, sizeof(*p));
+	p->event = INT64_MAX;
+	p->cpu.x = 0x80;  // (What the registers hold at power isn't defined. MAME's keep comparisons with it in step.)
+	arc6502Reset(p, b);
+}
+
+void arc6502Frame(struct Arc6502* p, int64_t cycles) {
+	p->clock -= cycles;
+	p->event -= p->event == INT64_MAX ? 0 : cycles;
+}
+
+void arc6502Loaded(struct Arc6502* p) {
+	arc6502CpuLoaded(&p->cpu);
+	p->held = p->held != 0, p->wrote = p->wrote != 0;
+	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+}

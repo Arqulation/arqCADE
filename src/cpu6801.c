@@ -11,6 +11,7 @@
 
 enum { C = 1, V = 2, Z = 4, N = 8, I = 16, H = 32 };
 enum { WAITS_SAVED = 1, WAITS_SLEEPS = 2 };
+enum { LINE_ONCE = 2 };  // of line
 enum { END = 3 };  // of due[]: the counter's end
 enum { VECTOR_TRAP = 0xFFEE, VECTOR_END = 0xFFF2, VECTOR_COMPARE = 0xFFF4, VECTOR_CAPTURE = 0xFFF6, VECTOR_LINE = 0xFFF8,
 	VECTOR_SWI = 0xFFFA, VECTOR_NMI = 0xFFFC, VECTOR_RESET = 0xFFFE };
@@ -97,7 +98,7 @@ static void aim(struct Arc6801* p, const struct Arc6801Bus* b, bool all) {  // a
 		return;
 	}
 	for (unsigned n = 0; n < 3; n++) {
-		p->due[n] = p->clock + (uint16_t) (p->compare[n] - counter(p));
+		p->due[n] = n < compares(b) ? p->clock + (uint16_t) (p->compare[n] - counter(p)) : INT64_MAX;
 	}
 	p->due[END] = all ? p->clock + (uint16_t) (0xFFFF - counter(p)) : p->due[END];
 	soonest(p, b);
@@ -684,20 +685,28 @@ static bool interrupted(struct Arc6801* p, const struct Arc6801Bus* b) {
 		return false;
 	}
 	p->nmi = 0;
+	p->line = vector == VECTOR_LINE && p->line == LINE_ONCE ? 0 : p->line;
 	serve(p, b, vector);
 	return true;
+}
+
+static int64_t until_;
+
+void arc6801Stop(void) {
+	until_ = INT64_MIN;
 }
 
 void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
 	if (p->held) {
 		int64_t const by = until > p->clock ? until - p->clock : 0;  // (its counter stands still too)
-		p->clock += by, p->zero += by, p->next += by;
+		p->clock += by, p->zero += by, p->next += p->next < INT64_MAX / 2 ? by : 0;
 		for (unsigned n = 0; n < 4; n++) {
-			p->due[n] += by;
+			p->due[n] += p->due[n] < INT64_MAX / 2 ? by : 0;  // (others are never)
 		}
 		return;
 	}
-	while (p->clock < until && !p->held) {
+	until_ = until;
+	while (p->clock < until_ && !p->held) {
 		if (p->later) {
 			p->later = 0;
 		} else if ((p->nmi || p->line || (p->control & T_FLAGS) || p->flags2) && interrupted(p, b)) {
@@ -741,6 +750,10 @@ void arc6801Line(struct Arc6801* p, bool low) {
 	p->line = low;
 }
 
+void arc6801Once(struct Arc6801* p) {
+	p->line = LINE_ONCE;
+}
+
 void arc6801Nmi(struct Arc6801* p) {
 	p->nmi = 1;
 }
@@ -778,7 +791,7 @@ void arc6801Loaded(struct Arc6801* p) {
 	}
 	p->next = INT64_MAX;
 	for (unsigned n = 0; n < 4; n++) {
-		if (p->due[n] < p->clock || (p->due[n] > p->clock + 0x10000 && p->due[n] < INT64_MAX / 2)) {  // (a 6802's are never)
+		if (p->due[n] < p->clock || (p->due[n] > p->clock + 0x10000 && p->due[n] < INT64_MAX / 2)) {  // (those that a kind hasn't got are never)
 			p->due[n] = p->clock + 0x10000;
 		}
 		p->next = p->due[n] < p->next ? p->due[n] : p->next;

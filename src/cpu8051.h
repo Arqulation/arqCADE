@@ -16,8 +16,8 @@ enum { ARC_8051_DIVIDER = 12 };  // clocks to a cycle
 struct Arc8051Bus {
 	const uint8_t* rom;
 	uint32_t mask;                                   // its size less one
-	uint8_t (*read)(uint16_t address);               // MOVX
-	void (*write)(uint16_t address, uint8_t data);
+	uint8_t (*read)(uint16_t address);               // MOVX; NULL where nothing is out there: it reads as ones
+	void (*write)(uint16_t address, uint8_t data);   // may be NULL
 	uint8_t (*in)(unsigned port);                    // what is on a port's pins from outside; NULL for all ones
 	void (*out)(unsigned port, uint8_t data);        // a port's latch is written; may be NULL
 };

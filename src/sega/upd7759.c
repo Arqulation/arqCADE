@@ -13,7 +13,7 @@ enum { IDLE, DROP, START, FIRST, LAST_SAMPLE, DUMMY1, HIGH, LOW, DUMMY2, HEADER,
 
 void upd7759Power(struct Upd7759* u) {
 	memset(u, 0, sizeof(*u));
-	u->reset = u->md = u->rate = 1;
+	u->reset = u->md = u->rate = u->start = 1;
 }
 
 static void adpcm(struct Upd7759* u, unsigned nibble) {
@@ -35,8 +35,12 @@ static void ask(struct Upd7759* u, int32_t clocks, uint8_t next) {
 	u->left = clocks, u->state = next;
 }
 
+static uint8_t fetch(const struct Upd7759* u, const struct Upd7759Rom* rom, uint32_t at) {
+	return rom ? rom->data[(rom->bank << 17 | (at & 0x1FFFF)) % rom->size] : u->fifo;
+}
+
 // The numbers of clocks are MAME's, some measured there and some guessed.
-bool upd7759Step(struct Upd7759* u) {
+static bool step(struct Upd7759* u, const struct Upd7759Rom* rom) {
 	bool const before = u->drq;
 	switch (u->state) {
 	case IDLE:
@@ -47,32 +51,37 @@ bool upd7759Step(struct Upd7759* u) {
 		u->left = u->afterLeft, u->state = u->after;
 		break;
 	case START:
-		u->wanted = 0x10;  // (fed from outside; the number would come from the port otherwise)
+		u->wanted = rom ? u->fifo : 0x10;
 		u->left = 70, u->state = FIRST;
 		break;
 	case FIRST:
 		ask(u, 44, LAST_SAMPLE);
 		break;
 	case LAST_SAMPLE:
-		u->last = u->fifo;
+		u->last = fetch(u, rom, 0);
 		ask(u, 28, u->wanted > u->last ? IDLE : DUMMY1);
 		break;
 	case DUMMY1:
 		ask(u, 32, HIGH);
 		break;
 	case HIGH:
+		u->offset = (uint32_t) fetch(u, rom, u->wanted * 2u + 5) << 9;
 		ask(u, 44, LOW);
 		break;
 	case LOW:
+		u->offset |= (uint32_t) fetch(u, rom, u->wanted * 2u + 6) << 1;
 		ask(u, 36, DUMMY2);
 		break;
 	case DUMMY2:
+		u->offset++;
 		u->heard = 0;
 		ask(u, 36, HEADER);
 		break;
 	case HEADER:
-		u->repeat -= u->repeat != 0;
-		u->header = u->fifo;
+		if (u->repeat) {
+			u->repeat--, u->offset = u->repeatOffset;
+		}
+		u->header = fetch(u, rom, u->offset++);
 		u->rate = (uint8_t) ((u->header & 0x3F) + 1);
 		switch (u->header >> 6) {
 		case 0:  // silence
@@ -87,18 +96,18 @@ bool upd7759Step(struct Upd7759* u) {
 			ask(u, 36, COUNT);
 			break;
 		default:
-			u->repeat = (uint8_t) ((u->header & 7) + 1);
+			u->repeat = (uint8_t) ((u->header & 7) + 1), u->repeatOffset = u->offset;
 			ask(u, 36, HEADER);
 			break;
 		}
 		u->heard |= u->header != 0;
 		break;
 	case COUNT:
-		u->nibbles = (uint16_t) (u->fifo + 1);
+		u->nibbles = (uint16_t) (fetch(u, rom, u->offset++) + 1);
 		ask(u, 36, UPPER);
 		break;
 	case UPPER:
-		u->data = u->fifo;
+		u->data = fetch(u, rom, u->offset++);
 		adpcm(u, u->data >> 4);
 		ask(u, u->rate * 4, --u->nibbles ? LOWER : HEADER);
 		break;
@@ -114,13 +123,28 @@ bool upd7759Step(struct Upd7759* u) {
 	return u->drq && !before;
 }
 
+bool upd7759Step(struct Upd7759* u) {
+	return step(u, NULL);
+}
+
+void upd7759StepAlone(struct Upd7759* u, const struct Upd7759Rom* rom) {
+	step(u, rom);
+}
+
 void upd7759Reset(struct Upd7759* u, bool high) {
 	if (u->reset && !high) {
-		uint8_t const md = u->md, fifo = u->fifo;
+		uint8_t const md = u->md, fifo = u->fifo, start = u->start;
 		memset(u, 0, sizeof(*u));
-		u->md = md, u->fifo = fifo;
+		u->md = md, u->fifo = fifo, u->start = start;
 	}
 	u->reset = high;
+}
+
+void upd7759Start(struct Upd7759* u, bool high) {
+	if (u->state == IDLE && u->md && u->start && !high && u->reset) {
+		u->state = START, u->left = 4;
+	}
+	u->start = high;
 }
 
 void upd7759Md(struct Upd7759* u, bool high) {
