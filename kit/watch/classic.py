@@ -459,4 +459,9 @@ BOARDS = {
 		"watch": [("work RAM", 0x1000), ("objects and more", 0x2A00)],
 		"places": [0x3000, 0x0000],
 	},
+	"circus": {
+		"size": "248x256",
+		"watch": [("work RAM", 0x200), ("map", 0x400)],
+		"places": [":ram", ":videoram"],
+	},
 }
