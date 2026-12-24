@@ -987,6 +987,10 @@ void pokeyWrite(struct Pokey* p, uint16_t address, uint8_t value) {
 			p->poly9 = p->poly17 = 0;
 			p->div64 = 28 - 22;
 			p->div15 = 114 - 81;
+			if (arcMameLike) {  // (there the random numbers are seven cycles behind the chip's, the short ones one before, and the clocks start anew)
+				p->poly17 = POLY17 - 7, p->poly9 = (uint16_t) step9(0);
+				p->div64 = p->div15 = 0;
+			}
 		}
 		p->skctl = value;
 		break;
@@ -1076,6 +1080,7 @@ void pokeyPower(struct Pokey* p, struct PokeySound* s) {
 	memset(p, 0, sizeof(*p));
 	memset(s, 0, sizeof(*s));
 	pokeyReset(p);
+	p->skctl = 0, p->shutOff = 16;  // as if held since long ago: a program that lets it go without holding it first has its random numbers all the same
 }
 
 static void take(const struct Pokey* p, struct PokeySound* s, const struct PokeyWiring* w, uint32_t cycles, struct ArcStream* to) {
