@@ -32,7 +32,7 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/toaplan/toaplipt.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 
@@ -152,8 +152,9 @@ def calls(text, macros):
 
 
 def number(text, constants):
+	constants = {"IP_ACTIVE_LOW": "0xFFFFFFFF", "IP_ACTIVE_HIGH": "0"} | constants
 	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
-	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^\-]+", text):
+	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^&~\-]+", text):
 		sys.exit("mksets: not a number: " + text)
 	return int(eval(text.replace("/", "//")))
 
@@ -221,11 +222,19 @@ def memories(body, macros, constants):
 		elif name == "DISK_IMAGE_READONLY":
 			check = re.search(r"SHA1\((\w{8})", args[2])
 			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
-		elif name in LOADS:
-			group, swap, skip = LOADS[name]
+		elif name in LOADS or name == "ROMX_LOAD":
+			group, swap, skip = LOADS[name] if name in LOADS else (1, False, 0)
+			half = name[13:] if "_NIB_" in name else None
+			for flag in re.split(r"\s*\|\s*", args[4]) if name == "ROMX_LOAD" else ():
+				if re.match(r"ROM_SKIP\(", flag):
+					skip = value(flag[9:-1])
+				elif flag in ("ROM_SHIFT_NIBBLE_HI", "ROM_SHIFT_NIBBLE_LO"):
+					half = {"HI": "HIGH", "LO": "LOW"}[flag[-2:]]
+				elif flag != "ROM_NIBBLE":
+					sys.exit("mksets: a way to load a file it doesn't know: " + flag)
 			check, flags = hash_of(args[3])
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
-				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + name[13:]] if "_NIB_" in name else []) + flags) or "0"]
+				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + half] if half else []) + flags) or "0"]
 			rows.append(last)
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
@@ -269,7 +278,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 			word = "UNUSED" if AT_REST.match(word) else word
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
-			if not m and word not in KINDS and word not in AXES and key not in MAHJONG:
+			reset = word == "MEMORY_RESET"  # (another of the coin door's buttons, inside the cabinet)
+			if not m and not reset and word not in KINDS and word not in AXES and key not in MAHJONG:
 				sys.exit("mksets: a kind of input it doesn't know: " + word)
 			if word in AXES:
 				kind, axis = AXES[word]
@@ -278,6 +288,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 					dip["settings"] = [dict(value=0, name=""), dict(value=mask // (mask & -mask), name="")]
 			elif key:
 				put(mask, rest_of(mask, args[1]), "KEY", MAHJONG.index(key))
+			elif reset:
+				put(mask, rest_of(mask, args[1]), "SERVICE", 4, "Memory Reset")
 			else:
 				put(mask, rest_of(mask, args[1]), m.group(1) if m else KINDS[word], int(m.group(2)) if m else 0)
 			target = dip

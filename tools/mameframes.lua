@@ -60,6 +60,14 @@ local function words(name, size)
 		local ok, bytes = pcall(function() return emu.item((manager.machine.devices[":tc0110pcr"] or manager.machine.devices[":tc0110pcr_1"]).items["0/m_ram"]):read_block(0, size) end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
+	if tostring(name):find("+", 1, true) then  -- (several shares, one after the other)
+		local all = {}
+		for one in name:gmatch("[^+]+") do
+			all[#all + 1] = shares[one] and words(one, shares[one].size) or ""
+		end
+		local bytes = table.concat(all):sub(1, size)
+		return bytes .. string.rep("\0", size - #bytes)
+	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
 	if tag then  -- (what a chip keeps to itself, in words)
 		local ok, bytes = pcall(function() return emu.item(manager.machine.devices[tag].items["0/" .. item]):read_block(0, size) end)
