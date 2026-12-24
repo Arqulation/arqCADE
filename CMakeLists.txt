@@ -27,9 +27,8 @@ target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulator
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-m68020 arqulators-z80 PRIVATE arqulators-mcs48 arqulators-m6809 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
 	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-sn76489 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opl arqulators-opll arqulators-qsound arqulators-upd7810 arqulators-v60)
-target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi)
-# (the V60's floating point the same on every machine)
-set_source_files_properties(src/cpuv60.c PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+# (-ffp-contract=off: arithmetic in doubles, as the V60's and the sound circuits', the same on every machine)
+target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi -ffp-contract=off)
 # (its loops over the dots of a line, in vectors)
 set_source_files_properties(src/taito/tc0630fdp.c PROPERTIES COMPILE_OPTIONS "-O3")
 
