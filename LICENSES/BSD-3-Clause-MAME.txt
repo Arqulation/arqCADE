@@ -278,8 +278,12 @@ src/eeprom.h:
   src/devices/machine/eeprom.cpp                Copyright Aaron Giles
 src/es5505.c and src/es5505.h:
   src/devices/sound/es5506.cpp                  Copyright Aaron Giles
+src/es5506.c and src/es5506.h:
+  src/devices/sound/es5506.cpp                  Copyright Aaron Giles
 src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
+src/es8712.c and src/es8712.h:
+  src/devices/sound/es8712.cpp                  Copyright Quench, David Graves, R. Belmont
 src/ics2115.c and src/ics2115.h:
   src/devices/sound/ics2115.cpp                 Copyright Alex Marshall, nimitz, austere
 src/irem/drums.c:
@@ -634,6 +638,8 @@ src/misc/wink.c and src/misc/wink.h:
   src/mame/midcoin/wink.cpp                     Copyright Nicola Salmoria, Pierpaolo Prazzoli
 src/nmk112.h:
   src/devices/machine/nmk112.cpp                Copyright Alex W. Jackson
+src/pgm/adc0834.h:
+  src/devices/machine/adc083x.cpp               Copyright smf
 src/pgm/cave.c:
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/atlus/cave_v.cpp                     Copyright Luca Elia
@@ -645,6 +651,23 @@ src/pgm/cv1kdraw.c and src/pgm/cv1kdraw.h:
   src/mame/cave/cv1k_v.cpp                      Copyright David Haywood, Luca Elia, MetalliC
   src/mame/cave/cv1k_v_in.ipp                   Copyright David Haywood
   src/mame/cave/cv1k_v_pixel.ipp                Copyright David Haywood
+src/pgm/downtown.c:
+  src/mame/seta/downtown.cpp                    Copyright Luca Elia
+src/pgm/ds2430a.c and src/pgm/ds2430a.h:
+  src/devices/machine/ds2430a.cpp               Copyright AJR
+src/pgm/fuukifg2.c and src/pgm/fuukifg2.h:
+  src/mame/fuuki/fuukifg2.cpp                   Copyright Luca Elia, Paul Priest
+src/pgm/fuukifg3.c and src/pgm/fuukifg3.h:
+  src/mame/fuuki/fuukifg3.cpp                   Copyright Paul Priest, David Haywood, Luca Elia
+src/pgm/fuukivideo.c and src/pgm/fuukivideo.h:
+  src/mame/fuuki/fuukitmap.cpp                  Copyright Luca Elia, David Haywood
+  src/mame/fuuki/fuukispr.cpp                   Copyright Luca Elia, David Haywood
+src/pgm/hyprduel.c and src/pgm/hyprduel.h:
+  src/mame/metro/hyprduel.cpp                   Copyright Luca Elia, Hau
+src/pgm/i4100.c and src/pgm/i4100.h:
+  src/devices/video/imagetek_i4100.cpp          Copyright Luca Elia, David Haywood, Angelo Salese
+src/pgm/i5000snd.c and src/pgm/i5000snd.h:
+  src/devices/sound/i5000.cpp                   Copyright hap
 src/pgm/igs011.c and src/pgm/igs011.h:
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert
   src/mame/igs/igs011_video.cpp                 Copyright Luca Elia, Olivier Galibert
@@ -668,9 +691,20 @@ src/pgm/iqblock.c and src/pgm/iqblock.h:
   src/mame/igs/iqblock.cpp                      Copyright Nicola Salmoria, Ernesto Corvi
 src/pgm/k9f1g08.c and src/pgm/k9f1g08.h:
   src/devices/machine/nandflash.cpp             Copyright Raphael Nabet
+src/pgm/kiwame.c:
+  src/mame/seta/kiwame.cpp                      Copyright Luca Elia
 src/pgm/lordgun.c and src/pgm/lordgun.h:
   src/mame/igs/lordgun.cpp                      Copyright Luca Elia
   src/mame/igs/lordgun_v.cpp                    Copyright Luca Elia
+src/pgm/metro.c and src/pgm/metro.h:
+  src/mame/metro/metro.cpp                      Copyright Luca Elia, David Haywood
+  src/mame/metro/metro_v.cpp                    Copyright Luca Elia, David Haywood
+src/pgm/metrosound.c and src/pgm/metrosound.h:
+  src/mame/metro/metro.cpp                      Copyright Luca Elia, David Haywood
+src/pgm/ohmygod.c and src/pgm/ohmygod.h:
+  src/mame/atlus/ohmygod.cpp                    Copyright Nicola Salmoria
+src/pgm/patapata.c and src/pgm/patapata.h:
+  src/mame/atlus/patapata.cpp                   Copyright David Haywood
 src/pgm/pgm.c:
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/pgmprot_igs025_igs012.cpp        Copyright David Haywood, ElSemi
@@ -694,6 +728,23 @@ src/pgm/pgmprot.c and src/pgm/pgmprot.h:
   src/mame/igs/pgmprot_igs025_igs022.cpp        Copyright David Haywood, ElSemi
   src/mame/igs/pgmprot_igs025_igs028.cpp        Copyright David Haywood, ElSemi
   src/mame/igs/pgmprot_orlegend.cpp             Copyright Olivier Galibert, iq_132
+src/pgm/rabbit.c and src/pgm/rabbit.h:
+  src/mame/metro/rabbit.cpp                     Copyright David Haywood
+src/pgm/seta.c:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+src/pgm/seta2.c:
+  src/mame/seta/seta2.cpp                       Copyright Luca Elia, David Haywood
+src/pgm/setamachines.c and src/pgm/setamachines.h:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+src/pgm/setarace.c and src/pgm/setarace.h:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+  src/devices/machine/upd4992.cpp               Copyright Angelo Salese
+  src/devices/machine/ticket.cpp                Copyright Aaron Giles
+src/pgm/setasound.c and src/pgm/setasound.h:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+src/pgm/setavideo.c and src/pgm/setavideo.h:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+  src/mame/seta/downtown.cpp                    Copyright Luca Elia
 src/pgm/sprite013.c and src/pgm/sprite013.h:
   src/mame/atlus/sprite013.cpp                  Copyright Luca Elia
 src/pgm/tile038.c and src/pgm/tile038.h:
@@ -1052,6 +1103,17 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/igs/iqblock.cpp                      Copyright Nicola Salmoria, Ernesto Corvi
   src/mame/cave/cv1k.cpp                        Copyright David Haywood, Luca Elia, MetalliC
   src/mame/igs/pgm2.cpp                         Copyright David Haywood, Xing Xing, Andreas Naive
+  src/mame/atlus/ohmygod.cpp                    Copyright Nicola Salmoria
+  src/mame/atlus/patapata.cpp                   Copyright David Haywood
+  src/mame/metro/metro.cpp                      Copyright Luca Elia, David Haywood
+  src/mame/metro/hyprduel.cpp                   Copyright Luca Elia, Hau
+  src/mame/metro/rabbit.cpp                     Copyright David Haywood
+  src/mame/fuuki/fuukifg2.cpp                   Copyright Luca Elia, Paul Priest
+  src/mame/fuuki/fuukifg3.cpp                   Copyright Paul Priest, David Haywood, Luca Elia
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
+  src/mame/seta/downtown.cpp                    Copyright Luca Elia
+  src/mame/seta/kiwame.cpp                      Copyright Luca Elia
+  src/mame/seta/seta2.cpp                       Copyright Luca Elia, David Haywood
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
   src/mame/sega/segas16b_isgsm.cpp              Copyright David Haywood
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
@@ -1317,6 +1379,8 @@ src/tispeech.c:
   src/devices/sound/tms5110.cpp                 Copyright Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
   src/devices/sound/tms5110r.hxx                Copyright Frank Palazzolo, Couriersud, Jonathan Gevaryahu
   src/devices/sound/tms5220.cpp                 Copyright Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
+src/tmp68301.c and src/tmp68301.h:
+  src/devices/cpu/m68000/tmp68301.cpp           Copyright Olivier Galibert
 src/tms32010.c and src/tms32010.h:
   src/devices/cpu/tms320c1x/tms320c1x.cpp       Copyright Tony La Porta
 src/tms36xx.c:
@@ -1401,6 +1465,12 @@ src/wsg.c and src/wsg.h:
   src/devices/sound/namco.cpp                   Copyright Nicola Salmoria, Aaron Giles
 src/x1001.c and src/x1001.h:
   src/devices/video/x1_001.cpp                  Copyright Luca Elia, David Haywood
+src/x1010.c and src/x1010.h:
+  src/devices/sound/x1_010.cpp                  Copyright Luca Elia
+src/x1012.c and src/x1012.h:
+  src/mame/seta/x1_012.cpp                      Copyright Luca Elia
+src/x1020.c and src/x1020.h:
+  src/devices/video/x1_020_dx_101.cpp           Copyright Luca Elia, David Haywood
 src/ymz280b.c and src/ymz280b.h:
   src/devices/sound/ymz280b.cpp                 Copyright Aaron Giles
 src/ymz770.c and src/ymz770.h:
