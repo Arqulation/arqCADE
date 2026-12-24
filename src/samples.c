@@ -123,16 +123,20 @@ void arcSampleStart(struct ArcSamples* s, unsigned channel, unsigned sound, bool
 	arcSamplePart(s, channel, sound, 0, UINT32_MAX, loop);
 }
 
+uint32_t arcSampleRate(unsigned sound) {
+	return sound < ARC_SAMPLE_SOUNDS && sounds[sound].count ? sounds[sound].rate : 0;
+}
+
 void arcSampleStop(struct ArcSamples* s, unsigned channel) {
 	s->channel[channel].sound = -1;
 }
 
 void arcSamplesTo(struct ArcSamples* s, unsigned n, unsigned rate, struct ArcStream* out) {
-	int32_t sums[256];
+	int32_t sums[2][256];
 	while (n) {
 		unsigned const now = n < 256 ? n : 256;
 		n -= now;
-		memset(sums, 0, now * sizeof(sums[0]));
+		memset(sums, 0, sizeof(sums));
 		for (unsigned i = 0; i < ARC_SAMPLE_CHANNELS; i++) {
 			struct ArcSampleChannel* const c = &s->channel[i];
 			if (c->sound < 0 || c->paused) {
@@ -156,12 +160,13 @@ void arcSamplesTo(struct ArcSamples* s, unsigned n, unsigned rate, struct ArcStr
 				uint32_t const at = (uint32_t) (c->at >> 32), next = at + 1 < c->count ? at + 1 : 0;
 				int32_t const part = (int32_t) (c->at >> 17 & 0x7FFF);
 				int32_t const v = (data[at] * (0x8000 - part) + data[next] * part) >> 15;
-				sums[k] += v * c->volume >> 8;
+				int32_t const loud = v * c->volume >> 8;
+				sums[0][k] += c->side == 2 ? 0 : loud, sums[1][k] += c->side == 1 ? 0 : loud;
 				c->at += step;
 			}
 		}
 		for (unsigned k = 0; k < now; k++) {
-			arcStreamAdd(out, sums[k], sums[k]);
+			arcStreamAdd(out, sums[0][k], sums[1][k]);
 		}
 	}
 }

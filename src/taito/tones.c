@@ -191,7 +191,7 @@ void tonesPower(void) {
 	psgPower(&t->psg[1]);
 	t->loud[0] = t->loud[1] = t->psgLoud[0] = t->psgLoud[1] = LOUDEST, t->on = 1, t->dac = 128;
 	t->ask = t->cpu.event = wiring->blanks ? INT64_MAX : every();
-	arcStreamSet(&music, TONES_RATE, TONES_RATE, 1.0);
+	arcStreamSet(&music, TONES_RATE, TONES_RATE, wiring->okiLoud > 0 ? wiring->okiLoud : 1.0);
 	arcStreamSet(&noises[0], TONES_RATE, TONES_RATE, wiring->psgLoud / 2);  // (a PSG channel's most is the whole here, and half on MAME)
 	arcStreamSet(&noises[1], TONES_RATE, TONES_RATE, wiring->psgLoud / 2);
 	arcStreamSet(&voice, TONES_RATE, TONES_RATE, wiring->dacLoud);
