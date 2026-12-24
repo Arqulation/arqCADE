@@ -497,12 +497,11 @@ static bool interrupted(struct Arc8080* p, const struct Arc8080Bus* b) {
 		return true;
 	}
 	if (p->irq) {
-		uint8_t const instruction = p->vector;
 		p->enabled = p->halted = 0;
 		if (b->acknowledge) {
-			b->acknowledge();
+			b->acknowledge();                 // (which may set the vector)
 		}
-		one(p, b, instruction);
+		one(p, b, p->vector);
 		return true;
 	}
 	return false;
