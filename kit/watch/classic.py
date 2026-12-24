@@ -459,6 +459,16 @@ BOARDS = {
 		"watch": [("work RAM", 0x1000), ("objects and more", 0x2A00)],
 		"places": [0x3000, 0x0000],
 	},
+	"gottlieb": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x3000), ("map", 0x400), ("tiles", 0x1000), ("objects", 0x100), ("colors", 0x20)],
+		"places": [0x0000, ":videoram", ":charram", ":spriteram", ":paletteram"],
+		"machines": {
+			"reactor": [(0x0000, 0x2000), ":videoram", ":charram", ":spriteram", ":paletteram"],
+			"gottlieb1_rom": [(0x0000, 0x1000), ":videoram", ":charram", ":spriteram", ":paletteram"],
+			"gottlieb2_ram_rom": [(0x0000, 0x2000), ":videoram", ":charram", ":spriteram", ":paletteram"],
+		},
+	},
 	"circus": {
 		"size": "248x256",
 		"watch": [("work RAM", 0x200), ("map", 0x400)],
