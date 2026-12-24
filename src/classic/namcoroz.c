@@ -48,7 +48,7 @@ static void linesDraw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const u
 				uint16_t const code = ram[at] & 0x3FFF;
 				known = at;
 				tile = v->tiles + (size_t) ((v->tile ? v->tile(code, field) : code) % v->count) * 256;
-				outline = v->masks + (size_t) (code % v->maskCount) * 32;
+				outline = v->masks + (size_t) ((v->mask ? v->mask(code, field) : code) % v->maskCount) * 32;
 			}
 			if (outline[(fromY & 15) * 2 + (fromX >> 3 & 1)] & 0x80 >> (fromX & 7)) {
 				to[x] = (uint16_t) (t->color + tile[(fromY & 15) * 16 + (fromX & 15)]);

@@ -960,7 +960,7 @@ static bool fieldsLoad(void) {
 			unsigned const b = outline->data[i], c = b >> 4 | b << 4, d = (c >> 2 & 0x33) | (c << 2 & 0xCC);
 			outline->data[i] = (uint8_t) ((d >> 1 & 0x55) | (d << 1 & 0xAA));
 		}
-		hw.fields = (struct NamcoC169View) { from->data, outline->data, from->size / 256, outline->size / 32, m->kind == FLIES ? turnedFlies : turnedRides, C169_WORDS, 0, 15 };
+		hw.fields = (struct NamcoC169View) { from->data, outline->data, from->size / 256, outline->size / 32, m->kind == FLIES ? turnedFlies : turnedRides, C169_WORDS, 0, 15, NULL };
 	}
 	return true;
 }

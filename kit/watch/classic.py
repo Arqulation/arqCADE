@@ -537,4 +537,13 @@ BOARDS = {
 		"watch": [("video RAM", 0x800), ("work RAM", 0x1700), ("characters", 0x1000), ("waves", 0x100)],
 		"places": [0x44000, 0x44800, ":char_gfx_ram", ":waveram"],
 	},
+	"namconb1": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x10000), ("shared RAM", 0x8000), ("objects", 0x20000), ("maps", 0x10000)],
+		"places": [0x1C0000, 0x200000, 0x600000, 0x640000],
+		"machines": {
+			"outfxies": [0x1C0000, 0x200000, 0x600000, 0x680000],
+			"machbrkr": [0x1C0000, 0x200000, 0x600000, 0x680000],
+		},
+	},
 }

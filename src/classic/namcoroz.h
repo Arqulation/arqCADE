@@ -22,6 +22,7 @@ struct NamcoC169View {             // how a board has it wired
 	uint32_t words;                // its memory's size, a power of two
 	uint16_t base;                 // the first color's number
 	uint8_t banks;                 // a mask for the number of its 256 colors: 7 or 15
+	uint32_t (*mask)(uint16_t code, unsigned field);  // which outline; NULL: that of the code itself
 };
 // The fields whose place among the layers (0 to 15) is this one. marks: gets mark for each dot that is drawn
 void namcoC169Draw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const uint16_t* ram, const uint16_t control[NAMCO_C169_CONTROLS],
