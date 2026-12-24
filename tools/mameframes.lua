@@ -19,8 +19,12 @@ if os.getenv("KIT_PATCHES") then  -- (kit/patches.txt: bytes that both emulators
 			for place, at, bytes in line:gmatch("(%S+):(%x+)=(%x+)") do
 				local who, name = place:match("^(%l+)/(.+)$")
 				name = ":" .. (name or place)
+				local memory, write = manager.machine.memory.regions[name] or manager.machine.memory.shares[name], "write_u8"
+				if name:sub(2, 2) == "@" then  -- (what a processor sees there: where MAME has a decoded program in no memory of a name)
+					memory, write = manager.machine.devices[":" .. name:sub(3)].spaces["program"], "write_direct_u8"
+				end
 				for n = 0, who == "ours" and -1 or #bytes / 2 - 1 do
-					(manager.machine.memory.regions[name] or manager.machine.memory.shares[name]):write_u8(tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
+					memory[write](memory, tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
 				end
 			end
 		end
@@ -79,9 +83,11 @@ local function words(name, size)
 		end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
-	if type(name) == "number" then
-		local space = manager.machine.devices[device .. ":maincpu"].spaces["program"]
-		local bytes = space:read_range(name, name + size - 1, 8)
+	local cpu, from = tostring(name):match("^(.+)@(%x+)$")  -- (":audiocpu@8000": what another processor sees from an address on)
+	if cpu or type(name) == "number" then
+		local space = manager.machine.devices[cpu or device .. ":maincpu"].spaces["program"]
+		from = cpu and tonumber(from, 16) or name
+		local bytes = space:read_range(from, from + size - 1, 8)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
 	local share, w = shares[name], {}
@@ -176,6 +182,9 @@ local function held(at)  -- by player, what is pressed in arcrun's frame `at`
 	end
 	return all
 end
+local function nearest(x)
+	return x < 0 and -math.floor(-x + 0.5) or math.floor(x + 0.5)
+end
 -- Sets whose guns are sticks to MAME
 local GUNS = { "^alien3", "^jpark", "^othunder", "^spacegun" }
 local function gunned()
@@ -246,7 +255,7 @@ local function wire()  -- every field that something is pressed on: a function f
 			elseif kind:match("^JOYSTICK") then
 				local key = WAYS[kind:match("_(%a+)$")]
 				value = function(all) return all[player][key] end
-			elseif AXES[kind] or kind == "DIAL" then
+			elseif AXES[kind] or kind:match("^DIAL") then
 				analog = true
 				local least, most_, rest, back = f.minvalue, f.maxvalue, f.defvalue, f.analog_reverse
 				local gun = kind:match("^LIGHTGUN") or (kind:match("^AD_STICK") and gunned())
@@ -264,12 +273,15 @@ local function wire()  -- every field that something is pressed on: a function f
 						if not at then
 							return nil
 						end
-						at = (at + 32767) / 65534
-						at = (back and most_ - (most_ - least) * at or least + (most_ - least) * at) - (f.crosshair_offset or 0) * (most_ - least)
-						return math.max(0, math.min(f.mask, math.floor(at + 0.5)))
-					elseif kind == "DIAL" or kind:match("^TRACKBALL") then
-						local far = kind == "DIAL" and p.turn * 256 or pushed(p) * 10
-						rolled = rolled + (kind == "DIAL" and far or far < 0 and -(-far // 128) or far // 128)
+						local from, to, size = back and most_ or least, back and least or most_, math.abs(f.crosshair_scale or 1)
+						local off = nearest((f.crosshair_offset or 0) * (to - from))
+						if size ~= 0 and size ~= 1 then  -- (the picture shows less than all that it can read, or more: as tools/mksets.py has it)
+							to, off = from + nearest((to - from) / size), nearest(off / size)
+						end
+						return math.max(0, math.min(f.mask, from - off + nearest((to - from) * (at + 32767) / 65534)))
+					elseif kind:match("^DIAL") or kind:match("^TRACKBALL") then
+						local far = kind:match("^DIAL") and p.turn * 256 or pushed(p) * 10
+						rolled = rolled + (kind:match("^DIAL") and far or far < 0 and -(-far // 128) or far // 128)
 						if rolled == 0 then  -- (once a value is set MAME gives it as the whole port's, and the switches beside it read as zeros)
 							return nil
 						end
@@ -290,7 +302,7 @@ local function wire()  -- every field that something is pressed on: a function f
 				end
 			end
 			if value then
-				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind == "DIAL" or kind:match("^TRACKBALL")) }
+				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind:match("^DIAL") or kind:match("^TRACKBALL")) }
 			end
 		end
 	end

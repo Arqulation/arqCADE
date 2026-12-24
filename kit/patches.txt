@@ -28,7 +28,7 @@ mspacmab maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
 mspacpls maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
 mspacmanbg2 maincpu:4768=3e35 maincpu:47d2=3e44 maincpu:556c=3e8f
 mschamp maincpu:4768=3e35 maincpu:47d2=3e44 maincpu:556c=3e8f maincpu:c768=3e06 maincpu:c7d2=3e59 maincpu:d56c=3ef8
-mspacii maincpu:1fb0=3e35 maincpu:8768=3e44 maincpu:87d2=3e8f maincpu:956c=3e06 maincpu:97d2=3e59
+mspacii maincpu:8768=3e44 maincpu:87d2=3e8f maincpu:956c=3e06 maincpu:97d2=3e59
 painter maincpu:b3f=3e35 maincpu:1303=3e44 maincpu:1f41=3e8f maincpu:23e2=3e06
 paintrlr maincpu:8a7=3e35 maincpu:8d4=3e44 maincpu:12f0=3e8f
 superabc maincpu:14768=3e35 maincpu:147d2=3e44 maincpu:1556c=3e8f
@@ -46,8 +46,8 @@ dkongf maincpu:2ba=21196000
 dkongjrj maincpu:2cd=21196000
 mspactwin ours/maincpu:9276=c7e8 mame/decrypted_opcodes_high:1276=3e mame/maincpu:9277=35 ours/maincpu:932b=3722 mame/decrypted_opcodes_high:132b=3e mame/maincpu:932c=44
 mspactwina ours/maincpu:9276=c7e8 mame/decrypted_opcodes_high:1276=3e mame/maincpu:9277=35 ours/maincpu:932b=3722 mame/decrypted_opcodes_high:132b=3e mame/maincpu:932c=44
-strtheat ours/maincpu:17c2=624e mame/maincpu:117c2=3e35 ours/maincpu:17fa=62ac mame/maincpu:117fa=3e44 ours/maincpu:3a71=62c1 mame/maincpu:13a71=3e8f
-strtheata ours/maincpu:1822=624e mame/maincpu:11822=3e35 ours/maincpu:185f=62ac mame/maincpu:1185f=3e44 ours/maincpu:3aea=62c1 mame/maincpu:13aea=3e8f
+strtheat ours/maincpu:17c2=624e mame/maincpu:117c2=3e35 ours/maincpu:17fa=62ac mame/maincpu:117fa=3e44 ours/maincpu:3698=62c1 mame/maincpu:13698=3e8f ours/maincpu:3a71=62e8 mame/maincpu:13a71=3e06
+strtheata ours/maincpu:1822=624e mame/maincpu:11822=3e35 ours/maincpu:185f=62ac mame/maincpu:1185f=3e44 ours/maincpu:3711=62c1 mame/maincpu:13711=3e8f ours/maincpu:3aea=62e8 mame/maincpu:13aea=3e06
 jammin maincpu:c3=3e35 maincpu:3aa6=3e44 maincpu:3ac9=3e8f maincpu:3ada=3e06
 dkonghrd maincpu:2cd=21196000
 dkongj maincpu:2cd=21196000
@@ -112,3 +112,32 @@ griffono maincpu:269e=3e35 maincpu:30aa=3e44
 phoenixi maincpu:269e=3e35 maincpu:30aa=3e44
 vautourz maincpu:269e=3e35 maincpu:30aa=3e44
 vautourza maincpu:30aa=3e44
+dkonghs ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
+dkongike ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
+dkongjrc ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
+dkongjrhs ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
+dkongx ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000 ours/braze:90b4=24c43000 mame/@maincpu:82b4=21196000
+dkongx11 ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000 ours/braze:90b4=24c43000 mame/@maincpu:82b4=21196000
+dkongddk ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
+pestplce maincpu:eac=3e35 maincpu:eb6=3e44
+dkong3 maincpu:8b9f=3e35 maincpu:8ba9=3e44
+dkong3hs ours/braze:b19f=e99c mame/@maincpu:8b9f=3e53 ours/braze:b1a9=e938 mame/@maincpu:8ba9=3e62
+dkong3j maincpu:8b9f=3e35 maincpu:8ba9=3e44
+dkong3b maincpu:9b9e=3e35 maincpu:9ba8=3e44
+drakton ours/maincpu:1383=e2c7 mame/maincpu:15383=3e35 ours/maincpu:13ef=e2fd mame/maincpu:153ef=3e44 ours/maincpu:1420=e25a mame/maincpu:15420=3e8f ours/maincpu:184d=e2fb mame/maincpu:1584d=3e06 ours/maincpu:1e95=e294 mame/maincpu:15e95=3e59 ours/maincpu:1ea3=e224 mame/maincpu:15ea3=3ef8 ours/maincpu:1ecc=e293 mame/maincpu:15ecc=3e13 ours/maincpu:230e=e232 mame/maincpu:1630e=3e9a ours/maincpu:2351=e2c6 mame/maincpu:16351=3e3d ours/maincpu:2cd5=e2ec mame/maincpu:16cd5=3e6c ours/maincpu:2ce3=e2d1 mame/maincpu:16ce3=3e57 ours/maincpu:2ceb=e268 mame/maincpu:16ceb=3eee
+drktnjr ours/maincpu:1383=e2c7 mame/maincpu:15383=3e35 ours/maincpu:13ef=e2fd mame/maincpu:153ef=3e44 ours/maincpu:1420=e25a mame/maincpu:15420=3e8f ours/maincpu:184d=e2fb mame/maincpu:1584d=3e06 ours/maincpu:1e95=e294 mame/maincpu:15e95=3e59 ours/maincpu:1ea3=e224 mame/maincpu:15ea3=3ef8 ours/maincpu:1ecc=e293 mame/maincpu:15ecc=3e13 ours/maincpu:230e=e232 mame/maincpu:1630e=3e9a ours/maincpu:2351=e2c6 mame/maincpu:16351=3e3d ours/maincpu:2cd5=e2ec mame/maincpu:16cd5=3e6c ours/maincpu:2ce3=e2d1 mame/maincpu:16ce3=3e57 ours/maincpu:2ceb=e268 mame/maincpu:16ceb=3eee
+mario maincpu:ea1=3e35 maincpu:eab=3e44
+mariof maincpu:ea1=3e35 maincpu:eab=3e44
+mariog maincpu:ea1=3e35 maincpu:eab=3e44
+masao maincpu:ea1=3e35 maincpu:eab=3e44
+marioj maincpu:eac=3e35 maincpu:eb6=3e44
+marioja maincpu:eac=3e35 maincpu:eb6=3e44
+punchout maincpu:5e6=3e35 maincpu:5ea=3e44 maincpu:16cb=3e8f maincpu:1726=3e06 maincpu:178e=3e59 maincpu:1818=3ef8 maincpu:1886=3e13 maincpu:19c2=3e9a maincpu:19db=3e3d maincpu:1d7f=3e6c maincpu:20fe=3e57 maincpu:2631=3eee maincpu:2d3b=3ee1 maincpu:2f09=3ea0 maincpu:2fe8=3e5b maincpu:3024=3e02 maincpu:3067=3e45
+punchouta maincpu:5e6=3e35 maincpu:5ea=3e44 maincpu:16cb=3e8f maincpu:1726=3e06 maincpu:178e=3e59 maincpu:1818=3ef8 maincpu:1886=3e13 maincpu:19c2=3e9a maincpu:19db=3e3d maincpu:1d7f=3e6c maincpu:20fe=3e57 maincpu:2631=3eee maincpu:2d3b=3ee1 maincpu:2f09=3ea0 maincpu:2fe8=3e5b maincpu:3024=3e02 maincpu:3067=3e45
+punchoutj maincpu:5e6=3e35 maincpu:5ea=3e44 maincpu:16cb=3e8f maincpu:1726=3e06 maincpu:178e=3e59 maincpu:1818=3ef8 maincpu:1886=3e13 maincpu:19c2=3e9a maincpu:19db=3e3d maincpu:1d7f=3e6c maincpu:20fe=3e57 maincpu:2631=3eee maincpu:2d3b=3ee1 maincpu:2f09=3ea0 maincpu:2fe8=3e5b maincpu:3024=3e02 maincpu:3067=3e45
+punchita maincpu:606=3e35 maincpu:60a=3e44 maincpu:1708=3e8f maincpu:1763=3e06 maincpu:17cb=3e59 maincpu:1855=3ef8 maincpu:18c3=3e13 maincpu:19ff=3e9a maincpu:1a18=3e3d maincpu:1dbc=3e6c maincpu:214f=3e57 maincpu:2682=3eee maincpu:2d3b=3ee1 maincpu:2f09=3ea0 maincpu:2fe8=3e5b maincpu:3024=3e02 maincpu:3067=3e45
+spnchout maincpu:5ae=3e35 maincpu:5e8=3e44 maincpu:5eb=3e8f maincpu:5ef=3e06 maincpu:826=3e59 maincpu:87d=3ef8 maincpu:1bc7=3e13 maincpu:1bd3=3e9a maincpu:1c85=3e3d maincpu:1ced=3e6c maincpu:1d77=3e57 maincpu:1dee=3eee maincpu:1f41=3ee1 maincpu:1f5a=3ea0 maincpu:23c8=3e5b maincpu:2787=3e02 maincpu:2d01=3e45 maincpu:3372=3e94 maincpu:354a=3e1f maincpu:3629=3ed6 maincpu:3665=3e69 maincpu:36a8=3e48
+spnchouta maincpu:5ae=3e35 maincpu:5e8=3e44 maincpu:5eb=3e8f maincpu:5ef=3e06 maincpu:826=3e59 maincpu:87d=3ef8 maincpu:1bc7=3e13 maincpu:1bd3=3e9a maincpu:1c85=3e3d maincpu:1ced=3e6c maincpu:1d77=3e57 maincpu:1dee=3eee maincpu:1f41=3ee1 maincpu:1f5a=3ea0 maincpu:23c8=3e5b maincpu:2787=3e02 maincpu:2d01=3e45 maincpu:3372=3e94 maincpu:354a=3e1f maincpu:3629=3ed6 maincpu:3665=3e69 maincpu:36a8=3e48
+spnchoutj maincpu:5ae=3e35 maincpu:5e8=3e44 maincpu:5eb=3e8f maincpu:5ef=3e06 maincpu:826=3e59 maincpu:87d=3ef8 maincpu:1bc7=3e13 maincpu:1bd3=3e9a maincpu:1c85=3e3d maincpu:1ced=3e6c maincpu:1d77=3e57 maincpu:1dee=3eee maincpu:1f41=3ee1 maincpu:1f5a=3ea0 maincpu:23c8=3e5b maincpu:2787=3e02 maincpu:2cf8=3e45 maincpu:3372=3e94 maincpu:354a=3e1f maincpu:3629=3ed6 maincpu:3665=3e69 maincpu:36a8=3e48
+punchoutah maincpu:5e6=3e35 maincpu:5ea=3e44 maincpu:16cb=3e8f maincpu:1726=3e06 maincpu:178e=3e59 maincpu:1818=3ef8 maincpu:1886=3e13 maincpu:19c2=3e9a maincpu:19db=3e3d maincpu:1d7f=3e6c maincpu:20fd=3e57 maincpu:2631=3eee maincpu:2d3b=3ee1 maincpu:2f09=3ea0 maincpu:2fe8=3e5b maincpu:3024=3e02 maincpu:3067=3e45
+armwrest maincpu:626=3e35 maincpu:9fb=3e44 maincpu:1e1d=3e8f maincpu:1e3d=3e06 maincpu:24ff=3e59 maincpu:2618=3ef8 maincpu:2a16=3e13 maincpu:2dd3=3e9a maincpu:30de=3e3d maincpu:310c=3e6c maincpu:43d7=3e57
