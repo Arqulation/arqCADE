@@ -1324,6 +1324,7 @@ static void power(void) {
 	if (hw.m->cpu == IS_6800 || hw.m->voices & REVENGE) {
 		arc6801Power(&board.other, &otherBus);
 	}
+	board.nmi = NMI / 2;                              // (half a turn of its counter: by then the program has its stack)
 	sn76477Power(&board.saucer);
 	board.saucer.vcoBySlf = hw.kind != CIRCUIT_CANE, board.saucer.shape = 1;
 	sn76477Off(&board.saucer, true);
@@ -1342,7 +1343,7 @@ static void power(void) {
 	}
 	double const louder = !strncmp(hw.m->name, "lrescue", 7) || !strcmp(hw.m->name, "escmars") ? 0.75 : 1.0;
 	arcStreamSet(&saucer, SOUND_RATE, arcOutput.soundRate, 0.5);
-	arcStreamSet(&beeps, SOUND_RATE, arcOutput.soundRate, 0.25);
+	arcStreamSet(&beeps, SOUND_RATE, arcOutput.soundRate, 0.25 * 0.546);  // (MAME divides its loudspeaker's filter by the sum of its steps' sizes)
 	arcStreamSet(&recordings, SOUND_RATE, arcOutput.soundRate, louder);
 	arcStreamSet(&tones, PSG_HERTZ / PSG_CLOCKS, arcOutput.soundRate, 0.375);
 	if (hw.circuit) {
