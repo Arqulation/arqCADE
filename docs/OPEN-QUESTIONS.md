@@ -1,5 +1,7 @@
 # Open questions
 
+Capcom's, Sega's, Taito's and the small makers' boards are here, with the shared processors and sound chips. The other makers' are in `docs/boards`, one file each.
+
 ## A document says one thing and MAME another
 
 The code follows the document in each but the last. A real board, or a video of one, would settle them.
@@ -81,6 +83,100 @@ No maker's document was found for any of these, so each of the lists below is wh
 - **`hexaa`**: MAME takes its second Z80's clock chip for a guard, and the set doesn't run there.
 - **`opwolf3`** with an empty battery RAM is upside down until its test menu has put the factory's settings in: on MAME too.
 - **`bubsymphb`** shows nothing, here and there.
+
+## Capcom's boards before the CPS, copies of the CPS1, and boards beside one
+
+### Guesses that a real board, or a video of one, would settle
+
+- **How long the hardware holds a processor**: while it copies the objects' list on the boards of `lwings`, `sidearms` and `tigeroad`, and when a program and the picture want the same memory. MAME leaves most of it out, and so does this.
+- **`gng`**: what its color RAM holds at power. Shades are there here, so that the first test's text can be read.
+- **`blktiger`**: how many of a color's dots are over the objects. Nobody has read that from a PROM.
+- **`gunsmoke`**: bit 5 of its control byte. **`avengers`**: what E006 does. **`srumbler`**: how many frames a second.
+- **`1942`**: how loud its PSGs are against each other. MAME has them at a tenth, through a resistor of 10 kilohms.
+- **`fball`**: which half of its program runs, and its MSM6295's clock.
+- **`sf`**: the clock of its 8751, and whether its second Z80 really comes 8,000 times a second. **`pushman`**: how long its guard takes. **`bionicc`** and `tigeroad`: how long the 8751 holds the 68000.
+- **`supduck`**: whether the bit for the blank is on during it or outside, and what its other interrupt is for. **`madgear`**: a PROM for what is in front of what, which nobody has found a use for.
+- **Copies of the CPS1**: for some, the tables of which layer is in front are guessed from what the game looks like (`wofr1bl`, `knightsb`, `sf2m1`). The PICs that play the voices were never read out. `fcrash` has two bits at its MSM5205s that MAME takes for their volume; here they stop them.
+- **`kenseim`**: what the wires between its Z80 and the moles say, and which of its strobes does what. The strip under the picture shows the moles by the names that MAME gives them.
+
+### On purpose not as MAME has it
+
+- **When a program changes the picture**, the lines that the beam has passed stay as they were. `arcrun -mame` draws it whole.
+- **Objects of the copies** end at the list's end mark wherever that is. MAME looks at a fixed number of them, and on `fcrash` and `ffightblb` at a place that it writes the mark to itself.
+- **MAME changes the programs** of some copies as it loads them. The boards run their own programs here.
+
+## Sega's boards before System 16, and copies of System 16
+
+### Guesses that a real board, or a video of one, would settle
+
+- **System 1 and 2**: whether the moving map stands half a dot aside of the fixed one, how the Z80 PIO's ready line behaves in its first mode, and why `nob`'s guard answers as it does.
+- **VIC Dual**: when the sea's edge falls inside a character; the 555 of the play counter; the resistors of the second game on the boards that hold two.
+- **`blockade`**: its noise, and how long a coin holds the processor.
+- **`suprloco`**: 60 frames a second, its color resistors, and why everything is purple for a moment at a tunnel. **`angelkds`**: what its two bits that turn the halves off show instead. **`deniam`**: why the picture is darker for a moment when a coin falls, as on MAME.
+- **`zaxxon`'s boards**: how long the chip that copies objects takes, and `razmataz`'s counter at C80A, which goes on with every read here, as on MAME.
+- **`turbo`'s three boards**: the curve of the oscillators that make an object wider, by the data sheet's drawing; the first board's trimmers, set as on the one that was measured; the sound of the engines, which are recordings at several speeds.
+- **The G-80**: whether an opcode waits for two cycles or three. MAME counts them twice where the program isn't encrypted. Whether `spaceod` finds what its ship touches by the color or by the shape. Two ports of `pignewt`, one bit of `monsterb`.
+- **The G-80 with lines**: a bang as two ships meet and the engines' loudness, which nobody has recorded; the clock and the noise filter of the sound board that has a program sent to it.
+- **Copies of System 16 and 18**: how far each map is aside of the original's, and what they do with the bits that say which object is in front of which map.
+
+### On purpose not as MAME has it
+
+- **The copies' maps scroll** where their programs ask for it. On MAME two of the System 18 ones don't, and `eswatbl2` shows tiles there that have already been written over.
+- **`eswatbl` and `bloxeedbl`**: a register at 3E2000 and a guard, which MAME goes round.
+
+### Pictures that part from MAME's and need nothing done
+
+- **Random numbers**: a program that takes them from a Z80's count of opcodes gets others here than on MAME, whose count begins elsewhere. The comparison puts a constant in both (`kit/patches.txt`).
+- **`005`** steps its random number in a loop that waits for an interrupt, so a cycle's difference makes it another game.
+
+## Taito's boards of 1980 to 1985
+
+### Guesses that a real board, or a video of one, would settle
+
+- **How many frames a second**, taken for 60: `gsword`, `scyclone`, `rollrace`, `suprridr`, `ssrj`, `cyclemb`, `minivadr`.
+- **`scyclone`** and **`rollrace`**: what is wired to the two SN76477s of the first, and what makes the noise of the skates on the second. Both are silent there.
+- **`suprridr`**: a noise that the board makes by itself, and the second bank of its colors. **`fspiderb`**: what a shot looks like.
+- **`ssrj`**: its colors. The PROMs were never read out. Also how wide its picture is.
+- **`gsword`**: two bits that its sound chip reads. **`wyvernf0`**: what three of its latches do.
+- **`cyclemb`** and `skydest`: what their four controllers do beyond what the programs ask for, for none was read out.
+- **`sbowling`**: how its crystal is divided, and which wire each coin switch has. **`roundup`**: how much each bit of the PROM behind the characters is worth.
+
+## The small makers' boards
+
+### Guesses that a real board, or a video of one, would settle
+
+- **Sounds that nobody has measured**: `beaminv` and `dorachan` have circuits that are silent here. The three tones of `cvs` stand in for what an XP8038 makes. `flower`'s own chip: when a note repeats, how it ends, and which bits choose the volumes.
+- **Clocks and dividers**: `freekick`, `usgames`, `news`, `aquarium`, `blackt96`, `speedspn`, `mrflea`, `megaphx`'s sound, `fantland` and those like it, the rate of `littlerb`'s samples, the interrupts of `skyarmy`, and `timelimt`'s, which come with every second frame.
+- **Guards**: `mole`'s answers are known only for what its program asks, and one of them by where it asks from. So are `cvs`'s, `wink`'s, `pirates`' and `freekick`'s (an 8748 that was never read out). `epos`: the fourth of its ways to encrypt.
+- **PICs that were never read out**: the one behind the voices of `actionhw`, of which this has what is known from `kickgoal`'s and from the program's side.
+- **Colors**: `dday`'s back map, which MAME has from a picture of it; `carjmbre`'s backdrop; the colors above 256 of `efdt`.
+- **Turning the picture over** for a player on the other side: `mirax`, `taxidriv`, `vampire` and `battlex` have a bit for it that no known program sets, or that does something else.
+- **`vampire`**: what puts the addresses of two of its interrupts on the bus: they aren't where a 6809 looks for them. Also what is at 0814 and 0815.
+- **`sstrangr`**: which of two ports turns its SN76477 on. **`topdrive`**: its wheel's port, and what interrupt 6 is for. **`amspdwy`**: how far its wheel turns in a frame. **`wallc`**: the clock of its converter.
+- **`thief`**: how long the helper takes that copies shapes. **`megaphx`**: how a row that the picture chip has taken comes to be shown (`indervid.c`). **`littlerb`**: MAME runs its TMS34010 a fifth faster than its crystal, for some scenes flicker otherwise.
+- **`borntofi`** with trackballs: how many steps a turn has.
+
+### On purpose not as MAME has it
+
+- **`dribling`'s circuits** (`driblesound.c`) have the schematic's values where MAME has others: two capacitors of the kicks, the loudness of the kicks, 3.75 volts out of its timers.
+- **`r2dtank`**: the 6802 answers FF when a tune has ended. MAME makes 0 of it, for the game stopped there. It hasn't stopped here so far.
+- **`borntofi`**: all four of its voices are heard. MAME sends the third one out twice and the fourth not at all.
+- **`carjmbre`**, `popper`, `flower`: their processors take turns more often than on MAME.
+- **`pengadvb`**: a register that is written while a line is drawn counts from the next one. MAME draws eight dots at a time from what it was.
+
+### Pictures that part from MAME's and need nothing done
+
+- **`r2dtank`** (93.8%): single frames in which a shot was drawn before the one emulator looked and after the other.
+- **`popper`** (44.6%): MAME 0.289 can stop its Z80s in the middle of an instruction, and here they finish it. From the first such place on the demonstration goes another way.
+- **`carjmbre`** (81.1%), `pengadvb` (83.6%): MAME's way to draw, as above.
+- **`eswatbl2`** (70.4%): tiles that MAME should have drawn anew.
+
+## Processors, and circuits that are calculated
+
+- **8088** (`cpu8088.c`): as in MAME, whole words, the queue and an interrupt's entry cost no more than Intel's table for the 8086 says, which is too fast for an 8088. Otherwise than in MAME: XOR of a register into memory takes 16 cycles, not 9; opcode 82 has a carry; "less than" doesn't look at the zero flag; IMUL's flags say whether the upper half is needed; the overflow flag after a shift by CL is the last step's; HLT wakes for an interrupt that already waits.
+- **TMS34010** (`cpu34010.c`): some twenty places where MAME parts from TI's manual. `tests/mame/tms34010/patch.py` lists them at its top.
+- **MAME's list of circuits** (`discrete`): three of its nodes may be a step late by their rounding, and one filter's table stays empty at one setting. Ours has neither. The comparison keeps both.
+- **V30**: MAME stops a processor's turn now and then for the sound's sake, and a repeated instruction then takes two cycles more. `arcrun -mame` does the same.
 
 ## Sound that parts from MAME's and needs nothing done
 

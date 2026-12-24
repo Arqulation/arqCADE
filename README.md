@@ -1,10 +1,10 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It runs Capcom's CPS1, CPS2 and CPS3, Sega's 16-bit and 32-bit sprite boards and most of Taito's: 1,683 sets so far. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS and many smaller makers, of 1976 to 2016: 4,303 sets so far, which are versions of about 1,200 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
-**On real sets:** `kit/` runs the sets beside MAME 0.285, 30 seconds each from power on, and counts the pictures that are MAME's to the dot.
+**On real sets:** `kit/` runs the sets beside MAME, from power on, and counts the pictures that are MAME's to the dot. The numbers of the three CPS boards below are against MAME 0.285, 30 seconds each. The other boards were compared with 0.289, whose source they are written after.
 
 **CPS1**, December 22, 2026: 233 sets at commit 8ff79a1, 30 seconds each. In 227 at least 95% of the pictures were MAME's to the dot. The others:
 
@@ -22,13 +22,28 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 **CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Arqulators' recompiler runs the CPS3's processor. An earlier build with an interpreter ran at 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast.
 
-**Sega** (435 sets) and **Taito** (630 sets), December 2026: each board was put beside MAME as it was written, at rest and with coins, start and the controls pressed. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md`. Ten sets don't load yet: `gprider`, `gprideru`, `gpriderj` and `rascot` (more boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
+**The others**, December 2026. Each board was put beside MAME as it was written, at rest and with coins, start and the controls pressed, and its sound against MAME's. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md` and `docs/boards`.
+
+| Boards of | Sets | Games | Which |
+|---|---|---|---|
+| Capcom | 844 | 137 | The CPS1, CPS2 and CPS3; copies of the CPS1; everything before it, from 1984 on; a cabinet with moles |
+| Taito | 694 | 242 | The F2, B, Z, H, X, L, SZ and F3 systems, the boards with several screens, and most of the smaller ones from 1980 on |
+| Sega | 690 | 203 | System 16A, 16B, 18, 24, 32 and Multi 32, the boards with scaled sprites and copies of them; System 1 and 2, VIC Dual, the G-80 with dots and with lines, and others from 1976 on |
+| Makers of 1978 to 1986 | 460 | 140 | Boards like those of the first maze, space and ladder games, and what ran on copies of them |
+| Data East | 428 | 124 | From its cassette system of 1980 to the ARM boards |
+| Konami | 333 | 92 | From 1982 to its last boards for sprites |
+| IGS and Cave | 275 | 45 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3 |
+| Toaplan and Psikyo | 198 | 56 | With a 68000, a Z80 or an SH-2 |
+| Irem | 191 | 62 | From the M27 to the M107 |
+| Small makers | 190 | 104 | 48 boards of 1978 to 1997 |
+
+Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
 | Part | State | Checked | Not checked |
 |---|---|---|---|
-| Set loading | MAME 0.289's 233 sets of capcom/cps1.cpp, found by checksum in a zip or 7z: split, merged (in folders or not) or non-merged. A file with the right name and size but another checksum is used, and that is said | All three styles on two families, made up with the listed checksums; 232 of the 233 load and start on made-up data (the program of `sf2stt` isn't whole), also under the memory checker; one set as a 7z; 232 real sets, each in its own zip | Real merged sets. The 204 of FBNeo's 437 CPS1 sets that aren't here: 184 that MAME doesn't have, the rest in MAME's drivers for bootleg sound boards |
+| Set loading | The sets of MAME 0.289's drivers for these boards, found by checksum in a zip or 7z: split, merged (in folders or not) or non-merged. A file with the right name and size but another checksum is used, and that is said | All three styles on two families, made up with the listed checksums; every set of every board loads and starts on made-up data, or says why it can't; one set as a 7z; each real set in its own zip, split | Real merged sets. The 204 of FBNeo's 437 CPS1 sets that aren't here: 184 that MAME doesn't have, the rest in MAME's drivers for bootleg sound boards |
 | Version picker | A screen that lists the versions a file holds. Off by option, or a version named in the path (`game.zip#name`) | Through the libretro core, with 14 versions in one file | In RetroArch itself |
 | The picture | The CPS-A and CPS-B: three tile layers, row scroll, stars, sprites, priorities, the palette | Three test programs beside MAME 0.264, with MAME's way of drawing, palette timing, brightness and bus use put in: all of 1,100 frames the same to the dot, 1,068 of 1,100 with stars (the other 32 differ in when star colors change), and on the QSound board all but a number that the sound program writes and the start | The places where the chips' study and MAME disagree (`docs/OPEN-QUESTIONS.md`). Flipped screens beside MAME |
 | The 68000 and Z80 | Arqulators', with the bus time that the CPS-A takes from the 68000 | By the test programs | Speed against a real board. ROM and RAM waiting states aren't modeled |
@@ -41,7 +56,10 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | Save states | Yes | Load in every mode and play the same again: pictures and sound over 350 frames of each program | |
 | Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (a Pi 5, at commit f0c2593) | |
 | Speed | About 20 times full speed on the x86-64 machine this was made on | | The RG353M and the Pi 5 |
-| Controls | Joysticks, up to four players, the dials, and each board's DIP switches as options | The options and the inputs of one set | The rest |
+| Controls | Joysticks, up to four players, dials, trackballs, pedals, wheels, light guns, the keys of mahjong and card games, and each board's DIP switches as options | The options and the inputs of one set | The rest |
+| Sounds that a board makes by circuits | Worked out from the circuit's parts where that is known (`src/discrete`, `src/nodal.c`). Elsewhere recordings stand in, as in MAME: the packs that MAME's and FBNeo's players have, one for each game, in a folder `samples` beside the sets, or in the system folder's `samples`, `arqcade/samples` or `fbneo/samples` | 92 circuits beside MAME's; the packs' rates and loops by a test of its own | Against boards |
+| Monitors with lines instead of dots | Drawn at any size, with the lines' width and glow as options | 14 sets beside MAME, line by line | On a handheld |
+| Lamps and digits of a cabinet | A strip under the picture, which an option turns off | By eye | |
 | Not there yet | High scores, cheats, the standalone app | | |
 
 ## Building

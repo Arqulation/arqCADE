@@ -1,6 +1,6 @@
 # arqCADE's checks on real sets
 
-For a computer with your own CPS1 sets and MAME, and for the handhelds. Nothing here downloads anything: it reads a folder of sets and writes a report beside itself.
+For a computer with your own sets and MAME, and for the handhelds. Nothing here downloads anything: it reads a folder of sets and writes a report beside itself.
 
 First, in the kit's folder: `chmod +x arcrun-*`
 
@@ -34,6 +34,19 @@ For each set below 95% it runs both once more with their memories written out, a
 
 A set that shows its title in the pictures reaches it. No test can tell that by itself.
 
+### More of it
+
+- **What is compared.** `watch/*.py` has a list for each board: the picture's size, and up to eight of its memories with their places in MAME. `tools/places.py` turns them into `places.lua` and `parts.json` for the two scripts that read them, and explains the forms that a place can have.
+- **`--keys`** presses a coin, start and the controls in both, or what is given, as `"coin@600-605 start@760-765 right@900-1000"`. MAME has the presses by the names of its own lists.
+- **`--frames`** (1,800), **`--only set,set`**, **`--jobs`**, **`--out`**.
+- **`KIT_PATCHES=patches.txt`**: bytes that both emulators put into a program before it starts, where that takes random numbers from what no two emulators have alike: the Z80's R register, or the rounds of a loop that waits. Where a program is encrypted, a line has other bytes for either (`ours/`, `mame/`).
+- **`KIT_VIEW`, `KIT_GAP`**: the name of MAME's view that has a cabinet's screens side by side, and the dots between them.
+- **MAME starts each set anew**: without its configuration and saved memories, at the same date and hour as arqCADE, and what a watchdog resets is noted ("reset after 201").
+- **Cabinets with a mirror** are compared unturned, as the board draws them. **Vector monitors** are compared by the lines' ends in a picture of 640 by 480.
+- **Chips that are zips of their own** in MAME have to be in one of the folders: `qsound`, `m68705p3`, `m68705p5`, `m68705r3`, `ym2413`, and the packs of recorded sounds in a folder `samples`.
+
+`states.sh` looks at every set's saved state by itself, and `sound.sh` plays the same presses in both and compares the sound with `tools/soundlike.c`: how alike, how loud, at which pitch, and by which bands.
+
 ## 2. Speed on the RG353M and the Pi 5
 
 On the device, with a few heavy sets in a folder:
@@ -46,4 +59,4 @@ It runs each for 3,000 frames in Exact, Balanced and Fast and prints how many ti
 
 ## What is in the kit
 
-`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `apart.py` writes `apart.txt`. `run.py` and `job.sh` are the arqlab job around `realsets.py`. `names.txt` has the names of the sets arqCADE knows. `speed.sh`, `mameframes.lua` and `framecmp.py` are the other scripts.
+`arcrun-x86_64` and `arcrun-aarch64` are arqCADE without a frontend, built static from the commit in `COMMIT`. `apart.py` writes `apart.txt`. `run.py` and `job.sh` are the arqlab job around `realsets.py`. `names.txt` has the names of the sets arqCADE knows. `patches.txt` and `watch` are as above. `speed.sh`, `mameframes.lua` and `framecmp.py` are the other scripts.

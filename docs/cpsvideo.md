@@ -51,3 +51,5 @@ The board calls `cpsVideoStep` for each of the 262 lines, which replaces the `cp
 The state has no pointers. Call `cpsVideoLoaded` with the game's own config after loading one.
 
 `cpsvideotest.c` checks scenes with known dots, then compares the drawing with a second, dot at a time version of the rules on random data. Both were written by the same hand, so it finds slips in the code and not mistakes about the hardware.
+
+Copies of the board (`cpscopy.c`) are drawn by the same code. Their places of the layers, the end of the sprite list and what is in front of what come from registers and tables of their own, which are after MAME's drivers for them (`cps1bl_5205.cpp`, `cps1bl_pic.cpp`, `fcrash.cpp`) and not after the study.
