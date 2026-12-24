@@ -62,14 +62,15 @@ static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, ui
 
 // An autovectored interrupt's acknowledge is a 6800 bus cycle (Motorola's M68000 User's Manual, 5.1.4 and
 // appendix B): the 68000 waits for its E clock, which is low for 6 of its cycles and high for 4, to fall, then
-// takes a whole period of it.
+// takes a whole period of it. (In MAME it falls when the cycles since the start can be divided by 10, and what follows
+// is five cycles.)
 static inline void acknowledge(int level) {
 	if (bus->vector) {
 		clock_ += 4;  // (whatever asked for it answers at once, with a vector's number)
 		return;
 	}
 	unsigned const e = (unsigned) ((clock_ + self->phase) % 10);
-	clock_ += (15 - e) % 10 + 10;
+	clock_ += arcMameLike ? (10 - e) % 10 + 9 : (15 - e) % 10 + 10;
 	if (bus->acknowledge) {
 		bus->acknowledge(level);
 	}
@@ -133,7 +134,7 @@ void arc68kReset(struct Arc68k* p, struct Arc68kBus* b) {
 	// (The reset's vectors are read as the program is, all the others as data.)
 	cpu.r.a[7] = (uint32_t) programRead(0) << 16 | programRead(2);
 	cpu.r.pc = (uint32_t) programRead(4) << 16 | programRead(6);
-	clock_ += 40;  // (the manual's table 8-14: 40 cycles to the first instruction)
+	clock_ += arcMameLike ? 26 : 40;  // (the manual's table 8-14: 40 cycles to the first instruction; in MAME they are 34, with the two that follow)
 	if (!setjmp(fault)) {
 		m_prefetch();
 		m_prefetch();
@@ -167,8 +168,32 @@ static void keyedInstruction(void) {
 	m68kInstruction();
 }
 
+static inline void instruction(void) {
+	if (__builtin_expect(bus->resets != NULL, 0) && cpu.r.ir == 0x4E70 && cpu.r.s) {
+		bus->resets();
+	}
+	if (__builtin_expect(bus->key != NULL, 0)) {
+		keyedInstruction();  // (it won't run an instruction that reads its program as data)
+	} else if (__builtin_expect(bus->encrypted, 0)) {
+		data_ = readsProgram(cpu.r.ir) ? bus->fetch : bus->read;
+		m68kInstruction();
+		data_ = bus->read;
+	} else {
+		m68kInstruction();
+	}
+}
+
+static inline uint8_t past(int64_t clock, int64_t until) {
+	return (uint8_t) (clock - until < 255 ? clock - until : 255);
+}
+
+// The processor looks at its interrupt lines before an instruction's last bus cycle: what comes during that has to wait for the
+// next one. (Only as MAME has it, to compare with that: the MAME-like mode.)
+enum { BUS_CYCLE = 4 };
+
 void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	if (p->clock >= until) {
+		p->over = past(p->clock, until);
 		return;
 	}
 	if (p->held) {
@@ -179,6 +204,13 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	until_ = until;
 	setjmp(fault);  // an address error comes back here, its exception due before the next instruction
 	data_ = bus->read;
+	if (__builtin_expect(self->later, 0)) {
+		int64_t const seen = clock_ - self->over + BUS_CYCLE;
+		self->later = 0;
+		do {
+			instruction();
+		} while (clock_ <= seen && !cpu.r.stop && !cpu.r.halt);
+	}
 	while (clock_ < until_) {
 		if (__builtin_expect(self->irq > cpu.r.i || self->unmasked, 0) && !cpu.r.halt) {
 			int const level = self->unmasked ? 7 : self->irq;
@@ -193,19 +225,9 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 			clock_ = until_;
 			break;
 		}
-		if (__builtin_expect(bus->resets != NULL, 0) && cpu.r.ir == 0x4E70 && cpu.r.s) {
-			bus->resets();
-		}
-		if (__builtin_expect(bus->key != NULL, 0)) {
-			keyedInstruction();  // (it won't run an instruction that reads its program as data)
-		} else if (__builtin_expect(bus->encrypted, 0)) {
-			data_ = readsProgram(cpu.r.ir) ? bus->fetch : bus->read;
-			m68kInstruction();
-			data_ = bus->read;
-		} else {
-			m68kInstruction();
-		}
+		instruction();
 	}
+	self->over = past(clock_, until_);
 	leave();
 	self = NULL;
 }
@@ -223,6 +245,9 @@ void arc68kWait(unsigned cycles) {
 }
 
 void arc68kIrq(struct Arc68k* p, int level) {
+	if (level != p->irq) {
+		p->later = arcMameLike && p != self && level > p->irq && p->over <= BUS_CYCLE && !p->cpu.r.stop && !p->cpu.r.halt;
+	}
 	p->unmasked |= level == 7 && p->irq != 7;
 	p->irq = level;
 }
@@ -237,7 +262,7 @@ void arc68kLoaded(struct Arc68k* p) {
 	m68kLoaded();
 	p->cpu = cpu;
 	p->phase %= 10;
-	p->irq &= 7, p->unmasked &= 1;
+	p->irq &= 7, p->unmasked &= 1, p->later &= 1;
 	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
 }
 
