@@ -1,4 +1,4 @@
-/* Copyright (c) Philip Bennett, David Graves, Nicola Salmoria
+/* Copyright (c) Philip Bennett, David Graves, Nicola Salmoria, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -85,7 +85,6 @@ static struct {
 // The second Z80 and what only its board has
 static struct {
 	struct ArcZ80 z80;           // (as fast as the other)
-	int64_t rest[2][2];          // each YM2203's levels after its capacitors
 	struct Msm5205 chip;
 	uint8_t pan[5];              // the FM's of each, the PSGs', and the MSM5205's
 	uint8_t volume[8];           // each PSG's channels', and the FM's of each, in percent
@@ -180,7 +179,7 @@ static void mixedTo(unsigned n, struct Ym2203* y, int64_t z80, struct ArcStream*
 		uint32_t const pan = mixed.pan[v == 3 ? n : 2 + n], volume = mixed.volume[v == 3 ? 6 + n : 3 * n + v];
 		percent[v][0] = (uint8_t) (pan * volume >> 8), percent[v][1] = (uint8_t) ((255 - pan) * volume >> 8);
 	}
-	ym2203ToLevels(y, fmClock(z80), itsFm, itsPsg, (const uint8_t (*)[2]) percent, mixed.rest[n]);
+	ym2203ToLevels(y, fmClock(z80), itsFm, itsPsg, (const uint8_t (*)[2]) percent);
 }
 
 static void fmTo(int64_t z80) {
@@ -480,7 +479,7 @@ static void event(int64_t now) {
 }
 
 static void bankSet(void) {
-	uint32_t const at = side.bank % (rom.programSize / BANK) * BANK;
+	uint32_t const at = rom.banksAt + side.bank % ((rom.programSize - rom.banksAt) / BANK) * BANK;
 	arcZ80Map(&bus, 0x4000, 0x7FFF, rom.program + at, NULL);
 }
 
@@ -507,7 +506,7 @@ static void fmWrite(unsigned port, uint8_t data) {
 		ym2610Write(&side.opnb, port, data, fmClock(now));
 	} else if (rom.kind == TAITO_2151) {
 		taitoOpmWrite(&opm.chip, data);
-		if (!rom.like2610 && side.bank != (taitoOpmPins(&opm.chip) & (rom.banks - 1u))) {
+		if (!rom.like2610 && rom.banks && side.bank != (taitoOpmPins(&opm.chip) & (rom.banks - 1u))) {
 			side.bank = (uint8_t) (taitoOpmPins(&opm.chip) & (rom.banks - 1u));
 			bankSet();
 		}
@@ -845,7 +844,7 @@ void taitoSoundPower(void) {
 	bool const opnb = rom.kind == TAITO_2610;
 	uint32_t const hertz = rom.fmHertz ? rom.fmHertz : 1;
 	arcStreamSet(&fm, (double) hertz / (opnb ? YM2610_FM : rom.kind == TAITO_2151 ? OPM_CLOCKS : YM2203_FM), rate, rom.levels ? 1.0 : rom.fmGain);
-	arcStreamSet(&psg, (double) hertz / (opnb ? YM2610_PSG : YM2203_PSG), rate, rom.psgGain);
+	arcStreamSet(&psg, (double) hertz / (opnb ? YM2610_PSG : YM2203_PSG), rate, opnb ? rom.psgGain * 2 / 3 : rom.psgGain);  // (as MAME has the YM2610)
 	arcStreamSet(&fm2, (double) hertz / YM2203_FM, rate, rom.fmGain);
 	arcStreamSet(&psg2, (double) hertz / YM2203_PSG, rate, rom.psgGain);
 	memset(&mixed, 0, sizeof(mixed));
@@ -887,10 +886,6 @@ void taitoSoundLoaded(void) {
 		msm5205Loaded(&mixed.chip);
 		mixed.z80.event = mixed.z80.event < -1000 || mixed.z80.event > 100000 ? 0 : mixed.z80.event;
 		mixed.nmiOn &= 1;
-		for (unsigned i = 0; i < 4; i++) {
-			int64_t* const r = &mixed.rest[i >> 1][i & 1];
-			*r = *r < -((int64_t) 1 << 31) || *r > (int64_t) 1 << 31 ? 0 : *r;
-		}
 		for (unsigned i = 0; i < 8; i++) {
 			mixed.volume[i] = mixed.volume[i] > 100 ? 100 : mixed.volume[i];
 		}
@@ -940,10 +935,6 @@ void taitoSoundChipWrite(uint64_t ticks, unsigned port, uint8_t data) {
 	ym2610Write(&side.opnb, port, data, fmClock(now));
 }
 
-void taitoSoundLate(uint64_t ticks) {
-	side.z80.clock = mixed.z80.clock = arcCycles(&side.clock, ticks);
-}
-
 void taitoSoundTo(uint64_t ticks) {
 	if (!rom.program) {
 		side.z80.clock = arcCycles(&side.clock, ticks);
@@ -971,6 +962,9 @@ unsigned taitoSoundFrame(uint64_t ticks, int32_t* sums) {
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
 	if (rom.kind != TAITO_OKI) {
 		arcStreamMix(&fm, sums, n);
+	}
+	for (unsigned i = 0; i < n && rom.one; i++) {
+		sums[2 * i] = sums[2 * i + 1] = sums[2 * i] + sums[2 * i + 1];
 	}
 	if (rom.kind == TAITO_2610 || isOpn()) {
 		arcStreamMix(&psg, sums, n);

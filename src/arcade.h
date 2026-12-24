@@ -21,7 +21,7 @@ enum {
 	ARC_HEIGHT_MAX = 512,
 	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame
 	ARC_PLAYERS = 4,
-	ARC_BUTTONS = 10,
+	ARC_BUTTONS = 10, ARC_SERVICES = 4,
 };
 
 // What the loaded board shows and plays
@@ -54,7 +54,8 @@ struct ArcPlayer {
 struct ArcInput {
 	struct ArcPlayer player[ARC_PLAYERS];
 	uint32_t keys;         // a mahjong panel's, a bit for each of enum ArcKey (sets.h)
-	bool service, test;    // the coin door's service coin and test switch
+	uint8_t service;       // the coin door's service coin (bit 0), and the others that have names (arcServiceName), a bit for each
+	bool test;             // and its test switch
 };
 extern struct ArcInput arcInput;
 
@@ -83,6 +84,7 @@ void arcLikeMame(bool on);
 size_t arcStateSize(void);
 void arcStateSave(void* data);
 bool arcStateLoad(const void* data, size_t size);
+int arcStatePlace(size_t at, size_t* inside);  // for tests: which of its parts a byte of a state is in, by their order, and where in that part
 
 // What the board keeps without power, for the frontend to read and write in place (NULL for nothing)
 uint8_t* arcSaveData(void);
@@ -96,6 +98,7 @@ const struct ArcField* arcSwitch(int n);
 uint32_t arcSwitchValue(int n);
 void arcSwitchSet(int n, uint32_t value);
 // What player's button `number` (from 1) does by the cabinet's label, "" for no label, NULL for no button
+const char* arcServiceName(int number);  // likewise, of those from 1 to ARC_SERVICES. One after the first that has no name is pressed with the first
 const char* arcButtonName(int player, int number);
 int arcPlayers(void);
 bool arcHasDial(void);

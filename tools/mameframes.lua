@@ -17,8 +17,11 @@ local memory = os.getenv("ARC_MEMORY") and assert(io.open(os.getenv("ARC_MEMORY"
 local shares = manager.machine.memory.shares
 -- System 16B's and System 16A's, and of the boards after them with the same names
 local sega = { { ":workram", 0x4000 }, { ":tileram", 0x10000 }, { ":textram", 0x1000 }, { ":paletteram", 0x1000 }, { ":sprites", 0x800 } }
-local device = shares[":mainpcb:tileram"] and ":mainpcb" or ""  -- the X Board is a device in MAME, and has two work RAMs
-if device ~= "" then
+local places = os.getenv("KIT_PLACES") and dofile(os.getenv("KIT_PLACES"))[manager.machine.system.name]  -- (where every set has its own: tools/places.py lists them)
+local device = not places and shares[":mainpcb:tileram"] and ":mainpcb" or ""  -- the X Board is a device in MAME, and has two work RAMs
+if places then
+	sega = places
+elseif device ~= "" then
 	sega = { { ":mainpcb:backup1", 0x4000 }, { ":mainpcb:backup2", 0x4000 } }
 	for _, name in ipairs({ "tileram", "textram", "paletteram", "sprites" }) do
 		sega[#sega + 1] = { ":mainpcb:" .. name, 0x1000 }
@@ -27,14 +30,16 @@ elseif shares[":mainpcb:videoram"] then  -- System 32, a device too; Multi 32's 
 	device = ":mainpcb"
 	sega = { shares[":mainpcb:workram"] and { ":mainpcb:workram", 0x10000 } or { 0x200000, 0x20000 }, { ":mainpcb:videoram", 0x20000 },
 		{ ":mainpcb:spriteram", 0x20000 }, { ":mainpcb:paletteram.0", 0x8000, true } }  -- (MAME keeps twice as much of it, and uses half)
-elseif shares[":share1"] and not os.getenv("KIT_PLACES") then  -- System 24, whose chips keep their RAM to themselves: what the first 68000 sees
+elseif shares[":share1"] then  -- System 24, whose chips keep their RAM to themselves: what the first 68000 sees
 	sega = { { 0x080000, 0x40000 }, { 0xF00000, 0x40000 }, { 0x200000, 0x10000 }, { 0x400000, 0x4000 }, { 0x600000, 0x40000 } }
 elseif shares[":ysprites"] then  -- the Y Board
 	sega = { { ":shareram", 0x10000 }, { ":ysprites", 0x10000 }, { ":rotateram", 0x800 }, { ":paletteram", 0x4000 }, { ":bsprites", 0x1000 } }
-elseif os.getenv("KIT_PLACES") then  -- Taito's, where every set has its own addresses (tools/taitoplaces.py lists them)
-	sega = dofile(os.getenv("KIT_PLACES"))[manager.machine.system.name]
 elseif not shares[":workram"] then
 	sega[1], sega[2] = { ":nvram", 0x4000 }, { ":tileram", 0x8000 }
+end
+if shares[":segaic16road:roadram"] then
+	sega[#sega + 1] = { ":segaic16road:roadram", 0x1000 }
+	sega[#sega + 1] = os.getenv("KIT_BOARD") == "outrun" and { ":sprites#m_buffer", 0x1000 } or nil
 end
 for _, part in ipairs(sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
@@ -52,11 +57,12 @@ local function words(name, size)
 	if type(name) == "number" then
 		local space = manager.machine.devices[device .. ":maincpu"].spaces["program"]
 		local bytes = space:read_range(name, name + size - 1, 8)
-		return device == "" and space.data_width > 8 and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
+		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
 	local share, w = shares[name], {}
+	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
 	for i = 0, size // 8 - 1 do
-		w[i + 1] = string.pack(">I2I2I2I2", share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
+		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
 	end
 	return table.concat(w)
 end
@@ -172,6 +178,10 @@ local function wire()  -- every field that something is pressed on: a function f
 	for _, port in pairs(io.ports) do
 		for _, f in ipairs(fields(port)) do
 			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
+			if ok and token == "" and f.player > 0 then  -- (a start on the other side of a table)
+				token = io:input_type_to_token(f.type, 0)
+				token = token:match("^START%d") and token or ""
+			end
 			local player, value, analog = f.player + 1, nil, false
 			local kind = ok and token:gsub("^P%d+_", "") or ""
 			local number = tonumber(kind:match("%d+$") or "")
@@ -180,6 +190,11 @@ local function wire()  -- every field that something is pressed on: a function f
 				value = function(all) return all[number] and all[number][key] end
 			elseif kind:match("^BUTTON%d") then
 				value = function(all) return all[player]["b" .. number] end
+			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)
+				local named = number > 1 and not f.name:match("^Service")
+				value = function(all) return all[1]["service" .. (named and number or "")] end
+			elseif kind == "SERVICE" then
+				value = function(all) return all[1].test end
 			elseif kind == "SELECT" then
 				value = function(all) return all[player].select end
 			elseif kind:match("^JOYSTICKRIGHT_") then

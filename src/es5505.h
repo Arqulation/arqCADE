@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
- * After MAME 0.289's devices/sound/es5506 (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
+ * After MAME 0.289's devices/sound/es5506.cpp (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
 
 // Ensoniq's ES5505 (OTIS): up to 32 voices, each a 16-bit sample read at any speed between two points, through a filter of four
 // poles to one of four pairs of outputs. A sample of all of them takes 16 of its clocks a voice.

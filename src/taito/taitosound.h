@@ -1,4 +1,4 @@
-/* Copyright (c) Philip Bennett, David Graves, Nicola Salmoria
+/* Copyright (c) Philip Bennett, David Graves, Nicola Salmoria, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -27,7 +27,7 @@ enum TaitoSounds {
 struct TaitoSoundRom {
 	enum TaitoSounds kind;
 	const uint8_t* program;  // NULL for no Z80: the 68000 has the YM2610 to itself
-	uint32_t programSize;
+	uint32_t programSize, banksAt;  // and where in it the first bank is
 	struct Ym2610Rom samples;
 	const uint8_t* oki;
 	uint32_t okiSize;
@@ -47,8 +47,9 @@ struct TaitoSoundRom {
 	enum TaitoLevels { TAITO_LEVELS_NONE, TAITO_LEVELS_FM, TAITO_LEVELS_ALL } levels;  // there are chips that set how loud each half
 	                      // of the YM2610 is on each side; or two TC0310FAMs, which have its PSG as well, and 32 steps
 	const uint32_t* knob; // a knob inside the cabinet that the program reads, or NULL
+	bool one;             // speaker for both halves of the YM2610
 	bool cabinet;         // whose sides are the front and the back of a cabinet: both are heard on both
-	double fmGain, psgGain, okiGain, speechGain;
+	double fmGain, psgGain, okiGain, speechGain;  // as MAME has them
 };
 
 double taitoSoundRate(const struct TaitoSoundRom* rom);
@@ -63,7 +64,6 @@ void taitoSoundVolume(uint64_t ticks, uint8_t percent);  // of the FM chip, on t
 void taitoSoundLatch(uint8_t data);         // to the latch of the pair's board
 void taitoSoundHalf(unsigned n, uint8_t data);  // to the latch: which half is next (0), or it (1)
 void taitoSoundHold(bool held);             // the Z80, in reset
-void taitoSoundLate(uint64_t ticks);        // after taitoSoundPower: it came this long after the frame's start
 uint8_t taitoSoundChipRead(uint64_t ticks, unsigned port);  // the YM2610, with no Z80
 void taitoSoundChipWrite(uint64_t ticks, unsigned port, uint8_t data);
 void taitoSoundLevel(uint64_t ticks, unsigned n, uint8_t data);  // the left half on the right side and the left, the right half on the same

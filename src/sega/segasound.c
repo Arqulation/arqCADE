@@ -129,10 +129,6 @@ void segaSoundPower(unsigned which) {
 	s->z80.event = INT64_MAX;
 }
 
-void segaSoundLate(unsigned which, uint64_t ticks) {
-	sides[which].z80.clock = arcCycles(&sides[which].clock, ticks);
-}
-
 void segaSoundLoaded(unsigned which) {
 	struct SegaSound* const s = &sides[which];
 	arcZ80Loaded(&s->z80);

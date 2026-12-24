@@ -57,7 +57,7 @@ static struct {
 	uint8_t shift;              // the converter's byte, on its way out bit by bit
 	uint8_t shown;
 	uint8_t timer, blank;       // the two interrupts
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t linkAsks;           // the link board's processor has an interrupt from the main one
 	uint32_t noise;
 	uint8_t linkShared[0x800], linkRam[0x2000];
@@ -567,15 +567,7 @@ static void power(void) {
 		linkCpu.event = INT64_MAX;
 	}
 	interrupts();
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		for (unsigned i = 0; i < PROCESSORS; i++) {
-			cpu[i].clock = arcCycles(&clock_, ticks);
-		}
-		segaSoundLate(0, ticks);
-		linkCpu.clock = hw.link ? arcCycles(&linkClock, ticks) : 0;
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next

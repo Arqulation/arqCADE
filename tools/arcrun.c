@@ -27,7 +27,7 @@
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
-//                   test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
+//                   service2 to service4 (those that have names), test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
 //                   triggers, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
 //                   key=n for a mahjong panel's key (sets.h), joined by +
 //
@@ -49,9 +49,10 @@ struct Press {
 	int16_t stick[ARC_PLAYERS][4], trigger[ARC_PLAYERS][2], aim[ARC_PLAYERS][2];
 	bool aimed[ARC_PLAYERS];
 	uint32_t keys;
-	bool service, test;
+	uint8_t service;
+	bool test;
 };
-enum { PRESSES = 64 };
+enum { PRESSES = 256 };
 static struct Press presses[PRESSES];
 static int pressCount;
 
@@ -100,8 +101,8 @@ static bool parsePress(char* text) {
 			p->aimed[player] = true;
 		} else if (!strncmp(key, "key=", 4)) {
 			p->keys |= 1u << (atoi(key + 4) & 31);
-		} else if (!strcmp(key, "service")) {
-			p->service = true;
+		} else if (!strncmp(key, "service", 7) && (!key[7] || (key[7] > '1' && key[7] < '1' + ARC_SERVICES && !key[8]))) {
+			p->service |= key[7] ? 1u << (key[7] - '1') : 1;
 		} else if (!strcmp(key, "test")) {
 			p->test = true;
 		} else if (!bit) {
@@ -409,11 +410,16 @@ int main(int argc, char** argv) {
 		}
 		arcStateSave(again);
 		if (memcmp(state, again, stateSize)) {
-			size_t at = 0;
-			while (state[at] == again[at]) {
-				at++;
+			printf("the state saved again isn't the same (part+byte:first/again):");
+			int shown = 0;
+			for (size_t at = 0; at < stateSize; at++) {
+				if (state[at] != again[at] && shown++ < 24) {
+					size_t inside;
+					int const part = arcStatePlace(at, &inside);
+					printf(" %d+%zu:%02x/%02x", part, inside, state[at], again[at]);
+				}
 			}
-			printf("the state saved again isn't the same, from byte %zu\n", at);
+			printf(", %d bytes\n", shown);
 			result = 2;
 		}
 		long wrong = 0, first = 0;

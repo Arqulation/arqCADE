@@ -1,4 +1,4 @@
-/* Copyright (c) Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett
+/* Copyright (c) Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett, Christian Brunschen, Fabio Priuli, hap
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -286,11 +286,6 @@ void enPower(void) {
 	memcpy(side.ram, program + PROGRAM / 2, 8);  // where it starts, and its stack
 	arc68kPower(&side.cpu, &bus);
 	side.cpu.held = 1;
-}
-
-void enLate(uint64_t ticks) {
-	side.cpu.clock = arcCycles(&side.clock, ticks);
-	side.voicesAt += side.cpu.clock, side.pairsAt += side.cpu.clock;
 }
 
 void enTo(uint64_t ticks) {

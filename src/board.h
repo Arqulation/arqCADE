@@ -131,6 +131,7 @@ struct ArcZ80Bus {
 	void (*event)(int64_t now);  // called when the clock gets to ArcZ80.event, which it sets anew
 	void (*acknowledge)(void);   // the interrupt is taken
 };
+enum { ARC_Z80_LATE = 32 };      // cycles that an event may wait at most for the end of an instruction, so be late by at a frame's end
 struct ArcZ80 {
 	struct Z80 cpu;
 	int64_t clock, event;
@@ -212,7 +213,7 @@ int64_t arcTime(void);
 extern struct ArcKept { uint8_t* data; size_t size; } arcKept;
 extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
 // 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
-enum { ARC_WATCHED = 5 };
+enum { ARC_WATCHED = 8 };
 extern struct ArcWork arcWatched[ARC_WATCHED];
 
 void arcWordsToHost(uint8_t* data, size_t size);  // big-endian words turned into the host's

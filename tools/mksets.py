@@ -8,7 +8,7 @@
     tools/mksets.py MAME_SOURCE > src/sets.inc
 
 From each driver below it takes facts: what a set is called, which files it has, their sizes and
-checksums and where they go, and what the cabinet's ports are wired to. A new board is a line in DRIVERS
+checksums and where they go, and what the cabinet's ports are wired to. A new board is a line in its family's boards.inc
 and, if it brings any, new load macros in LOADS. Whatever the tool doesn't know stops it, so that nothing
 is dropped quietly.
 """
@@ -20,20 +20,16 @@ import zlib
 MAME = "0.289"
 
 # The boards: arqCADE's name for each (enum ArcBoardId) and the MAME files that list its sets.
-DRIVERS = [("CPS1", ["src/mame/capcom/cps1.cpp"]), ("CPS2", ["src/mame/capcom/cps2.cpp"]), ("CPS3", ["src/mame/capcom/cps3.cpp"]),
-	("SYS16B", ["src/mame/sega/segas16b.cpp"]), ("SYS16A", ["src/mame/sega/segas16a.cpp"]), ("SYS18", ["src/mame/sega/segas18.cpp"]),
-	("OUTRUN", ["src/mame/sega/segaorun.cpp"]), ("HANGON", ["src/mame/sega/segahang.cpp"]),
-	("XBOARD", ["src/mame/sega/segaxbd.cpp"]), ("YBOARD", ["src/mame/sega/segaybd.cpp"]),
-	("SYS24", ["src/mame/sega/segas24.cpp"]), ("SYS32", ["src/mame/sega/segas32.cpp"]),
-	("TAITOF2", ["src/mame/taito/taito_f2.cpp", "src/mame/taito/slapshot.cpp"]), ("TAITOB", ["src/mame/taito/taito_b.cpp"]),
-	("RASTAN", ["src/mame/taito/%s.cpp" % f for f in ("rastan", "rbisland", "opwolf", "asuka", "volfied")]),
-	("TAITOZ", ["src/mame/taito/taito_z.cpp", "src/mame/taito/othunder.cpp", "src/mame/taito/topspeed.cpp"]),
-	("TAITOWIDE", ["src/mame/taito/ninjaw.cpp", "src/mame/taito/warriorb.cpp", "src/mame/taito/darius.cpp"]),
-	("TAITOH", ["src/mame/taito/taito_h.cpp"]),
-	("TAITOX", ["src/mame/taito/taito_x.cpp"]),
-	("TAITOL", ["src/mame/taito/taito_l.cpp"]),
-	("TAITOP0", ["src/mame/taito/tnzs.cpp"]), ("BUBLBOBL", ["src/mame/taito/bublbobl.cpp"]),
-	("TAITOF3", ["src/mame/taito/taito_f3.cpp"])]
+def drivers():
+	"""Every board's name and MAME's files that list its sets, from src/boards.inc and the families' lists"""
+	out = []
+	for family in re.findall(r'^#include "(.*)"', open("src/boards.inc", encoding="utf-8").read(), re.M):
+		for name, files in re.findall(r'^ARC_BOARD\((\w+), \w+, "(.*)"\)', open("src/" + family, encoding="utf-8").read(), re.M):
+			out.append((name, ["src/mame/" + f for f in files.split()]))
+	return out
+
+
+DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
@@ -42,7 +38,7 @@ SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
-	"ROM_LOAD": (1, False, 0), "ROM_LOAD16_BYTE": (1, False, 1), "ROM_LOAD16_WORD": (2, False, 0),
+	"ROM_LOAD": (1, False, 0), "ROM_LOAD_NIB_HIGH": (1, False, 0), "ROM_LOAD_NIB_LOW": (1, False, 0), "ROM_LOAD16_BYTE": (1, False, 1), "ROM_LOAD16_WORD": (2, False, 0),
 	"ROM_LOAD16_WORD_SWAP": (2, True, 0), "ROM_LOAD32_BYTE": (1, False, 3), "ROM_LOAD64_BYTE": (1, False, 7),
 	"ROM_LOAD64_WORD": (2, False, 6), "ROM_LOAD64_WORD_SWAP": (2, True, 6), "ROM_LOAD32_WORD": (2, False, 2), "ROM_LOAD32_WORD_SWAP": (2, True, 2),
 }
@@ -114,7 +110,7 @@ def macros_of(text, known={}):
 	found, plain = {}, {}
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
-	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
+	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(?=[ \t\\])((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		plain[m.group(1)] = m.group(2).replace("\\\n", "\n")
 	grew = True
 	while grew:
@@ -229,7 +225,7 @@ def memories(body, macros, constants):
 			group, swap, skip = LOADS[name]
 			check, flags = hash_of(args[3])
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
-				"|".join((["ARC_ROM_SWAP"] if swap else []) + flags) or "0"]
+				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + name[13:]] if "_NIB_" in name else []) + flags) or "0"]
 			rows.append(last)
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
@@ -291,8 +287,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["player"] = number(args[0], constants) - 1
 		elif macro == "PORT_NAME":
 			dip["name"] = re.sub(r"^P\d |^subpcb:", "", text_of(args[0]))
-		elif macro == "PORT_COCKTAIL":  # (the other side of a table's)
-			dip["player"] = 1
+		elif macro == "PORT_COCKTAIL":  # (the other side of a table's; its starts are for one player and two as well)
+			dip["player"] = 1 if dip["kind"] != "START" else dip["player"]
 		elif macro == "PORT_TOGGLE":
 			dip["stays"] = dip["kind"] == "BUTTON"
 		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
@@ -332,8 +328,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 		elif macro == "PORT_CONDITION":
 			target["when"] = (text_of(args[0]), number(args[1], constants), args[2], number(args[3], constants))
 		elif macro not in ("PORT_16WAY", "PORT_8WAY", "PORT_4WAY", "PORT_2WAY", "PORT_CROSSHAIR", "PORT_CODE", "PORT_DIPLOCATION", "PORT_SENSITIVITY", "PORT_KEYDELTA", "PORT_CENTERDELTA",
-				"PORT_CODE_DEC", "PORT_CODE_INC", "PORT_WRITE_LINE_DEVICE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_REMAP_TABLE",
-				"PORT_WRAPS", "PORT_REVERSE", "PORT_RESET", "PORT_MINMAX", "PORT_INVERT", "PORT_FULL_TURN_COUNT", "PORT_CUSTOM_MEMBER",
+				"PORT_CODE_DEC", "PORT_CODE_INC", "PORT_WRITE_LINE_DEVICE_MEMBER", "PORT_WRITE_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_READ_LINE_MEMBER", "PORT_REMAP_TABLE",
+				"PORT_ADJUSTER", "PORT_IMPULSE", "PORT_WRAPS", "PORT_REVERSE", "PORT_RESET", "PORT_MINMAX", "PORT_INVERT", "PORT_FULL_TURN_COUNT", "PORT_CUSTOM_MEMBER",
 				"PORT_CHANGED_MEMBER", "DEF_STR", "FUNC"):
 			sys.exit("mksets: a port macro it doesn't know: " + macro)
 	return have

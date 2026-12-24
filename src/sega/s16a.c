@@ -69,7 +69,7 @@ static struct {
 	uint8_t player;              // whose controls are read next
 	uint8_t row;                 // of a mahjong panel
 	uint8_t stance[2];           // the last of four switches pressed
-	uint8_t late;                // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;                // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t pins;                // the YM2151's outputs: the µPD7751's /RESET and /INT
 	uint8_t command;
 	uint32_t sample;             // the address of a byte of the samples
@@ -792,11 +792,7 @@ static void power(void) {
 		board.mcuControl = 0xFF;  // (all its lines are high, so the 68000 waits for it)
 		cpu.held = 1;
 	}
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		cpu.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks), mcu.clock = arcCycles(&clocks.mcu, ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next

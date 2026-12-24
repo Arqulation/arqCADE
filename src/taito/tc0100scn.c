@@ -35,6 +35,17 @@ static uint32_t romDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row
 	return dots;
 }
 
+// The two upper bits of the same eight dots, for a chip with six
+static uint32_t highDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row) {
+	const uint8_t* const p = rom->high + code % rom->count * 16 + row * 2;
+	uint32_t const bits = (uint32_t) p[0] << 8 | p[1];
+	uint32_t dots = 0;
+	for (unsigned i = 0; i < 8; i++) {
+		dots |= (bits >> (2 * i) & 3) << (4 * i);
+	}
+	return dots;
+}
+
 static uint32_t textDots(uint16_t word) {
 	uint32_t dots = 0;
 	for (unsigned i = 0; i < 8; i++) {
@@ -48,10 +59,8 @@ static uint32_t backwards(uint32_t dots) {
 	return (dots >> 4 & 0x0F0F0F0F) | (dots & 0x0F0F0F0F) << 4;
 }
 
-void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
-	if (t->control[6] >> layer & 1) {
-		return;
-	}
+static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit, bool six) {
+	unsigned const shift = six ? 6 : 4;  // from a color's number to its first dot's
 	bool const wide = t->control[6] & WIDE, turned = t->control[7] & TURNED, text = layer == TC0100_TEXT;
 	// The picture turned over is the same picture from its other corner, with offsets of its own.
 	bool const second = rom->second && !wide;
@@ -81,29 +90,41 @@ void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned la
 		unsigned const place = (cy >> 3) * ((columns + 1) >> 3) + tileX;
 		uint16_t const attribute = text ? map[place] : map[2 * place];
 		unsigned const tileY = attribute & 0x8000 ? ~cy & 7 : cy & 7;
-		uint32_t dots;
+		uint32_t dots, high = 0;
 		uint16_t color;
 		if (text) {
 			dots = textDots(characters[(attribute & 0xFF) * 8 + tileY]);
-			color = (uint16_t) ((attribute >> 8 & 0x3F) << 4);
+			color = (uint16_t) (rom->colors[layer] + ((attribute >> 8 & 0x3F) << shift));
 		} else {
 			uint16_t const code = map[2 * place + 1];
 			dots = romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY);
-			color = (uint16_t) ((attribute & 0xFF) << 4);
+			high = six ? highDots(rom, code, tileY) : 0;
+			color = (uint16_t) (rom->colors[layer] + ((attribute & 0xFF) << shift));
 		}
 		if (attribute & 0x4000) {
-			dots = backwards(dots);
+			dots = backwards(dots), high = six ? backwards(high) : 0;
 		}
-		dots <<= 4 * inside;
+		dots <<= 4 * inside, high <<= 4 * inside;
 		int const some = (int) (8 - inside) < left ? (int) (8 - inside) : left;
-		if (dots || whole) {
-			for (int i = 0, to = at; i < some; i++, to += step, dots <<= 4) {
-				if (dots >> 28 || whole) {
-					line[to] = color | (uint16_t) (dots >> 28);
+		if (dots || high || whole) {
+			for (int i = 0, to = at; i < some; i++, to += step, dots <<= 4, high <<= 4) {
+				unsigned const dot = dots >> 28 | (six ? high >> 28 << 4 : 0);
+				if (dot || whole) {
+					line[to] = color + (uint16_t) dot;
 					over[to] |= bit;
 				}
 			}
 		}
 		at += step * some, x += (unsigned) some, left -= some;
+	}
+}
+
+void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
+	if (t->control[6] >> layer & 1) {
+		return;
+	} else if (rom->high) {
+		lineOf(t, rom, layer, y, width, whole, line, over, bit, true);
+	} else {
+		lineOf(t, rom, layer, y, width, whole, line, over, bit, false);
 	}
 }

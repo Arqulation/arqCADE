@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It runs Capcom's CPS1, CPS2 and CPS3, and the plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It runs Capcom's CPS1, CPS2 and CPS3, Sega's 16-bit and 32-bit sprite boards and most of Taito's: 1,683 sets so far. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -20,7 +20,9 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 - `xmcotar1d` (85.2%) goes another way from frame 1,382 on. Its RAM first differs in a few words at frame 435, and the difference grows from there, which looks like the 68000's timing, as in the CPS1 sets above. That isn't proven.
 - `dstlkb` runs. MAME 0.285 doesn't have it, so there was nothing to compare it with.
 
-**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. An interpreter runs the CPS3's processor, without Arqulators' recompiler so far: 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast. Weaker handhelds, as the RG353M, weren't timed.
+**CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Arqulators' recompiler runs the CPS3's processor. An earlier build with an interpreter ran at 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast.
+
+**Sega** (435 sets) and **Taito** (630 sets), December 2026: each board was put beside MAME as it was written, at rest and with coins, start and the controls pressed. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md`. Ten sets don't load yet: `gprider`, `gprideru`, `gpriderj` and `rascot` (more boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
@@ -70,4 +72,4 @@ Hardware documentation first, MAME second, adapted and never copied. `docs/SOURC
 
 ## License
 
-GPL-2.0-or-later (`LICENSE`). Parts are adapted from MAME (BSD-3-Clause, `LICENSES/BSD-3-Clause-MAME.txt`). The video chips' behavior is from Loic Petit's CPS2 Reverse Engineering Project (CC BY 4.0, `LICENSES/CC-BY-4.0-cps2-reverse.txt`). Arqulators' own notices are in `arqulators/LICENSES`.
+GPL-2.0-or-later (`LICENSE`). Parts are adapted from MAME, most of it under the BSD-3-Clause license, some under the GPL-2.0-or-later and one chip under the LGPL-2.1-or-later: `LICENSES` has a list of the files for each, made by `tools/licenses.py`. The video chips' behavior is from Loic Petit's CPS2 Reverse Engineering Project (CC BY 4.0, `LICENSES/CC-BY-4.0-cps2-reverse.txt`). Arqulators' own notices are in `arqulators/LICENSES`.

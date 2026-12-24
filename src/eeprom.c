@@ -89,7 +89,7 @@ static void take(struct Eeprom* e, bool in, int32_t now) {
 }
 
 void eepromSet(struct Eeprom* e, bool select, bool clock, bool in, int32_t now) {
-	bool const rise = clock && !e->clock;
+	bool const rise = clock && !e->clock && e->selected;  // (one that comes along with CS is too early to count)
 	e->clock = clock;
 	if (!select) {
 		e->selected = e->started = e->reading = e->over = 0;

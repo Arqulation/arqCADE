@@ -23,7 +23,7 @@
 enum { BASE_HERTZ = 26686000 / 4, LINE_TICKS = 432, LINES_ALL = 262, TICKS_FRAME = LINE_TICKS * LINES_ALL };
 enum { MAIN_HERTZ = 30476180 / 2, MAIN_HERTZ_MAME = 16000000 };  // (measured on a board; MAME has the other crystal's)
 enum { THIRD_ASK = 4170 };  // from the blank's start until interrupt 3, 1/1600 of a second
-enum { COPY_TICKS = 113133, COPY_LATE = 4163 };  // the copy's frame, and its blank, as MAME has them
+enum { COPY_TICKS = 113133 };  // the copy's frame, as MAME has it
 enum { RAM = 0x20000, SHARED = 0x800, DOG_FRAMES = 177 };
 
 static const struct Machine {
@@ -41,7 +41,7 @@ static const struct { const char* name; uint8_t late; } lates[] = {
 
 static struct {
 	const struct Machine* machine;
-	uint32_t frame, late;    // how long one is, and its blank
+	uint32_t frame;          // how long one is
 	const uint32_t* in[6];
 	const uint32_t* dial[2];
 	const uint32_t* coins;   // the switches that are read with the EEPROM's output
@@ -340,7 +340,6 @@ static bool load(char* problem, size_t size) {
 		hw.rom.late = !strcmp(set->init, lates[i].name) ? lates[i].late : hw.rom.late;
 	}
 	hw.frame = hw.machine->copy ? COPY_TICKS : TICKS_FRAME;
-	hw.late = hw.machine->copy ? COPY_LATE : (uint32_t) (LINES_ALL - hw.machine->bottom) * LINE_TICKS;
 	static const char* const tags[6] = { "IN.0", "IN.1", "IN.2", "IN.3", "IN.4", "IN.5" };
 	for (unsigned i = 0; i < 6; i++) {
 		hw.in[i] = arcPort(tags[i]);
@@ -422,13 +421,7 @@ static void power(void) {
 	soundPower();
 	board.dog = 0xFF;
 	arc68020Power(&board.cpu, &bus);
-	if (arcMameLike) {
-		board.late = 1;
-		board.cpu.clock = arcCycles(&board.clock, hw.machine->copy ? 0 : hw.late);
-		if (!hw.machine->copy) {
-			enLate(hw.late);
-		}
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // --- A frame, from one blank's start to the next's ---

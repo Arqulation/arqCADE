@@ -14,6 +14,7 @@
 #include "upd7759.h"
 
 #include "../cpu8051.h"
+#include "../filter.h"
 #include "mc8123.h"
 #include "s16cipher.h"
 #include "s16ports.h"
@@ -105,7 +106,7 @@ static struct {
 	uint8_t soundBank;          // the speech ROM's bank as written
 	struct S16Key key;
 	uint8_t converter;          // what is left to read of a lever's place (an MSM6253)
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t asked;              // the 68000's levels that wait, where there are two
 	uint8_t samplesOn, samplesLow, sample;  // the DAC's: the Z80 is asked for them, the half that is there, and the last
 	uint8_t panel, panelLast;   // the row of a mahjong panel that is read, and the last write to it
@@ -117,6 +118,11 @@ static struct {
 	int64_t opmAt, speechAt;    // how far each has run, in its own clocks from the frame's start
 	int64_t tickAt;             // the next interrupt of level 2, in 10000ths of a tick
 	int64_t sampleAt;           // when the DAC's next is wanted, in the Z80's clocks
+	struct {
+		struct ArcPair speech[2];
+		struct ArcPole mixer;
+		int64_t level;
+	} out;                      // the filters after the sound chips
 } board;
 
 static struct Arc68k cpu;
@@ -131,6 +137,28 @@ static struct Opm opm;
 static struct Opll opll;
 static struct Msm6295 oki;
 static struct ArcStream streams[2];
+
+// --- What comes after the sound chips ---
+
+// The music's halves meet in an amplifier that takes the top off; the speech goes there through two more, which take off all that isn't
+// speech. Then a volume knob, here where MAME has it. (From the parts, as sega/nl_segas16b.cpp has them: Couriersud, CC0-1.0.)
+#define MUSIC_GAIN 0.17623   // each half
+#define SPEECH_GAIN 0.47858
+static const struct ArcPairOf speechFirst = { 7690532, -441898209, 204224880 }, speechSecond = { 7195901, -374791346, 135139493 };  // 3,609 and 3,780 Hz
+static const struct ArcPoleOf mixer = { 63472796, 13979556, 190983104 };  // 3,386 Hz
+enum { BLOCKED = 163173 };   // 6 Hz
+
+static void filtered(int32_t* sums, unsigned n) {
+	static int32_t said[2 * ARC_SOUND_MAX];
+	bool const speaks = hw.sound == SOUND_SEGA;
+	memset(said, 0, 2 * n * sizeof(said[0]));
+	arcStreamMix(&streams[1], said, n);
+	for (unsigned i = 0; i < n; i++) {
+		int32_t const speech = speaks ? arcPair(&board.out.speech[1], &speechSecond, arcPair(&board.out.speech[0], &speechFirst, said[2 * i])) : 0;
+		int32_t const all = arcBlock(&board.out.level, BLOCKED, arcPole(&board.out.mixer, &mixer, speech - sums[2 * i]));
+		sums[2 * i] = sums[2 * i + 1] = speaks ? all : all + said[2 * i];  // (one board's DAC comes in after it all)
+	}
+}
 
 // --- The sound side ---
 
@@ -707,6 +735,7 @@ static void stateLoaded(void) {
 	upd7759Loaded(&board.speech);
 	board.opmAt = board.opmAt < -100000 || board.opmAt > 100000 ? 0 : board.opmAt;
 	board.speechAt = board.speechAt < -100000 || board.speechAt > 100000 ? 0 : board.speechAt;
+	board.out.level = board.out.level < -((int64_t) 1 << 59) || board.out.level > (int64_t) 1 << 59 ? 0 : board.out.level;
 	struct ArcClock* const all = &clocks.main;
 	for (unsigned i = 0; i < sizeof(clocks) / sizeof(*all); i++) {
 		all[i].base = DOT_HERTZ;
@@ -1051,12 +1080,12 @@ static void power(void) {
 	if (hw.sound == SOUND_OPLL) {  // (its nine bits stand three up here)
 		arcStreamSet(&streams[0], (double) OPLL_HERTZ / OPLL_STEP, arcOutput.soundRate, 128.0 / 9 / 8);
 	} else {
-		arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, hw.sound == SOUND_OKI ? 0.5 : 0.43);
+		arcStreamSet(&streams[0], arcOutput.soundRate, arcOutput.soundRate, hw.sound == SOUND_OKI ? 0.5 : MUSIC_GAIN);
 	}
 	if (hw.sound == SOUND_OKI) {
 		arcStreamSet(&streams[1], (double) OKI_HERTZ / s16OkiDivider(&oki), arcOutput.soundRate, 0.4 * 16);
 	} else {
-		arcStreamSet(&streams[1], (double) UPD7759_CLOCK / SPEECH_STEP, arcOutput.soundRate, hw.sound == SOUND_DAC ? 0.25 : 0.48);
+		arcStreamSet(&streams[1], (double) UPD7759_CLOCK / SPEECH_STEP, arcOutput.soundRate, hw.sound == SOUND_DAC ? 0.25 : SPEECH_GAIN);
 	}
 	board.sample = 128;
 	board.sampleAt = hw.z80Hertz / SAMPLES_HERTZ;
@@ -1074,12 +1103,7 @@ static void power(void) {
 	s16CipherReset();
 	arc68kPower(&cpu, &mainBus);
 	s5195Irq(0);
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		board.tickAt += (int64_t) ticks * TICK_HERTZ, board.sampleAt += arcCycles(&clocks.z80, ticks);
-		cpu.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks), mcu.clock = arcCycles(&clocks.mcu, ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 static void latch(void) {
@@ -1139,7 +1163,11 @@ static void frame(void) {
 	unsigned const n = streams[0].count - 1;
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
 	arcStreamMix(&streams[0], sums, n);
-	arcStreamMix(&streams[1], sums, n);
+	if (hw.sound == SOUND_SEGA || hw.sound == SOUND_DAC) {
+		filtered(sums, n);
+	} else {
+		arcStreamMix(&streams[1], sums, n);
+	}
 	arcSoundFinish(sums, n);
 	int64_t const past = arcClockFrame(&clocks.z80, TICKS_FRAME);
 	if (hw.sound != SOUND_OPLL) {

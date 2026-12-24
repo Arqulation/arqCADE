@@ -127,8 +127,8 @@ def part(name, path, system, more):
         for stream in streams:
             stream.close()
         shots = []
-        text = apart.compare(streams[:2], streams[2:], shots)
-        text += [line for line in said.split("\n") if line.startswith("MAME reset")]
+        said = [line for line in said.split("\n") if line.startswith("MAME reset")]
+        text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
@@ -173,7 +173,8 @@ def one(job):
         out["pictures"] = str(pictures)
         code, text, error = call([args.arcrun, *system, "-set", name, "-mode", "fast", "-f", "1800", "-state", "1500", "-statemode", "exact", "-ppm", work + "/played",
                                   *(PRESSED or PRESS), path], 600)
-        out["state"] = "good" if code == 0 else (text.strip().split("\n")[-1] or error.strip() or "stopped (%d)" % code)[:200]
+        said = [line for line in text.split("\n") if "state" in line and "replays the same" not in line]
+        out["state"] = "good" if code == 0 else ("; ".join(said) or error.strip() or "stopped (%d)" % code)[:200]
         played = None
         if os.path.exists(work + "/played.ppm"):
             with open(work + "/played.ppm", "rb") as f:
@@ -200,7 +201,8 @@ def one(job):
             for i, c in enumerate(watch.crcs):
                 when.setdefault(c, []).append(i)
             # MAME can start later, as while it decrypts a program: the last pictures of ours that it then never came to don't count
-            nearest = [min((k - i for k in when.get(c, ()) if abs(k - i) < 120), key=abs, default=None) for i, c in enumerate(ours.crcs)]
+            reach = 120 + abs(lag) + max([int(n) for n in watch.resets if int(n) < args.frames // 2], default=0)  # (or its watchdog began it anew)
+            nearest = [min((k - i for k in when.get(c, ()) if abs(k - i) < reach), key=abs, default=None) for i, c in enumerate(ours.crcs)]
             late = sorted(n for n in nearest[len(nearest) // 2:] if n is not None)
             late = max(0, late[len(late) // 2]) if late else 0
             as_theirs = [n is not None for n in nearest[:len(nearest) - late]]
@@ -210,7 +212,7 @@ def one(job):
                 break
             if KEYS and lag == 0:
                 started = later(ours.crcs, watch.crcs, min(int(key.split("@")[1].split("-")[0]) for key in KEYS))
-                lags = [started, started + 1, started - 1] if started else lags
+                lags = [n for n in (started, started + 1, started - 1) if n] if started else lags
         if theirs and theirs.crcs:
             out["same"] = "%.1f" % share
             out["first_apart"] = "" if all(same) else str(same.index(False) + 1)

@@ -338,9 +338,9 @@ static bool sounds(char* problem, size_t size) {
 	uint8_t const kind = hw.machine->sounds;
 	bool const opnb = kind == FM_2610 || kind == FM_2610B;
 	struct TaitoSoundRom rom = {
-		.kind = opnb ? TAITO_2610 : TAITO_2203, .six = kind == FM_2610B, .banks = 4,
+		.kind = opnb ? TAITO_2610 : TAITO_2203, .six = kind == FM_2610B, .one = opnb, .banks = 4,
 		.z80Hertz = hw.machine->z80Megahertz * 1000000u, .fmHertz = opnb ? 8000000 : 3000000,
-		.fmGain = opnb ? 1.0 : 0.80, .psgGain = (opnb ? 0.75 : 0.25) * 2 / 3,  // (a PSG channel's most is half the whole here, and a third on MAME)
+		.fmGain = opnb ? 1.0 : 0.80, .psgGain = opnb ? 0.75 : 0.25,
 	};
 	if (!program || program->size < 0x10000 || (opnb && !a) || (kind == FM_2203_OKI && !oki)) {
 		snprintf(problem, size, "This set has no sound ROMs that arqCADE knows");

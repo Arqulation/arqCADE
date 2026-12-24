@@ -407,7 +407,9 @@ static void stateLoaded(void) {
 	board.guardClock.rest %= (uint64_t) BASE_HERTZ * 4;
 	board.clock.hertz = MAIN_HERTZ, board.secondClock.hertz = SECOND_HERTZ, board.fmClock.hertz = hw.machine->fmHertz, board.guardClock.hertz = GUARD_HERTZ;
 	board.clock.base = board.secondClock.base = board.fmClock.base = BASE_HERTZ, board.guardClock.base = (uint64_t) BASE_HERTZ * 4;
-	arc6805Loaded(&board.guardCpu);
+	if (hw.machine->kind == ALONE_GUARD) {
+		arc6805Loaded(&board.guardCpu);
+	}
 	if (hw.hasOpn) {
 		ym2203Loaded(&board.opn);
 		arcStreamLoaded(&fm);
@@ -436,8 +438,8 @@ static bool sounds(char* problem, size_t size) {
 		return false;
 	}
 	struct TaitoSoundRom rom = { .kind = opnb ? TAITO_2610 : m->kind == THREE_LOW ? TAITO_2203 : TAITO_2203_HIGH, .program = program->data,
-		.programSize = (uint32_t) program->size, .banks = 4, .firstBank = opnb ? 0 : 1, .z80Hertz = SECOND_HERTZ, .fmHertz = m->fmHertz,
-		.fmGain = opnb ? 1.0 : 0.8, .psgGain = m->psgGain * 2 / 3 };  // (a PSG channel's most is half the whole here, and a third on MAME)
+		.programSize = (uint32_t) program->size, .one = opnb, .banks = 4, .firstBank = opnb ? 0 : 1, .z80Hertz = SECOND_HERTZ, .fmHertz = m->fmHertz,
+		.fmGain = opnb ? 1.0 : 0.8, .psgGain = m->psgGain };
 	if (opnb) {
 		const struct ArcMemory* const b = others ? others : samples;
 		rom.samples = (struct Ym2610Rom) { .a = samples->data, .b = b->data, .aSize = (uint32_t) samples->size, .bSize = (uint32_t) b->size };
@@ -561,7 +563,7 @@ static void power(void) {
 		double const rate = (double) m->fmHertz / YM2203_PSG;
 		ym2203Power(&board.opn);
 		arcStreamSet(&fm, (double) m->fmHertz / YM2203_FM, rate, 0.8);
-		arcStreamSet(&psg, rate, rate, m->psgGain * 2 / 3);
+		arcStreamSet(&psg, rate, rate, m->psgGain);
 	} else {
 		taitoSoundPower();
 	}

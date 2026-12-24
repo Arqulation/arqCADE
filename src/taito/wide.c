@@ -323,7 +323,7 @@ static bool oldSounds(const struct ArcMemory* program, char* problem, size_t siz
 		return false;
 	}
 	struct TaitoSoundRom const rom = { .kind = TAITO_2203_MIXED, .program = program->data, .programSize = (uint32_t) program->size, .talker = second->data, .banks = 4,
-		.z80Hertz = 4000000, .fmHertz = 4000000, .fmGain = hw.machine->fmGain, .psgGain = 0.08 * 2 / 3, .speechGain = 1.0 };
+		.z80Hertz = 4000000, .fmHertz = 4000000, .fmGain = hw.machine->fmGain, .psgGain = 0.08, .speechGain = 1.0 };
 	arcOutput.soundRate = taitoSoundRate(&rom);
 	taitoSoundLoad(&rom, BASE_HERTZ);
 	return true;
@@ -341,7 +341,7 @@ static bool sounds(char* problem, size_t size) {
 		return false;
 	}
 	struct TaitoSoundRom rom = { .kind = TAITO_2610, .program = program->data, .programSize = (uint32_t) program->size, .banks = 8, .z80Hertz = 4000000,
-		.fmHertz = 8000000, .six = hw.machine->six, .levels = TAITO_LEVELS_FM, .fmGain = hw.machine->fmGain, .psgGain = 0.75 * 2 / 3 };
+		.fmHertz = 8000000, .six = hw.machine->six, .levels = TAITO_LEVELS_FM, .fmGain = hw.machine->fmGain, .psgGain = 0.75 };
 	rom.samples = (struct Ym2610Rom) { .a = a->data, .b = b ? b->data : a->data, .aSize = (uint32_t) a->size, .bSize = (uint32_t) (b ? b->size : a->size) };
 	arcOutput.soundRate = taitoSoundRate(&rom);
 	taitoSoundLoad(&rom, BASE_HERTZ);
@@ -659,7 +659,9 @@ static void frame(void) {
 	arcSoundFinish(sums, taitoSoundFrame(TICKS_FRAME, sums));
 	int64_t const cycles = arcClockFrame(&board.clock, TICKS_FRAME);
 	arc68kFrame(&board.cpu[0], cycles);
-	arc68kFrame(&board.cpu[1], cycles);
+	if (hw.machine->pair) {
+		arc68kFrame(&board.cpu[1], cycles);
+	}
 }
 
 static void mode(void) {

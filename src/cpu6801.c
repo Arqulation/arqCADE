@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's cpu/m6800 (BSD-3-Clause), and Motorola's MC6801 reference manual. */
+ * After MAME's cpu/m6800/m6800.cpp, m6801.cpp and 6800ops.hxx (BSD-3-Clause), and Motorola's MC6801 reference manual. */
 
 #include "cpu6801.h"
 
@@ -21,7 +21,7 @@ enum { U_COMPARE2 = 0x10, U_COMPARE3 = 0x20 };  // the U4's further flags; its c
 enum { S_LATCHES = 0x08, S_FLAG = 0x80 };       // port 3's strobe
 enum { SERIAL_EMPTY = 0x20, SERIAL_CONTROL = 0x1F };
 
-static const uint8_t cycles[2][256] = { {
+static const uint8_t cycles[3][256] = { {
 	4, 2, 4, 4, 3, 3, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2,
 	2, 2, 4, 4, 4, 4, 2, 2, 4, 2, 4, 2, 4, 4, 4, 4,
 	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -55,6 +55,23 @@ static const uint8_t cycles[2][256] = { {
 	3, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4,
 	4, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5,
 	4, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5,
+}, {  // the 6800's, 0 for what isn't an instruction there
+	0, 2, 0, 0, 0, 0, 2, 2, 4, 4, 2, 2, 2, 2, 2, 2,
+	2, 2, 0, 0, 0, 0, 2, 2, 0, 2, 0, 2, 0, 0, 0, 0,
+	4, 0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+	4, 4, 4, 4, 4, 4, 4, 4, 0, 5, 0, 10, 0, 0, 9, 12,
+	2, 0, 0, 2, 2, 0, 2, 2, 2, 2, 2, 0, 2, 2, 0, 2,
+	2, 0, 0, 2, 2, 0, 2, 2, 2, 2, 2, 0, 2, 2, 0, 2,
+	7, 0, 0, 7, 7, 0, 7, 7, 7, 7, 7, 0, 7, 7, 4, 7,
+	6, 0, 0, 6, 6, 0, 6, 6, 6, 6, 6, 0, 6, 6, 3, 6,
+	2, 2, 2, 0, 2, 2, 2, 0, 2, 2, 2, 2, 3, 8, 3, 0,
+	3, 3, 3, 0, 3, 3, 3, 4, 3, 3, 3, 3, 4, 0, 4, 5,
+	5, 5, 5, 0, 5, 5, 5, 6, 5, 5, 5, 5, 6, 8, 6, 7,
+	4, 4, 4, 0, 4, 4, 4, 5, 4, 4, 4, 4, 5, 9, 5, 6,
+	2, 2, 2, 0, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 3, 0,
+	3, 3, 3, 0, 3, 3, 3, 4, 3, 3, 3, 3, 0, 0, 4, 5,
+	5, 5, 5, 0, 5, 5, 5, 6, 5, 5, 5, 5, 0, 0, 6, 7,
+	4, 4, 4, 0, 4, 4, 4, 5, 4, 4, 4, 4, 0, 0, 5, 6,
 } };  // (what isn't an instruction is given 4)
 
 // --- The timer ---
@@ -75,6 +92,10 @@ static void soonest(struct Arc6801* p, const struct Arc6801Bus* b) {
 }
 
 static void aim(struct Arc6801* p, const struct Arc6801Bus* b, bool all) {  // after a register or the counter has changed
+	if (b->kind == ARC_6802) {  // (it has none)
+		p->due[0] = p->due[1] = p->due[2] = p->due[END] = p->next = INT64_MAX;
+		return;
+	}
 	for (unsigned n = 0; n < 3; n++) {
 		p->due[n] = p->clock + (uint16_t) (p->compare[n] - counter(p));
 	}
@@ -243,18 +264,23 @@ static void registerWrite(struct Arc6801* p, const struct Arc6801Bus* b, unsigne
 // --- Its memory ---
 
 static unsigned registers(const struct Arc6801Bus* b) {
-	return b->kind == ARC_6801U4 ? 0x20 : 0x15;
+	return b->kind == ARC_6802 ? 0 : b->kind == ARC_6801U4 ? 0x20 : 0x15;
 }
 
-static unsigned ramFrom(const struct Arc6801Bus* b) {
-	return b->kind == ARC_6801U4 || b->kind == ARC_63701 ? 0x40 : 0x80;
+static uint8_t* ram(struct Arc6801* p, const struct Arc6801Bus* b, uint16_t at) {  // NULL if that isn't there
+	if (b->kind == ARC_6802) {
+		return at < 0x80 ? p->ram + at : NULL;
+	}
+	return at >= (b->kind == ARC_6801U4 || b->kind == ARC_63701 ? 0x40 : 0x80) && at < 0x100 ? p->ram + at - 0x40 : NULL;
 }
 
 static uint8_t read(struct Arc6801* p, const struct Arc6801Bus* b, uint16_t at) {
 	if (b->pages[at >> 8]) {
 		return b->pages[at >> 8][at & 0xFF];
-	} else if (at >= ramFrom(b) && at < 0x100) {
-		return p->ram[at - 0x40];
+	}
+	const uint8_t* const inside = ram(p, b, at);
+	if (inside) {
+		return *inside;
 	} else if (at < registers(b)) {
 		return registerRead(p, b, at);
 	} else if (b->program && at >= 0x10000 - b->size) {
@@ -264,8 +290,9 @@ static uint8_t read(struct Arc6801* p, const struct Arc6801Bus* b, uint16_t at) 
 }
 
 static void write(struct Arc6801* p, const struct Arc6801Bus* b, uint16_t at, uint8_t data) {
-	if (at >= ramFrom(b) && at < 0x100) {
-		p->ram[at - 0x40] = data;
+	uint8_t* const inside = ram(p, b, at);
+	if (inside) {
+		*inside = data;
 	} else if (at < registers(b)) {
 		registerWrite(p, b, at, data);
 	} else if (b->write) {
@@ -584,6 +611,11 @@ static void work(struct Arc6801* p, const struct Arc6801Bus* b, unsigned op) {
 		if (second) {
 			setBoth(p, readWord(p, b, at));
 			put(p, N | Z | V, signWord(both(p)));
+		} else if (b->kind == ARC_6802) {  // (its C stays, and N and V are the upper halves' by themselves)
+			uint16_t const m = readWord(p, b, at);
+			uint8_t const c = p->cc & C;
+			subtract(p, p->x >> 8, m >> 8, 0);
+			put(p, Z | C, (p->x == m ? Z : 0) | c);
 		} else {
 			subtractWord(p, p->x, readWord(p, b, at));
 		}
@@ -608,6 +640,11 @@ static void work(struct Arc6801* p, const struct Arc6801Bus* b, unsigned op) {
 
 static void step(struct Arc6801* p, const struct Arc6801Bus* b) {
 	unsigned const op = next(p, b), row = op >> 4;
+	if (b->kind == ARC_6802 && !cycles[2][op]) {
+		p->pc = (uint16_t) (p->pc + (row < 6 && op != 0x21 ? 0 : row == 7 || row == 0xB || row == 0xF ? 2 : 1));
+		p->clock += 4;
+		return;
+	}
 	if (row >= 8) {
 		work(p, b, op);
 	} else if (row == 2) {
@@ -632,7 +669,7 @@ static void step(struct Arc6801* p, const struct Arc6801Bus* b) {
 			write(p, b, at, value);
 		}
 	}
-	p->clock += cycles[b->kind == ARC_63701][op];
+	p->clock += cycles[b->kind == ARC_63701 ? 1 : b->kind == ARC_6802 ? 2 : 0][op];
 }
 
 // --- From outside ---
@@ -741,7 +778,7 @@ void arc6801Loaded(struct Arc6801* p) {
 	}
 	p->next = INT64_MAX;
 	for (unsigned n = 0; n < 4; n++) {
-		if (p->due[n] < p->clock || p->due[n] > p->clock + 0x10000) {
+		if (p->due[n] < p->clock || (p->due[n] > p->clock + 0x10000 && p->due[n] < INT64_MAX / 2)) {  // (a 6802's are never)
 			p->due[n] = p->clock + 0x10000;
 		}
 		p->next = p->due[n] < p->next ? p->due[n] : p->next;

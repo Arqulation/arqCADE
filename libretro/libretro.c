@@ -313,8 +313,30 @@ static const unsigned* layout(void) {
 
 static bool levers, panel;  // whether the set has any
 
+// The pad's buttons for the coin door's: L3, and for those after the first that have names, as the ones that lead through an old board's
+// setup, what the set leaves free. 16 for none
+static unsigned services[ARC_SERVICES];
+
+static void placeServices(void) {
+	static const unsigned ids[] = { RETRO_DEVICE_ID_JOYPAD_R3, RETRO_DEVICE_ID_JOYPAD_R2, RETRO_DEVICE_ID_JOYPAD_L2, RETRO_DEVICE_ID_JOYPAD_R,
+		RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y };
+	bool const triggers = arcHasField(ARC_FIELD_STICK, 0);
+	unsigned next = arcHasField(ARC_FIELD_TEST, 0);
+	services[0] = RETRO_DEVICE_ID_JOYPAD_L3;
+	for (int n = 1; n < ARC_SERVICES; n++) {
+		services[n] = 16;
+		for (; arcServiceName(n + 1) && services[n] == 16 && next < sizeof(ids) / sizeof(ids[0]); next++) {
+			bool taken = triggers && (ids[next] == RETRO_DEVICE_ID_JOYPAD_L2 || ids[next] == RETRO_DEVICE_ID_JOYPAD_R2);
+			for (int b = 0; b < ARC_BUTTONS; b++) {
+				taken |= layout()[b] == ids[next] && arcButtonName(0, b + 1);
+			}
+			services[n] = taken ? 16 : ids[next];
+		}
+	}
+}
+
 static void setDescriptors(void) {
-	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + 3];
+	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + ARC_SERVICES + 2];
 	static char names[ARC_PLAYERS][ARC_BUTTONS][48];
 	int n = 0;
 	for (int p = 0; p < arcPlayers(); p++) {
@@ -362,8 +384,15 @@ static void setDescriptors(void) {
 			}
 		}
 	}
-	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3, "Service Coin" };
-	list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3, "Test Switch" };
+	for (int i = 0; i < ARC_SERVICES; i++) {
+		const char* const name = arcServiceName(i + 1);
+		if (services[i] < 16 && (name || !i)) {
+			list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, services[i], name && *name ? name : "Service Coin" };
+		}
+	}
+	if (arcHasField(ARC_FIELD_TEST, 0) || !arcServiceName(2)) {
+		list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3, "Test Switch" };
+	}
 	memset(&list[n], 0, sizeof(list[n]));
 	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, list);
 }
@@ -381,6 +410,7 @@ static bool start(const char* set) {
 		panel |= arcHasField(ARC_FIELD_KEY, p);
 		guns |= arcHasField(ARC_FIELD_GUN, p);
 	}
+	placeServices();
 	setTime();
 	giveOptions();
 	readOptions();
@@ -579,7 +609,9 @@ static void readInput(void) {
 	for (unsigned k = 0; panel && k < ARC_KEYS; k++) {
 		arcInput.keys |= input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, panelKeys[k].key) ? 1u << k : 0;
 	}
-	arcInput.service = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3);
+	for (int i = 0; i < ARC_SERVICES; i++) {
+		arcInput.service |= services[i] < 16 && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, services[i]) ? 1u << i : 0;
+	}
 	arcInput.test = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3);
 }
 

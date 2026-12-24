@@ -179,8 +179,8 @@ static bool load(char* problem, size_t size) {
 	}
 	tc0080RomSet(&hw.rom, tiles->data, (uint32_t) tiles->size);
 	hw.rom.left = m->left, hw.rom.right = (uint16_t) (m->left + m->width), hw.rom.top = m->top, hw.rom.bottom = (uint16_t) (m->top + m->height);
-	struct TaitoSoundRom const rom = { .kind = TAITO_2610, .program = sound->data, .programSize = (uint32_t) sound->size, .banks = 4, .z80Hertz = 4000000, .fmHertz = 8000000,
-		.fmGain = 1.0, .psgGain = 0.75 * 2 / 3,  // (a PSG channel's most is half the whole here, and a third on MAME)
+	struct TaitoSoundRom const rom = { .kind = TAITO_2610, .one = true, .program = sound->data, .programSize = (uint32_t) sound->size, .banks = 4, .z80Hertz = 4000000, .fmHertz = 8000000,
+		.fmGain = 1.0, .psgGain = 0.75,
 		.samples = { .a = a->data, .b = b ? b->data : a->data, .aSize = (uint32_t) a->size, .bSize = (uint32_t) (b ? b->size : a->size) } };
 	arcOutput.soundRate = taitoSoundRate(&rom);
 	taitoSoundLoad(&rom, BASE_HERTZ);

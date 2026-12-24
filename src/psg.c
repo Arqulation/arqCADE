@@ -1,0 +1,145 @@
+/* Copyright (c) Couriersud
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * How loud each level is: after MAME's sound/ay8910.cpp (BSD-3-Clause). */
+
+#include "psg.h"
+
+#include <string.h>
+
+static const struct PsgWiring* wiring;
+static uint8_t pins(unsigned port) {
+	return wiring->in ? wiring->in(port) : 0xFF;
+}
+
+#define AY8910_NAME(x) psgAy##x
+#define AY8910_PORT_IN(s, n) pins(n)
+#include "ay8910.inc"
+
+enum { DC = 14, LOAD = 1000 };  // (the resistor that its outputs go through to ground, in ohms, on every board here)
+enum { ENVELOPE = 16 };
+
+// Each output is a resistor to the supply that a level makes smaller, and what is there anyway: one to the supply and one to ground. In
+// ohms, as measured.
+static const struct Kind {
+	uint32_t up, down;
+	uint32_t level[32];
+} kinds[2] = {
+	{ 800000, 8000000, { 15950, 15350, 15090, 14760, 14275, 13620, 12890, 11370, 10600, 8590, 7190, 5985, 4820, 3945, 3017, 2345 } },
+	{ 630, 801, { 103350, 73770, 52657, 37586, 32125, 27458, 24269, 21451, 18447, 15864, 14009, 12371, 10506, 8922, 7787, 6796,
+		5689, 4763, 4095, 3521, 2909, 2403, 2043, 1737, 1397, 1123, 925, 762, 578, 438, 332, 251 } },
+};
+static int64_t pull[2][32];    // how much each level pulls, in nanosiemens
+static int32_t alone[2][32];   // and how loud it is by itself
+
+static int64_t nano(uint32_t ohms) {
+	return (1000000000 + ohms / 2) / ohms;
+}
+
+// Where the wire of `outputs` of them is between ground (0) and the supply (2^30), when their levels pull as much as this together
+static int64_t wire(unsigned kind, unsigned outputs, int64_t levels) {
+	int64_t const up = nano(kinds[kind].up) * outputs + levels;
+	return (up << 30) / (up + nano(kinds[kind].down) * outputs + nano(LOAD));
+}
+
+void psgPower(struct Psg* p) {
+	memset(p, 0, sizeof(*p));
+	psgAyPower(&p->chip);
+	for (unsigned k = 0; k < 2; k++) {
+		unsigned const count = k ? 32 : 16;
+		for (unsigned i = 0; i < count; i++) {
+			pull[k][i] = nano(kinds[k].level[i]);
+		}
+		int64_t const least = wire(k, 1, pull[k][0]), most = wire(k, 1, pull[k][count - 1]);
+		for (unsigned i = 0; i < count; i++) {
+			alone[k][i] = (int32_t) ((wire(k, 1, pull[k][i]) - least) * 32768 / (most - least));
+		}
+	}
+}
+
+static int32_t loudness(const struct Psg* p, const struct PsgWiring* w, const uint8_t level[3]) {
+	unsigned const k = w->yamaha;
+	int64_t pulls = 0;
+	int32_t sum = 0;
+	for (unsigned c = 0; c < 3; c++) {
+		unsigned at = level[c];
+		if (w->yamaha) {
+			// (Of its 32 levels a channel's own 16 are the odd ones; the envelope is at both: each step here is two there.)
+			bool const follows = p->chip.regs[8 + c] & ENVELOPE, rising = p->chip.envelopeAttack != 0;
+			at = at * 2 + (!follows || (at && (p->chip.envelopeHolding || p->chip.envelopeHalf == rising)));
+		}
+		pulls += pull[k][at], sum += alone[k][at];
+	}
+	return w->tied ? (int32_t) ((wire(k, 3, pulls) - wire(k, 3, 3 * pull[k][0])) >> 15) : sum;
+}
+
+void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s) {
+	int64_t left = (step - p->at) / w->steps * w->steps;
+	if (left <= 0) {
+		return;
+	}
+	p->at += left;
+	int64_t sum = 0;
+	unsigned have = 0;
+	const uint8_t* const r = p->chip.regs;
+	bool const halves = w->yamaha && ((r[8] | r[9] | r[10]) & ENVELOPE);
+	while (left) {
+		uint8_t level[3];
+		unsigned most = left < 4096 ? (unsigned) left : 4096;
+		if (halves && !p->chip.envelopeHolding) {  // (a YM2149's envelope moves in the middle of one of the part's steps too)
+			unsigned const until = psgAyUntilWrap(p->chip.envelopeCount, (unsigned) (r[11] | r[12] << 8)) - 1;
+			most = most < until ? most : until;
+		}
+		psgAyLevels(&p->chip, level);
+		unsigned n = most ? psgAySkip(&p->chip, most, 7) : 0;
+		if (!n) {
+			psgAyStep(&p->chip, level);
+			n = 1;
+		}
+		left -= n;
+		int64_t const now = loudness(p, w, level);
+		while (n) {
+			unsigned const part = n < w->steps - have ? n : w->steps - have;
+			sum += now * part, have += part, n -= part;
+			if (have == w->steps) {
+				int32_t const sound = (int32_t) (sum / w->steps - (p->rest >> DC));
+				p->rest += sound;
+				arcStreamAdd(s, sound, sound);
+				sum = 0, have = 0;
+			}
+		}
+	}
+}
+
+void psgAddress(struct Psg* p, uint8_t data) {
+	p->chip.address = data;
+}
+
+void psgWrite(struct Psg* p, const struct PsgWiring* w, uint8_t data) {
+	if (p->chip.address > 15) {  // (it isn't meant)
+		return;
+	}
+	psgAyStore(&p->chip, p->chip.address, data);
+	if (w->out && p->chip.address >= 14) {
+		w->out(p->chip.address & 1, data);
+	}
+}
+
+uint8_t psgRead(struct Psg* p, const struct PsgWiring* w) {
+	wiring = w;
+	unsigned const at = p->chip.address;
+	return at > 15 ? 0xFF : at < 14 ? psgAyLoad(&p->chip, (int) at)
+		: p->chip.regs[7] >> (at - 8) & 1 ? p->chip.regs[at] & pins(at & 1) : pins(at & 1);  // (it can only pull a pin low)
+}
+
+void psgFrame(struct Psg* p, int64_t steps) {
+	p->at -= steps;
+}
+
+void psgLoaded(struct Psg* p) {
+	psgAyLoaded(&p->chip);
+	p->chip.toneOut &= 7;
+	p->at = p->at < -4096 || p->at > 4096 ? 0 : p->at;
+}

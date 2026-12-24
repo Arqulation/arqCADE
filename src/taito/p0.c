@@ -1,4 +1,4 @@
-/* Copyright (c) Luca Elia, Mirko Buffoni, Takahiro Nogi
+/* Copyright (c) Luca Elia, Mirko Buffoni, Takahiro Nogi, smf, AJR
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -97,6 +97,7 @@ static struct {
 static struct ArcZ80Bus firstBus, secondBus, thirdBus;
 static struct Upi41Bus guardBus;
 static struct ArcStream fm, psg, dac;
+static uint8_t codes[2 * 0x1000];  // the sprite chip's as the first Z80 reads them, for arcrun to compare with MAME's
 
 static uint8_t input(enum Port n) {
 	return (uint8_t) *hw.port[n];
@@ -163,7 +164,8 @@ static int64_t opmTo(uint64_t ticks) {
 		int64_t const some = now - opmAt < 64 * 1000 ? now - opmAt : 64 * 1000;
 		unsigned const n = p0OpmRun(&opm, (uint32_t) some, out);
 		for (unsigned i = 0; i < n; i++) {
-			arcStreamAdd(&fm, out[2 * i], out[2 * i + 1]);
+			int32_t const both = out[2 * i] + out[2 * i + 1];
+			arcStreamAdd(&fm, both, both);  // (one speaker)
 		}
 		opmAt += some;
 	}
@@ -534,7 +536,9 @@ static void stateLoaded(void) {
 	board.firstClock.rest %= BASE_HERTZ, board.secondClock.rest %= BASE_HERTZ, board.thirdClock.rest %= BASE_HERTZ;
 	board.fmClock.rest %= BASE_HERTZ, board.guardClock.rest %= BASE_HERTZ;
 	clocksSet();
-	upi41Loaded(&board.guard);
+	if (hw.machine->kind == GUARD) {
+		upi41Loaded(&board.guard);
+	}
 	ym2203Loaded(&board.opn);
 	arcStreamLoaded(&fm);
 	arcStreamLoaded(&psg);
@@ -646,6 +650,8 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = arcWatched[0] = (struct ArcWork) { board.shared, sizeof(board.shared), 0xE000 };
 	arcWatched[1] = (struct ArcWork) { board.sprites.lines, sizeof(board.sprites.lines), 0xF000 };
+	arcWatched[2] = (struct ArcWork) { codes, sizeof(codes), 0xC000 };
+	arcWatched[3] = (struct ArcWork) { board.color, 0x400, 0xF800 };
 	arcStreamPart(&fm);
 	arcStreamPart(&psg);
 	arcStreamPart(&dac);
@@ -673,7 +679,7 @@ static void power(void) {
 	arcZ80Power(&board.third);
 	ym2203Power(&board.opn);
 	arcStreamSet(&fm, (double) FM_HERTZ / (m->kind == COPY ? 64 : YM2203_FM), SOUND_RATE, m->fmGain);
-	arcStreamSet(&psg, SOUND_RATE, SOUND_RATE, m->psgGain * 2 / 3);  // (a PSG channel's most is half the whole here, and a third on MAME)
+	arcStreamSet(&psg, SOUND_RATE, SOUND_RATE, m->psgGain);
 	arcStreamSet(&dac, SOUND_RATE, SOUND_RATE, 0.5);
 	board.dac = 128;
 	if (m->kind == COPY) {
@@ -739,6 +745,9 @@ static void frame(void) {
 		board.guard.clock -= arcClockFrame(&board.guardClock, length);
 	}
 	show();
+	for (unsigned i = 0; arcMameLike && i < 0x1000; i++) {
+		codes[i] = (uint8_t) board.sprites.codes[i], codes[0x1000 + i] = (uint8_t) (board.sprites.codes[i] >> 8);
+	}
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	unsigned n;
@@ -755,12 +764,15 @@ static void frame(void) {
 		arcStreamMix(&psg, sums, n);
 	}
 	if (m->kind == SAMPLES || m->kind == SOUND_BANKED) {
-		dacTo(board.opn.psgAt);  // (to as many samples as the PSG's)
+		dacTo(board.opn.ssg.at);  // (to as many samples as the PSG's)
 		arcStreamMix(&dac, sums, n);
 	}
 	int64_t const passed = arcClockFrame(&board.fmClock, length);
-	ym2203Frame(&board.opn, passed);
-	opmAt -= m->kind == COPY ? passed : 0;
+	if (m->kind == COPY) {
+		opmAt -= passed;
+	} else {
+		ym2203Frame(&board.opn, passed);
+	}
 	board.dacAt -= m->kind == SAMPLES || m->kind == SOUND_BANKED ? passed : 0;
 	arcSoundFinish(sums, n);
 	arcZ80Frame(&board.first, arcClockFrame(&board.firstClock, length));

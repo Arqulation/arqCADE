@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's cpu/m6805 (BSD-3-Clause), and Motorola's M6805 HMOS family user's manual. */
+ * After MAME's cpu/m6805/m6805.cpp, m68705.cpp and 6805ops.hxx (BSD-3-Clause), and Motorola's M6805 HMOS family user's manual. */
 
 #include "cpu6805.h"
 

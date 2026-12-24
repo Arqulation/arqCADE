@@ -3,16 +3,19 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where a set parts from MAME, in words: both sides' pictures and memories, frame by frame (realsets.py uses it).
 The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
-import array, threading, os, zlib
+import array, json, os, threading, zlib
 
 BOARD = os.environ.get("KIT_BOARD", "")
+HERE = os.path.dirname(os.path.abspath(__file__))
+# What tools/places.py says of the boards of kit/watch; the older ones are below
+LISTED = json.load(open(HERE + "/parts.json")).get(BOARD) if os.path.exists(HERE + "/parts.json") else None
 # How large a board's pictures are, for arcrun and MAME's script too: those of another size are cut or filled up to it
 SIZES = {"": "384x224", "cps1": "384x224", "cps2": "384x224", "cps3": "384x224", "s24": "496x384", "s32": "416x224", "s32m": "416x224"}
-os.environ.setdefault("KIT_SIZE", SIZES.get(BOARD, "320x224"))
+os.environ.setdefault("KIT_SIZE", LISTED["size"] if LISTED else SIZES.get(BOARD, "320x224"))
 WIDTH, HEIGHT = [int(n) for n in os.environ["KIT_SIZE"].split("x")]
 SIZE = WIDTH * HEIGHT * 4
 PARTS = [("work RAM", 0xFF0000, 0x10000), ("graphics RAM", 0x900000, 0x30000), ("CPS-A", 0x800100, 0x40), ("CPS-B", 0x800140, 0x40)]
-SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32", "f2", "taitob", "rastan", "taitoz", "taitowide", "taitoold", "taitoh", "taitox", "taitol", "taitop0", "taitobub", "taitof3"))
+SEGA = BOARD.startswith(("s16", "outrun", "hangon", "harrier", "xboard", "yboard", "s24", "s32", "f2", "taito", "rastan", "arkanoid"))
 if SEGA:
     PARTS = [("work RAM", 0xFFC000, 0x4000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x1000), ("sprites", 0x440000, 0x800)]
 if BOARD == "s16a":
@@ -20,9 +23,9 @@ if BOARD == "s16a":
 if BOARD == "s16c":  # (System 16B's with more work RAM)
     PARTS[0] = ("work RAM", 0xFC0000, 0x40000)
 if BOARD == "hangon":
-    PARTS = [("work RAM", 0x20C000, 0x4000), ("tile RAM", 0x400000, 0x4000), ("text RAM", 0x410000, 0x1000), ("colors", 0xA00000, 0x1000), ("sprites", 0x600000, 0x800)]
+    PARTS = [("work RAM", 0x20C000, 0x4000), ("tile RAM", 0x400000, 0x4000), ("text RAM", 0x410000, 0x1000), ("colors", 0xA00000, 0x1000), ("sprites", 0x600000, 0x800), ("road RAM", 0xC68000, 0x1000)]
 if BOARD == "harrier":
-    PARTS = [("work RAM", 0x40000, 0x4000), ("tile RAM", 0x100000, 0x8000), ("text RAM", 0x108000, 0x1000), ("colors", 0x110000, 0x1000), ("sprites", 0x130000, 0x1000)]
+    PARTS = [("work RAM", 0x40000, 0x4000), ("tile RAM", 0x100000, 0x8000), ("text RAM", 0x108000, 0x1000), ("colors", 0x110000, 0x1000), ("sprites", 0x130000, 0x1000), ("road RAM", 0xC68000, 0x1000)]
 if BOARD == "s24":
     PARTS = [("first RAM", 0x080000, 0x40000), ("second RAM", 0xF00000, 0x40000), ("tile RAM", 0x200000, 0x10000), ("colors", 0x400000, 0x4000), ("sprites", 0x600000, 0x40000)]
 if BOARD.startswith("s32"):  # (s32m: Multi 32, with more work RAM)
@@ -32,7 +35,7 @@ if BOARD == "yboard":
 if BOARD == "xboard":
     PARTS = [("work RAM", 0x80000, 0x8000), ("tile RAM", 0xC0000, 0x10000), ("text RAM", 0xD0000, 0x1000), ("colors", 0x120000, 0x4000), ("sprites", 0x100000, 0x1000)]
 if BOARD == "outrun":
-    PARTS = [("work RAM", 0x500000, 0x8000), ("tile RAM", 0x300000, 0x10000), ("text RAM", 0x400000, 0x1000), ("colors", 0x200000, 0x2000), ("sprites", 0x100000, 0x1000)]
+    PARTS = [("work RAM", 0x500000, 0x8000), ("tile RAM", 0x300000, 0x10000), ("text RAM", 0x400000, 0x1000), ("colors", 0x200000, 0x2000), ("sprites", 0x100000, 0x1000), ("road RAM", 0x80000, 0x1000), ("drawn sprites", 0, 0x1000)]
 if BOARD == "f2":
     PARTS = [("work RAM", 0, 0x10000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0x10000)]
 if BOARD == "taitob":
@@ -44,11 +47,71 @@ if BOARD == "taitox":
 if BOARD == "taitol":  # (its sprites are in the tiles' RAM, from B000)
     PARTS = [("work RAM", 0, 0x2000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x200)]
 if BOARD == "taitop0":
-    PARTS = [("shared RAM", 0, 0x1000), ("sprites", 0, 0x300)]
+    PARTS = [("shared RAM", 0, 0x1000), ("sprites", 0, 0x300), ("sprite codes", 0, 0x2000), ("colors", 0, 0x400)]
 if BOARD == "taitobub":  # (its objects are the end of the tile RAM)
     PARTS = [("shared RAM", 0, 0x1800), ("tile RAM", 0, 0x2000), ("colors", 0, 0x200)]
+if BOARD == "arkanoid":  # (the map, then the sprites, then RAM)
+    PARTS = [("work RAM", 0, 0x800), ("video RAM", 0, 0x1000)]
+if BOARD == "taitotones":
+    PARTS = [("work RAM", 0, 0x2000), ("tile RAM", 0, 0x1000), ("sprites", 0, 0xC0), ("colors", 0, 0x400)]
+if BOARD == "taitokage":
+    PARTS = [("work RAM", 0, 0x800), ("video RAM", 0, 0xC00), ("colors", 0, 0x800), ("sprites", 0, 0x80)]
+if BOARD == "taitobuggy":
+    PARTS = [("work RAM", 0, 0x1000), ("characters", 0, 0x2000), ("video RAM", 0, 0x800), ("sprites", 0, 0x80), ("colors", 0, 0x80), ("scroll", 0, 0x120), ("sprite pieces", 0, 0x2000)]
+if BOARD == "taitolove":
+    PARTS = [("work RAM", 0, 0x800), ("video RAM", 0, 0x800), ("sprites and scroll", 0, 0x100), ("dots", 0, 0x8000)]
+if BOARD == "taitogolf":
+    PARTS = [("work RAM", 0, 0x1000), ("shared RAM", 0, 0x400), ("colors", 0, 0x800), ("sprite lists", 0, 0x800), ("sprites", 0, 0xC0)]
+if BOARD == "taitoinv":
+    PARTS = [("RAM they share", 0, 0x780), ("object codes", 0, 0x80), ("other shared RAM", 0, 0x780), ("object places", 0, 0x80),
+             ("other RAM they share", 0, 0x780), ("object shapes", 0, 0x80), ("front", 0, 0x800), ("back", 0, 0x800)]
+if BOARD == "taitoking":
+    PARTS = [("work RAM", 0, 0x400), ("field", 0, 0x800)]
+if BOARD == "taitopit":
+    PARTS = [("work RAM", 0, 0x800), ("front", 0, 0x800), ("back", 0, 0x1000), ("sprites", 0, 0x100)]
+if BOARD == "taitobill":
+    PARTS = [("objects", 0, 0x100), ("other RAM", 0, 0x700), ("map", 0, 0x800), ("other RAM behind it", 0, 0x1000), ("colors", 0, 0x200)]
+if BOARD == "taitoarea":
+    PARTS = [("objects", 0, 0x100), ("other RAM", 0, 0x700), ("map", 0, 0x800), ("other RAM behind it", 0, 0x1000), ("first painted picture", 0, 0x7000), ("second painted picture", 0, 0x7000), ("colors", 0, 0x100)]
+if BOARD == "taitojoe":
+    PARTS = [("work RAM", 0, 0x4000), ("high map", 0, 0x2000), ("low map", 0, 0x2000), ("higher middle map", 0, 0x1000), ("lower middle map", 0, 0x1000),
+             ("rear map", 0, 0x1000), ("front map", 0, 0x1000), ("colors", 0, 0x1000)]
+if BOARD == "taitoball":
+    PARTS = [("work RAM", 0, 0x800), ("characters", 0, 0x800), ("objects", 0, 0x800)]
+if BOARD == "taitoglad":
+    PARTS = [("work RAM", 0, 0x800), ("sprites", 0, 0xC00), ("colors", 0, 0x800), ("map", 0, 0x800), ("map's colors", 0, 0x800), ("text", 0, 0x800)]
+if BOARD == "taitohall":
+    PARTS = [("orders", 0, 0x1000), ("other RAM", 0, 0xF00), ("registers", 0, 0xC0), ("colors", 0, 0x20)]
+if BOARD == "taitochak":
+    PARTS = [("work RAM", 0, 0x800), ("dots", 0, 0x8000), ("text", 0, 0x400), ("colors and objects", 0, 0x100)]
+if BOARD == "taitosam":
+    PARTS = [("work RAM", 0, 0x1000), ("characters", 0, 0x800), ("map", 0, 0x800), ("objects", 0, 0x400)]
+if BOARD == "taitoroll":
+    PARTS = [("work RAM", 0, 0x1000), ("text", 0, 0x400), ("columns and objects", 0, 0x180)]
+if BOARD == "taitojog":
+    PARTS = [("work RAM", 0, 0x800), ("text", 0, 0x400), ("dots", 0, 0x6000), ("columns and objects", 0, 0x100)]
+if BOARD == "taitorider":
+    PARTS = [("work RAM", 0, 0x800), ("front", 0, 0x800), ("back", 0, 0x400), ("objects", 0, 0xC0)]
+if BOARD == "taitomiss":
+    PARTS = [("shared RAM", 0, 0x1800), ("tile RAM", 0, 0x2000), ("colors", 0, 0x200), ("the pictures' colors", 0, 0x200)]
+if BOARD == "taitofence":
+    PARTS = [("work RAM", 0, 0x1000), ("map", 0, 0x800), ("objects", 0, 0x800), ("object looks", 0, 0x80)]
+if BOARD == "taitoqix":
+    PARTS = [("other shared RAM", 0, 0x400), ("other RAM of the first", 0, 0x400), ("other battery RAM", 0, 0x400), ("colors", 0, 0x400), ("picture", 0, 0x10000)]
+if BOARD == "taitofour":
+    PARTS = [("RAM of the first two", 0, 0x800), ("RAM of the first and third", 0, 0x1000), ("the second's picture", 0, 0x2000), ("the first's picture", 0, 0x2000)]
+if BOARD == "taitokiki":
+    PARTS = [("RAM", 0, 0x2800), ("the guard's RAM", 0, 0x800), ("the third's RAM", 0, 0x800)]
+if BOARD == "taitolsa":
+    PARTS = [("work RAM", 0, 0x2000), ("video RAM", 0, 0x2000), ("columns", 0, 0x400), ("sprites", 0, 0x400)]
+if BOARD == "taitosj":
+    PARTS = [("work RAM", 0, 0x800), ("video RAM", 0, 0x1000), ("heights and sprites", 0, 0x200), ("colors", 0, 0x80), ("characters", 0, 0x3000), ("lines", 0, 0x800)]
 if BOARD == "taitof3":
     PARTS = [("work RAM", 0x400000, 0x20000), ("backgrounds", 0x610000, 0x10000), ("colors", 0x440000, 0x8000), ("sprites", 0x600000, 0x10000), ("line RAM", 0x620000, 0x20000)]
+if BOARD == "taitosz":
+    PARTS = [("work RAM", 0, 0x20000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x10000), ("sprites", 0, 0x4000), ("second tile RAM", 0, 0x10000)]
+if BOARD == "taitopiv":
+    PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x2000), ("sprites", 0, 0xE000), ("road RAM", 0, 0x18000)]
 if BOARD == "taitoh":
     PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x20000), ("colors", 0, 0x800), ("sprites", 0, 0x800)]
 if BOARD == "taitoold":  # (the first with three screens)
@@ -59,6 +122,8 @@ if BOARD == "rastan":
     PARTS = [("work RAM", 0, 0x4000), ("tile RAM", 0, 0x10000), ("colors", 0, 0x1000), ("sprites", 0, 0x800)]
 if BOARD == "s16lock":
     PARTS = [("work RAM", 0xFF0000, 0x10000), ("tile RAM", 0x400000, 0x10000), ("text RAM", 0x410000, 0x1000), ("colors", 0x840000, 0x2000), ("sprites", 0x440000, 0x800)]
+if LISTED:
+    PARTS, SEGA = [(name, 0, size) for name, size in LISTED["parts"]], True
 MEMORY = sum(size for _, _, size in PARTS)
 SPRITES = sum(size for _, _, size in PARTS[:next((i for i, p in enumerate(PARTS) if p[0] == "sprites"), 0)])
 PAGE = 0x400
@@ -156,15 +221,16 @@ def places(a, b):
     return text
 
 
-def compare(pictures, memories, shots=None):
-    """pictures and memories are (ours, MAME's) streams; shots gets some that differ, with their numbers"""
+def compare(pictures, memories, shots=None, restarts=()):
+    """pictures and memories are (ours, MAME's) streams; shots gets some that differ, with their numbers; restarts: the frames at which MAME began anew, and by how many it is late"""
     ours, theirs = memories
     n = min(len(ours.crcs), len(theirs.crcs))
-    room = max(abs(s) for s in SHIFTS) + 4
+    shifts = SHIFTS + [frame + s for frame in restarts for s in range(-6, 7)]
+    room = max(abs(s) for s in shifts) + 4
     if n < 2 * room + 40:
         return ["only %d frames came" % n]
     good = lambda s: sum(sum(x == y for x, y in zip(ours.crcs[i], theirs.crcs[i + s])) for i in range(room, n - room, 7))
-    shift = int(os.environ["KIT_SHIFT"]) if "KIT_SHIFT" in os.environ else max(SHIFTS, key=good)  # (0 to see what parts first)
+    shift = int(os.environ["KIT_SHIFT"]) if "KIT_SHIFT" in os.environ else max(shifts, key=good)  # (0 to see what parts first)
     span = range(max(0, -shift), n - max(0, shift))
     pages, starts = [], {}
     for name, _, size in PARTS:
@@ -196,7 +262,8 @@ def compare(pictures, memories, shots=None):
             at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
             out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))
     if SEGA:
-        sources = set().union(*(differs[name] for name in list(starts)[1:]))
+        # (What isn't drawn: the first part if it is called RAM, and those called other)
+        sources = set().union(*(differs[name] for k, name in enumerate(starts) if not name.startswith("other ") and (k or "RAM" not in name)))
         drawn = [i for i in both if 3 < i and i not in set(same) and not sources & {i, i - 1, i - 2}]
         out.append("pictures that differ though their memories don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
         for i in sorted({drawn[0], drawn[len(drawn) // 4], drawn[len(drawn) // 2]}) if drawn else []:

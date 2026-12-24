@@ -275,7 +275,8 @@ static void spread(struct ArcMemory* to, const struct ArcRom* rom, const uint8_t
 	for (uint32_t i = 0; i < rom->length; i++) {
 		uint64_t const at = rom->offset + (uint64_t) (i / group) * stride + ((i % group) ^ flip);
 		if (at < to->size) {
-			to->data[at] = from[i];
+			uint8_t* const byte = &to->data[at];
+			*byte = rom->flags & ARC_ROM_HIGH ? (uint8_t) ((*byte & 0x0F) | from[i] << 4) : rom->flags & ARC_ROM_LOW ? (uint8_t) ((*byte & 0xF0) | (from[i] & 0x0F)) : from[i];
 		}
 	}
 }

@@ -139,7 +139,7 @@ void upd7759Loaded(struct Upd7759* u) {
 	u->state = u->state < STATES ? u->state : IDLE;
 	u->after = u->after < STATES && u->after != DROP ? u->after : IDLE;
 	u->level = u->level < 0 || u->level > 15 ? 0 : u->level;
-	u->rate = u->rate < 1 || u->rate > 64 ? 1 : u->rate;
+	u->rate = u->rate > 64 ? 64 : u->rate;
 	u->left = u->left < 0 || u->left > 65536 ? 0 : u->left;
 	u->afterLeft = u->afterLeft < -21 || u->afterLeft > 65536 ? 0 : u->afterLeft;
 }

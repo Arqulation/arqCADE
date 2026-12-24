@@ -3,11 +3,12 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's cpu/m6800 (BSD-3-Clause), and Motorola's MC6801 reference manual. */
+ * After MAME's cpu/m6800/m6800.cpp, m6801.cpp and 6800ops.hxx (BSD-3-Clause), and Motorola's MC6801 reference manual. */
 
 // Motorola's 6801 and its family: an 8-bit processor with RAM, four ports, a 16-bit timer and, in most, its program inside. The 6803
 // has no program of its own; the 6801U4 has twice the timer; Hitachi's 63701 is faster and has a few more instructions. Their serial
-// port is there for the program to see but sends nothing: no board here has it wired.
+// port is there for the program to see but sends nothing: no board here has it wired. The 6802 is the older 6800 with 128 bytes of RAM
+// and nothing else inside: slower, and without the instructions on 16 bits.
 
 #ifndef ARQCADE_CPU6801_H
 #define ARQCADE_CPU6801_H
@@ -15,7 +16,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum Arc6801Kind { ARC_6801, ARC_6803, ARC_6801U4, ARC_63701 };
+enum Arc6801Kind { ARC_6801, ARC_6803, ARC_6801U4, ARC_63701, ARC_6802 };
 
 struct Arc6801 {              // part of a board's state
 	int64_t clock;            // in its own cycles, each four of its crystal's

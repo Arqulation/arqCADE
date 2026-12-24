@@ -1,77 +1,345 @@
 Parts of arqCADE are adapted from MAME 0.289 (https://github.com/mamedev/mame, commit
 f34f02505e32c1993c6a782b6814232cbfc74e36), whose files each name their copyright holders. docs/SOURCES.md says what
-each part takes from them. These are the files used, all under the
-BSD-3-Clause license below:
+each part takes from them. These are the files used that are under the BSD-3-Clause license below. The list is made by
+tools/licenses.py from what each source says of itself.
 
-src/sets.inc and src/capcom/cps1-games.inc (made from its lists by tools/mksets.py and tools/mkcps1.py):
+src/adc0808.h:
+  src/devices/machine/adc0808.cpp               Copyright Dirk Best
+src/capcom/cps1-games.inc (made from its lists by tools/mkcps1.py):
   src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
 src/capcom/cps1.c:
   src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
-src/capcom/cpsvideo.c (docs/cpsvideo.md says which parts):
+src/capcom/cps2.c:
+  src/mame/capcom/cps2.cpp                      Copyright Paul Leaman, Andreas Naive, Nicola Salmoria
+src/capcom/cps2crypt.c:
+  src/mame/capcom/cps2crypt.cpp                 Copyright Paul Leaman, Andreas Naive, Nicola Salmoria, Charles MacDonald
+src/capcom/cps3.c:
+  src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+  src/mame/capcom/cps3_a.cpp                    Copyright Philip Bennett
+src/capcom/cps3video.c:
+  src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+src/capcom/cpsq.c:
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+src/capcom/cpsraster.h:
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+  src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
+src/capcom/cpsvideo.c and src/capcom/cpsvideo.h (docs/cpsvideo.md says which parts):
   src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
 src/capcom/kabuki.c:
   src/mame/capcom/kabuki.cpp                    Copyright Nicola Salmoria
-src/capcom/cps2.c:
-  src/mame/capcom/cps2.cpp                      Copyright Paul Leaman, Andreas Naive, Nicola Salmoria
-  src/mame/capcom/cps1_v.cpp                    Copyright Paul Leaman
-src/capcom/cps2crypt.c:
-  src/mame/capcom/cps2crypt.cpp                 Copyright Paul Leaman, Andreas Naive, Nicola Salmoria, Charles MacDonald
-src/capcom/cps3.c and src/capcom/cps3video.c:
-  src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
-  src/mame/capcom/cps3_a.cpp                    Copyright Philip Bennett
-src/sega/fd1089.c:
+src/cpu6801.c and src/cpu6801.h:
+  src/devices/cpu/m6800/m6800.cpp               Copyright Aaron Giles
+  src/devices/cpu/m6800/m6801.cpp               Copyright Aaron Giles
+  src/devices/cpu/m6800/6800ops.hxx             Copyright Aaron Giles
+src/cpu6805.c and src/cpu6805.h:
+  src/devices/cpu/m6805/m6805.cpp               Copyright Aaron Giles, Vas Crabb
+  src/devices/cpu/m6805/m68705.cpp              Copyright Vas Crabb
+  src/devices/cpu/m6805/6805ops.hxx             Copyright Aaron Giles, Vas Crabb
+src/cvsd.c:
+  src/devices/sound/hc55516.cpp                 Copyright Aaron Giles, Jonathan Gevaryahu
+src/eeprom.h:
+  src/devices/machine/eeprom.cpp                Copyright Aaron Giles
+src/es5505.c and src/es5505.h:
+  src/devices/sound/es5506.cpp                  Copyright Aaron Giles
+src/es5510.c and src/es5510.h:
+  src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
+src/mc68681.c and src/mc68681.h:
+  src/devices/machine/mc68681.cpp               Copyright Mariusz Wojcieszek, R. Belmont, Joseph Zatarski
+src/pia.c and src/pia.h:
+  src/devices/machine/6821pia.cpp               Copyright Aaron Giles, Nathan Woods
+src/psg.c and src/psg.h:
+  src/devices/sound/ay8910.cpp                  Copyright Couriersud
+src/rf5c68.c and src/rf5c68.h:
+  src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
+src/sega/fd1089.c and src/sega/fd1089.h:
   src/mame/sega/fd1089.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
-src/sega/fd1094.c:
+src/sega/fd1094.c and src/sega/fd1094.h:
   src/mame/sega/fd1094.cpp                      Copyright Nicola Salmoria, Andreas Naive, Charles MacDonald
+src/sega/hangon.c:
+  src/mame/sega/segahang.cpp                    Copyright Aaron Giles
+src/sega/maths.c and src/sega/maths.h:
+  src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
 src/sega/mc8123.c:
   src/devices/cpu/z80/mc8123.cpp                Copyright Nicola Salmoria, David Widel
-src/sega/segacrp2.c:
-  src/devices/machine/segacrp2_device.cpp       Copyright Nicola Salmoria, David Haywood
-src/sega/s5195.c:
-  src/mame/sega/315_5195.cpp                    Copyright Aaron Giles
-src/sega/s5296.c:
-  src/mame/sega/315_5296.cpp                    Copyright hap
-src/sega/maths.c:
-  src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
-src/sega/s16video.c, src/sega/scaler.c and src/sega/s16road.c:
-  src/mame/sega/segaic16.cpp                    Copyright Aaron Giles
-  src/mame/sega/segaic16_road.cpp               Copyright Aaron Giles
-  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
-  src/mame/sega/segas16b_v.cpp                  Copyright Aaron Giles
-src/sega/s16a.c and src/sega/s16ports.h:
+src/sega/outrun.c:
+  src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
+src/sega/s16a.c:
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
 src/sega/s16b.c:
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
+  src/mame/sega/315_5195.cpp                    Copyright Aaron Giles
+  src/mame/sega/segaic16_m.cpp                  Copyright Aaron Giles
+src/sega/s16ports.h:
+  src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
+src/sega/s16road.c and src/sega/s16road.h:
+  src/mame/sega/segaic16_road.cpp               Copyright Aaron Giles
+src/sega/s16video.c and src/sega/s16video.h:
+  src/mame/sega/segaic16.cpp                    Copyright Aaron Giles
+  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
+  src/mame/sega/segas16b_v.cpp                  Copyright Aaron Giles
 src/sega/s18.c:
   src/mame/sega/segas18.cpp                     Copyright Aaron Giles
   src/mame/sega/segas18_v.cpp                   Copyright Aaron Giles
-src/sega/hangon.c:
-  src/mame/sega/segahang.cpp                    Copyright Aaron Giles
-src/sega/outrun.c:
+src/sega/s24.c:
+  src/mame/sega/segas24.cpp                     Copyright Olivier Galibert
+src/sega/s24video.c:
+  src/mame/sega/segaic24.cpp                    Copyright Olivier Galibert
+  src/mame/sega/segas24.cpp                     Copyright Olivier Galibert
+src/sega/s32.c:
+  src/mame/sega/segas32.cpp                     Copyright Aaron Giles
+  src/mame/sega/segas32_m.cpp                   Copyright Aaron Giles
+  src/mame/sega/s32comm.cpp                     Copyright Ariane Fugmann
+  src/mame/sega/s32comm.cpp                     Copyright Ariane Fugmann
+src/sega/s32mcu.c and src/sega/s32mcu.h:
+  src/mame/sega/segas32.cpp                     Copyright Aaron Giles
+  src/mame/sega/segas32_m.cpp                   Copyright Aaron Giles
+src/sega/s32video.c and src/sega/s32video.h:
+  src/mame/sega/segas32_v.cpp                   Copyright Aaron Giles
+src/sega/s5195.c and src/sega/s5195.h:
+  src/mame/sega/315_5195.cpp                    Copyright Aaron Giles
+src/sega/s5296.c and src/sega/s5296.h:
+  src/mame/sega/315_5296.cpp                    Copyright hap
+src/sega/scaler.c and src/sega/scaler.h:
+  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
+src/sega/segacrp2.c:
+  src/devices/machine/segacrp2_device.cpp       Copyright Nicola Salmoria, David Haywood
+src/sega/segapcm.c and src/sega/segapcm.h:
+  src/devices/sound/segapcm.cpp                 Copyright Hiromitsu Shioya, Olivier Galibert
+src/sega/segasound.c and src/sega/segasound.h:
   src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
+  src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
+  src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
+src/sega/upd7759.c and src/sega/upd7759.h:
+  src/devices/sound/upd7759.cpp                 Copyright Juergen Buchmueller, Mike Balfour, Howie Cohen, Olivier Galibert, Aaron Giles
 src/sega/xboard.c:
   src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
 src/sega/yboard.c:
   src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
-src/sega/segasound.c:
+  src/mame/sega/sega16sp.cpp                    Copyright Aaron Giles
+  src/mame/sega/segaic16.cpp                    Copyright Aaron Giles
+src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
+  src/mame/capcom/cps1.cpp                      Copyright Paul Leaman
+  src/mame/capcom/cps2.cpp                      Copyright Paul Leaman, Andreas Naive, Nicola Salmoria
+  src/mame/capcom/cps3.cpp                      Copyright David Haywood, Andreas Naive, Tomasz Slanina, ElSemi
+  src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
+  src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
+  src/mame/sega/segas18.cpp                     Copyright Aaron Giles
   src/mame/sega/segaorun.cpp                    Copyright Aaron Giles
+  src/mame/sega/segahang.cpp                    Copyright Aaron Giles
   src/mame/sega/segaxbd.cpp                     Copyright Aaron Giles
   src/mame/sega/segaybd.cpp                     Copyright Aaron Giles
-src/sega/s24.c and src/sega/s24video.c:
   src/mame/sega/segas24.cpp                     Copyright Olivier Galibert
-  src/mame/sega/segaic24.cpp                    Copyright Olivier Galibert
-src/sega/s32.c, src/sega/s32video.c and src/sega/s32mcu.c:
   src/mame/sega/segas32.cpp                     Copyright Aaron Giles
-  src/mame/sega/segas32_v.cpp                   Copyright Aaron Giles
-  src/mame/sega/segas32_m.cpp                   Copyright Aaron Giles
-  src/mame/sega/s32comm.cpp                     Copyright Ariane Fugmann
-src/sega/segapcm.c:
-  src/devices/sound/segapcm.cpp                 Copyright Hiromitsu Shioya, Olivier Galibert
-src/sega/upd7759.c:
-  src/devices/sound/upd7759.cpp                 Copyright Juergen Buchmueller, Mike Balfour, Howie Cohen, Olivier Galibert, Aaron Giles
-src/rf5c68.c:
-  src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
+  src/mame/taito/taito_f2.cpp                   Copyright David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
+  src/mame/taito/slapshot.cpp                   Copyright David Graves
+  src/mame/taito/rbisland.cpp                   Copyright Mike Coates
+  src/mame/taito/asuka.cpp                      Copyright David Graves, Brian Troha
+  src/mame/taito/volfied.cpp                    Copyright Bryan McPhail, Nicola Salmoria
+  src/mame/taito/taito_z.cpp                    Copyright David Graves
+  src/mame/taito/othunder.cpp                   Copyright David Graves
+  src/mame/taito/topspeed.cpp                   Copyright David Graves
+  src/mame/taito/wgp.cpp                        Copyright David Graves
+  src/mame/taito/ninjaw.cpp                     Copyright David Graves
+  src/mame/taito/warriorb.cpp                   Copyright David Graves
+  src/mame/taito/taito_h.cpp                    Copyright Yochizo
+  src/mame/taito/taito_x.cpp                    Copyright Howie Cohen, Yochizo, Bryan McPhail, Nicola Salmoria
+  src/mame/taito/taito_l.cpp                    Copyright Olivier Galibert
+  src/mame/taito/tnzs.cpp                       Copyright Luca Elia, Mirko Buffoni, Takahiro Nogi
+  src/mame/taito/bublbobl.cpp                   Copyright Chris Moore, Nicola Salmoria
+  src/mame/taito/missb2.cpp                     Copyright David Haywood
+  src/mame/taito/taito_f3.cpp                   Copyright Bryan McPhail
+  src/mame/taito/superchs.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/gunbustr.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/groundfx.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/undrfire.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/arkanoid.cpp                   Copyright Brad Oliver, Stephane Humbert
+  src/mame/taito/flstory.cpp                    Copyright Nicola Salmoria
+  src/mame/taito/nycaptor.cpp                   Copyright Tomasz Slanina
+  src/mame/taito/lkage.cpp                      Copyright Phil Stroffolino
+  src/mame/taito/buggychl.cpp                   Copyright Ernesto Corvi, Nicola Salmoria
+  src/mame/taito/taitosj.cpp                    Copyright Nicola Salmoria
+  src/mame/taito/exzisus.cpp                    Copyright Yochizo
+  src/mame/taito/kikikai.cpp                    Copyright Ernesto Corvi
+  src/mame/taito/lsasquad.cpp                   Copyright Nicola Salmoria
+  src/mame/taito/retofinv.cpp                   Copyright Jarek Parchanski, Andrea Mazzoleni
+  src/mame/taito/bking.cpp                      Copyright Mike Balfour, Zsolt Vasvari
+  src/mame/taito/pitnrun.cpp                    Copyright Tomasz Slanina, Pierpaolo Prazzoli
+  src/mame/taito/superqix.cpp                   Copyright Mirko Buffoni, Nicola Salmoria, Tomasz Slanina
+  src/mame/taito/ashnojoe.cpp                   Copyright David Haywood
+  src/mame/taito/ksayakyu.cpp                   Copyright Tomasz Slanina
+  src/mame/taito/gladiatr.cpp                   Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria, Vas Crabb
+  src/mame/taito/qix.cpp                        Copyright Aaron Giles, Zsolt Vasvari
+  src/mame/taito/halleys.cpp                    Copyright Phil Stroffolino, Acho A. Tang
+  src/mame/taito/chaknpop.cpp                   Copyright BUT
+  src/mame/taito/tsamurai.cpp                   Copyright Phil Stroffolino, Paul Swan
+  src/mame/taito/gsword.cpp                     Copyright Steve Ellenoff, Jarek Parchanski, Vas Crabb
+  src/mame/taito/rollrace.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/taito/jollyjgr.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/taito/suprridr.cpp                   Copyright Aaron Giles
+  src/mame/taito/scyclone.cpp                   Copyright David Haywood
+  src/mame/taito/crbaloon.cpp                   Copyright Nicola Salmoria
+  src/mame/taito/ssrj.cpp                       Copyright Tomasz Slanina
+src/sn76477.c:
+  src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
+src/taito/arkanoid.c:
+  src/mame/taito/arkanoid.cpp                   Copyright Brad Oliver, Stephane Humbert
+  src/mame/taito/arkanoid_m.cpp                 Copyright Brad Oliver, Stephane Humbert
+  src/mame/taito/arkanoid_v.cpp                 Copyright Brad Oliver
+src/taito/ashnojoe.c:
+  src/mame/taito/ashnojoe.cpp                   Copyright David Haywood
+src/taito/bking.c:
+  src/mame/taito/bking.cpp                      Copyright Mike Balfour, Zsolt Vasvari
+src/taito/bublbobl.c:
+  src/mame/taito/bublbobl.cpp                   Copyright Chris Moore, Nicola Salmoria
+  src/mame/taito/bublbobl_m.cpp                 Copyright Chris Moore, Nicola Salmoria
+  src/mame/taito/bublbobl_v.cpp                 Copyright Chris Moore, Nicola Salmoria
+  src/mame/taito/missb2.cpp                     Copyright David Haywood
+src/taito/buggychl.c:
+  src/mame/taito/buggychl.cpp                   Copyright Ernesto Corvi, Nicola Salmoria
+src/taito/busguard.c and src/taito/busguard.h:
+  src/mame/taito/taitosjsec.cpp                 Copyright Vas Crabb
+src/taito/cchip.c and src/taito/cchip.h:
+  src/mame/taito/taitocchip.cpp                 Copyright Jonathan Gevaryahu, David Haywood
+src/taito/chaknpop.c:
+  src/mame/taito/chaknpop.cpp                   Copyright BUT
+src/taito/crbaloon.c:
+  src/mame/taito/crbaloon.cpp                   Copyright Nicola Salmoria
+  src/mame/taito/crbaloon_a.cpp                 Copyright Nicola Salmoria, Derrick Renaud
+  src/mame/taito/crbaloon_v.cpp                 Copyright Nicola Salmoria
+src/taito/en.c and src/taito/en.h:
+  src/mame/taito/taito_en.cpp                   Copyright Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett
+  src/devices/sound/esqpump.cpp                 Copyright Christian Brunschen
+  src/devices/sound/mb87077.cpp                 Copyright Fabio Priuli, Philip Bennett, hap
+src/taito/exzisus.c:
+  src/mame/taito/exzisus.cpp                    Copyright Yochizo
+src/taito/f2.c:
+  src/mame/taito/taito_f2.cpp                   Copyright David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
+  src/mame/taito/slapshot.cpp                   Copyright David Graves
+src/taito/f2video.c and src/taito/f2video.h:
+  src/mame/taito/taito_f2_v.cpp                 Copyright David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
+  src/mame/taito/slapshot_v.cpp                 Copyright David Graves
+  src/mame/taito/tc0280grd.cpp                  Copyright Nicola Salmoria
+  src/mame/taito/tc0360pri.cpp                  Copyright Nicola Salmoria
+src/taito/f3.c:
+  src/mame/taito/taito_f3.cpp                   Copyright Bryan McPhail
+src/taito/flstory.c:
+  src/mame/taito/flstory.cpp                    Copyright Nicola Salmoria
+  src/mame/taito/nycaptor.cpp                   Copyright Tomasz Slanina
+src/taito/gladiatr.c:
+  src/mame/taito/gladiatr.cpp                   Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria, Vas Crabb
+  src/mame/taito/gladiatr_v.cpp                 Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria
+src/taito/gsword.c:
+  src/mame/taito/gsword.cpp                     Copyright Steve Ellenoff, Jarek Parchanski, Vas Crabb
+  src/mame/taito/gsword_v.cpp                   Copyright Steve Ellenoff, Jarek Parchanski
+src/taito/h.c:
+  src/mame/taito/taito_h.cpp                    Copyright Yochizo
+  src/mame/taito/taito_h_v.cpp                  Copyright Yochizo
+src/taito/halleys.c:
+  src/mame/taito/halleys.cpp                    Copyright Phil Stroffolino, Acho A. Tang
+src/taito/jollyjgr.c:
+  src/mame/taito/jollyjgr.cpp                   Copyright Pierpaolo Prazzoli
+src/taito/kikikai.c:
+  src/mame/taito/kikikai.cpp                    Copyright Ernesto Corvi
+src/taito/kramkeys.inc:
+  src/mame/taito/qix.cpp                        Copyright Aaron Giles, Zsolt Vasvari
+src/taito/ksayakyu.c:
+  src/mame/taito/ksayakyu.cpp                   Copyright Tomasz Slanina
+src/taito/l.c:
+  src/mame/taito/taito_l.cpp                    Copyright Olivier Galibert
+  src/mame/shared/taito68705.cpp                Copyright David Haywood, Vas Crabb
+src/taito/lkage.c:
+  src/mame/taito/lkage.cpp                      Copyright Phil Stroffolino
+src/taito/lsasquad.c:
+  src/mame/taito/lsasquad.cpp                   Copyright Nicola Salmoria
+src/taito/p0.c:
+  src/mame/taito/tnzs.cpp                       Copyright Luca Elia, Mirko Buffoni, Takahiro Nogi
+  src/mame/taito/tnzs_video.cpp                 Copyright Luca Elia, Mirko Buffoni, Takahiro Nogi
+  src/devices/machine/upd4701.cpp               Copyright smf, AJR
+src/taito/pc080sn.c and src/taito/pc080sn.h:
+  src/mame/taito/pc080sn.cpp                    Copyright Nicola Salmoria
+src/taito/pc090oj.c and src/taito/pc090oj.h:
+  src/mame/taito/pc090oj.cpp                    Copyright Nicola Salmoria
+src/taito/pitnrun.c:
+  src/mame/taito/pitnrun.cpp                    Copyright Tomasz Slanina, Pierpaolo Prazzoli
+src/taito/piv.c and src/taito/piv.h:
+  src/mame/taito/wgp.cpp                        Copyright David Graves
+src/taito/qix.c:
+  src/mame/taito/qix.cpp                        Copyright Aaron Giles, Zsolt Vasvari
+  src/mame/taito/qix_m.cpp                      Copyright Aaron Giles, Zsolt Vasvari
+  src/mame/taito/qix_v.cpp                      Copyright Aaron Giles, Zsolt Vasvari
+  src/mame/taito/qix_a.cpp                      Copyright Derrick Renaud, Couriersud
+src/taito/rastan.c:
+  src/mame/taito/rbisland.cpp                   Copyright Mike Coates
+  src/mame/taito/asuka.cpp                      Copyright David Graves, Brian Troha
+  src/mame/taito/volfied.cpp                    Copyright Bryan McPhail, Nicola Salmoria
+src/taito/retofinv.c:
+  src/mame/taito/retofinv.cpp                   Copyright Jarek Parchanski, Andrea Mazzoleni
+src/taito/rollrace.c:
+  src/mame/taito/rollrace.cpp                   Copyright Pierpaolo Prazzoli
+src/taito/scyclone.c:
+  src/mame/taito/scyclone.cpp                   Copyright David Haywood
+src/taito/sj.c:
+  src/mame/taito/taitosj.cpp                    Copyright Nicola Salmoria
+src/taito/ssrj.c:
+  src/mame/taito/ssrj.cpp                       Copyright Tomasz Slanina
+src/taito/superqix.c:
+  src/mame/taito/superqix.cpp                   Copyright Mirko Buffoni, Nicola Salmoria, Tomasz Slanina
+  src/mame/taito/superqix_v.cpp                 Copyright Mirko Buffoni, Nicola Salmoria, Tomasz Slanina
+src/taito/suprridr.c:
+  src/mame/taito/suprridr.cpp                   Copyright Aaron Giles
+src/taito/sz.c:
+  src/mame/taito/superchs.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/superchs_v.cpp                 Copyright Bryan McPhail, David Graves
+  src/mame/taito/gunbustr.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/groundfx.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/undrfire.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/undrfire_v.cpp                 Copyright Bryan McPhail, David Graves
+src/taito/taitosound.c and src/taito/taitosound.h:
+  src/mame/shared/taitosnd.cpp                  Copyright Philip Bennett
+  src/mame/taito/taito_f2.cpp                   Copyright David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria
+src/taito/tc0080vco.c and src/taito/tc0080vco.h:
+  src/mame/taito/tc0080vco.cpp                  Copyright Nicola Salmoria
+  src/mame/taito/taito_h_v.cpp                  Copyright Yochizo
+src/taito/tc0100scn.c and src/taito/tc0100scn.h:
+  src/mame/taito/tc0100scn.cpp                  Copyright Nicola Salmoria
+src/taito/tc0150rod.c and src/taito/tc0150rod.h:
+  src/mame/taito/tc0150rod.cpp                  Copyright Nicola Salmoria
+src/taito/tc0180vcu.c and src/taito/tc0180vcu.h:
+  src/mame/taito/tc0180vcu.cpp                  Copyright Nicola Salmoria
+src/taito/tc0480scp.c and src/taito/tc0480scp.h:
+  src/mame/taito/tc0480scp.cpp                  Copyright Nicola Salmoria
+src/taito/tc0630fdp.c and src/taito/tc0630fdp.h:
+  src/mame/taito/taito_f3_v.cpp                 Copyright Bryan McPhail, ywy, 12Me21
+src/taito/tones.c and src/taito/tones.h:
+  src/mame/taito/flstory.cpp                    Copyright Nicola Salmoria
+  src/mame/taito/nycaptor.cpp                   Copyright Tomasz Slanina
+  src/devices/sound/ta7630.cpp                  Copyright Angelo Salese
+src/taito/tsamurai.c:
+  src/mame/taito/tsamurai.cpp                   Copyright Phil Stroffolino, Paul Swan
+  src/mame/taito/tsamurai.h                     Copyright Phil Stroffolino
+  src/mame/taito/tsamurai_v.cpp                 Copyright Phil Stroffolino
+src/taito/wide.c:
+  src/mame/taito/ninjaw.cpp                     Copyright David Graves
+  src/mame/taito/warriorb.cpp                   Copyright David Graves
+src/taito/x.c:
+  src/mame/taito/taito_x.cpp                    Copyright Howie Cohen, Yochizo, Bryan McPhail, Nicola Salmoria
+src/taito/z.c:
+  src/mame/taito/taito_z.cpp                    Copyright David Graves
+  src/mame/taito/taito_z_v.cpp                  Copyright David Graves
+  src/mame/taito/othunder.cpp                   Copyright David Graves
+  src/mame/taito/othunder_v.cpp                 Copyright David Graves
+  src/mame/taito/topspeed.cpp                   Copyright David Graves
+  src/mame/taito/wgp.cpp                        Copyright David Graves
+src/taitoguard.c and src/taitoguard.h:
+  src/mame/shared/taito68705.cpp                Copyright David Haywood, Vas Crabb
+src/upi41.c and src/upi41.h:
+  src/devices/cpu/mcs48/mcs48.cpp               Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud
+src/x1001.c and src/x1001.h:
+  src/devices/video/x1_001.cpp                  Copyright Luca Elia, David Haywood
+
+---- The end of the list ----
 
 The sound chips are Arqulators' (arqulators/LICENSES has their notices, for MAME's and ymfm's parts).
 

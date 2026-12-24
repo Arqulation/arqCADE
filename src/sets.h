@@ -30,6 +30,8 @@ enum {
 	ARC_ROM_SWAP = 1,     // each group's bytes the other way round
 	ARC_ROM_NODUMP = 2,   // never read out of a board
 	ARC_ROM_BADDUMP = 4,  // known to be read out badly
+	ARC_ROM_HIGH = 8,     // of four bits: the upper half of each byte
+	ARC_ROM_LOW = 16,     // or the lower
 };
 
 // Bytes go to `offset` in the memory, `group` at a time, with `skip` passed over after each group.
@@ -121,7 +123,12 @@ struct ArcInputList {
 	uint8_t count;
 };
 
-enum ArcBoardId { ARC_BOARD_CPS1, ARC_BOARD_CPS2, ARC_BOARD_CPS3, ARC_BOARD_SYS16B, ARC_BOARD_SYS16A, ARC_BOARD_SYS18, ARC_BOARD_OUTRUN, ARC_BOARD_HANGON, ARC_BOARD_XBOARD, ARC_BOARD_YBOARD, ARC_BOARD_SYS24, ARC_BOARD_SYS32, ARC_BOARD_TAITOF2, ARC_BOARD_TAITOB, ARC_BOARD_RASTAN, ARC_BOARD_TAITOZ, ARC_BOARD_TAITOWIDE, ARC_BOARD_TAITOH, ARC_BOARD_TAITOX, ARC_BOARD_TAITOL, ARC_BOARD_TAITOP0, ARC_BOARD_BUBLBOBL, ARC_BOARD_TAITOF3, ARC_BOARDS };
+enum ArcBoardId {
+#define ARC_BOARD(name, board, files) ARC_BOARD_##name,
+#include "boards.inc"
+#undef ARC_BOARD
+	ARC_BOARDS
+};
 
 extern const struct ArcSet arcSets[];
 extern const int arcSetCount;

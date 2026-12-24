@@ -1,0 +1,35 @@
+Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/mamedev/mame, commit
+f34f02505e32c1993c6a782b6814232cbfc74e36), which are under the GNU General Public License, version 2 or any later one,
+as arqCADE itself is. The list is made by tools/licenses.py from what each source says of itself.
+
+src/msm5232.c and src/msm5232.h:
+  src/devices/sound/msm5232.cpp                 Copyright Jarek Burczynski, Hiromitsu Shioya
+src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
+  src/mame/taito/taito_b.cpp                    Copyright Jarek Burczynski
+  src/mame/taito/rastan.cpp                     Copyright Jarek Burczynski
+  src/mame/taito/opwolf.cpp                     Copyright David Graves, Jarek Burczynski, Stephane Humbert
+  src/mame/taito/darius.cpp                     Copyright David Graves, Jarek Burczynski
+  src/mame/taito/msisaac.cpp                    Copyright Jarek Burczynski
+  src/mame/taito/40love.cpp                     Copyright Jarek Burczynski
+  src/mame/taito/bigevglf.cpp                   Copyright Jarek Burczynski, Tomasz Slanina
+src/taito/b.c:
+  src/mame/taito/taito_b.cpp                    Copyright Jarek Burczynski
+  src/mame/taito/taito_b_v.cpp                  Copyright Jarek Burczynski
+src/taito/bigevglf.c:
+  src/mame/taito/bigevglf.cpp                   Copyright Jarek Burczynski, Tomasz Slanina
+src/taito/lkage.c:
+  src/mame/taito/msisaac.cpp                    Copyright Jarek Burczynski
+src/taito/love40.c:
+  src/mame/taito/40love.cpp                     Copyright Jarek Burczynski
+  src/mame/taito/40love_v.cpp                   Copyright Jarek Burczynski
+src/taito/rastan.c:
+  src/mame/taito/rastan.cpp                     Copyright Jarek Burczynski
+  src/mame/taito/opwolf.cpp                     Copyright David Graves, Jarek Burczynski, Stephane Humbert
+src/taito/tc0180vcu.c and src/taito/tc0180vcu.h:
+  src/mame/taito/taito_b_v.cpp                  Copyright Jarek Burczynski
+src/taito/wide.c:
+  src/mame/taito/darius.cpp                     Copyright David Graves, Jarek Burczynski
+
+---- The end of the list ----
+
+The license's text is in the file LICENSE.

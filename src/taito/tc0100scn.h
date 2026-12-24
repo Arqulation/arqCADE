@@ -6,7 +6,7 @@
  * After MAME's taito/tc0100scn.cpp (BSD-3-Clause). */
 
 // Taito's TC0100SCN: two backgrounds of 8 x 8 tiles from ROM, whose lines scroll each on its own (and the second's columns too),
-// and a layer of text whose characters are in its RAM.
+// and a layer of text whose characters are in its RAM. The TC0620SCC is the same with six bits to a dot of its tiles.
 
 #ifndef ARQCADE_TC0100SCN_H
 #define ARQCADE_TC0100SCN_H
@@ -19,11 +19,13 @@ enum { TC0100_RAM = 0x14000, TC0100_TEXT = 2, TC0100_LAYERS = 3 };
 struct Tc0100Rom {
 	const uint8_t* tiles;
 	uint32_t count;
+	const uint8_t* high;    // the TC0620SCC's other ROM, with two bits more for each dot; or NULL
 	bool oneBit;            // the ROM has a bit to a dot, not four
 	bool second;            // the second of two, whose picture is 2 dots and 7 lines from the first's
 	int8_t wideX;           // or this many dots from it, while the backgrounds are of twice the width
 	int8_t x, y;
 	int8_t turnedX, turnedTextX, turnedTextY;  // the same when the picture is turned over
+	uint16_t colors[TC0100_LAYERS];            // where each layer's start
 };
 struct Tc0100 {             // part of a board's state
 	uint16_t ram[TC0100_RAM / 2];

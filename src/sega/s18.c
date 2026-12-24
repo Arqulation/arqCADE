@@ -73,7 +73,7 @@ static struct {
 	uint8_t mixing;             // where the other chip's picture goes among the layers
 	uint8_t converter;          // what is left to read of a gun's place (an MSM6253)
 	uint8_t thirdGun;           // whose places the converter's last two inputs have
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t spare[1];
 	uint16_t start[6];          // where the trackballs were when their counters were cleared
 	struct ArcPpi ppi;
@@ -651,12 +651,7 @@ static void power(void) {
 	s16CipherReset();
 	arc68kPower(&cpu, &mainBus);
 	s5195Irq(0);
-	if (arcMameLike) {
-		uint64_t const ticks = (uint64_t) (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		cpu.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks), mcu.clock = arcCycles(&clocks.mcu, ticks);
-		board.opnAt = z80_.clock, board.pcmAt = arcCycles(&clocks.pcm, ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next

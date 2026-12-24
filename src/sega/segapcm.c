@@ -27,7 +27,7 @@ void segaPcmClock(struct SegaPcm* p, const struct SegaPcmRom* rom, int32_t out[2
 			continue;
 		}
 		uint32_t at = (uint32_t) v[PLACE_HIGH] << 16 | (uint32_t) v[PLACE_LOW] << 8 | p->low[n];
-		if (at >> 16 == v[END]) {
+		if (at >> 16 == (uint8_t) (v[END] + 1)) {  // (the last page is played too: the games' samples fade out in it, and loops lie in it)
 			if (v[CONTROL] & ONCE) {
 				v[CONTROL] |= OFF;
 				continue;

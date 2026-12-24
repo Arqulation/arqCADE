@@ -2,8 +2,8 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// Intel's 8255: three ports of eight lines. From its data sheet, but for what no board here uses: strobed inputs and the
-// two-way bus read as mode 0.
+// Intel's 8255: three ports of eight lines. From its data sheet, but for what no board here uses: a strobed input is as one of mode 0,
+// and nothing comes in over the two-way bus.
 
 #ifndef ARQCADE_PPI_H
 #define ARQCADE_PPI_H
@@ -14,7 +14,7 @@
 struct ArcPpi {
 	uint8_t control;
 	uint8_t latch[3];
-	uint8_t empty[2];   // ports A and B in mode 1: /OBF, 1 when what was written has been taken
+	uint8_t empty[2];   // ports A in mode 1 or 2 and B in mode 1: /OBF, 1 when what was written has been taken
 	uint8_t enabled[2]; // and their interrupts
 };
 

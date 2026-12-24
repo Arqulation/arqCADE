@@ -80,6 +80,9 @@ void taitoGuardHold(bool held) {
 }
 
 void taitoGuardLoaded(void) {
+	if (!wiring->program) {
+		return;
+	}
 	arc6805Loaded(&g->cpu);
 	g->held = g->held != 0, g->cpu.held = g->held;
 }

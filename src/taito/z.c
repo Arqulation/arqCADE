@@ -3,19 +3,20 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's taito/taito_z.cpp, taito/taito_z_v.cpp, taito/othunder.cpp, taito/othunder_v.cpp and taito/topspeed.cpp
- * (BSD-3-Clause). */
+ * After MAME's taito/taito_z.cpp, taito/taito_z_v.cpp, taito/othunder.cpp, taito/othunder_v.cpp, taito/topspeed.cpp and
+ * taito/wgp.cpp (BSD-3-Clause). */
 
 // Taito's Z boards: two 68000s that share a RAM, a road (tc0150rod.c), backgrounds (the TC0100SCN's or the TC0480SCP's) and sprites
 // of many sizes, each put together from small pieces that a ROM lists. Every game has them at addresses of its own. One board of
 // 1988 has the same sprites with one 68000, and no road. The first board, of 1987, draws its road with two PC080SNs instead, and
-// has the sprites' lists in a RAM.
+// has the sprites' lists in a RAM. And one of 1989 is as these are but for its road and its sprites, which are piv.c's.
 
 #include "z.h"
 #include "../adc0808.h"
 #include "../eeprom.h"
 #include "taitosound.h"
 #include "pc080sn.h"
+#include "piv.h"
 #include "tc0100scn.h"
 #include "tc0150rod.h"
 #include "tc0480scp.h"
@@ -28,6 +29,7 @@ enum {
 	BASE_HERTZ = 26686000, DOT_TICKS = 4, LINE_TICKS = 424 * DOT_TICKS, LINES_ALL = 262, TICKS_FRAME = LINES_ALL * LINE_TICKS,
 	ADC_HERTZ = 500000,          // (MAME's authors' guess)
 	SECOND_ASK = 199500,         // the 68000's clocks from the blank to the other interrupt of the boards that have one
+	START = 512, START_TURN = 16,  // clocks in which the two keep close after the second is let go: it starts with writes to RAM that the first tests
 	RAM = 0x10000, SMALL_RAM = 0x4000, COLORS_ALL = 0x2000, CHIP_COLORS = 0x1000, WIDTH = TC0150_WIDTH, LINES = 256, AREAS = 20, SIDES = 2,
 	SPRITE_WORDS = 0x4000 / 2,
 };
@@ -44,6 +46,8 @@ enum Kind {
 	BACKS2, BACKS2_DOWN, BACKS2_ACROSS, BACKS2_LOOK,
 	LINES_LOOK, LISTS,           // what color each line of the road is; and the sprites' lists
 	ANSWER,                      // takes an interrupt back: the blank's, and the converter's
+	PIV, PIV_OBJECTS_ALL, PIV_REGS, PIV_TURN,  // piv.c's RAMs, registers and what turns its picture
+	LAN,                         // what the link to the other cabinets says of itself
 };
 enum Lane { BOTH, HIGH, LOW };   // the half of the bus a chip is on
 struct Place {
@@ -53,7 +57,8 @@ struct Place {
 enum Port { DSWA, DSWB, IN0, IN1, IN2, GAS, BRAKE, STEER, ANALOG, PORTS = ANALOG + 4 };
 enum Pedals { PEDALS_NONE, PEDALS_GAS_FIRST, PEDALS_BRAKE_FIRST, PEDALS_TWO_SWITCHES, PEDALS_STICK };  // which of them is on the three upper bits of IN0
 enum Sprites { PIECES_128, PIECES_CHASE, PIECES_64, PIECES_64_HALVES, PIECES_64_OLD, PIECES_64_OLD_WIDE, PIECES_64_OLD_ALL, PIECES_FIRST };
-enum Mix { MIX_ROAD, MIX_NO_ROAD, MIX_BIG, MIX_BIG_ROAD_TOP, MIX_FIRST };
+enum Mix { MIX_ROAD, MIX_NO_ROAD, MIX_BIG, MIX_BIG_ROAD_TOP, MIX_FIRST, MIX_PIV };
+enum Second { SECOND_NONE, SECOND_ODD, SECOND_OTHER };  // an interrupt well after the blank's: in every other frame, or to the second 68000 in each
 struct Machine {
 	const char* name;
 	uint32_t hertz;
@@ -66,7 +71,8 @@ struct Machine {
 	uint8_t roadColors;
 	bool redHigh;                // red is in the colors' upper bits
 	bool mirrored;               // the picture is seen in a mirror
-	bool secondAsk, save;
+	uint8_t secondAsk;
+	bool save;
 	uint8_t pedals, wheelAt;     // wheelAt: the TC0040IOC's port for the wheel, 0 for none
 	uint8_t adcSide, adcLevel;   // which 68000 it interrupts
 	bool z80, cabinet;           // cabinet: the sound's sides are its front and back
@@ -140,6 +146,12 @@ static const struct Machine machines[] = {
 	{ "othunder", 12000000, 16, 240, 5, 10, MIX_NO_ROAD, PIECES_64_OLD_ALL, 3, 4, 0, 0, 0, true, true, false, true, PEDALS_NONE, 0, 0, 6, true, false, true, 1.0f, 0.75f, {
 		{ { ROM, 0, 0x000000, 0x07FFFF }, { WORK, 0, 0x080000, 0x08FFFF }, { IO, LOW, 0x090000, 0x09000F }, { PALETTE, 0, 0x100000, 0x100007 }, { TILES, 0, 0x200000, 0x20FFFF },
 		{ TILES_REGS, 0, 0x220000, 0x22000F }, { SOUND, LOW, 0x300000, 0x300003 }, { SPRITES, 0, 0x400000, 0x4005FF }, { ADC, LOW, 0x500000, 0x500007 }, { ANSWER, 0, 0x600000, 0x600003 } } }, 0, 0 },
+#define PLACES_WGP { { ROM, 0, 0x000000, 0x0FFFFF }, { WORK, 0, 0x100000, 0x10FFFF }, { SHARED, 0, 0x140000, 0x143FFF }, { IO, HIGH, 0x180000, 0x18000F }, { CONTROL, 0, 0x1C0000, 0x1C0001 }, \
+	{ ADC, LOW, 0x200000, 0x20000F }, { TILES, 0, 0x300000, 0x30FFFF }, { TILES_REGS, 0, 0x320000, 0x32000F }, { PIV_OBJECTS_ALL, 0, 0x400000, 0x40DFFF }, { PIV, 0, 0x500000, 0x517FFF }, \
+	{ PIV_REGS, 0, 0x520000, 0x52001F }, { PIV_TURN, 0, 0x600000, 0x600003 }, { COLORS, 0, 0x700000, 0x701FFF } }, \
+	{ { ROM, 0, 0x000000, 0x03FFFF }, { WORK, 0, 0x100000, 0x103FFF }, { SHARED, 0, 0x140000, 0x143FFF }, { SOUND, LOW, 0x200000, 0x200003 }, { LAN, 0, 0x380000, 0x380001 } }
+	{ "wgp", 16000000, 16, 240, 4, 500, MIX_PIV, PIECES_128, 0, 0, 0, 0, 0, true, false, SECOND_OTHER, false, PEDALS_NONE, 0, 0, 6, true, false, false, 1.0f, 0.75f, { PLACES_WGP }, 0, 0 },
+	{ "wgp2", 16000000, 16, 240, 4, 200, MIX_PIV, PIECES_128, 2, 4, 0, 0, 0, true, false, SECOND_OTHER, false, PEDALS_NONE, 0, 0, 6, true, false, false, 1.0f, 0.75f, { PLACES_WGP }, 0, 0 },
 };
 
 static struct {
@@ -155,12 +167,12 @@ static struct {
 	uint8_t asks[SIDES];         // for the blank's interrupt (1) and the other (2)
 	uint8_t odd;                 // this blank has the other one after it
 	uint8_t second;              // it is still to come
-	uint8_t late;                // power came on at the picture's first line, as MAME has it
+	uint8_t late;                // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t coins;               // what the I/O chip was last told of the coin slots
 	uint8_t ioPort;              // the TC0040IOC's next register
 	uint8_t roadBank;
 	uint32_t motor;              // what answers for the motors' own processor
-	uint8_t spare[4];
+	uint32_t close;              // until when the two keep close, in ticks from the frame's start
 } board;
 static struct Tc0100 tiles;
 static struct Tc0480 big;
@@ -168,6 +180,7 @@ static struct {
 	struct Pc080 backs[2];
 	uint16_t look[RAM / 2], lists[RAM / 2];
 } first;
+static struct Piv piv;
 static struct Eeprom eeprom;
 static struct {
 	const struct Machine* machine;
@@ -176,6 +189,7 @@ static struct {
 	struct Tc0480Rom big;
 	struct Pc080Rom backs;
 	struct Tc0150Rom road;
+	struct PivRom piv;
 	const uint8_t* pieces[2];    // sixteen dots in eight bytes, the left one in the lowest half byte
 	uint32_t pieceCount[2];
 	unsigned pieceLines;
@@ -244,6 +258,35 @@ static uint16_t wheel(void) {
 	return (uint16_t) (0xFF80 + (hw.port[STEER] == arcPort("") ? 0x80 : *hw.port[STEER]));
 }
 
+static uint32_t portOrNone(enum Port p) {
+	return hw.port[p] == arcPort("") ? 0 : *hw.port[p];
+}
+
+// What the converter has at an input
+static uint8_t analog(unsigned n) {
+	if (hw.machine->mix != MIX_PIV) {
+		return n < 4 ? (uint8_t) *hw.port[ANALOG + n] : 0xFF;
+	}
+	uint32_t const pushed = portOrNone(GAS);  // (the pedals are switches here, and so is the wheel on MAME)
+	switch (n) {
+	case 0:
+		return pushed & 0x40 ? 0xFF : 0;
+	case 1:
+		if (arcMameLike && (pushed & 0x10)) {
+			return pushed & 1 ? 0x80 : pushed & 2 ? 0 : pushed & 4 ? 0x60 : pushed & 8 ? 0x20 : 0x40;
+		}
+		return (uint8_t) (portOrNone(STEER) >> 1);
+	case 2: case 3:
+		return n == 2 ? 0xC0 : 0xBF;  // (where the wheel and the gas pedal rest, as the program's own test has it)
+	case 4:
+		return pushed & 0x80 ? 0xCF : 0xFF;
+	case 5:
+		return (uint8_t) portOrNone(BRAKE);
+	default:
+		return 0xFF;
+	}
+}
+
 static uint8_t ioRead(unsigned n) {
 	switch (n) {
 	case 0: case 1: case 2:
@@ -309,17 +352,16 @@ static uint16_t* memoryOf(const struct Place* p) {
 		return first.look;
 	case LISTS:
 		return first.lists;
+	case PIV:
+		return piv.ram;
+	case PIV_OBJECTS_ALL:
+		return piv.objects;
 	default:
 		return NULL;
 	}
 }
 
-static uint16_t readOther(uint32_t address, uint16_t mask) {
-	const struct Place* const p = placeAt(address, mask);
-	if (!p) {
-		return 0;
-	}
-	unsigned const n = (address - p->first) >> 1;
+static uint16_t readFrom(const struct Place* p, unsigned n) {
 	switch (p->kind) {
 	case SPRITES:
 		return board.sprites[n];
@@ -368,9 +410,19 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		return n == 0x101 ? 0x55 : 0;
 	case ONES:
 		return 0xFF;
+	case PIV_REGS:
+		return piv.control[n];
+	case LAN:
+		return 0x0400;  // (all is well: MAME's authors found that the program asks for this)
 	default:
 		return 0;
 	}
+}
+
+static uint16_t readOther(uint32_t address, uint16_t mask) {
+	const struct Place* const p = placeAt(address, mask);
+	uint16_t const value = p ? readFrom(p, (address - p->first) >> 1) : 0;
+	return p && p->lane == HIGH ? (uint16_t) (value << 8) : value;
 }
 
 static void holdSecond(bool hold) {
@@ -385,7 +437,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		return;
 	}
 	unsigned const n = (address - p->first) >> 1;
-	uint8_t const byte = (uint8_t) (mask & 0xFF ? data : data >> 8);
+	uint8_t const byte = (uint8_t) (p->lane != HIGH && (mask & 0xFF) ? data : data >> 8);
 	switch (p->kind) {
 	case SPRITES:
 		board.sprites[n] = merged(board.sprites[n], data, mask);
@@ -451,10 +503,18 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		}
 		interrupts();
 		break;
-	case CONTROL:
-		if (hw.hold == (byte & 1)) {
-			holdSecond(!(byte & 1));
+	case CONTROL: {
+		unsigned const run = (data & 0xFF ? data : data >> 8) & 1;  // (whichever half it is on)
+		if (hw.hold == run) {
+			holdSecond(!run);
 		}
+		break;
+	}
+	case PIV_REGS:
+		piv.control[n] = merged(piv.control[n], data, mask);
+		break;
+	case PIV_TURN:
+		pivTurn(&piv, n, data);
 		break;
 	case CONTROL_FIRST:
 		taitoSoundTo(nowTicks());
@@ -494,6 +554,7 @@ static void stateLoaded(void) {
 	eepromLoaded(&eeprom);
 	board.colorAt &= CHIP_COLORS - 1, board.late &= 1, board.odd &= 1, board.second &= 1, board.roadBank &= 3;
 	board.asks[0] &= 3, board.asks[1] &= 3;
+	board.close = board.close > 2 * TICKS_FRAME ? 0 : board.close;
 	board.adc.done = board.adc.done < -TICKS_FRAME || board.adc.done > 2 * TICKS_FRAME ? 0 : board.adc.done;
 	hw.hold = board.cpu[1].held;
 	interrupts();
@@ -533,9 +594,11 @@ static bool sounds(char* problem, size_t size) {
 	}
 	if (m->alone) {
 		rom.levels = TAITO_LEVELS_ALL, rom.knob = arcPort("ROTARY"), rom.banks = 4;
+	} else if (m->mix == MIX_PIV) {
+		rom.levels = TAITO_LEVELS_NONE, rom.banks = 4;
 	}
 	rom.samples = (struct Ym2610Rom) { .a = a->data, .b = b->data, .aSize = (uint32_t) a->size, .bSize = (uint32_t) b->size };
-	rom.fmGain = m->fmGain, rom.psgGain = m->psgGain * 2 / 3;  // (a PSG channel's most is half the whole here, and a third on MAME)
+	rom.fmGain = m->fmGain, rom.psgGain = m->psgGain;
 	arcOutput.soundRate = taitoSoundRate(&rom);
 	taitoSoundLoad(&rom, BASE_HERTZ);
 	return true;
@@ -557,26 +620,26 @@ static void straighten(struct ArcMemory* m) {
 
 static bool pictures(char* problem, size_t size) {
 	const struct Machine* const m = hw.machine;
-	bool const tall = m->sprites == PIECES_CHASE, isBig = m->mix == MIX_BIG || m->mix == MIX_BIG_ROAD_TOP, isFirst = m->mix == MIX_FIRST;
+	bool const tall = m->sprites == PIECES_CHASE, isBig = m->mix == MIX_BIG || m->mix == MIX_BIG_ROAD_TOP, isFirst = m->mix == MIX_FIRST, isPiv = m->mix == MIX_PIV;
 	struct ArcMemory* const sprites = arcMemory("sprites");
 	struct ArcMemory* const more = arcMemory("sprites2");
 	const struct ArcMemory* const lists = arcMemory(m->alone ? "sprmap_rom" : "spritemap");
 	const struct ArcMemory* const road = arcMemory("tc0150rod");
 	const struct ArcMemory* const back = arcMemory(isBig ? "tc0480scp" : isFirst ? "pc080sn" : "tc0100scn");
-	bool const noRoad = m->mix == MIX_NO_ROAD || isFirst;
-	if (!sprites || (!isFirst && (!lists || lists->size < 0x80000)) || !back || (tall && !more) || (!noRoad && (!road || road->size < 0x80000))) {
+	bool const noRoad = m->mix == MIX_NO_ROAD || isFirst || isPiv;
+	if (!sprites || (!isFirst && !isPiv && (!lists || lists->size < 0x80000)) || !back || (tall && !more) || (!noRoad && (!road || road->size < 0x80000))) {
 		snprintf(problem, size, "This set has no picture ROMs that arqCADE knows");
 		return false;
 	}
 	hw.pieceLines = tall ? 16 : 8;
-	for (unsigned i = 0; i < 1u + tall; i++) {
+	for (unsigned i = 0; i < 1u + tall && !isPiv; i++) {
 		struct ArcMemory* const s = i ? more : sprites;
 		straighten(s);
 		hw.pieces[i] = s->data, hw.pieceCount[i] = (uint32_t) (s->size / (8 * hw.pieceLines));
 	}
 	if (isFirst) {
 		hw.lists = first.lists, hw.listWords = RAM / 2;
-	} else {
+	} else if (!isPiv) {
 		hw.lists = (const uint16_t*) (const void*) lists->data, hw.listWords = (uint32_t) (lists->size / 2);
 	}
 	if (!noRoad) {
@@ -591,6 +654,16 @@ static bool pictures(char* problem, size_t size) {
 	} else {
 		tc0100RomSet(&hw.tiles, back->data, (uint32_t) back->size, false);
 		hw.tiles.x = m->x;
+	}
+	if (isPiv) {
+		const struct ArcMemory* const own = arcMemory("piv");
+		if (!own || !own->size || !sprites->size) {
+			snprintf(problem, size, "This set has no picture ROMs that arqCADE knows");
+			return false;
+		}
+		hw.piv = (struct PivRom) { .tiles = own->data, .tileCount = (uint32_t) (own->size / 128), .pieces = sprites->data, .pieceCount = (uint32_t) (sprites->size / 128) };
+		hw.tiles.colors[0] = 0x800, hw.tiles.colors[1] = 0xC00, hw.tiles.colors[TC0100_TEXT] = 0x400;
+		hw.tiles.y = m->spritesY;
 	}
 	return true;
 }
@@ -617,6 +690,9 @@ static bool load(char* problem, size_t size) {
 	if (m->pedals == PEDALS_STICK) {
 		hw.port[GAS] = arcPort("STICKX"), hw.port[BRAKE] = arcPort("STICKY");
 	}
+	if (m->mix == MIX_PIV) {
+		hw.port[GAS] = arcPort("FAKE"), hw.port[BRAKE] = arcPort("UNKNOWN");
+	}
 	for (unsigned i = 0; i < 4; i++) {
 		hw.port[ANALOG + i] = arcPort(analog[m->alone ? 3 : m->save ? 2 : m->cabinet ? 1 : 0][i]);
 	}
@@ -642,10 +718,12 @@ static bool load(char* problem, size_t size) {
 			arcWatched[1] = (struct ArcWork) { (uint8_t*) memoryOf(p), RAM, p->first };
 		} else if (p->kind == SPRITES) {
 			arcWatched[3] = (struct ArcWork) { (uint8_t*) board.sprites, 0x1000, p->first };
+		} else if (p->kind == PIV_OBJECTS_ALL) {
+			arcWatched[3] = (struct ArcWork) { (uint8_t*) piv.objects, sizeof(piv.objects), p->first };
 		}
 	}
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, CHIP_COLORS * 2, 0 };
-	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.road, sizeof(board.road), 0 };
+	arcWatched[4] = m->mix == MIX_PIV ? (struct ArcWork) { (uint8_t*) piv.ram, sizeof(piv.ram), 0x500000 } : (struct ArcWork) { (uint8_t*) board.road, sizeof(board.road), 0 };
 	arcStatePart(&board, sizeof(board), NULL);
 	if (hw.big.tiles) {
 		arcStatePart(&big, sizeof(big), NULL);
@@ -653,6 +731,9 @@ static bool load(char* problem, size_t size) {
 		arcStatePart(&first, sizeof(first), NULL);
 	} else {
 		arcStatePart(&tiles, sizeof(tiles), NULL);
+	}
+	if (m->mix == MIX_PIV) {
+		arcStatePart(&piv, sizeof(piv), NULL);
 	}
 	if (m->save) {
 		const struct ArcMemory* const first = arcMemory("eeprom");
@@ -680,6 +761,7 @@ static void power(void) {
 	memset(&tiles, 0, sizeof(tiles));
 	memset(&big, 0, sizeof(big));
 	memset(&first, 0, sizeof(first));
+	memset(&piv, 0, sizeof(piv));
 	clockSet();
 	eepromPower(&eeprom, true);
 	taitoSoundPower();
@@ -691,12 +773,7 @@ static void power(void) {
 		arc68kPower(&board.cpu[s], &bus[s]);
 	}
 	board.cpu[1].held = hw.hold = hw.machine->alone;
-	if (arcMameLike) {
-		uint64_t const ticks = hw.machine->frame ? 0 : (uint64_t) (LINES_ALL - hw.machine->top - hw.machine->height) * LINE_TICKS;
-		board.late = 1;
-		board.cpu[0].clock = board.cpu[1].clock = arcCycles(&board.clock, ticks);
-		taitoSoundLate(ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // --- The picture ---
@@ -849,8 +926,16 @@ static void show(void) {
 	memset(picture, 0, sizeof(picture));
 	memset(over, 0, sizeof(over));
 	hw.road.colors = m->roadColors ? m->roadColors : m->roadLook == 1 ? (uint16_t) (board.roadBank << 6) : 0;
+	if (m->mix == MIX_PIV) {
+		pivShow(&piv, &hw.piv, top, arcMameLike, picture);
+	}
 	for (int y = top; y < bottom; y++) {
-		if (hw.backs.tiles) {
+		if (m->mix == MIX_PIV) {
+			unsigned const back = tc0100Bottom(&tiles);
+			tc0100Line(&tiles, &hw.tiles, back, y, WIDTH, false, picture[y], over[y], 0);
+			tc0100Line(&tiles, &hw.tiles, back ^ 1, y, WIDTH, false, picture[y], over[y], 0);
+			tc0100Line(&tiles, &hw.tiles, TC0100_TEXT, y, WIDTH, false, picture[y], over[y], 0);
+		} else if (hw.backs.tiles) {
 			pc080Line(&first.backs[1], &hw.backs, 1, y - 8, WIDTH, true, picture[y], over[y], 1);
 			firstRoad(1, 0, y, first.look[(y - 2) & 0xFF], 2);
 			firstRoad(0, 1, y, first.look[0x100 + ((y - 2) & 0xFF)], 4);
@@ -875,7 +960,9 @@ static void show(void) {
 			tc0100Line(&tiles, &hw.tiles, TC0100_TEXT, y, WIDTH, false, picture[y], over[y], 4);
 		}
 	}
-	sprites();
+	if (m->mix != MIX_PIV) {
+		sprites();
+	}
 	for (int y = top; y < bottom && hw.big.tiles; y++) {
 		if (m->mix == MIX_BIG) {
 			tc0480Line(&big, &hw.big, order & 15, y, WIDTH, false, picture[y], over[y], 4);
@@ -886,6 +973,10 @@ static void show(void) {
 	static uint32_t shown[COLORS_ALL];
 	for (unsigned i = 0; i < hw.colors; i++) {
 		unsigned const c = board.color[i];
+		if (m->mix == MIX_PIV) {
+			shown[i] = (c >> 12) * 0x110000 | (c >> 8 & 15) * 0x1100 | (c >> 4 & 15) * 0x11;
+			continue;
+		}
 		uint32_t const low = five(c), high = five(c >> 10);
 		shown[i] = (m->redHigh ? high : low) << 16 | five(c >> 5) << 8 | (m->redHigh ? low : high);
 	}
@@ -918,6 +1009,7 @@ static uint64_t turn(uint64_t ticks) {
 		hw.holdChanged = false;
 		if (!hw.hold) {
 			arc68kReset(&board.cpu[1], &bus[1]);
+			board.close = (uint32_t) (ticks + (uint64_t) START * BASE_HERTZ / hw.machine->hertz);
 		}
 		board.cpu[1].held = hw.hold;
 	}
@@ -931,12 +1023,10 @@ static void frame(void) {
 	uint64_t const length = hw.frame;
 	uint64_t now = 0;
 	board.second = 0;
-	if (board.late) {
-		now = m->frame ? 0 : (uint64_t) (LINES_ALL - m->top - m->height) * LINE_TICKS;
-	} else {
+	if (!board.late) {
 		board.asks[0] |= 1, board.asks[1] |= 1;
 		if (m->secondAsk) {
-			board.odd ^= 1, board.second = board.odd;
+			board.odd ^= 1, board.second = board.odd || m->secondAsk == SECOND_OTHER;
 		}
 	}
 	board.late = 0;
@@ -950,12 +1040,15 @@ static void frame(void) {
 		if (board.second && later < next) {
 			next = later;
 		}
+		if (now < board.close && next > now + (uint64_t) START_TURN * BASE_HERTZ / m->hertz) {
+			next = now + (uint64_t) START_TURN * BASE_HERTZ / m->hertz;
+		}
 		now = turn(next);
 		if (board.adc.busy && (int64_t) now >= board.adc.done) {
-			adc0808Done(&board.adc, board.adc.input < 4 ? (uint8_t) *hw.port[ANALOG + board.adc.input] : 0xFF);
+			adc0808Done(&board.adc, analog(board.adc.input));
 		}
 		if (board.second && now >= later) {
-			board.second = 0, board.asks[0] |= 2;
+			board.second = 0, board.asks[m->secondAsk == SECOND_OTHER] |= 2;
 		}
 		interrupts();
 		taitoSoundTo(now);
@@ -965,6 +1058,7 @@ static void frame(void) {
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	arcSoundFinish(sums, taitoSoundFrame(length, sums));
 	board.adc.done -= board.adc.busy ? (int64_t) length : board.adc.done;
+	board.close = board.close > length ? board.close - (uint32_t) length : 0;
 	eepromFrame(&eeprom, (int32_t) ((int64_t) length * 1000000 / BASE_HERTZ));
 	int64_t const cycles = arcClockFrame(&board.clock, length);
 	arc68kFrame(&board.cpu[0], cycles);

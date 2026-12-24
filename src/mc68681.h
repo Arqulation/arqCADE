@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
- * After MAME 0.289's devices/machine/mc68681 (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
+ * After MAME 0.289's devices/machine/mc68681.cpp (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
 
 // Motorola's MC68681, which has two serial channels, a timer, and eight outputs and six inputs of any use. The boards here have
 // nothing on its serial lines: what a program sends is gone at once, and nothing comes in.

@@ -1,4 +1,4 @@
-/* Copyright (c) Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett
+/* Copyright (c) Bryan McPhail, Aaron Giles, R. Belmont, Philip Bennett, Christian Brunschen, Fabio Priuli, hap
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
@@ -22,7 +22,6 @@ void enHold(bool held);
 uint8_t enSharedRead(unsigned n);
 void enSharedWrite(unsigned n, uint8_t data);
 void enBank(unsigned bank);       // what its program's second window shows, on a board that lets the other processor choose
-void enLate(uint64_t ticks);      // after enPower: it came this long after the frame's start
 unsigned enFrame(uint64_t ticks, int32_t* sums);  // to the frame's end: its sound, and how many pairs that is
 
 #endif

@@ -166,7 +166,7 @@ static bool sounds(char* problem, size_t size) {
 	}
 	struct TaitoSoundRom rom = { .kind = old ? TAITO_2151 : TAITO_2610, .like2610 = old, .program = sound->data, .programSize = (uint32_t) sound->size,
 		.banks = (uint8_t) (sound->size / 0x4000), .z80Hertz = SOUND_HERTZ, .fmHertz = old ? 4000000 : 8000000, .fmGain = old ? 0.45 : 1.0,
-		.psgGain = 0.75 * 2 / 3 };  // (a PSG channel's most is half the whole here, and a third on MAME)
+		.psgGain = 0.75 };
 	if (!old) {
 		rom.samples = (struct Ym2610Rom) { .a = a->data, .b = b ? b->data : a->data, .aSize = (uint32_t) a->size, .bSize = (uint32_t) (b ? b->size : a->size) };
 	}

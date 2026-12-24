@@ -125,7 +125,7 @@ static bool pressed(const struct ArcField* f) {
 		}
 		return f->first && f->player < ARC_PLAYERS ? dropped[f->player] && dropped[f->player] <= f->first : (held & ARC_COIN) != 0;
 	case ARC_FIELD_SERVICE:
-		return arcInput.service;
+		return arcInput.service >> (f->name && f->number <= ARC_SERVICES ? f->number - 1 : 0) & 1;
 	case ARC_FIELD_TEST:
 		return arcInput.test;
 	case ARC_FIELD_KEY:
@@ -283,6 +283,11 @@ static const struct ArcField* fieldOf(int kind, int player, int number) {
 const char* arcButtonName(int player, int number) {
 	const struct ArcField* const f = fieldOf(ARC_FIELD_BUTTON, player, number);
 	return f ? arcStrings[f->name] : NULL;
+}
+
+const char* arcServiceName(int number) {
+	const struct ArcField* const f = fieldOf(ARC_FIELD_SERVICE, 0, number);
+	return f && (number == 1 || f->name) ? arcStrings[f->name] : NULL;
 }
 
 int arcPlayers(void) {

@@ -617,7 +617,7 @@ static void stateLoaded(void) {
 	opmAt = opmAt < -100000 || opmAt > 100000 ? 0 : opmAt;
 	board.dacAt = board.dacAt < -TICKS_FRAME || board.dacAt > TICKS_FRAME ? 0 : board.dacAt;
 	board.freeNext5 = board.freeNext5 < 0 || board.freeNext5 > 5 * TICKS_FRAME ? FREE_SLOW5 : board.freeNext5;
-	board.timerAt = board.timerAt < 0 ? 0 : board.timerAt;
+	board.timerAt = board.timerOn && board.timerAt < 0 ? 0 : board.timerAt;
 	board.keyLine &= 7;
 	board.freeMode &= 1, board.opmAsks &= 1, board.inBlank &= 1, board.inSprites &= 1;
 	for (unsigned i = 0; i < PROCESSORS; i++) {

@@ -5,7 +5,7 @@
  *
  * After MAME's sega/segaorun.cpp (BSD-3-Clause). */
 
-// The board of Out Run, and of Super Hang-On: System 16B's mapper and layers with a second 68000 for the road, the chip that
+// The board of the sets outrun and shangon: System 16B's mapper and layers with a second 68000 for the road, the chip that
 // draws it, and a Z80 with a YM2151 and a 16-voice sample player. Out Run's has sprites that grow; the other's are System 16B's.
 // Time is counted in dots. The two 68000s take turns, at most half a line long.
 
@@ -37,7 +37,7 @@ enum {
 enum Kind { AREA_ROM, AREA_RAM, AREA_SPRITES, AREA_TILES, AREA_TEXT, AREA_COLORS, AREA_IO, AREA_CONTROL, AREA_ROAD, AREA_SUB_RAM, AREA_SUB_ROM };
 
 static struct {
-	bool hangon;                // Super Hang-On's
+	bool hangon;                // shangon's
 	const uint8_t* program;
 	uint32_t programSize;
 	const uint8_t* subProgram;
@@ -72,7 +72,7 @@ static struct {
 	uint8_t waiting;            // the 68000's byte for the Z80 hasn't been read: its NMI line is held
 	uint8_t blank, line;        // the interrupts asked for: the picture's end, and three lines in it
 	uint8_t quiet;
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t spare[2];
 	int32_t motorAt, motorStep; // the cabinet's place, and how fast it is made to turn
 	int64_t motorNext;
@@ -633,6 +633,8 @@ static bool load(char* problem, size_t size) {
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.text, sizeof(board.video.text), 0x400000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0x200000 };
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, sizeof(board.video.sprite), 0x100000 };
+	arcWatched[5] = (struct ArcWork) { (uint8_t*) board.road.ram, sizeof(board.road.ram), 0 };
+	arcWatched[6] = (struct ArcWork) { (uint8_t*) board.sprite, sizeof(board.sprite), 0 };
 	arcKept = (struct ArcKept) { (uint8_t*) board.ram, sizeof(board.ram) };  // (its battery holds the work RAM)
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
@@ -689,11 +691,7 @@ static void power(void) {
 	if (!hw.hangon) {
 		ppiPins();
 	}
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		cpu.clock = sub.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next
@@ -755,4 +753,4 @@ static void frame(void) {
 static void mode(void) {
 }
 
-const struct ArcBoard outrunBoard = { "Sega Out Run", load, unload, power, frame, mode };
+const struct ArcBoard outrunBoard = { "Sega's boards of outrun and shangon", load, unload, power, frame, mode };

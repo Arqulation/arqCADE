@@ -579,11 +579,11 @@ static bool sounds(char* problem, size_t size) {
 	struct ArcMemory* const b = arcMemory("ymsnd:adpcmb");
 	struct ArcMemory* const oki = arcMemory("oki");
 	struct TaitoSoundRom rom = {
-		.kind = TAITO_2610, .banks = 8, .z80Hertz = 4000000, .fmHertz = 8000000, .fmGain = 1.0, .psgGain = 0.75 * 2 / 3,  // (a PSG channel's most is half the whole here, and a third on MAME)
+		.kind = TAITO_2610, .banks = 8, .z80Hertz = 4000000, .fmHertz = 8000000, .fmGain = 1.0, .psgGain = 0.75,
 	};
 	if (!strcmp(hw.machine->name, "cameltrya")) {
 		rom.kind = TAITO_2203, rom.banks = 0, rom.z80Hertz = 6000000, rom.fmHertz = 3000000, rom.okiHertz = 1056000, rom.okiFast = true;
-		rom.fmGain = 0.60, rom.psgGain = 0.20 * 2 / 3, rom.okiGain = 0.10;
+		rom.fmGain = 0.60, rom.psgGain = 0.20, rom.okiGain = 0.10;
 	} else if (!strcmp(hw.machine->name, "driveout")) {
 		rom.kind = TAITO_OKI, rom.banks = 0, rom.fmHertz = 0, rom.okiHertz = 1000000, rom.okiGain = 1.0;
 	}

@@ -31,7 +31,6 @@ static inline double segaSoundRate(const struct SegaSoundRom* rom) {
 
 void segaSoundLoad(unsigned which, const struct SegaSoundRom* rom, uint64_t ticksSecond);  // and has its state kept
 void segaSoundPower(unsigned which);
-void segaSoundLate(unsigned which, uint64_t ticks);  // after that: power comes on this long into the frame
 void segaSoundLoaded(unsigned which);  // after a state is put back
 void segaSoundTo(unsigned which, uint64_t ticks);           // runs it; before the two below, to the time they are at
 void segaSoundByte(unsigned which, uint8_t data);           // for its program, with an NMI

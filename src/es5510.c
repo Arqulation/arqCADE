@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
- * After MAME 0.289's devices/cpu/es5510 (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
+ * After MAME 0.289's devices/cpu/es5510/es5510.cpp (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
 
 // The chip works on several instructions at once, and programs count on it. An instruction starts its memory cycle, which ends
 // two instructions later; reads its product's operands, and then its sum's; and both results are kept in the next instruction, the

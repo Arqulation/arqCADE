@@ -5,8 +5,8 @@
  *
  * After MAME's sega/segahang.cpp (BSD-3-Clause). */
 
-// The boards of Hang-On and of Space Harrier: System 16A's layers with half its pages, a road, sprites that shrink, a second 68000
-// for the road, and a Z80 with one or two YM2203s and 8 voices of samples, or a YM2151 and 16. Space Harrier has an i8751 too,
+// The boards of the sets hangon and sharrier: System 16A's layers with half its pages, a road, sprites that shrink, a second 68000
+// for the road, and a Z80 with one or two YM2203s and 8 voices of samples, or a YM2151 and 16. sharrier has an i8751 too,
 // which is on the first 68000's bus and asks it for its interrupts.
 // Time is counted in dots. The two 68000s take turns, at most half a line long.
 
@@ -35,13 +35,14 @@ enum {
 	DOT_HERTZ = 25174800 / 4, TICKS_LINE = 400, LINES = 262, TICKS_FRAME = TICKS_LINE * LINES, LINE_BLANK = S16_HEIGHT,
 	Z80_HERTZ = 4000000, OPM_HERTZ = 4000000, PCM_HERTZ = 4000000, MCU_HERTZ = 8000000, SOUND_RATE = 62500,
 	COLORS = S16_COLORS,
+	MCU_MARK = 0x40385,         // in the main 68000's RAM: its program is there
 };
 enum Kind { NOTHING, PROGRAM, WORK, TILES, TEXT, SPRITES, COLOR_RAM, SUB_PROGRAM, SUB_WORK, ROAD, PORTS };
 enum Sound { SOUND_2203, SOUND_2203_PAIR, SOUND_2151 };
 enum { OF_PPI, OF_INPUTS, OF_SECOND_PPI, OF_ADC, OF_NOTHING };  // what a port's address is of
 
 static struct {
-	bool harrier;               // Space Harrier's board, and not Hang-On's
+	bool harrier;               // sharrier's board, and not hangon's
 	bool subKey;                // it is the second 68000 whose program is encrypted
 	enum Sound sound;
 	uint32_t hertz;             // the 68000s'
@@ -78,7 +79,7 @@ static struct {
 	uint8_t turn;               // and the second's port A
 	uint8_t irq;
 	uint8_t mcuControl;         // the controller's port 1
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t spare;
 	int64_t opmAt, pcmAt;       // how far each has run, in its own clocks from the frame's start
 } board;
@@ -419,7 +420,7 @@ static void portWrite(uint32_t address, uint8_t data) {
 
 struct Place {
 	uint32_t first, last;
-	uint8_t kind[2];  // on Hang-On's board and on Space Harrier's: NOTHING for a place of the other
+	uint8_t kind[2];  // on hangon's board and on sharrier's: NOTHING for a place of the other
 };
 static const struct Place places[] = {
 	{ 0x000000, 0x03FFFF, { PROGRAM, PROGRAM } },
@@ -540,13 +541,28 @@ static uint8_t mcuRead(uint16_t address) {
 }
 
 static void mcuWrite(uint16_t address, uint8_t data) {
-	arc68kByteWrite(&mainBus, mcuTarget(address), data);
+	uint32_t const target = mcuTarget(address);
+	if (!arcMameLike || target != MCU_MARK) {
+		arc68kByteWrite(&mainBus, target, data);
+	}
+}
+
+// Its program starts by summing its own ROM. Then it has AF on this port for a tenth of a second, and never again; clears a mark in the
+// 68000's RAM; and waits for longer than the 68000's program takes from its reset to setting that mark. From then on the game has no
+// stick if the mark isn't there. So AF has to be what resets the 68000: its program, started with the controller's, would have set the
+// mark long before it is cleared. (MAME drops that one write instead.)
+static void mcuHolds(bool held) {
+	if (cpu.held && !held) {
+		arc68kReset(&cpu, &mainBus);
+	}
+	cpu.held = held;
 }
 
 static void mcuOut(unsigned port, uint8_t data) {
 	if (port == 1) {
 		irq(~data & 7);
 		board.mcuControl = data;
+		mcuHolds(!arcMameLike && (data & 0x78) == 0x28);
 	}
 }
 
@@ -713,6 +729,7 @@ static bool load(char* problem, size_t size) {
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.text, sizeof(board.video.text), hw.harrier ? 0x108000 : 0x410000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.color, sizeof(board.video.color), hw.harrier ? 0x110000 : 0xA00000 };
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, hw.harrier ? 0x1000 : 0x800, hw.harrier ? 0x130000 : 0x600000 };
+	arcWatched[5] = (struct ArcWork) { (uint8_t*) board.road.ram, sizeof(board.road.ram), 0 };
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
 	arcStatePart(&sub, sizeof(sub), NULL);
@@ -770,11 +787,7 @@ static void power(void) {
 	hw.subReset = false;
 	arc68kIrq(&sub, 4);
 	irq(0);
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		cpu.clock = sub.clock = arcCycles(&clocks.main, ticks), z80_.clock = arcCycles(&clocks.z80, ticks), mcu.clock = arcCycles(&clocks.mcu, ticks);
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next
@@ -848,4 +861,4 @@ static void frame(void) {
 static void mode(void) {
 }
 
-const struct ArcBoard hangonBoard = { "Sega Hang-On and Space Harrier", load, unload, power, frame, mode };
+const struct ArcBoard hangonBoard = { "Sega's boards of hangon and sharrier", load, unload, power, frame, mode };

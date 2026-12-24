@@ -6,7 +6,6 @@
 
 #include "ym2610.h"
 
-#include <math.h>
 #include <string.h>
 
 #define OPN_NAME(x) ym2610Opn##x
@@ -15,14 +14,10 @@ static unsigned channels = 0x36;  // channels 2, 3, 5 and 6 of the family's six,
 #define OPN_DAC 0
 #define OPN_OPNB 1
 #include "opn.inc"
-#define AY8910_NAME(x) ym2610Ay##x
-#include "ay8910.inc"
 
-enum { PSG_STEP = 32, BUSY = 192, DC = 14 };
+enum { PSG_STEP = 32, BUSY = 192 };
 enum { A_KEYS = 0x00, A_LEVEL = 0x01, A_CHANNEL = 0x08, A_START = 0x10, A_END = 0x20 };           // each start and end is 8 low bytes, then 8 high
 enum { B_CONTROL = 0, B_SIDES = 1, B_START = 2, B_END = 4, B_PITCH = 9, B_LEVEL = 11, B_LIMIT = 12 };
-
-static int32_t levels[16];
 
 static int32_t within(int32_t x, int32_t low, int32_t high) {
 	return x < low ? low : x > high ? high : x;
@@ -37,14 +32,11 @@ void ym2610Power(struct Ym2610* y, bool six) {
 	channels = six ? 0x3F : 0x36;
 	memset(y, 0, sizeof(*y));
 	ym2610OpnPower(&y->fm);
-	ym2610AyPower(&y->psg);
+	ssgPower(&y->psg, &y->ssg);
 	memset(y->aRegister + A_CHANNEL, 0xDF, 6);
 	y->bRegister[B_LIMIT] = y->bRegister[B_LIMIT + 1] = 0xFF;
 	bPower(y);
 	y->endMask = 0xBF;
-	for (int i = 1; i < 16; i++) {
-		levels[i] = (int32_t) (16384 * pow(2, (i - 15) / 2.0) + 0.5);  // 3 dB a step
-	}
 }
 
 // --- The six channels at one pitch ---
@@ -175,17 +167,7 @@ void ym2610To(struct Ym2610* y, const struct Ym2610Rom* rom, int64_t clock, stru
 		bAdd(y, out);
 		arcStreamAdd(fm, within(out[0], -32768, 32767), within(out[1], -32768, 32767));  // (its DAC, a YM3016, takes 16 bits)
 	}
-	for (; y->psgAt + YM2610_PSG <= clock; y->psgAt += YM2610_PSG) {
-		int32_t sum = 0;
-		for (unsigned i = 0; i < YM2610_PSG / PSG_STEP; i++) {
-			uint8_t level[3];
-			ym2610AyStep(&y->psg, level);
-			sum += levels[level[0]] + levels[level[1]] + levels[level[2]];
-		}
-		int32_t const sound = sum / (YM2610_PSG / PSG_STEP) - (int32_t) (y->rest >> DC);
-		y->rest += sound;
-		arcStreamAdd(psg, sound, sound);
-	}
+	ssgTo(&y->psg, &y->ssg, clock, PSG_STEP, NULL, psg);
 }
 
 static void bWrite(struct Ym2610* y, unsigned n, uint8_t data) {
@@ -213,7 +195,7 @@ void ym2610Write(struct Ym2610* y, unsigned port, uint8_t data, int64_t now) {
 	unsigned const n = y->address;
 	if (n < 0x10) {
 		if (n < 0x0E) {  // (it hasn't the two ports)
-			ym2610AyStore(&y->psg, (uint8_t) n, data);
+			ssgWrite(&y->psg, (uint8_t) n, data);
 		}
 	} else if (n < 0x1C) {
 		bWrite(y, n & 15, data);
@@ -240,7 +222,7 @@ uint8_t ym2610Read(struct Ym2610* y, unsigned port, int64_t now) {
 	case 0:
 		return (uint8_t) ((ym2610OpnReadStatus(&y->fm) & 3) | (now < y->busy ? 0x80 : 0));
 	case 1:
-		return y->address < 0x0E ? ym2610AyLoad(&y->psg, (uint8_t) y->address) : y->address < 0x10 ? 0xFF : y->address == 0xFF;
+		return y->address < 0x0E ? ssgRead(&y->psg, (uint8_t) y->address) : y->address < 0x10 ? 0xFF : y->address == 0xFF;
 	case 2:
 		return y->ends & y->endMask;
 	default:
@@ -265,17 +247,14 @@ int64_t ym2610Next(const struct Ym2610* y) {
 }
 
 void ym2610Frame(struct Ym2610* y, int64_t cycles) {
-	y->fmAt -= cycles, y->psgAt -= cycles;
+	y->fmAt -= cycles, y->ssg.at -= cycles;
 	y->busy = y->busy > cycles ? y->busy - cycles : 0;
 }
 
 void ym2610Loaded(struct Ym2610* y) {
-	int64_t const most = (int64_t) 1 << (17 + DC);
 	ym2610OpnLoaded(&y->fm);
-	ym2610AyLoaded(&y->psg);
+	ssgLoaded(&y->psg, &y->ssg);
 	y->fmAt = y->fmAt < -200000 || y->fmAt > 200000 ? 0 : y->fmAt;
-	y->psgAt = y->psgAt < -200000 || y->psgAt > 200000 ? 0 : y->psgAt;
-	y->rest = y->rest < -most || y->rest > most ? 0 : y->rest;
 	for (unsigned c = 0; c < 6; c++) {
 		y->a[c].nibble &= 1, y->a[c].level &= 0xFFF, y->a[c].place &= 0xFFFFFF;
 		y->a[c].step = within(y->a[c].step, 0, 48);

@@ -6,14 +6,19 @@
 
 #include <string.h>
 
-enum { A_MODE = 0x60, A_IN = 0x10, C_UPPER_IN = 0x08, B_MODE = 0x04, B_IN = 0x02, C_LOWER_IN = 0x01 };
+enum { A_TWO_WAY = 0x40, A_MODE = 0x60, A_IN = 0x10, C_UPPER_IN = 0x08, B_MODE = 0x04, B_IN = 0x02, C_LOWER_IN = 0x01 };
+
+// Port A in mode 2: a bus that goes both ways
+static bool twoWay(const struct ArcPpi* p) {
+	return p->control & A_TWO_WAY;
+}
 
 static bool strobed(const struct ArcPpi* p, unsigned n) {
-	return n ? (p->control & (B_MODE | B_IN)) == B_MODE : (p->control & (A_MODE | A_IN)) == 0x20;
+	return n ? (p->control & (B_MODE | B_IN)) == B_MODE : twoWay(p) || (p->control & (A_MODE | A_IN)) == 0x20;
 }
 
 static bool input(const struct ArcPpi* p, unsigned n) {
-	return p->control & (n ? B_IN : A_IN);
+	return n ? p->control & B_IN : !twoWay(p) && (p->control & A_IN);
 }
 
 void arcPpiReset(struct ArcPpi* p) {
@@ -55,7 +60,10 @@ void arcPpiTaken(struct ArcPpi* p, unsigned n) {
 static uint8_t handshakes(const struct ArcPpi* p, bool reading, uint8_t* which) {
 	uint8_t lines = 0;
 	*which = 0;
-	if (strobed(p, 0)) {
+	if (twoWay(p)) {
+		*which |= reading ? 0xF8 : 0xA8;
+		lines |= (uint8_t) (p->empty[0] << 7 | p->enabled[0] << 6 | (p->latch[2] & 0x10) | (p->empty[0] & p->enabled[0]) << 3);
+	} else if (strobed(p, 0)) {
 		*which |= reading ? 0xC8 : 0x88;
 		lines |= (uint8_t) (p->empty[0] << 7 | p->enabled[0] << 6 | (p->empty[0] & p->enabled[0]) << 3);
 	}
@@ -69,14 +77,14 @@ static uint8_t handshakes(const struct ArcPpi* p, bool reading, uint8_t* which) 
 static uint8_t portC(const struct ArcPpi* p, uint8_t outside, bool reading) {
 	uint8_t which;
 	uint8_t const lines = handshakes(p, reading, &which);
-	uint8_t const in = (uint8_t) ((p->control & C_UPPER_IN ? 0xF0 : 0) | (p->control & C_LOWER_IN ? 0x0F : 0) | (strobed(p, 0) ? 0x40 : 0) | (strobed(p, 1) ? 0x04 : 0));
+	uint8_t const in = (uint8_t) (((p->control & C_UPPER_IN) || twoWay(p) ? 0xF0 : 0) | (p->control & C_LOWER_IN ? 0x0F : 0) | (strobed(p, 0) ? 0x40 : 0) | (strobed(p, 1) ? 0x04 : 0));
 	return (uint8_t) (lines | (((outside & in) | (p->latch[2] & ~in)) & ~which));
 }
 
 uint8_t arcPpiRead(const struct ArcPpi* p, unsigned n, uint8_t outside) {
 	switch (n & 3) {
 	case 0: case 1:
-		return input(p, n & 3) ? outside : p->latch[n & 3];
+		return !(n & 3) && twoWay(p) ? 0 : input(p, n & 3) ? outside : p->latch[n & 3];  // (nothing is ever strobed in)
 	case 2:
 		return portC(p, outside, true);
 	default:

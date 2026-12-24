@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
- * After MAME 0.289's devices/cpu/es5510 (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
+ * After MAME 0.289's devices/cpu/es5510/es5510.cpp (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
 
 // Ensoniq's ES5510 (ESP), which adds echoes and the like to a sound: 160 instructions that run once a sample, each with a 24-bit
 // sum, a 24-bit product and a word of the delay memory, on 192 registers. A program has no jumps.

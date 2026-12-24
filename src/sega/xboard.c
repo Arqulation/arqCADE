@@ -67,7 +67,7 @@ static struct {
 	uint8_t control;            // the first I/O chip's port C
 	uint8_t lamps;              // and its port D
 	uint8_t blank;
-	uint8_t late;               // power came on 38 lines after the blank's start, as MAME has it
+	uint8_t late;               // power came on at the blank's start, and nobody is told of that blank, as MAME has it
 	uint8_t spare[4];
 } board;
 
@@ -555,15 +555,7 @@ static void power(void) {
 	arc68kPower(&cpu, &mainBus);
 	hw.subReset = false;
 	interrupts();
-	if (arcMameLike) {
-		uint64_t const ticks = (LINES - LINE_BLANK) * TICKS_LINE;
-		board.late = 1;
-		cpu.clock = sub.clock = arcCycles(&clock_, ticks);
-		segaSoundLate(0, ticks);
-		if (hw.second) {
-			segaSoundLate(1, ticks);
-		}
-	}
+	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
 
 // From one blank's start to the next

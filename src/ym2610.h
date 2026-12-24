@@ -12,10 +12,10 @@
 
 #include "board.h"
 
-#include "ay8910.h"
 #include "opn.h"
+#include "ssg.h"
 
-enum { YM2610_FM = 144, YM2610_PSG = 64 };  // clocks to a sample in each stream
+enum { YM2610_FM = 144, YM2610_PSG = SSG_SAMPLE };  // clocks to a sample in each stream
 struct Ym2610Rom {     // what it plays samples from: A its six channels, B the other
 	const uint8_t *a, *b;
 	uint32_t aSize, bSize;
@@ -23,9 +23,9 @@ struct Ym2610Rom {     // what it plays samples from: A its six channels, B the 
 struct Ym2610 {        // part of a board's state
 	struct Opn fm;
 	struct Ay8910 psg;
-	int64_t fmAt, psgAt; // how far each has run
+	struct Ssg ssg;
+	int64_t fmAt;        // how far its FM and its samples have run
 	int64_t busy;        // until when it says it is
-	int64_t rest;        // the level the capacitor after the PSG is at
 	struct {
 		uint32_t place;
 		int32_t level, step;

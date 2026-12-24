@@ -422,17 +422,18 @@ static bool sounds(char* problem, size_t size) {
 		return false;
 	}
 	rom.program = program->data, rom.programSize = (uint32_t) program->size;
+	rom.banksAt = program->size == 0x1C000 ? 0xC000 : 0;  // (one board's are after the 64 KB that the Z80 sees)
 	switch (kind) {
 	case FM_2610:  // (the board has the long samples' ROM only)
-		rom.kind = TAITO_2610, rom.fmHertz = 8000000, rom.fmGain = 1.0, rom.psgGain = 0.75 * 2 / 3;  // (a PSG channel's most is half the whole here, and a third on MAME)
+		rom.kind = TAITO_2610, rom.one = true, rom.fmHertz = 8000000, rom.fmGain = 1.0, rom.psgGain = 0.75;
 		rom.samples = (struct Ym2610Rom) { .b = b->data, .bSize = (uint32_t) b->size };
 		break;
 	case FM_2203:
-		rom.kind = TAITO_2203_SWITCHES, rom.banks = 0, rom.fmGain = 0.60, rom.psgGain = 0.15 * 2 / 3;
+		rom.kind = TAITO_2203_SWITCHES, rom.banks = 0, rom.fmGain = 0.60, rom.psgGain = 0.15;
 		rom.switches[0] = hw.port[DSWA], rom.switches[1] = hw.port[DSWB];
 		break;
 	case FM_PAIR:
-		rom.kind = TAITO_2203_PAIR, rom.banks = 0, rom.z80Hertz = 6000000, rom.fmHertz = 3000000, rom.fmGain = 0.30, rom.psgGain = 0.30 * 2 / 3;
+		rom.kind = TAITO_2203_PAIR, rom.banks = 0, rom.z80Hertz = 6000000, rom.fmHertz = 3000000, rom.fmGain = 0.30, rom.psgGain = 0.30;
 		break;
 	case FM_2151_TWO:
 		rom.fmGain = 0.35, rom.speechGain = 1.0;
@@ -734,4 +735,4 @@ static void frame(void) {
 static void mode(void) {
 }
 
-const struct ArcBoard rastanBoard = { "Taito Rastan", load, unload, power, frame, mode };
+const struct ArcBoard rastanBoard = { "Taito's boards of 1987 to 1989 with one 68000", load, unload, power, frame, mode };

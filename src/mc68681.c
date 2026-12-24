@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
- * After MAME 0.289's devices/machine/mc68681 (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
+ * After MAME 0.289's devices/machine/mc68681.cpp (BSD-3-Clause); see LICENSES/BSD-3-Clause-MAME.txt. */
 
 #include "mc68681.h"
 
