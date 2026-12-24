@@ -11,6 +11,7 @@
 
 enum { C = 1, V = 2, Z = 4, N = 8, I = 16, H = 32 };
 enum { WAITS_SAVED = 1, WAITS_SLEEPS = 2 };
+enum { LINE_ONCE = 2 };  // of line
 enum { END = 3 };  // of due[]: the counter's end
 enum { VECTOR_TRAP = 0xFFEE, VECTOR_END = 0xFFF2, VECTOR_COMPARE = 0xFFF4, VECTOR_CAPTURE = 0xFFF6, VECTOR_LINE = 0xFFF8,
 	VECTOR_SWI = 0xFFFA, VECTOR_NMI = 0xFFFC, VECTOR_RESET = 0xFFFE };
@@ -684,8 +685,15 @@ static bool interrupted(struct Arc6801* p, const struct Arc6801Bus* b) {
 		return false;
 	}
 	p->nmi = 0;
+	p->line = vector == VECTOR_LINE && p->line == LINE_ONCE ? 0 : p->line;
 	serve(p, b, vector);
 	return true;
+}
+
+static int64_t until_;
+
+void arc6801Stop(void) {
+	until_ = INT64_MIN;
 }
 
 void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
@@ -697,7 +705,8 @@ void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
 		}
 		return;
 	}
-	while (p->clock < until && !p->held) {
+	until_ = until;
+	while (p->clock < until_ && !p->held) {
 		if (p->later) {
 			p->later = 0;
 		} else if ((p->nmi || p->line || (p->control & T_FLAGS) || p->flags2) && interrupted(p, b)) {
@@ -739,6 +748,10 @@ void arc6801Power(struct Arc6801* p, const struct Arc6801Bus* b) {
 
 void arc6801Line(struct Arc6801* p, bool low) {
 	p->line = low;
+}
+
+void arc6801Once(struct Arc6801* p) {
+	p->line = LINE_ONCE;
 }
 
 void arc6801Nmi(struct Arc6801* p) {

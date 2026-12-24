@@ -33,7 +33,7 @@ struct Arc6801 {              // part of a board's state
 	uint8_t strobed, seen;    // port 3 holds what it latched; and the program has seen the flag for that
 	uint8_t high;             // what was last written to the counter's upper half
 	uint8_t ramControl, rate, serial;
-	uint8_t line, nmi, pin;   // /IRQ1 held low; an edge on NMI waits; the capture input
+	uint8_t line, nmi, pin;   // /IRQ1 held low (2: until it is taken); an edge on NMI waits; the capture input
 	uint8_t waits;            // for an interrupt: 1 with its registers saved, 2 without
 	uint8_t later;            // no interrupt before the next instruction
 	uint8_t held;             // in reset
@@ -54,7 +54,9 @@ struct Arc6801Bus {
 void arc6801Power(struct Arc6801* p, const struct Arc6801Bus* b);
 void arc6801Reset(struct Arc6801* p, const struct Arc6801Bus* b);
 void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until);  // (may not be called from its own bus)
+void arc6801Stop(void);                         // from its bus: the run ends after this instruction
 void arc6801Line(struct Arc6801* p, bool low);  // its /IRQ1
+void arc6801Once(struct Arc6801* p);            // the same, low until it takes the interrupt
 void arc6801Nmi(struct Arc6801* p);             // an edge
 void arc6801Capture(struct Arc6801* p, bool high);
 void arc6801Strobe(struct Arc6801* p, const struct Arc6801Bus* b);  // port 3's input strobe
