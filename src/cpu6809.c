@@ -52,9 +52,16 @@ void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 		if ((p->cpu.state == M6809_SYNC || p->cpu.state == M6809_CWAI) && !p->irq && !p->firq && !p->cpu.nmi) {
 			break;  // (nothing but its lines can wake it, and they are moved between runs)
 		}
+		unsigned const taken = !(p->irqOnce | p->firqOnce) || p->cpu.state > M6809_CWAI ? ARC_6809_NONE : arc6809Next(p);
 		p->clock += arc6809CpuStep(&lines, &p->cpu);
+		arc6809Taken(p, taken);
 	}
 	p->clock = p->clock < until ? until : p->clock;
+}
+
+void arc6809Ask(struct Arc6809* p, uint8_t irq, uint8_t firq) {
+	p->irq |= irq, p->irqOnce |= irq;
+	p->firq |= firq, p->firqOnce |= firq;
 }
 
 void arc6809Nmi(struct Arc6809* p) {
