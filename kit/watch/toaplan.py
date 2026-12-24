@@ -115,4 +115,31 @@ BOARDS = {
 			"brapboys": [0x100000, 0x200000, 0x600000, None, ":spriteram", (0x380000, 0x1000)],
 		},
 	},
+	"panic": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x10000), ("colors", 0x1000), ("sprite RAM", 0x1000)],
+		"places": [0xC80000, 0x600000, 0x700000],
+		"machines": {
+			"galpanic": [0x530000, (0x600000, 0x800), ":pandora#m_spriteram"],
+			"galpanica": [0x530000, (0x600000, 0x800), ":pandora#m_spriteram"],
+			"smissw": [0xC00000, 0x600000, 0x700000],
+			"fantsia2": [0xF80000, 0x600000, 0x700000],
+			"supmodl2": [0xF80000, 0x600000, 0x700000],
+			"galhustl": [0xE80000, 0x600000, 0x700000],
+		},
+	},
+	"trio": {
+		"size": "256x224",
+		"watch": [("shared RAM", 0x2000), ("maps", 0x1000), ("colors", 0x600), ("sprite RAM", 0x1000)],
+		"places": [(0xF000, 0x1000), ":videoram2+:colorram2+:videoram1+:colorram1", ":palette", ":pandora#m_spriteram"],
+		"machines": {
+			"hvyunit": [0xE000, (":videoram+:colorram", 0x800), (":palette+:palette_ext", 0x400), ":pandora#m_spriteram"],
+			"djboy": [0xE000, ":videoram", (":palette", 0x400), ":pandora#m_spriteram"],
+		},
+	},
+	"sandscrp": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x10000), ("maps", 0x4000), ("colors", 0x1000), ("sprite RAM", 0x1000)],
+		"places": [0x700000, 0x400000, 0x600000, ":pandora#m_spriteram"],
+	},
 }
