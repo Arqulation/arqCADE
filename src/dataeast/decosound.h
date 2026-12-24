@@ -41,6 +41,7 @@ struct DecoSound {
 	uint32_t hertz;                        // its cycles in a second, a HuC6280's at high speed
 	uint32_t mameHertz;                    // what MAME gives it where that is something else, or 0
 	uint8_t mameSlow;                      // and how much slower MAME has a HuC6280's timer, or 0
+	uint32_t mameRate;                     // the dots or pictures a second of MAME's screen (slices.h), of the board's only processor or its main one; or 0
 	const uint8_t* program;                // as large as the processor's addresses go, 64 KB
 	uint32_t programFrom;                  // where in them it begins
 	uint32_t programTo;                    // and its last byte, if that isn't FFFF (or 7FFF, of a Z80's that begins at 0)
@@ -86,6 +87,8 @@ uint8_t* decoSoundRam(void);
 void decoSoundShare(uint32_t from, uint32_t to, uint8_t* ram);  // more RAM, of the board's
 void decoSoundNmi(void);
 uint64_t decoSoundNow(void);                                // the time it is at, in ticks
+bool decoSoundSees(uint64_t ticks);                         // whether what comes at a time is there when the access under way begins,
+bool decoSoundIsOver(uint64_t ticks);                       // and whether what ends then is over (slices.h)
 
 // A YM2151 and an MSM6295 that the main processor has to itself
 uint8_t decoSoundOpmRead(uint64_t ticks, unsigned port);
