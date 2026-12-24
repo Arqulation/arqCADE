@@ -36,6 +36,7 @@ struct ArcNecBus {
 struct ArcNec {
 	struct Nec cpu;
 	int64_t event;      // INT64_MAX for none; its time, like the clock (cpu.clock), counts from the frame's start
+	int64_t cut, gap;   // MAME-like: when MAME next ends its turn for the sound's sake, and how often it does, in 2^-16 cycles
 	uint8_t irq;        // the INT line
 	uint8_t nmi;        // an edge on NMI waits
 	uint8_t vector;     // what is on the bus when INT is taken

@@ -152,6 +152,21 @@ static uint8_t taken(void) {
 #include "nec.inc"
 #undef nec
 
+// MAME (its libretro core) looks after the sound a frame rate's square times a second, from its first 50th on, and every processor's turn ends
+// there. That is only seen where a repeated instruction is cut short: it takes two cycles more to go on. True to MAME, not to a board.
+static int64_t untilCut(struct ArcNec* p, int64_t until) {
+	while (p->gap && p->cut >> 16 <= cpu.clock) {
+		p->cut += p->gap;
+	}
+	return p->gap && p->cut >> 16 < until ? p->cut >> 16 : until;
+}
+
+static void cutsFrame(struct ArcNec* p, int64_t cycles) {
+	int64_t const length = cycles << 16;
+	p->cut = (p->gap ? p->cut : (int64_t) ((double) length * arcOutput.frameRate / 50)) - length;
+	p->gap = (int64_t) ((double) length / arcOutput.frameRate);
+}
+
 // The board's functions may have changed the lines, the event or the time to stop at.
 static void lines(void) {
 	struct ArcNec* const p = self;
@@ -170,7 +185,8 @@ static void lines(void) {
 		cpu.intp[n] = p->pins >> n & 1;
 	}
 	#endif
-	necUntil = p->held ? INT64_MIN : p->event < wanted ? p->event : wanted;
+	int64_t const until = p->event < wanted ? p->event : wanted;
+	necUntil = p->held ? INT64_MIN : arcMameLike ? untilCut(p, until) : until;
 }
 
 static void reset(struct ArcNec* p, struct ArcNecBus* b) {
@@ -231,6 +247,9 @@ static void frame(struct ArcNec* p, int64_t cycles) {
 	for (unsigned i = 0; ON_CHIP && i < NEC_TIMERS; i++) {
 		p->cpu.at[i] -= p->cpu.at[i] == INT64_MAX ? 0 : cycles;
 	}
+	if (arcMameLike) {
+		cutsFrame(p, cycles);
+	}
 }
 
 static void loaded(struct ArcNec* p, struct ArcNecBus* b) {
@@ -238,6 +257,7 @@ static void loaded(struct ArcNec* p, struct ArcNecBus* b) {
 	cpu = p->cpu;
 	necLoaded();
 	p->cpu = cpu;
+	p->gap = p->gap < 0x10000 || p->gap >> 40 || p->cut < -p->gap || p->cut >> 40 ? 0 : p->gap;
 }
 
 const struct ArcNecCore CORE = { reset, run, now, stop, frame, loaded };
