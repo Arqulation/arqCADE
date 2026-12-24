@@ -118,6 +118,10 @@ def in_mame(name, folder, work, **more):
     # what has one for a file beside the set.)
     with open(work + "/start", "wb") as f:
         f.write(struct.pack("<8sQBB2x12s32s", b"MAMEINP", 946684800, 3, 0, name[:11].encode(), b"") + zlib.compress(b""))
+    if more.get("ARC_KEYS"):  # what MAME has no numbers for, such as a gambling machine's buttons, is pressed by the ones it has in arqCADE
+        with open(work + "/wires", "w") as f:
+            f.write(call([args.arcrun, "-set", name, "-wires", "%s/%s.zip" % (folder, name)], 60)[1])
+        more["KIT_WIRES"] = work + "/wires"
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, TZ="UTC0", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-noflipx", "-noflipy", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",

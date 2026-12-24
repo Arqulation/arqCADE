@@ -11,6 +11,7 @@
 //   -system folder  where shared chips' files are, as qsound.zip
 //   -list           names the sets the file could be, and stops
 //   -info           prints each memory's size and CRC-32, the DIP switches and the buttons
+//   -wires          prints where the buttons are wired to (port, bits, player, button) and ends: the comparison with MAME presses them there by it
 //   -mode m         exact (the default), balanced, fast (its picture on a thread) or fast1 (Fast on one thread)
 //   -clock n        the main processor at n percent of its clock
 //   -screens n      of a cabinet with two: 0 both (the default), 1 the left one, 2 the right one
@@ -182,6 +183,21 @@ static bool listed(const char* list, long frame) {
 	return false;
 }
 
+static void wires(void) {
+	const struct ArcInputList* const list = &arcInputs[arcGame.set->inputs];
+	for (unsigned i = 0; i < list->count; i++) {
+		const struct ArcPort* const port = &arcPorts[list->first + i];
+		for (unsigned k = 0; k < port->count; k++) {
+			const struct ArcField* const f = &arcFields[port->first + k];
+			if (f->kind == ARC_FIELD_BUTTON) {
+				printf("%s %x %d b%d\n", arcStrings[port->tag], f->mask, f->player + 1, f->number);
+			} else if (f->kind == ARC_FIELD_SERVICE) {
+				printf(f->number > 1 ? "%s %x 1 service%d\n" : "%s %x 1 service\n", arcStrings[port->tag], f->mask, f->number);
+			}
+		}
+	}
+}
+
 static void info(void) {
 	for (int i = 0; i < arcGame.memories; i++) {
 		const struct ArcMemory* const m = &arcGame.memory[i];
@@ -269,7 +285,7 @@ int main(int argc, char** argv) {
 	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *raw = NULL, *hashes = NULL, *memory = NULL, *stateMode = NULL;
 	const char* mode = "exact";
 	long frames = 0, stateAt = 0;
-	bool list = false, showInfo = false, timed = false;
+	bool list = false, showInfo = false, showWires = false, timed = false;
 	char* dips[32];
 	int dipCount = 0;
 	for (int i = 1; i < argc; i++) {
@@ -281,6 +297,8 @@ int main(int argc, char** argv) {
 			list = true;
 		} else if (!strcmp(a, "-info")) {
 			showInfo = true;
+		} else if (!strcmp(a, "-wires")) {
+			showWires = true;
 		} else if (!strcmp(a, "-time")) {
 			timed = true;
 		} else if (!strcmp(a, "-mame")) {
@@ -362,6 +380,10 @@ int main(int argc, char** argv) {
 	}
 	if (showInfo) {
 		info();
+	}
+	if (showWires) {
+		wires();
+		return 0;
 	}
 	FILE* const wavFile = wav ? fopen(wav, "wb") : NULL;
 	FILE* const hashFile = hashes ? fopen(hashes, "w") : NULL;

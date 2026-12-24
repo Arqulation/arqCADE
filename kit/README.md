@@ -6,7 +6,7 @@ First, in the kit's folder: `chmod +x arcrun-*`
 
 ## 1. Which sets run, and how their pictures compare with MAME's
 
-On jake-ubuntu, through arqlab, on the machine that holds the sets:
+Through arqlab, on the machine that holds the sets:
 
 ```
 python3 run.py HOST LOOK=1
@@ -20,6 +20,8 @@ python3 realsets.py /path/to/sets --jobs 4
 ```
 
 It runs each set for 30 seconds of game time in arqCADE and in MAME, and once more in arqCADE with a coin and start pressed. The frames go through pipes, so it needs next to no disk. Without MAME it runs arqCADE only. Every set a merged file holds is run. Without `qsound.zip` in one of the folders, the QSound games run with tables of our own in place of the chip's, and MAME can't run them.
+
+Where a machine has only MAME's libretro core, as RetroArch and most handhelds do, `mamecore.sh` runs that with the options of MAME's own program: `python3 realsets.py /path/to/sets --mame ./mamecore.sh`. Its first lines say what it needs. The core's version decides what is compared, and arqCADE's lists are those of MAME 0.289.
 
 It writes `report.md`, the same as `results.tsv`, a picture of each set, and `sheet-NN.png` with eight sets each. What the columns say:
 
@@ -37,7 +39,7 @@ A set that shows its title in the pictures reaches it. No test can tell that by 
 ### More of it
 
 - **What is compared.** `watch/*.py` has a list for each board: the picture's size, and up to eight of its memories with their places in MAME. `tools/places.py` turns them into `places.lua` and `parts.json` for the two scripts that read them, and explains the forms that a place can have.
-- **`--keys`** presses a coin, start and the controls in both, or what is given, as `"coin@600-605 start@760-765 right@900-1000"`. MAME has the presses by the names of its own lists.
+- **`--keys`** presses a coin, start and the controls in both, or what is given, as `"coin@600-605 start@760-765 right@900-1000"`. MAME has the presses by the names of its own lists. Where those have no number for a button, as on a gambling machine, it is pressed where `arcrun -wires` says that arqCADE has it.
 - **`--frames`** (1,800), **`--only set,set`**, **`--jobs`**, **`--out`**.
 - **`KIT_PATCHES=patches.txt`**: bytes that both emulators put into a program before it starts, where that takes random numbers from what no two emulators have alike: the Z80's R register, or the rounds of a loop that waits. Where a program is encrypted, a line has other bytes for either (`ours/`, `mame/`).
 - **`KIT_VIEW`, `KIT_GAP`**: the name of MAME's view that has a cabinet's screens side by side, and the dots between them.

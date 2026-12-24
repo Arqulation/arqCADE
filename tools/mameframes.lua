@@ -238,6 +238,14 @@ local function fields(port)  -- those in use, a bit at a time: port.fields is by
 	end
 	return all
 end
+-- KIT_WIRES: what arcrun -wires says of the set's buttons, for those that MAME has kinds of their own for, such as a gambling machine's
+local named = {}
+for line in io.lines(os.getenv("KIT_WIRES") or "/dev/null") do
+	local tag, mask, player, what = line:match("^(%S+) (%x+) (%d+) (%a+%d*)$")
+	if tag then
+		named[tag .. " " .. mask] = { player = tonumber(player), what = what }
+	end
+end
 local function wire()  -- every field that something is pressed on: a function from what is held to its value, nil to leave it alone
 	local io, stick, counted = manager.machine.ioport, {}, false
 	wires = {}
@@ -252,7 +260,7 @@ local function wire()  -- every field that something is pressed on: a function f
 			end
 		end
 	end
-	for _, port in pairs(io.ports) do
+	for tag, port in pairs(io.ports) do
 		for _, f in ipairs(fields(port)) do
 			local ok, token = pcall(function() return io:input_type_to_token(f.type, f.player) end)
 			if ok and token == "" and f.player > 0 then  -- (a start on the other side of a table)
@@ -265,6 +273,8 @@ local function wire()  -- every field that something is pressed on: a function f
 			if kind:match("^COIN%d") or kind:match("^START%d") then
 				local key = kind:match("^COIN") and "coin" or "start"
 				value = function(all) return all[number] and all[number][key] end
+			elseif kind == "START" then  -- (what a console's start is to MAME, and that of a few boards)
+				value = function(all) return all[player].start end
 			elseif kind:match("^BUTTON%d") then
 				value = function(all) return all[player]["b" .. number] end
 			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)
@@ -325,6 +335,10 @@ local function wire()  -- every field that something is pressed on: a function f
 					at = back and -at or at
 					return math.floor(rest + (at < 0 and at * (rest - least) or at * (most_ - rest)) / 32767 + 0.5)
 				end
+			end
+			local own = named[tag:gsub("^:", "") .. " " .. string.format("%x", f.mask)]
+			if not value and own then
+				value = function(all) return all[own.player] and all[own.player][own.what] end
 			end
 			if value then
 				wires[#wires + 1] = { field = f, value = value, analog = analog, late = not analog or counted and (kind == "DIAL" or kind:match("^TRACKBALL")) }
