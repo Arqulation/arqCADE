@@ -222,4 +222,12 @@ BOARDS = {
 		"watch": [("RAM", 0x4000), ("shared", 0x2000), ("sprites", 0x200), ("sound", 0x100), ("63701", 0x100), ("kept", 0x1800), ("voices", 0x400)],
 		"places": [0x0, 0x6000, ":sprite_ram", ":soundshared", ":mcushared", ":nvram", 0x4000],
 	},
+	"williams": {
+		"size": "292x240",
+		"sizes": {"jin": "316x240", "playball": "292x232", "mysticm": "276x240", "tshoot": "276x240", "inferno": "276x240", "joust2": "276x240"},
+		"watch": [("work", 0x3000), ("kept", 0x400)],
+		"places": [0x9000, ":nvram"],
+		"machines": {"defender": [0x9000, (":nvram", 0x100)], "defender_6802snd": [0x9000, (":nvram", 0x100)], "nextcent": [0x9000, (":nvram", 0x100)],
+			"jin": [0x9000, (":nvram", 0x100)], "mayday": [0x9000, (":nvram", 0x100)]},
+	},
 }
