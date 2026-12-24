@@ -264,10 +264,12 @@ def compare(pictures, memories, shots=None, restarts=()):
                     a, b = ours[i], theirs[i + shift]
                     if a[starts[name]:starts[name] + size] != b[starts[name]:starts[name] + size]:
                         differs[name].append(i)
-    # (The pictures are as far apart as the memories.)
-    both = [i for i in range(len(pictures[0].crcs)) if 0 <= i + shift < len(pictures[1].crcs)]
-    same = [i for i in both if pictures[0].crcs[i] == pictures[1].crcs[i + shift]]
-    out = ["%d frames compared, MAME's memory %d later; %d pictures are the same" % (len(span), shift, len(same))]
+    # (The pictures are as far apart as the memories, or a frame more or less where MAME draws them at the blank's end.)
+    pairs = lambda s: [i for i in range(len(pictures[0].crcs)) if 0 <= i + s < len(pictures[1].crcs)]
+    alike = lambda s: [i for i in pairs(s) if pictures[0].crcs[i] == pictures[1].crcs[i + s]]
+    moved = max((shift, shift - 1, shift + 1), key=lambda s: len(alike(s)))
+    both, same = pairs(moved), alike(moved)
+    out = ["%d frames compared, MAME's memory %d later%s; %d pictures are the same" % (len(span), shift, "" if moved == shift else " and its pictures %d" % moved, len(same))]
     out.append("what is new in ours, and how much later it is in MAME's: " + drift(ours, theirs))
     for name, address, size in PARTS:
         if not differs[name]:
@@ -284,7 +286,7 @@ def compare(pictures, memories, shots=None, restarts=()):
         drawn = [i for i in both if 3 < i and i not in set(same) and not sources & {i, i - 1, i - 2}]
         out.append("pictures that differ though their memories don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
         for i in sorted({drawn[0], drawn[len(drawn) // 4], drawn[len(drawn) // 2]}) if drawn else []:
-            a, b = pictures[0][i], pictures[1][i + shift]
+            a, b = pictures[0][i], pictures[1][i + moved]
             out.append("  frame %d: %s" % (i + 1, places(a, b)))
             if shots is not None:
                 shots.append((i + 1, a, b))
@@ -295,7 +297,7 @@ def compare(pictures, memories, shots=None, restarts=()):
     drawn = [i for i in span if 3 < i and i in seen and i not in known and not sources & {i, i - 1, i - 2, i - 3}]
     out.append("pictures that differ though their registers and graphics RAM don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
     for i in [drawn[0], drawn[len(drawn) // 2]] if drawn else []:
-        a, b = pictures[0][i], pictures[1][i + shift]
+        a, b = pictures[0][i], pictures[1][i + moved]
         dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
         across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
         out.append("  frame %d: %d dots, %d-%d across and %d-%d down" % (i + 1, len(dots), min(across), max(across), min(down), max(down)))
