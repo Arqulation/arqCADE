@@ -675,6 +675,7 @@ static inline void store(struct ArcSh3* p, uint32_t address, uint32_t data, int 
 #define STORE2(a, d) (stored = true, store(p, (a), (d), 2, ram, ramSize, &clock, pc))
 #define STORE4(a, d) (stored = true, store(p, (a), (d), 4, ram, ramSize, &clock, pc))
 #define FETCH(a) halfAt(code, (a) - codeFirst)
+#define TAKES(more, inMame) (clock += bus->flat ? (inMame) : (more))  // clocks besides an instruction's one: by the manual, and (flat) as MAME has them
 
 // Runs until stopAt, or something that has to be looked at. It ends only between instructions that lie in different lines of the cache, and at jumps
 // (flat: between any two, but for a jump and its slot).
@@ -738,7 +739,7 @@ line:
 	n_BSRF: address = RN + pc + 2; p->pr = pc + 2; DELAYED(address);
 	n_BRAF: DELAYED(RN + pc + 2);
 	n_JSR: address = RN; p->pr = pc + 2; DELAYED(address);
-	n_JMP: DELAYED(RN);
+	n_JMP: target = RN; TAKES(1, 0); goto slot;
 	n_RTS: DELAYED(p->pr);
 	n_BRA: DELAYED(pc + 2 + (uint32_t) ((int32_t) (int16_t) (op << 4) >> 3));
 	n_BSR: p->pr = pc + 2; DELAYED(pc + 2 + (uint32_t) ((int32_t) (int16_t) (op << 4) >> 3));
@@ -746,7 +747,7 @@ line:
 		target = p->spc;
 		statusSet(p, p->ssr);
 		t = p->ssr & 1;
-		clock += 3;
+		TAKES(3, 1);
 		goto slot;
 	n_BTS:
 		if (t) {
@@ -774,12 +775,12 @@ line:
 		goto next;
 	n_SLEEP:
 		p->sleeping = true;
-		clock += 3;
+		TAKES(3, 2);
 		stopAt = INT64_MIN;
 		goto line;
 	n_TRAPA:
 		put(p->low + TRA, (op & 0xFF) << 2, 4);
-		clock += 5;
+		TAKES(5, 7);
 		p->t = t;
 		general(p, EVENT_TRAPA, pc);
 		pc = p->pc;

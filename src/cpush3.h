@@ -29,7 +29,7 @@ struct ArcSh3Bus {
 	void (*write)(uint32_t address, uint32_t data, int size);
 	uint8_t (*pins)(unsigned port);      // a port's pins, from outside
 	void (*latch)(unsigned port, uint8_t data);  // the program has written a port's register
-	bool flat;                           // its memories take no time and its timers are MAME's: to be compared with MAME's interpreter
+	bool flat;                           // its memories take no time, its instructions and timers take what they do in MAME: to be compared with its interpreter
 };
 
 struct ArcSh3Timer {
