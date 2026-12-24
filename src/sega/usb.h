@@ -22,6 +22,7 @@ uint8_t segaUsbRead(uint64_t ticks);
 void segaUsbWrite(uint64_t ticks, uint8_t data);
 uint8_t segaUsbProgramRead(uint16_t at);
 void segaUsbProgramWrite(uint16_t at, uint8_t data);  // which does nothing while the 8035 runs
+void segaUsbHeard(uint64_t ticks, bool heard);  // whether what comes after the board lets it through (it does at power on)
 void segaUsbFrame(uint64_t ticks);     // runs up to there, where the frame ends
 
 #endif
