@@ -369,7 +369,7 @@ static bool load(char* problem, size_t size) {
 	arcZ80Map(&z80Bus, 0x0000, 0x7FFF, audio->data, NULL);
 	arcZ80Map(&z80Bus, 0x8000, 0xFFFF, board.ownRam, board.ownRam);
 	arc34010ScreenSet(&usual, (int64_t) DOT_TICKS * DOTS, DOTS, 0, WIDTH, LINES, 0, HEIGHT);
-	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
+	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.frameRate = (double) HERTZ / (DOT_TICKS * DOTS * LINES);
 	arcOutput.soundRate = (double) BSMT_HERTZ / BSMT_SAMPLE;
 	arcStreamSet(&stream, 1, 1, 1);
