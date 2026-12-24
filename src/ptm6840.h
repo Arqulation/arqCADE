@@ -35,6 +35,7 @@ uint8_t ptm6840Read(struct Ptm6840* p, unsigned at, int64_t cycle, int64_t now);
 void ptm6840Write(struct Ptm6840* p, unsigned at, uint8_t data, int64_t cycle, int64_t now);
 void ptm6840Clock(struct Ptm6840* p, unsigned which, bool high, int64_t cycle, int64_t now);
 void ptm6840Gate(struct Ptm6840* p, unsigned which, bool high, int64_t cycle, int64_t now);
+bool ptm6840Shows(const struct Ptm6840* p, unsigned which);  // a counter's output, as its pin has it
 void ptm6840Frame(struct Ptm6840* p, int64_t units);
 void ptm6840Loaded(struct Ptm6840* p);
 

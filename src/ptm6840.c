@@ -258,6 +258,10 @@ void ptm6840Reset(struct Ptm6840* p) {
 	p->control[0] = HELD;
 }
 
+bool ptm6840Shows(const struct Ptm6840* p, unsigned n) {
+	return p->control[n] & SHOWS && p->high >> n & 1 && !(p->fired >> n & 1);
+}
+
 void ptm6840Frame(struct Ptm6840* p, int64_t units) {
 	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
 		p->at[n] -= p->at[n] == NEVER ? 0 : units;

@@ -18,10 +18,13 @@ void ymz280bPower(struct Ymz280b* y) {
 	for (unsigned n = 0; n < VOICES; n++) {
 		y->voice[n].part = ONE;
 	}
+	for (unsigned n = 0; n < 4; n++) {
+		y->shares[n] = n << 22;
+	}
 }
 
-static uint8_t byteAt(const struct Ymz280bRom* rom, uint32_t at) {
-	at &= 0xFFFFFF;
+static uint8_t byteAt(const struct Ymz280b* y, const struct Ymz280bRom* rom, uint32_t at) {
+	at = y->shares[at >> 22 & 3] + (at & 0x3FFFFF);
 	return at < rom->size ? rom->data[at] : 0;
 }
 
@@ -40,7 +43,7 @@ static unsigned stepOf(const struct Ymz280bVoice* v) {  // half bytes to a sampl
 }
 
 // The next of a voice's samples. True when it was the last.
-static bool next(struct Ymz280bVoice* v, const struct Ymz280bRom* rom) {
+static bool next(const struct Ymz280b* y, struct Ymz280bVoice* v, const struct Ymz280bRom* rom) {
 	v->before = v->now;
 	if (!v->playing) {
 		// (How the chip goes to silence isn't known. By MAME a voice that ends dies away, and one whose key is let go stops at once.)
@@ -48,14 +51,14 @@ static bool next(struct Ymz280bVoice* v, const struct Ymz280bRom* rom) {
 		v->fades &= v->now != 0;
 		return false;
 	}
-	uint8_t const byte = byteAt(rom, v->place >> 1);
+	uint8_t const byte = byteAt(y, rom, v->place >> 1);
 	if (v->mode == ADPCM) {
 		decode(v, v->place & 1 ? byte & 15 : byte >> 4);
 		v->now = v->signal;
 	} else if (v->mode == BYTES) {
 		v->now = (int8_t) byte * 256;
 	} else {
-		v->now = (int16_t) (byteAt(rom, (v->place >> 1) + 1) << 8 | byte);
+		v->now = (int16_t) (byteAt(y, rom, (v->place >> 1) + 1) << 8 | byte);
 	}
 	v->place += stepOf(v);
 	if (v->loops) {
@@ -88,7 +91,7 @@ static void voiceRun(struct Ymz280b* y, unsigned n, const struct Ymz280bRom* rom
 		}
 		if (v->part >= ONE) {
 			v->part -= ONE;
-			y->status |= (uint8_t) (next(v, rom) << n);
+			y->status |= (uint8_t) (next(y, v, rom) << n);
 		}
 		int32_t const level = (v->before * (ONE - v->part) + v->now * v->part) >> 9;
 		sums[2 * i] += level * left / 2;
@@ -96,7 +99,7 @@ static void voiceRun(struct Ymz280b* y, unsigned n, const struct Ymz280bRom* rom
 		v->part = (uint16_t) (v->part + v->pitch + 1);
 		if (v->part >= ONE) {
 			v->part -= ONE;
-			y->status |= (uint8_t) (next(v, rom) << n);
+			y->status |= (uint8_t) (next(y, v, rom) << n);
 		}
 	}
 }
@@ -212,7 +215,7 @@ void ymz280bWrite(struct Ymz280b* y, const struct Ymz280bRom* rom, unsigned port
 	case 0x86:
 		y->memoryAt = (uint32_t) y->memoryPart[0] << 16 | (uint32_t) y->memoryPart[1] << 8 | data;
 		if (y->control & MEMORY) {
-			y->memoryByte = byteAt(rom, y->memoryAt);
+			y->memoryByte = byteAt(y, rom, y->memoryAt);
 		}
 		break;
 	case 0x87:
@@ -244,7 +247,7 @@ uint8_t ymz280bRead(struct Ymz280b* y, const struct Ymz280bRom* rom, unsigned po
 		return 0xFF;
 	}
 	uint8_t const data = y->memoryByte;
-	y->memoryByte = byteAt(rom, y->memoryAt);
+	y->memoryByte = byteAt(y, rom, y->memoryAt);
 	y->memoryAt = (y->memoryAt + 1) & 0xFFFFFF;
 	return data;
 }

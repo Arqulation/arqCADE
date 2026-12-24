@@ -27,6 +27,7 @@
 //   -statemode m    the mode those frames are played in the second time
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
 //   -vector n[,w[,g]]  how large a vector monitor's picture is drawn: its lines, the beam's width (1) and its glow (0)
+//   -kept file      what the board's battery keeps: read from the file before the start, if it is there and of the right size, and written to it at the end
 //   -patch m:at=xx  puts bytes into a memory before the board takes it (maincpu:779=3e35), as kit/patches.txt has them
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
@@ -308,13 +309,23 @@ static void patch(void) {
 	}
 }
 
+// What a battery keeps, read from a file (false if it isn't there) or written to it
+static bool keptFile(const char* path, bool write) {
+	FILE* const f = arcKept.size ? fopen(path, write ? "wb" : "rb") : NULL;
+	if (!f) {
+		return false;
+	}
+	bool const good = write ? fwrite(arcKept.data, 1, arcKept.size, f) == arcKept.size : fread(arcKept.data, 1, arcKept.size, f) == arcKept.size;
+	return !fclose(f) && good;
+}
+
 static int usage(const char* what) {
 	fprintf(stderr, "arcrun: %s (tools/arcrun.c lists the options)\n", what);
 	return 1;
 }
 
 int main(int argc, char** argv) {
-	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *raw = NULL, *hashes = NULL, *memory = NULL, *stateMode = NULL;
+	const char *path = NULL, *set = "", *folder = NULL, *ppm = NULL, *shots = NULL, *wav = NULL, *raw = NULL, *hashes = NULL, *memory = NULL, *stateMode = NULL, *battery = NULL;
 	const char* mode = "exact";
 	long frames = 0, stateAt = 0;
 	bool list = false, showInfo = false, showWires = false, timed = false;
@@ -340,12 +351,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch", "-vector" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch", "-vector", "-kept" };
 			int k = 0;
-			while (k < 17 && strcmp(a, names[k])) {
+			while (k < 18 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 17 || ++i >= argc) {
+			if (k == 18 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -363,6 +374,7 @@ int main(int argc, char** argv) {
 			case 12: raw = next; break;
 			case 13: memory = next; break;
 			case 14: arcSetScreens(atoi(next)); break;
+			case 17: battery = next; break;
 			case 16: {
 				int lines = 960;
 				double width = 1, glow = 0;
@@ -419,6 +431,9 @@ int main(int argc, char** argv) {
 	if (showWires) {
 		wires();
 		return 0;
+	}
+	if (battery && keptFile(battery, false)) {
+		arcPower();
 	}
 	FILE* const wavFile = wav ? fopen(wav, "wb") : NULL;
 	FILE* const hashFile = hashes ? fopen(hashes, "w") : NULL;
@@ -499,6 +514,9 @@ int main(int argc, char** argv) {
 		fclose(memoryFile);
 	}
 	int result = 0;
+	if (battery && !keptFile(battery, true)) {
+		result = usage("what the battery keeps can't be written");
+	}
 	if (stateAt && stateAt <= frames) {
 		if (stateMode) {
 			setMode(stateMode);
