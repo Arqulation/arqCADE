@@ -2,6 +2,8 @@ Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/
 f34f02505e32c1993c6a782b6814232cbfc74e36), whose authors have given up their rights in them by the Creative Commons deed
 below, version 1.0. The list is made by tools/licenses.py from what each source says of itself.
 
+src/misc/driblesound.c:
+  src/mame/modelracing/nl_dribling.cpp          Copyright Enzo Lombardi
 src/sega/g80sound.c:
   src/mame/sega/nl_astrob.cpp                   Copyright Aaron Giles
   src/mame/sega/nl_elim.cpp                     Copyright Aaron Giles

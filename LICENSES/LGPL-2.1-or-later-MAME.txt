@@ -2,6 +2,8 @@ Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/
 f34f02505e32c1993c6a782b6814232cbfc74e36), which are under the GNU Lesser General Public License below, version 2.1 or
 any later one. The list is made by tools/licenses.py from what each source says of itself.
 
+src/konami/k053252.h:
+  src/devices/machine/k053252.cpp               Copyright Angelo Salese
 src/taito/tc0090lvc.c and src/taito/tc0090lvc.h:
   src/devices/machine/tc009xlvc.cpp             Copyright Angelo Salese
 

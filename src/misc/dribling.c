@@ -7,16 +7,17 @@
 
 // Model Racing's football board of 1983 (MEF00284): a Z80 that draws a picture of single dots, over a field in ROM, with a shifter to help it move them. A
 // PROM makes the dot's color of both, of the colors kept for each eight dots of four lines, and of where on the screen it is.
-// (Its sounds, which are circuits of loose parts, aren't here yet.)
+// Its sounds are circuits of loose parts (driblesound.c).
 
 #include "dribling.h"
+#include "driblesound.h"
 #include "../ppi.h"
 
 #include <stdio.h>
 #include <string.h>
 
 enum {
-	CPU_HERTZ = 5000000, DOTS_LINE = 320, LINES = 262, TICKS_FRAME = DOTS_LINE * LINES, SAMPLES = 805,  // a dot to a cycle; samples to a frame
+	CPU_HERTZ = 5000000, DOTS_LINE = 320, LINES = 262, TICKS_FRAME = DOTS_LINE * LINES,  // a dot to a cycle
 	WIDTH = 256, TOP = 40, HEIGHT = 216, BLANK = LINES - HEIGHT, SCREEN = 0x2000, COLORS = 256,
 };
 enum Lines { CALLS = 0x80, FIELD = 0x20 };        // of the first 8255's port C, which picks the rows of controls too
@@ -59,13 +60,12 @@ static uint8_t in(uint16_t port) {
 }
 
 static void out(uint16_t port, uint8_t data) {
-	if (port & 0x08) {
-		arcPpiWrite(&board.ppi[0], port & 3, data);
-		if (!(arcPpiPins(&board.ppi[0], 2, 0xFF) & CALLS)) {
-			board.cpu.irq = 0;
-		}
-	} else if (port & 0x10) {                     // (ports A and B: the sounds)
-		arcPpiWrite(&board.ppi[1], port & 3, data);
+	if (port & 0x18) {
+		dribleSoundTo(arcZ80Now());
+		arcPpiWrite(&board.ppi[port & 0x08 ? 0 : 1], port & 3, data);
+		uint8_t const lines = arcPpiPins(&board.ppi[0], 2, 0xFF);
+		dribleSoundPins(arcPpiPins(&board.ppi[1], 0, 0xFF), arcPpiPins(&board.ppi[1], 1, 0xFF), lines);
+		board.cpu.irq = lines & CALLS ? board.cpu.irq : 0;
 	} else if (port & 0x40) {
 		board.shifted[1] = board.shifted[0], board.shifted[0] = data;
 	}
@@ -134,12 +134,12 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) CPU_HERTZ / TICKS_FRAME;
-	arcOutput.soundRate = SAMPLES * arcOutput.frameRate;
+	arcOutput.soundRate = DRIBLE_SAMPLES * arcOutput.frameRate;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = arcWatched[0] = (struct ArcWork) { board.dots, sizeof(board.dots), 0x2000 };
 	arcWatched[1] = (struct ArcWork) { board.colors, sizeof(board.colors), 0xC000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);
-	return true;
+	return dribleSoundLoad(TICKS_FRAME);
 }
 
 // --- Running ---
@@ -150,11 +150,12 @@ static void power(void) {
 	arcPpiReset(&board.ppi[0]);
 	arcPpiReset(&board.ppi[1]);
 	board.late = 1;            // (nothing calls the Z80 before its program has set up the 8255s)
+	dribleSoundPower();
 }
 
 // From one blank's start to the next
 static void frame(void) {
-	static int32_t sums[2 * ARC_SOUND_MAX];
+	static int32_t sums[2 * DRIBLE_SAMPLES];
 	if (!board.late && arcPpiPins(&board.ppi[0], 2, 0xFF) & CALLS) {
 		board.cpu.irq = 1;
 	}
@@ -166,12 +167,13 @@ static void frame(void) {
 	}
 	arcZ80Run(&board.cpu, &bus, TICKS_FRAME);
 	drawTo(HEIGHT);
-	memset(sums, 0, sizeof(sums));
-	arcSoundFinish(sums, SAMPLES);
+	dribleSoundFrame(sums);
+	arcSoundFinish(sums, DRIBLE_SAMPLES);
 	arcZ80Frame(&board.cpu, TICKS_FRAME);
 }
 
 static void mode(void) {
+	dribleSoundMode();
 }
 
 const struct ArcBoard driblingBoard = { "Model Racing's MEF00284", load, unload, power, frame, mode };
