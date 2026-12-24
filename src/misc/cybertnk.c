@@ -76,7 +76,7 @@ static uint8_t soundRead(uint16_t at) {
 }
 
 static void soundWrite(uint16_t at, uint8_t data) {
-	if ((at & 0xDFFE) == 0x8000 + 0x2000 * !(at & 0x4000)) {
+	if ((at & 0xFFFE) == 0xA000 || (at & 0xFFFE) == 0xC000) {
 		unsigned const n = at >> 14 & 1;
 		chipTo(n, arcZ80Now());
 		y8950Write(&board.chip[n], hw.samples[n], at & 1, data);

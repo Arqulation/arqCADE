@@ -103,9 +103,9 @@ def call(command, seconds, **more):
         return 127, "", str(e)
 
 
-# KIT_VIEW: of a cabinet with some screens, the name of MAME's view that has them side by side; KIT_GAP: the dots it leaves between two
+# KIT_VIEW: of a cabinet with some screens, the name of MAME's view that has them side by side, or "screens" for their own dots, the left one's and the right one's; KIT_GAP: the dots it leaves between two
 # (its picture has to be that much wider for each of them to have its own size)
-VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int(os.environ.get("KIT_GAP", "0")), HEIGHT), "-nosnapbilinear"] if os.environ.get("KIT_VIEW") else ["-snapview", "native"]
+VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int(os.environ.get("KIT_GAP", "0")), HEIGHT), "-nosnapbilinear"] if os.environ.get("KIT_VIEW", "screens") != "screens" else ["-snapview", "native"]
 
 
 # KIT_KEPT: a folder with what batteries keep at the start: NAME.kept for arcrun's -kept, and NAME/ with MAME's files of the same

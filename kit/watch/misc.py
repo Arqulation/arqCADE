@@ -188,7 +188,7 @@ BOARDS = {
 		"places": [0x80000, ":mid_videoram+:fg_videoram+:bg_videoram", ":spriteram", ":palette"],
 	},
 	"cybertnk": {
-		"size": "512x224", "view": "Left-to-Right (Gapless)",
+		"size": "512x224", "view": "screens",
 		"watch": [("work RAM", 0x8000), ("maps", 0x6000), ("objects", 0x1000), ("colors", 0x8000), ("road", 0x1000), ("shared RAM", 0x1000), ("sound RAM", 0x2000)],
 		"places": [0x80000, ":tilemap0_vram+:tilemap1_vram+:tilemap2_vram", ":spr_ram", ":palette", ":roadram", ":sharedram", ":audiocpu@8000"],
 	},

@@ -449,6 +449,15 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 		end
 	end
 end
+local function joined(left, right)  -- KIT_VIEW=screens: two screens' own dots side by side, where a view of MAME's has a dark column between them
+	local a, width, height = left:pixels()
+	local b, w = right:pixels()
+	local rows = {}
+	for y = 0, height - 1 do
+		rows[y + 1] = a:sub(y * width * 4 + 1, (y + 1) * width * 4) .. b:sub(y * w * 4 + 1, (y + 1) * w * 4)
+	end
+	return table.concat(rows), width + w, height
+end
 local function frame()
 	if count < most then
 		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"] or manager.machine.screens:at(1)
@@ -467,7 +476,11 @@ local function frame()
 			end
 		end
 		screen = views or screen
-		out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
+		if os.getenv("KIT_VIEW") == "screens" then
+			out:write(fitted(joined(manager.machine.screens[":lscreen"], manager.machine.screens[":rscreen"])))
+		else
+			out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
+		end
 		if memory and (shares[device .. ":textram"] or shares[":ysprites"] or shares[":share1"] or shares[":mainpcb:videoram"] or os.getenv("KIT_PLACES")) then
 			for _, s in ipairs(sega) do
 				memory:write(words(s[1], s[2]), string.rep("\0", (s.all or s[2]) - s[2]))

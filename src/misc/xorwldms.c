@@ -117,20 +117,28 @@ static void nowhere(uint16_t at, uint8_t data) {
 
 // --- The 68000's bus ---
 
+// The memories shorter than a page of the bus: a word of theirs, or NULL
+static uint16_t* shortWord(uint32_t at) {
+	at &= 0xFFFFFE;
+	return (at & 0xFFFFF0) == 0x0C0000 ? &board.scrolls[at >> 1 & 7] : (at & 0xFFF800) == 0x100000 ? &board.objects[at >> 1 & (OBJECTS - 1)]
+		: (at & 0xFFF800) == 0x200000 ? &board.shades[at >> 1 & (COLORS - 1)] : NULL;
+}
+
 static uint16_t readOther(uint32_t at, uint16_t mask) {
+	const uint16_t* const from = shortWord(at);
 	(void) mask;
 	switch (at & 0xFFFFFE) {
 	case 0x400000: return (uint16_t) *hw.port[IN0];
 	case 0x400002: return (uint16_t) *hw.port[IN1];
 	case 0x400006: return (uint16_t) *hw.port[DSW1];
 	case 0x400008: return (uint16_t) *hw.port[DSW2];
-	default: return (at & 0xFFFFF0) == 0x0C0000 ? board.scrolls[at >> 1 & 7] : 0;
+	default: return from ? *from : 0;
 	}
 }
 
 static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
-	if ((at & 0xFFFFF0) == 0x0C0000) {
-		uint16_t* const to = &board.scrolls[at >> 1 & 7];
+	uint16_t* const to = shortWord(at);
+	if (to) {
 		*to = (uint16_t) ((*to & ~mask) | (data & mask));
 	} else if ((at & 0xFFFFFE) == 0x40000E && mask & 0xFF00) {
 		soundTo(arcTicks(&board.clock, arc68kNow()));
