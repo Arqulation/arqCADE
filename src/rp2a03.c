@@ -386,7 +386,7 @@ void rp2a03Loaded(struct Rp2a03* p) {
 		v->period &= 0x7FF, v->duty &= 3, v->step &= 7, v->sweepShift &= 7, v->timer = v->timer < 1 || v->timer > 4096 ? 1 : v->timer;
 	}
 	envelopeLoaded(&p->hiss);
-	p->triangleTimer = p->triangleTimer < 1 || p->triangleTimer > 2048 ? 1 : p->triangleTimer, p->trianglePeriod &= 0x7FF, p->triangleStep &= 31;
+	p->triangleTimer = p->triangleTimer < 0 || p->triangleTimer > 2048 ? 0 : p->triangleTimer, p->trianglePeriod &= 0x7FF, p->triangleStep &= 31;
 	p->hissTimer = p->hissTimer < 1 || p->hissTimer > 4068 ? 1 : p->hissTimer, p->hissRate &= 15, p->shifter &= 0x7FFF;
 	p->sampleTimer = p->sampleTimer < 1 || p->sampleTimer > 428 ? 1 : p->sampleTimer, p->sampleRate &= 15, p->sampleCount &= 7;
 	p->sampleLevel = least(p->sampleLevel, 127), p->left &= 0xFFF, p->linearHolds &= 1;
