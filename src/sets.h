@@ -66,7 +66,7 @@ struct ArcSet {
 	int16_t parent;       // in arcSets, -1 for none
 	uint16_t year;        // 0 when it isn't known
 	uint16_t inputs;      // in arcInputs
-	uint8_t board;        // enum ArcBoardId
+	uint16_t board;       // enum ArcBoardId
 	uint8_t regions;
 	uint8_t rotate;       // quarter turns, counterclockwise
 	uint8_t flags;
@@ -114,7 +114,7 @@ struct ArcSetting {
 
 struct ArcPort {
 	uint16_t tag;        // in arcStrings
-	uint16_t first;      // in arcFields
+	uint32_t first;      // in arcFields
 	uint8_t count;
 };
 

@@ -69,3 +69,9 @@ unksig maincpu:103=3e35
 unksiga maincpu:103=3e35
 unksigb maincpu:103=3e35
 catapult maincpu:3372=3e35 maincpu:359e=3e44 maincpu:3729=3e8f maincpu:38a7=3e06
+# These four take numbers below a limit from "ld a,r; rrca; rrca; xor (hl); ld (hl),a", again and again until one is below it. Here it is five times
+# the last number and one more, which goes through all 256.
+firetrap maincpu:c05=7e8787863c77
+firetrapa maincpu:c05=7e8787863c77
+firetrapj maincpu:c05=7e8787863c77
+firetrapbl maincpu:c05=7e8787863c77

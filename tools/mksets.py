@@ -285,7 +285,10 @@ def memories(body, macros, constants):
 	def value(text):
 		return number(text, constants)
 
-	for name, args in calls(body, macros):
+	listed = list(calls(body, macros))
+	choices = {text_of(args[1]): value(args[0]) for name, args in listed if name == "ROM_SYSTEM_BIOS"}
+	chosen = next((choices[text_of(args[0])] for name, args in listed if name == "ROM_DEFAULT_BIOS"), min(choices.values(), default=0))
+	for name, args in listed:
 		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION16_LE", "ROM_REGION32_BE", "ROM_REGION32_LE", "ROM_REGION64_BE"):
 			tag, rows = text_of(args[1]), []
 			out.append([tag, value(args[0]), 255 if "ERASEFF" in args[2] else 0, bool(OPTIONAL.search(tag)), rows, "INVERT" in args[2]])
@@ -295,21 +298,30 @@ def memories(body, macros, constants):
 		elif name == "DISK_IMAGE_READONLY":
 			check = re.search(r"SHA1\((\w{8})", args[2])
 			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
-		elif name in ("ROM_SYSTEM_BIOS", "ROM_DEFAULT_BIOS"):
-			pass  # (a choice of ROMs: the first is taken)
 		elif name in LOADS or name == "ROMX_LOAD":
-			if name == "ROMX_LOAD":
-				choice = re.search(r"ROM_BIOS\((\d+)\)", args[4])
-				if choice and choice.group(1) != "0":
-					last = None
-					continue
-				skipped = re.search(r"ROM_SKIP\((\d+)\)", args[4])
-				group, swap, skip = 4 if "ROM_GROUPDWORD" in args[4] else 2 if "ROM_GROUPWORD" in args[4] else 1, "ROM_REVERSE" in args[4], int(skipped.group(1)) if skipped else 0
-			else:
-				group, swap, skip = LOADS[name]
+			group, swap, skip = LOADS[name] if name in LOADS else (1, False, 0)
+			half, ours = name[13:] if "_NIB_" in name else None, True
+			for flag in re.split(r"\s*\|\s*", args[4]) if name == "ROMX_LOAD" else ():
+				if re.match(r"ROM_SKIP\(", flag):
+					skip = value(flag[9:-1])
+				elif re.match(r"ROM_GROUPSIZE\(", flag):
+					group = value(flag[14:-1])
+				elif flag in ("ROM_GROUPWORD", "ROM_GROUPDWORD"):
+					group = {"ROM_GROUPWORD": 2, "ROM_GROUPDWORD": 4}[flag]
+				elif flag == "ROM_REVERSE":
+					swap = True
+				elif flag in ("ROM_SHIFT_NIBBLE_HI", "ROM_SHIFT_NIBBLE_LO"):
+					half = {"HI": "HIGH", "LO": "LOW"}[flag[-2:]]
+				elif re.match(r"ROM_BIOS\(", flag):  # one of several system programs: a set has the one that MAME starts with
+					ours = value(flag[9:-1]) == chosen
+				elif flag != "ROM_NIBBLE":
+					sys.exit("mksets: a way to load a file it doesn't know: " + flag)
 			check, flags = hash_of(args[3])
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
-				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + name[13:]] if "_NIB_" in name else []) + flags) or "0"]
+				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + half] if half else []) + flags) or "0"]
+			if not ours:
+				last = None
+				continue
 			rows.append(last)
 			seen = last[4]
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
@@ -323,7 +335,7 @@ def memories(body, macros, constants):
 			rows.append([value(args[2]), 0, value(args[0]), value(args[1]), 0, "FILL", 1, 0, "0"])
 		elif name == "ROM_COPY":
 			rows.append([value(args[1]), crc(text_of(args[0])), value(args[2]), value(args[3]), 0, "COPY", 1, 0, "0"])
-		elif name not in ("CRC", "SHA1", "BAD_DUMP", "NO_DUMP"):
+		elif name not in ("CRC", "SHA1", "BAD_DUMP", "NO_DUMP", "ROM_SYSTEM_BIOS", "ROM_DEFAULT_BIOS"):
 			sys.exit("mksets: a ROM macro it doesn't know: " + name)
 	return out
 
@@ -393,7 +405,7 @@ def ports_of(name, blocks, constants, have=None):
 			dip["number"] |= REVERSE
 		elif macro == "PORT_RESET" and dip["kind"] in ("TRACK", "DIAL"):
 			dip["number"] |= STEP
-		elif macro in ("PORT_WRAPS", "PORT_INVERT") and dip["kind"] == "POSITION":
+		elif macro in ("PORT_WRAPS", "PORT_INVERT", "PORT_REVERSE") and dip["kind"] == "POSITION":
 			dip[macro] = True
 		elif macro == "PORT_MINMAX" and dip["kind"] in ("STICK", "GUN"):
 			dip["settings"] = [dict(value=number(a, constants), name="") for a in args]
@@ -401,7 +413,9 @@ def ports_of(name, blocks, constants, have=None):
 			dip["number"] = int(args[0])
 		elif macro == "PORT_REMAP_TABLE" and dip["kind"] == "POSITION":  # what each position reads as, from the one at rest on
 			table = [number(v, constants) for v in constants[args[0]]]
-			first = table.index(dip["value"] // (dip["mask"] & -dip["mask"]))
+			at, step = dip["value"] // (dip["mask"] & -dip["mask"]), dip["mask"] & -dip["mask"]
+			first = table.index(at) if at in table else at % len(table)  # (the value it has at rest, or which position that is)
+			dip["value"] = table[first] * step & dip["mask"]
 			dip["settings"] = [dict(value=v, name="") for v in table[first:] + table[:first]]
 		elif macro in ("PORT_DIPNAME", "PORT_CONFNAME"):
 			mask = number(args[0], constants)
@@ -493,9 +507,12 @@ def cabinet(name, blocks, constants, others):
 			if f["kind"] == "POSITION":
 				if not f.get("PORT_WRAPS"):
 					sys.exit("mksets: a switch that doesn't go round: " + name)
-				if f.get("PORT_INVERT"):
-					most = f["mask"] // (f["mask"] & -f["mask"])
-					f = dict(f, settings=[dict(value=v ^ most, name="") for v in [s["value"] for s in f["settings"]] or range(f["number"])])
+				most = f["mask"] // (f["mask"] & -f["mask"])
+				reads = [s["value"] for s in f["settings"]] or list(range(f["number"]))
+				reads = [v ^ most for v in reads] if f.get("PORT_INVERT") else reads
+				reads = reads[:1] + reads[:0:-1] if f.get("PORT_REVERSE") else reads
+				if f["settings"] or reads != list(range(most + 1)):
+					f = dict(f, settings=[dict(value=v, name="") for v in reads])
 			if len(f["settings"]) > 255:  # (a knob inside the cabinet that is set once: as it was delivered)
 				f = dict(f, kind="FIXED", name="", settings=[], number=0)
 			choices = [(s["value"], strings.add(s["name"])) for s in f["settings"]]
@@ -549,6 +566,17 @@ def main():
 					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=board, turn=ROTATIONS[turn],
 					flags="|".join("ARC_SET_" + w for w in marks) or "0"))
 	index = {s["name"]: i for i, s in enumerate(sets)}
+	if len(index) != len(sets):
+		names = [s["name"] for s in sets]
+		sys.exit("mksets: sets that are in the list twice: " + " ".join(sorted({n for n in names if names.count(n) > 1})))
+	for what, values, most in (  # what src/sets.h has room for
+			("names of memories", [len(tags.items)], 0xffff), ("strings", [len(strings.items)], 0xffff), ("switches' settings", [len(settings.items)], 0xffff),
+			("ports", [len(ports.items)], 0xffff), ("cabinets", [len(cabinet_rows)], 0xffff), ("sets", [len(sets)], 0x7fff), ("boards", [len(DRIVERS)], 0xffff),
+			("a memory's files", [r[2] for r in regions.items], 0xffff), ("a set's memories", [s["regions"] for s in sets], 255),
+			("a switch's settings", [f[4] for f in fields.items], 255), ("a port's fields", [p[2] for p in ports.items], 255),
+			("a cabinet's ports", [c[1] for c in cabinet_rows], 255)):
+		if max(values) > most:
+			sys.exit("mksets: %s: %d, and src/sets.h has room for %d" % (what, max(values), most))
 
 	print("// Made by tools/mksets.py from MAME %s's lists. Change the tool, not this." % MAME)
 	print("\nconst char* const arcTags[] = {%s};" % ", ".join(map(quoted, tags.items)))
