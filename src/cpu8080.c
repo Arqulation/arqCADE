@@ -416,7 +416,7 @@ static void jumps(struct Arc8080* p, const struct Arc8080Bus* b, unsigned y) {  
 	}
 	default:
 		p->clock += 4;
-		p->enabled = y & 1, p->settling = y & 1;
+		p->enabled = y & 1, p->settling = y & 1, p->everEnabled |= y & 1;
 		break;
 	}
 }
@@ -553,7 +553,7 @@ void arc8080Frame(struct Arc8080* p, int64_t states) {
 void arc8080Loaded(struct Arc8080* p) {
 	p->vector |= 0xC7;
 	p->irq = p->irq != 0, p->held = p->held != 0, p->halted = p->halted != 0;
-	p->enabled &= 1, p->settling &= 1, p->lines &= 15, p->waits &= ARC_8085_RST75 | ARC_8085_TRAP, p->masks &= 7, p->serial &= 1;
+	p->enabled &= 1, p->settling &= 1, p->lines &= 15, p->waits &= ARC_8085_RST75 | ARC_8085_TRAP, p->masks &= 7, p->serial &= 1, p->everEnabled &= 1;
 	p->before = p->before > NO_TRAP ? NO_TRAP : p->before;
 	p->clock = p->clock < 0 || p->clock > 1000000 ? 0 : p->clock;
 }
