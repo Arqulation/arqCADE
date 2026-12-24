@@ -265,6 +265,8 @@ local function wire()  -- every field that something is pressed on: a function f
 			if kind:match("^COIN%d") or kind:match("^START%d") then
 				local key = kind:match("^COIN") and "coin" or "start"
 				value = function(all) return all[number] and all[number][key] end
+			elseif kind == "START" then  -- (what a console's start is to MAME, and that of a few boards)
+				value = function(all) return all[player].start end
 			elseif kind:match("^BUTTON%d") then
 				value = function(all) return all[player]["b" .. number] end
 			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)
