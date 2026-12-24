@@ -65,6 +65,24 @@ end
 for _, part in ipairs(places and {} or sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
+local formed = {}
+-- "#2x400": the first of all that the machine's parts keep which has 400h words of two bytes. (Lua doesn't get at the items of a chip that has
+-- a stroke in MAME's name for it, as the 053244/053245.)
+local function itemOfForm(size, count)
+	local form = size .. "x" .. count
+	if not formed[form] then
+		for n = 0, 99999 do
+			local it = emu.item(n)
+			if it.size == 0 then break end
+			if it.size == tonumber(size) and it.count == tonumber(count, 16) then
+				formed[form] = it
+				break
+			end
+		end
+		assert(formed[form], "nothing in the machine has the form " .. form)
+	end
+	return formed[form]
+end
 local function words(name, size)
 	if name == "pcr" then  -- (Taito's color chip keeps its RAM to itself)
 		local ok, bytes = pcall(function() return emu.item((manager.machine.devices[":tc0110pcr"] or manager.machine.devices[":tc0110pcr_1"]).items["0/m_ram"]):read_block(0, size) end)
@@ -72,11 +90,16 @@ local function words(name, size)
 	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
 	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
+		local width, count = item:match("^(%d)x(%x+)$")
 		local ok, bytes = pcall(function()
-			local it = emu.item(manager.machine.devices[tag].items["0/" .. item])
+			local it = width and itemOfForm(width, count) or emu.item(assert(manager.machine.devices[tag].items["0/" .. item], "MAME's " .. tag .. " has no " .. item))
 			local there = math.min(size, it.size * it.count)
 			return it:read_block(0, there) .. string.rep("\0", size - there)
 		end)
+		if not ok and tag ~= ":none" and not formed[name] then
+			formed[name] = true
+			print("nothing to compare: " .. tostring(bytes))
+		end
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	local whose, at = tostring(name):match("^(.*)@(%x+)$")
