@@ -212,7 +212,7 @@ static const char* discOf(const struct ArcSet* set) {
 static bool installed(void) {
 	for (uint32_t A = 0x06000000; A < 0x06000000 + MADE_DISC_FILE; A += 2) {
 		uint32_t const at = A - 0x06000000;
-		uint16_t const word = cps3Opcode(A, *(const uint16_t*) (cps3Fetch[A >> 16] + A));
+		uint16_t const word = cps3Opcode(A, *(const uint16_t*) (arcSh2Fetch[A >> 16] + A));
 		if (word != (madeDiscByte('1', at) << 8 | madeDiscByte('1', at + 1))) {
 			return false;
 		}
