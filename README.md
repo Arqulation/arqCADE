@@ -72,4 +72,4 @@ Hardware documentation first, MAME second, adapted and never copied. `docs/SOURC
 
 ## License
 
-GPL-2.0-or-later (`LICENSE`). Parts are adapted from MAME, most of it under the BSD-3-Clause license, some under the GPL-2.0-or-later and one chip under the LGPL-2.1-or-later: `LICENSES` has a list of the files for each, made by `tools/licenses.py`. The video chips' behavior is from Loic Petit's CPS2 Reverse Engineering Project (CC BY 4.0, `LICENSES/CC-BY-4.0-cps2-reverse.txt`). Arqulators' own notices are in `arqulators/LICENSES`.
+GPL-2.0-or-later (`LICENSE`). Parts are adapted from MAME, most of it under the BSD-3-Clause license, some under the GPL-2.0-or-later, one chip under the LGPL-2.1-or-later and some circuits under CC0: `LICENSES` has a list of the files for each, made by `tools/licenses.py`. The video chips' behavior is from Loic Petit's CPS2 Reverse Engineering Project (CC BY 4.0, `LICENSES/CC-BY-4.0-cps2-reverse.txt`). Arqulators' own notices are in `arqulators/LICENSES`.
