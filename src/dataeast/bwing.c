@@ -18,9 +18,10 @@
 #include "../dac.h"
 #include "../psg.h"
 #include "../tiles.h"
+#include "../slices.h"
 
 enum {
-	BASE = 12000000, TICKS_LINE = 768, LINES = 272, TICKS_FRAME = TICKS_LINE * LINES, BLANK = TICKS_LINE * (LINES - 240),
+	BASE = 12000000, DOTS_HERTZ = BASE / 2, TICKS_LINE = 768, LINES = 272, TICKS_FRAME = TICKS_LINE * LINES, BLANK = TICKS_LINE * (LINES - 240),
 	CPU_HERTZ = BASE / 8, WIDTH = 256, TOP = 8, HEIGHT = 240, CYCLES_SAMPLE = 32, SOUND_RATE = CPU_HERTZ / CYCLES_SAMPLE,
 	NMI_CYCLES = CPU_HERTZ / 1000,
 	PICTURES = 0x6000, PLANE = 0x2000, TILES = 256, TILE = 16, SPRITE_BYTES = 0x200, HUES = 0x40, LETTERS = 0x400, MAP = 0x1000,
@@ -116,7 +117,9 @@ static uint8_t mainRead(uint16_t a) {
 		return board.hueRam[a >> 6 & 1][a & 63];
 	} else if (a >= 0x1B00 && a < 0x1B05) {
 		uint8_t const data = (uint8_t) *hw.port[a & 7];
-		return (a & 7) == IN2 ? (uint8_t) ((data & 0x7F) | (arcTicks(&board.clock, board.main.clock) < BLANK ? 0x80 : 0)) : data;
+		int64_t const cycle = board.main.clock + 4;  // (it reads the blank bit in the fifth cycle of its LDA)
+		bool const blank = !isOver(&board.clock, cycle + 1, BLANK, DOTS_HERTZ) || isThere(&board.clock, cycle, TICKS_FRAME, DOTS_HERTZ);
+		return (a & 7) == IN2 ? (uint8_t) ((data & 0x7F) | (blank ? 0x80 : 0)) : data;
 	}
 	return 0;
 }
@@ -416,7 +419,7 @@ static void frame(void) {
 	clocksSet();
 	buttonsLook();
 	for (unsigned line = 1; line <= LINES; line++) {
-		int64_t const end = arcCycles(&board.clock, line * TICKS_LINE);
+		int64_t const end = cyclesBefore(&board.clock, line * TICKS_LINE, DOTS_HERTZ);
 		arc6809Run(&board.main, &bus, end);
 		arc6809Run(&board.sub, &subBus, end);
 	}

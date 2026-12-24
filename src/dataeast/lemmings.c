@@ -18,6 +18,7 @@
 #include "deco146.h"
 #include "deco52.h"
 #include "decosound.h"
+#include "../slices.h"
 
 enum {
 	TOP = 16, BOTTOM = 240, WIDTH = 320, HEIGHT = BOTTOM - TOP,
@@ -43,6 +44,7 @@ static struct {
 	struct Deco52Look sprites[2];
 	struct Deco146Look guard;
 	uint32_t length, remainder, blank, ticks;
+	bool began;  // the frame began a part of a tick later
 } hw;
 static struct Arc68kBus bus;
 
@@ -60,7 +62,9 @@ static void acknowledge(int level) {
 static uint16_t guardPort(unsigned n) {
 	enum { BLANK = 8 };
 	uint32_t const word = *hw.port[n];
-	return (uint16_t) (n == 1 ? (word & ~(uint32_t) BLANK) | (nowTicks() < hw.blank ? BLANK : 0) : word);
+	bool const blank = !isOverPart(&board.clock, readCycle68k(), hw.blank, hw.began, 2, MAME_FRAMES)
+		|| isTherePart(&board.clock, readCycle68k(), hw.ticks, board.rest != 0, 2, MAME_FRAMES);  // (an instruction may end after the frame)
+	return (uint16_t) (n == 1 ? (word & ~(uint32_t) BLANK) | (blank ? BLANK : 0) : word);
 }
 
 static uint16_t* wordOf(uint32_t address) {
@@ -226,7 +230,7 @@ static bool load(char* problem, size_t size) {
 
 	hw.length = LINES * LINE, hw.blank = (LINES - HEIGHT) * LINE;
 	if (arcMameLike) {
-		hw.length = HERTZ / MAME_FRAMES, hw.remainder = (uint32_t) ((uint64_t) (HERTZ % MAME_FRAMES) * 0xFFFFFFFF / MAME_FRAMES);
+		hw.length = HERTZ / MAME_FRAMES, hw.remainder = partOfTick((double) HERTZ / MAME_FRAMES);
 		hw.blank = (uint32_t) ((uint64_t) MAME_BLANK * HERTZ / MICRO);
 	}
 
@@ -272,6 +276,7 @@ static void power(void) {
 // From one blank's start to the next
 static void frame(void) {
 	uint64_t const rest = (uint64_t) board.rest + hw.remainder;
+	hw.began = board.rest != 0;
 	clocksSet();
 	hw.ticks = hw.length + (uint32_t) (rest >> 32), board.rest = (uint32_t) rest;
 	if (!board.late) {
@@ -279,7 +284,7 @@ static void frame(void) {
 	}
 	board.late = 0;
 	memcpy(board.shown, board.taken, sizeof(board.shown));
-	arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, hw.ticks));
+	arc68kRun(&board.cpu, &bus, cyclesBefore(&board.clock, hw.ticks, MAME_FRAMES));
 	draw();
 	board.frames++;
 
