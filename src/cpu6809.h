@@ -25,15 +25,16 @@ struct Arc6809Bus {
 	const uint8_t* read[256];  // memory, in pages of 256 bytes; where there is none, the calls below
 	uint8_t* write[256];
 	const uint8_t* opcodes[256];  // where the first byte of each instruction reads as something else than data
+	bool prefixed;             // the byte after a 10 or 11 at its start reads so as well
 	uint8_t (*readOther)(uint16_t address);
 	void (*writeOther)(uint16_t address, uint8_t data);
 };
 
-void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write);  // whole pages, up to end
+void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write);  // whole pages; end: the last byte of them
 void arc6809Power(struct Arc6809* p, const struct Arc6809Bus* b);
 void arc6809Reset(struct Arc6809* p, const struct Arc6809Bus* b);
 void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until);  // (may not be called from its own bus)
-void arc6809Stop(void);        // from the bus of one that runs: its run ends after this instruction, for a board on which others have to catch up first
+void arc6809Stop(void);  // for a board's functions, which it calls: the run that is on ends after this instruction
 void arc6809Nmi(struct Arc6809* p);  // an edge
 void arc6809Ask(struct Arc6809* p, uint8_t irq, uint8_t firq);  // sources whose lines are held low until the interrupt is taken
 void arc6809Loaded(struct Arc6809* p);

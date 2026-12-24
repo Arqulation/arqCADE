@@ -60,6 +60,7 @@ void s16VideoLoaded(struct S16Video* v);
 void s16Sprites(struct S16Video* v, const struct S16Rom* rom);
 void s16Lines(const struct S16Video* v, const struct S16Rom* rom, const struct S16Overlay* other, unsigned from, unsigned to, uint16_t* out);
 void s16aSprites(struct S16Video* v, const struct S16Rom* rom);
+void s16CopySprites(struct S16Video* v, const struct S16Rom* rom, const uint8_t* order);  // System 16A's on copied boards; order: where each of an object's eight words is
 void s16aLines(const struct S16Video* v, const struct S16Rom* rom, unsigned from, unsigned to, uint16_t* out);
 // The colors of count words, and after them each one in a shadow, or lit where its highest bit is set
 void s16Colors(const uint16_t* color, unsigned count, uint32_t* rgb);

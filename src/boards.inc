@@ -7,6 +7,7 @@
 #include "capcom/boards.inc"
 #include "sega/boards.inc"
 #include "taito/boards.inc"
+#include "misc/boards.inc"
 #include "irem/boards.inc"
 #include "dataeast/boards.inc"
 #include "konami/boards.inc"

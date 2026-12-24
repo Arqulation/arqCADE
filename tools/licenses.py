@@ -20,7 +20,7 @@ def drivers():
 
 ROOT = sys.argv[1] + "/src"
 FILES = {"BSD-3-Clause": "LICENSES/BSD-3-Clause-MAME.txt", "GPL-2.0+": "LICENSES/GPL-2.0-or-later-MAME.txt",
-	"LGPL-2.1+": "LICENSES/LGPL-2.1-or-later-MAME.txt"}
+	"LGPL-2.1+": "LICENSES/LGPL-2.1-or-later-MAME.txt", "CC0-1.0": "LICENSES/CC0-1.0-MAME.txt"}
 END = "\n---- The end of the list ----\n"
 # What a source's own comment doesn't say
 ALSO = {"src/sets": ("made from its lists by tools/mksets.py", drivers()),
@@ -29,7 +29,7 @@ ALSO = {"src/sets": ("made from its lists by tools/mksets.py", drivers()),
 	"src/capcom/cpsraster": ("", ["src/mame/capcom/cps1.cpp"])}
 
 index = {}
-for tree in ("mame", "devices"):
+for tree in ("mame", "devices", "emu", "lib/util"):
 	for folder, _, names in os.walk(ROOT + "/" + tree):
 		for name in names:
 			index.setdefault(name, []).append("src/" + os.path.relpath(os.path.join(folder, name), ROOT))
@@ -46,7 +46,7 @@ def look(name, near, path):
 def said(path):
 	"""What a MAME file says of itself: its license and its holders."""
 	head = open(sys.argv[1] + "/" + path, encoding="utf-8", errors="replace").read(800)
-	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders\s*:\s*(.*)", head).group(1).strip().rstrip(",")
+	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders\s*:\s*(.*)", head).group(1).strip().rstrip(",.")
 
 parts, missing = {}, []
 ours = {os.path.basename(p) for p in glob.glob("src/**/*", recursive=True)}
@@ -57,8 +57,10 @@ for path in sorted(glob.glob("src/**/*.[ch]", recursive=True) + glob.glob("src/*
 	note, extra = ALSO.get(stem, ("", []))
 	names, near = list(extra), None
 	if "MAME" in head:
-		for name in re.findall(r"[\w/]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
+		for name in re.findall(r"[\w/-]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
 			if os.path.basename(name) in ours and os.path.basename(name) not in index:
+				continue
+			if "/" not in name and os.path.exists(os.path.join(os.path.dirname(path), name)):  # (a header beside it)
 				continue
 			full = look(name, near, path)
 			near = os.path.dirname(full)

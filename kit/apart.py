@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where a set parts from MAME, in words: both sides' pictures and memories, frame by frame (realsets.py uses it).
-The report has addresses and register values, and no pictures and nothing of the game's ROMs."""
+The report has addresses and register values, and no pictures and nothing of the game's ROMs.
+KIT_SHOW=812,1200 adds these frames to those whose words it prints, KIT_SHIFT=0 lays the two beside each other without looking for a frame of lag."""
 import array, json, os, threading, zlib
 
 BOARD = os.environ.get("KIT_BOARD", "")
@@ -221,6 +222,22 @@ def places(a, b):
     return text
 
 
+def drift(ours, theirs):
+    """How far apart in time the two are, wherever that changes: what comes new into ours at a frame, and by how much sooner or later into MAME's"""
+    first, seen, out, last = {}, set(), [], None
+    for i, crcs in enumerate(theirs.crcs):
+        for page in enumerate(crcs):
+            first.setdefault(page, i)
+    for i, crcs in enumerate(ours.crcs):
+        new = {page for page in enumerate(crcs)} - seen
+        seen |= new
+        by = sorted(first[page] - i for page in new if page in first)
+        if by and by[len(by) // 2] != last:
+            last = by[len(by) // 2]
+            out.append("%d%+d" % (i + 1, last))
+    return " ".join(out[:50])
+
+
 def compare(pictures, memories, shots=None, restarts=()):
     """pictures and memories are (ours, MAME's) streams; shots gets some that differ, with their numbers; restarts: the frames at which MAME began anew, and by how many it is late"""
     ours, theirs = memories
@@ -248,16 +265,20 @@ def compare(pictures, memories, shots=None, restarts=()):
                     a, b = ours[i], theirs[i + shift]
                     if a[starts[name]:starts[name] + size] != b[starts[name]:starts[name] + size]:
                         differs[name].append(i)
-    # (The pictures are as far apart as the memories.)
-    both = [i for i in range(len(pictures[0].crcs)) if 0 <= i + shift < len(pictures[1].crcs)]
-    same = [i for i in both if pictures[0].crcs[i] == pictures[1].crcs[i + shift]]
-    out = ["%d frames compared, MAME's memory %d later; %d pictures are the same" % (len(span), shift, len(same))]
+    # (The pictures are as far apart as the memories, or a frame more or less where MAME draws them at the blank's end.)
+    pairs = lambda s: [i for i in range(len(pictures[0].crcs)) if 0 <= i + s < len(pictures[1].crcs)]
+    alike = lambda s: [i for i in pairs(s) if pictures[0].crcs[i] == pictures[1].crcs[i + s]]
+    moved = max((shift, shift - 1, shift + 1), key=lambda s: len(alike(s)))
+    both, same = pairs(moved), alike(moved)
+    out = ["%d frames compared, MAME's memory %d later%s; %d pictures are the same" % (len(span), shift, "" if moved == shift else " and its pictures %d" % moved, len(same))]
+    out.append("what is new in ours, and how much later it is in MAME's: " + drift(ours, theirs))
     for name, address, size in PARTS:
         if not differs[name]:
             out.append("%s: always the same" % name)
             continue
         out.append("%s at %06x: differs in %d frames: %s" % (name, address, len(differs[name]), runs([i + 1 for i in differs[name]])))
         shown = {differs[name][0], next((i for i in differs[name] if i + 3 in differs[name] and i + 9 in differs[name]), differs[name][-1]), differs[name][len(differs[name]) // 2]}
+        shown |= {int(f) - 1 for f in os.environ.get("KIT_SHOW", "").split(",") if f and int(f) - 1 in differs[name]}
         for i in sorted(shown):
             at, text = words(ours[i], theirs[i + shift], starts[name], size, 24)
             out.append("  frame %d, %d words: %s" % (i + 1, len(at), text))
@@ -267,7 +288,7 @@ def compare(pictures, memories, shots=None, restarts=()):
         drawn = [i for i in both if 3 < i and i not in set(same) and not sources & {i, i - 1, i - 2}]
         out.append("pictures that differ though their memories don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
         for i in sorted({drawn[0], drawn[len(drawn) // 4], drawn[len(drawn) // 2]}) if drawn else []:
-            a, b = pictures[0][i], pictures[1][i + shift]
+            a, b = pictures[0][i], pictures[1][i + moved]
             out.append("  frame %d: %s" % (i + 1, places(a, b)))
             if shots is not None:
                 shots.append((i + 1, a, b))
@@ -278,7 +299,7 @@ def compare(pictures, memories, shots=None, restarts=()):
     drawn = [i for i in span if 3 < i and i in seen and i not in known and not sources & {i, i - 1, i - 2, i - 3}]
     out.append("pictures that differ though their registers and graphics RAM don't: %d%s" % (len(drawn), ": " + runs([i + 1 for i in drawn]) if drawn else ""))
     for i in [drawn[0], drawn[len(drawn) // 2]] if drawn else []:
-        a, b = pictures[0][i], pictures[1][i + shift]
+        a, b = pictures[0][i], pictures[1][i + moved]
         dots = [k // 4 for k in range(0, SIZE, 4) if a[k:k + 3] != b[k:k + 3]]
         across, down = [d % WIDTH for d in dots], [d // WIDTH for d in dots]
         out.append("  frame %d: %d dots, %d-%d across and %d-%d down" % (i + 1, len(dots), min(across), max(across), min(down), max(down)))

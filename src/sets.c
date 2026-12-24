@@ -301,11 +301,14 @@ static void miss(struct Missing* m, const struct ArcRom* rom) {
 static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Missing* missing) {
 	to->tag = region->tag;
 	to->size = region->size;
-	to->data = malloc(region->size ? region->size : 1);
+	size_t const whole = region->size ? region->size : 1;
+	to->data = region->fill ? malloc(whole) : calloc(whole, 1);  // (zeros that no file is read into take up no memory)
 	if (!to->data) {
 		return false;
 	}
-	memset(to->data, region->fill, region->size);
+	if (region->fill) {
+		memset(to->data, region->fill, region->size);
+	}
 	uint8_t* file = NULL;
 	uint32_t size = 0, at = 0;
 	for (unsigned i = 0; i < region->count; i++) {

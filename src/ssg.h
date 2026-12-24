@@ -25,6 +25,10 @@ struct Ssg {               // part of its chip's state, beside the registers
 void ssgPower(struct Ay8910* chip, struct Ssg* s);
 // Runs it, `step` clocks (a divisor of a sample's) to each of its steps. A channel at its loudest is 16,384, or `percent` of that, left and right.
 void ssgTo(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, const uint8_t (*percent)[2], struct ArcStream* out);
+// The same on a board with parts of its own behind each channel: `through` makes one level of the three, for each sample, which nobody wants if out
+// is NULL. (Whole samples only: what is left of the time waits for the next call.)
+typedef int32_t SsgThrough(void* of, const int32_t level[3]);
+void ssgToThrough(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, SsgThrough* through, void* of, struct ArcStream* out);
 void ssgWrite(struct Ay8910* chip, uint8_t n, uint8_t data);
 uint8_t ssgRead(struct Ay8910* chip, uint8_t n);
 void ssgLoaded(struct Ay8910* chip, struct Ssg* s);

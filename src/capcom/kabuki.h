@@ -20,5 +20,8 @@ struct KabukiKey {
 const struct KabukiKey* kabukiKey(const char* init);
 // The program at `start` of the Z80's memory as it reads it, for opcodes and for data. data may be from.
 void kabukiDecode(const struct KabukiKey* key, const uint8_t* from, uint8_t* opcodes, uint8_t* data, uint16_t start, size_t length);
+// A board's whole program: 32 KB at 0, and `banks` of 16 KB from 0x10000 on that the Z80 has at 0x8000. It is decoded in place for data, and what
+// comes back is the same for opcodes, for the caller to free; or NULL if there is no memory for it
+uint8_t* kabukiProgram(const struct KabukiKey* key, uint8_t* program, unsigned banks);
 
 #endif

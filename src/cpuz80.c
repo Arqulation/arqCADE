@@ -83,6 +83,17 @@ void arcZ80Reset(struct ArcZ80* p) {
 	cpu = outer;
 }
 
+// Zilog's chips watch the bus for a RETI, which is told of here once it is done.
+static bool returnsNext(void) {
+	uint8_t bytes[2];
+	for (unsigned i = 0; i < 2; i++) {
+		uint16_t const at = (uint16_t) (cpu.pc + i);
+		const uint8_t* const page = bus->fetch[at >> 8] ? bus->fetch[at >> 8] : bus->read[at >> 8];
+		bytes[i] = page ? page[at & 255] : 0;
+	}
+	return bytes[0] == 0xED && bytes[1] == 0x4D;
+}
+
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	if (p->clock >= until) {
 		return;
@@ -115,6 +126,11 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 		}
 		if (cpu.halt) {
 			busFetch(cpu.pc);          // (a halted one goes on fetching, with whatever holds that up)
+		}
+		if (bus->returned && returnsNext()) {
+			z80Instruction();
+			bus->returned();
+			continue;
 		}
 		z80Instruction();
 	}

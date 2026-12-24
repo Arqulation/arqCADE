@@ -4,6 +4,7 @@
 #ifndef ARQCADE_CPSVIDEO_H
 #define ARQCADE_CPSVIDEO_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -116,5 +117,12 @@ unsigned cpsVideoStep(struct CpsVideo*, unsigned line, const uint16_t* ram);
 // Draws a line, 16 to 239, CPSVIDEO_WIDTH dots wide. The rom is as the chips see it: 8 bytes for 16 dots,
 // the left 8 dots first, and in each 4 bytes one bit plane a byte, the lowest first.
 void cpsVideoLine(const struct CpsVideo*, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out);
+
+// For boards that copy the CPS1 with chips of their own, which read their sprites from a list of their own. A line as above with that list, front
+// to back, in which a tile's number is its place in the ROM.
+void cpsCopyLine(const struct CpsVideo*, const struct CpsVideoBlock*, unsigned count, unsigned line, const uint16_t* ram, const uint8_t* rom,
+	size_t romSize, uint32_t* out);
+// And all their colors at once, from CPSVIDEO_COLORS words. plain: the brightness in them does nothing.
+void cpsCopyColors(struct CpsVideo*, const uint16_t* words, bool plain, bool likeMame);
 
 #endif
