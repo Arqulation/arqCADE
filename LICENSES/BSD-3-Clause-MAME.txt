@@ -12,6 +12,8 @@ src/alpha/columns.c and src/alpha/columns.h:
 src/alpha8201.c and src/alpha8201.h:
   src/mame/alpha/alpha8201.cpp                  Copyright hap
   src/devices/cpu/hmcs40/hmcs40.cpp             Copyright hap
+src/bsmt2000.c and src/bsmt2000.h:
+  src/devices/sound/bsmt2000.cpp                Copyright Aaron Giles
 src/c140.c and src/c140.h:
   src/devices/sound/c140.cpp                    Copyright R. Belmont
 src/c352.c and src/c352.h:
@@ -1039,6 +1041,11 @@ src/irem/z80sound.c and src/irem/z80sound.h:
   src/mame/irem/m72_a.cpp                       Copyright Nicola Salmoria
 src/itech/capbowl.c:
   src/mame/itech/capbowl.cpp                    Copyright Zsolt Vasvari
+src/itech/it42.c and src/itech/it42.h:
+  src/mame/itech/itech32_v.cpp                  Copyright Aaron Giles
+src/itech/itech32.c:
+  src/mame/itech/itech32.cpp                    Copyright Aaron Giles, Brian Troha
+  src/mame/itech/itech32_v.cpp                  Copyright Aaron Giles
 src/itech/itech8.c:
   src/mame/itech/itech8.cpp                     Copyright Aaron Giles
   src/mame/itech/itech8_v.cpp                   Copyright Aaron Giles
@@ -1573,6 +1580,9 @@ src/ptm6840.c and src/ptm6840.h:
   src/devices/machine/6840ptm.cpp               Copyright James Wallace
 src/qs1000.c and src/qs1000.h:
   src/devices/sound/qs1000.cpp                  Copyright Philip Bennett
+src/rare/btoads.c:
+  src/mame/rare/btoads.cpp                      Copyright Aaron Giles
+  src/devices/video/tlc34076.cpp                Copyright Philip Bennett
 src/rf5c68.c and src/rf5c68.h:
   src/devices/sound/rf5c68.cpp                  Copyright Olivier Galibert, Aaron Giles
 src/riot.c and src/riot.h:
@@ -2094,6 +2104,8 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/zaccaria/zaccaria.cpp                Copyright Nicola Salmoria
   src/mame/itech/capbowl.cpp                    Copyright Zsolt Vasvari
   src/mame/itech/itech8.cpp                     Copyright Aaron Giles
+  src/mame/itech/itech32.cpp                    Copyright Aaron Giles, Brian Troha
+  src/mame/rare/btoads.cpp                      Copyright Aaron Giles
   src/mame/misc/freekick.cpp                    Copyright Tomasz Slanina, David Haywood
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
   src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli

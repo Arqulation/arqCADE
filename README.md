@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,802 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: 7,891 sets so far, which are versions of about 2,400 games. The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -22,7 +22,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 **CPS3**, December 23, 2026: 61 sets, and all start. The 23 without a disc are the same as MAME in every picture. The 38 with one all get to their warning, title or menu, and one set for each disc was watched into its demonstration, but they weren't compared: MAME first spends minutes installing the disc, where arqCADE starts with it installed. Arqulators' recompiler runs the CPS3's processor. An earlier build with an interpreter ran at 3.9 to 4.1 times full speed on a Retroid Pocket Classic 6's big core, in Fast.
 
-**The others**, December 2026. **Not all of them have been checked.** The boards written first were put beside MAME at rest and with coins, start and the controls pressed, and their sound against MAME's. Those that came last have been compared at rest only, or not at all: most of the classics after the maze, space and ladder games, Seibu's, Jaleco's, Nichibutsu's, UPL's and Video System's, the Korean makers', Metro's and Seta's, and Namco's System 2, which has never been run. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md` and `docs/boards`.
+**The others**, December 2026. **Not all of them have been checked.** The boards written first were put beside MAME at rest and with coins, start and the controls pressed, and their sound against MAME's. Those that came last have been compared at rest only, or not at all: most of the classics after the maze, space and ladder games, Seibu's, Jaleco's, Nichibutsu's, UPL's and Video System's, the Korean makers', Metro's and Seta's, the `itech32` and `btoads` boards, and Namco's System 2, which has never been run. A run of all of them at one commit is still to come, and its table will be here. What is known to differ, and why, is in `docs/OPEN-QUESTIONS.md` and `docs/boards`.
 
 | Boards of | Sets | Games | Which |
 |---|---|---|---|
@@ -33,7 +33,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 | Toaplan, Psikyo, Kaneko, NMK and Korean makers | 700 | 263 | With a 68000, a Z80, an SH-2 or a Hyperstone |
 | Taito | 694 | 242 | The F2, B, Z, H, X, L, SZ and F3 systems, the boards with several screens, and most of the smaller ones from 1980 on |
 | Sega | 690 | 203 | System 16A, 16B, 18, 24, 32 and Multi 32, the boards with scaled sprites and copies of them; System 1 and 2, VIC Dual, the G-80 with dots and with lines, and others from 1976 on |
-| Konami and others | 577 | 177 | From 1982 to its last boards for sprites, and boards of American makers |
+| Konami and others | 666 | 194 | From 1982 to its last boards for sprites, and boards of American makers |
 | IGS, Cave, Metro and Seta | 519 | 183 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3, the SSV |
 | Small makers | 395 | 175 | 70 boards of 1971 to 2002 |
 
