@@ -32,6 +32,9 @@ struct PsgWiring {
 void psgPower(struct Psg* p);
 // A channel at its loudest is 32,768 when each goes by itself. Three that are tied together come to 13,000 at the most, a YM2149's to 9,000.
 void psgTo(struct Psg* p, const struct PsgWiring* w, int64_t step, struct ArcStream* s);
+// The same for a board with parts of its own after each output: the levels of the three (0 to 15), and for how many steps they stay. It runs
+// on by a multiple of `whole` steps.
+void psgLevels(struct Psg* p, unsigned whole, int64_t step, void (*take)(const uint8_t level[3], unsigned steps));
 void psgAddress(struct Psg* p, uint8_t data);
 void psgWrite(struct Psg* p, const struct PsgWiring* w, uint8_t data);  // after psgTo
 uint8_t psgRead(struct Psg* p, const struct PsgWiring* w);
