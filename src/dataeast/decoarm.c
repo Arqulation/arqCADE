@@ -22,7 +22,6 @@
 #include "../eeprom.h"
 #include "../ymz280b.h"
 
-#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -579,11 +578,13 @@ static void loudnessShow(uint64_t ticks) {
 	decoSoundLevel(ticks, 2, board.gunSpeakerOff ? main[0] : guns[0], board.gunSpeakerOff ? main[1] : guns[0]);
 }
 
-static uint16_t loudnessOf(unsigned bits) {  // steps of 1 dB and of 5 dB
+// Steps of 1 dB and of 5 dB, down to 98, which is silence. MAME has them go down in a straight line, and so do we: how much the board's amplifier
+// makes up for isn't known, and without it all would be very quiet.
+static uint16_t loudnessOf(unsigned bits) {
 	enum { SILENT = -98 };
 	static const int8_t fine[8] = { SILENT, SILENT, -4, -3, -2, -1, 0, SILENT };
 	int const decibels = fine[bits >> 4 & 7] - 75 + 5 * (int) (bits & 15);
-	return fine[bits >> 4 & 7] == SILENT ? 0 : (uint16_t) lrint(256 * pow(10, decibels / 20.0));
+	return (uint16_t) (decibels > SILENT ? 256 * (decibels - SILENT) / -SILENT : 0);
 }
 
 static void loudnessWrite(uint8_t data) {
@@ -918,7 +919,7 @@ enum { SOUND_XTAL = 32220000 };
 #define PLACES(list) .places = list, .count = sizeof(list) / sizeof(list[0])
 #define SOUND_CHIPS .opm = SOUND_XTAL / 9, .oki = { SOUND_XTAL / 32, SOUND_XTAL / 16 }, .stereo = true, .opmAsks = true, .latchIrq = true, .pins = soundPins
 #define HUC_SOUND .cpu = DECO_6280, .hertz = SOUND_XTAL / 12, .ramFrom = 0x1F0000, .ramSize = 0x2000, PLACES(hucPlaces), SOUND_CHIPS
-#define Z80_SOUND .cpu = DECO_Z80, .hertz = SOUND_XTAL / 9, .ramFrom = 0x8000, .ramSize = 0x800, PLACES(z80Places), SOUND_CHIPS
+#define Z80_SOUND .cpu = DECO_Z80, .hertz = SOUND_XTAL / 9, .portsProgram = true, .ramFrom = 0x8000, .ramSize = 0x800, PLACES(z80Places), SOUND_CHIPS
 static const struct DecoSound simpl156Sound = { .cpu = DECO_NOBODY, .oki = { 1000000, 2000000 }, .okiGain = { 0.60, 0.20 } };
 static const struct DecoSound mitchellSound = { .cpu = DECO_NOBODY, .oki = { 1000000, 1000000 }, .okiGain = { 0.60, 0.20 } };
 static const struct DecoSound hvysmshSound = { .cpu = DECO_NOBODY, .oki = { 1000000, 2000000 }, .okiGain = { 1.0, 0.35 } };

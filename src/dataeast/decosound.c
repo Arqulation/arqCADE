@@ -69,6 +69,7 @@ static struct Arc6809Bus bus6809;
 static struct ArcStream fm, psg, opl, opm, oki[DECO_OKIS], voice;
 static uint64_t base;
 static bool inside;  // the processor runs, so that a Z80's time is with it
+static bool runs;    // a 6809, just now
 
 // --- The time ---
 
@@ -187,6 +188,9 @@ static void pins(void) {
 		lines();
 	}
 	int64_t const event = next == UINT64_MAX ? INT64_MAX : arcCycles(&side.clock[CPU], next) + 1;
+	if (runs && event < side.m6502.event) {
+		arc6809Stop();                 // (it has no event of its own: decoSoundTo runs it from one to the next)
+	}
 	side.m6502.event = side.huc.event = side.z80.event = event;
 }
 
@@ -400,7 +404,7 @@ static void write16(uint16_t address, uint8_t data) {
 }
 
 static uint8_t in(uint16_t port) {
-	return set.read ? set.read(0x10000 | port) : 0;
+	return set.portsProgram ? set.program[port] : set.read ? set.read(0x10000 | port) : 0;
 }
 
 static void out(uint16_t port, uint8_t data) {
@@ -470,12 +474,14 @@ void decoSoundTo(uint64_t ticks) {
 	case DECO_6280: arc6280Run(&side.huc, &bus6280, until); break;
 	case DECO_Z80: arcZ80Run(&side.z80, &busZ80, until); break;
 	case DECO_6809: {
-		// (It has no event of its own: from one to the next)
+		// From one event to the next. One that comes nearer meanwhile ends the run.
 		while (side.m6809.clock < until) {
 			if (side.m6809.clock >= side.m6502.event) {
 				event(side.m6809.clock);
 			}
+			runs = true;
 			arc6809Run(&side.m6809, &bus6809, side.m6502.event < until ? side.m6502.event : until);
+			runs = false;
 		}
 		break;
 	}

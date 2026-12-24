@@ -46,9 +46,13 @@ void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_
 	}
 }
 
+static int64_t until_;  // where the run that is on ends
+
 void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 	const struct Lines lines = { b, p };
-	while (p->clock < until && !p->held) {
+	int64_t const outer = until_;
+	until_ = until;
+	while (p->clock < until_ && !p->held) {
 		if ((p->cpu.state == M6809_SYNC || p->cpu.state == M6809_CWAI) && !p->irq && !p->firq && !p->cpu.nmi) {
 			break;  // (nothing but its lines can wake it, and they are moved between runs)
 		}
@@ -56,7 +60,12 @@ void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 		p->clock += arc6809CpuStep(&lines, &p->cpu);
 		arc6809Taken(p, taken);
 	}
-	p->clock = p->clock < until ? until : p->clock;
+	p->clock = p->clock < until_ ? until_ : p->clock;
+	until_ = outer;
+}
+
+void arc6809Stop(void) {
+	until_ = INT64_MIN;
 }
 
 void arc6809Ask(struct Arc6809* p, uint8_t irq, uint8_t firq) {

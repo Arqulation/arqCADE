@@ -50,6 +50,7 @@ struct DecoSound {
 	uint32_t opn, opl, opm, oki[DECO_OKIS], voice;  // the chips' clocks, 0 for one that isn't there
 	bool opl2;                             // a YM3812, not a YM3526
 	bool okiLow;                           // the MSM6295s' pin 7 is low: 165 clocks to a sample, not 132
+	bool portsProgram;                     // a Z80 reads its program through its ports too
 	bool stereo;                           // the YM2151's sides are the board's
 	bool opmBoth;                          // its status is read at both its addresses
 	const struct ArcMemory* samples[DECO_OKIS];
