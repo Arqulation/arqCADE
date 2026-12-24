@@ -32,7 +32,7 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 
@@ -114,6 +114,7 @@ def macros_of(text, known={}):
 		found[m.group(1)] = ([p.strip() for p in m.group(2).split(",")], m.group(3).replace("\\\n", "\n"))
 	for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)(?=[ \t\\])((?:[^\n]*\\\n)*[^\n]*)", text, re.M):
 		plain[m.group(1)] = m.group(2).replace("\\\n", "\n")
+		plain[m.group(1)] = re.sub(r'^\s*\(\s*("\w+")\s*\)\s*$', r"\1", plain[m.group(1)])  # (a name in brackets)
 	grew = True
 	while grew:
 		grew = False
@@ -160,8 +161,9 @@ def number(text, constants):
 	return int(eval(text.replace("/", "//")))
 
 
-def ratio(text):
+def ratio(text, constants={}):
 	"""A number with a fraction, or a sum of them: 1.0, -8.0/256"""
+	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
 	if not re.fullmatch(r"[0-9a-fx.+*/() \-]+", text):
 		sys.exit("mksets: not a number: " + text)
 	return float(eval(text))
@@ -221,6 +223,8 @@ def memories(body, macros, constants):
 		return number(text, constants)
 
 	for name, args in calls(body, macros):
+		if name == "ROMX_LOAD":  # (written out: a nibble of each byte)
+			name = {"ROM_NIBBLE|ROM_SHIFT_NIBBLE_HI": "ROM_LOAD_NIB_HIGH", "ROM_NIBBLE|ROM_SHIFT_NIBBLE_LO": "ROM_LOAD_NIB_LOW"}.get(re.sub(r"\s", "", args[-1]), name)
 		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION16_LE", "ROM_REGION32_BE", "ROM_REGION32_LE", "ROM_REGION64_BE"):
 			tag, rows = text_of(args[1]), []
 			out.append([tag, value(args[0]), 255 if "ERASEFF" in args[2] else 0, bool(OPTIONAL.search(tag)), rows, "INVERT" in args[2]])
@@ -308,7 +312,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])
 			dip["name"] = "%s%s" % (text_of(args[0]) + ":" if len(args) > 1 and args[0].startswith('"') else "", who.group(1)) if who else ""
 		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
-			dip["kind"], dip["scale"], dip["above"] = "GUN", ratio(args[1]), ratio(args[2])
+			dip["kind"], dip["scale"], dip["above"] = "GUN", ratio(args[1], constants), ratio(args[2], constants)
 			dip["number"] |= UNSEEN
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
@@ -428,11 +432,15 @@ def main():
 	for board, files in DRIVERS:
 		for path in files:
 			text = without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read())
-			macros = {}
+			macros, common = {}, {}
 			for shared in SHARED:  # (what drivers of one family have in common)
-				macros |= macros_of(without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()))
+				header = without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read())
+				macros |= macros_of(header)
+				for m in re.finditer(r"^#define[ \t]+(\w+)[ \t]+(\([\w +*\-]+\)|\w+)[ \t]*$", header, re.M):  # numbers, and sums of those before them
+					if all(re.fullmatch(r"0x[0-9a-fA-F]+|\d+", w) or w in common for w in re.findall(r"\w+", m.group(2))):
+						common[m.group(1)] = "(%s)" % re.sub(r"[A-Za-z_]\w*", lambda w: common.get(w.group(0), w.group(0)), m.group(2).replace("0x", "0X")).replace("0X", "0x")
 			macros |= macros_of(text, macros)
-			constants = {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
+			constants = common | {m.group(1): m.group(2) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+(0x[0-9a-fA-F]+|\d+)[ \t]*$", text, re.M)}
 			for m in re.finditer(r"\bioport_value\s+(\w+)\[\d*\]\s*=\s*\{([^}]*)\}", text):
 				constants[m.group(1)] = [v for v in map(str.strip, m.group(2).split(",")) if v]
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
