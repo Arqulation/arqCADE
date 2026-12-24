@@ -265,7 +265,7 @@ static bool tilesLoad(struct ArcTiles* tiles, const char* tag, unsigned size) {
 
 static bool load(char* problem, size_t size) {
 	static const char* const tags[PORTS] = { "P1", "P2", "SYSTEM", "DSWA", "DSWB" };
-	static const uint8_t three[8] = { 0x00, 0x21, 0x47, 0x68, 0x97, 0xB8, 0xDE, 0xFF }, two[4] = { 0x00, 0x52, 0xAD, 0xFF };  // (1 K, 470 and 220 ohms: a guess)
+	static const uint8_t three[8] = { 0x00, 0x21, 0x47, 0x68, 0x97, 0xB8, 0xDE, 0xFF }, two[4] = { 0x00, 0x51, 0xAE, 0xFF };  // (1 K, 470 and 220 ohms: a guess)
 	const struct ArcMemory *const program = arcMemory("maincpu"), *const second = arcMemory("audiocpu"), *const proms = arcMemory("proms");
 	memset(&hw, 0, sizeof(hw));
 	hw.voiced = !strcmp(arcGame.set->machine, "dacholer");

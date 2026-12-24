@@ -191,7 +191,7 @@ static void portOut(uint16_t port, uint8_t data) {
 	case 0x85: ncbSoundSend(now, data); break;
 	case 0x86:
 		if (hw.kind == LATER) {
-			nb1414Run(&board.writer, board.text, hw.texts, board.frames + (now >= (LINES - BLANK + TOP) * LINE));
+			nb1414Run(&board.writer, board.text, TEXT, hw.texts, board.frames + (now >= (LINES - BLANK + TOP) * LINE));
 			mapPlace(board.writer.x, board.writer.y);
 		} else {
 			copyOut(at, data);

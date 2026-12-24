@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { ROM = 0x4000, MAP = 0x800, BLINKS = 0x10, NEVER = 0xFFFF };  // BLINKS: the frame's bit that has a text shown or not
+enum { ROM = 0x4000, BLINKS = 0x10, NEVER = 0xFFFF };  // BLINKS: the frame's bit that has a text shown or not
 enum Ask { PAD_1 = 2, PAD_2, COINS, SWITCHES_1, SWITCHES_2, HOW, Y_LOW = 11, Y_HIGH, X_LOW, X_HIGH, CREDITS, SLOT_B, TUNE };  // what the map's first bytes are
 enum Text {                      // where the ROM has what the chip writes: the place in the map, and then the letters and their looks
 	INSERT = 0x001, LOOK = 0x013, CREDIT = 0x023, CREDIT_COUNT = 0x045, START = 0x049, ONE_PLAYER = 0x07B, TWO_PLAYERS = 0x0AD, HIGH = 0x0DF,
@@ -18,6 +18,7 @@ enum Text {                      // where the ROM has what the chip writes: the 
 };
 
 static uint8_t* map;
+static unsigned mapSize;
 static const uint8_t* rom;
 
 static uint8_t from(unsigned at) {
@@ -29,7 +30,7 @@ static unsigned place(unsigned text) {
 }
 
 static void put(unsigned at, uint8_t letter) {
-	if (at >= NB1414_ASKS && at < MAP) {
+	if (at >= NB1414_ASKS && at < mapSize) {
 		map[at] = letter;
 	}
 }
@@ -152,9 +153,9 @@ void nb1414Power(struct Nb1414* c) {
 	c->last = NEVER;
 }
 
-void nb1414Run(struct Nb1414* c, uint8_t* letters, const uint8_t* data, uint32_t frame) {
+void nb1414Run(struct Nb1414* c, uint8_t* letters, unsigned size, const uint8_t* data, uint32_t frame) {
 	bool const blink = frame & BLINKS;
-	map = letters, rom = data;
+	map = letters, mapSize = size, rom = data;
 	c->x = (uint16_t) (map[X_LOW] | map[X_HIGH] << 8), c->y = (uint16_t) (map[Y_LOW] | map[Y_HIGH] << 8);
 	unsigned const command = map[1];
 	switch (map[0]) {

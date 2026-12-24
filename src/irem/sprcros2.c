@@ -195,7 +195,7 @@ static bool tilesLoad(void) {
 	if (!back || back->size < 0xC000 || !bodies || bodies->size < 0xC000 || !front || front->size < 0x4000) {
 		return false;
 	}
-	struct ArcLayout behind = { .width = 8, .height = 8, .planes = 3, .count = 0x800, .step = 64, .plane = { 0, 0x4000 * 8, 0x8000 * 8 } };
+	struct ArcLayout behind = { .width = 8, .height = 8, .planes = 3, .count = 0x800, .step = 64, .plane = { 0x8000 * 8, 0x4000 * 8, 0 } };
 	struct ArcLayout before = { .width = 8, .height = 8, .planes = 2, .count = 0x400, .step = 128, .plane = { 0, 4 } };
 	struct ArcLayout body = { .width = 32, .height = 32, .planes = 3, .count = 0x80, .step = 1024, .plane = { 0, 0x4000 * 8, 0x8000 * 8 } };
 	for (unsigned i = 0; i < 32; i++) {

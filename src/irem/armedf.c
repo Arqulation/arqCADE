@@ -288,7 +288,7 @@ static void controlWrite(uint16_t data, uint16_t mask) {
 	if (data & ASKS && !(board.control & ASKS)) {
 		if (hw.machine->writer == CHIP) {
 			int64_t const lines = LINES - hw.machine->height;  // the blank's end is when MAME counts a picture
-			nb1414Run(&board.writer, board.letters, hw.texts, board.frames + (nowTicks() >= (uint64_t) lines * DOTS));
+			nb1414Run(&board.writer, board.letters, LETTERS, hw.texts, board.frames + (nowTicks() >= (uint64_t) lines * DOTS));
 			board.frontX = board.writer.x & 0x3FF, board.frontY = board.writer.y & 0x3FF;
 		} else if (hw.machine->writer == EXTRA) {
 			extraTo(nowTicks());

@@ -401,7 +401,7 @@ static void frame(void) {
 	arcSoundFinish(sums, n);
 	arcZ80Frame(&board.cpu, arcClockFrame(&board.clock, TICKS_FRAME));
 	arcZ80Frame(&board.sub, arcClockFrame(&board.subClock, TICKS_FRAME));
-	board.beats -= arcClockFrame(&board.beat, TICKS_FRAME);
+	board.beats -= hw.machine->kind & OFTEN ? arcClockFrame(&board.beat, TICKS_FRAME) : 0;
 	beatNext();
 	board.ramp += board.ramp < SLOW ? TICKS_FRAME : 0;
 }

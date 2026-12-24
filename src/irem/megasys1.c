@@ -551,6 +551,15 @@ static void picksLoad(const struct ArcMemory* prom) {
 			unsigned const first = i & 4 ? 1 : body ? BODY : 0;         // the first board's, which has no choice
 			hw.pick[code][i] = (uint8_t) (hw.machine->system == SYSTEM_Z ? first : good ? prom->data[code * 32 + i] : usual);
 		}
+		// Where nothing is there the PROM has map 0 whatever the code. By MAME it is the lowest map of the code's order that is seen, and chimerab's first
+		// pictures speak for that: map 0's color there is one that its program seems not to know of.
+		for (unsigned maps = 7, top; good && maps; maps &= ~(1u << top)) {
+			top = prom->data[code * 32 + maps * 2] & 3;
+			if (top == BODY || !(maps >> top & 1)) {
+				break;
+			}
+			hw.pick[code][0] = hw.pick[code][1] = (uint8_t) top;
+		}
 	}
 }
 
@@ -658,8 +667,7 @@ static bool load(char* problem, size_t size) {
 	hw.raster = &rasters[hw.machine->kind & COPY ? hw.machine->kind & OTHER_PORTS ? SYSTEM_Z : SYSTEM_A : system], hw.at = &places[system];
 	struct ArcMemory* const program = (struct ArcMemory*) arcMemory("maincpu");
 	bool const real = !strncmp(arcGame.set->name, "hachoo", 6);         // (the one program that wants to know which voices play)
-	if (!program || program->size < (system == SYSTEM_Z || system == SYSTEM_D ? PROGRAM : 2 * PROGRAM)
-		|| !bodiesLoad()) {
+	if (!program || program->size < (system == SYSTEM_Z || system == SYSTEM_D ? PROGRAM : 2 * PROGRAM)) {
 		unload();
 		snprintf(problem, size, "ROMs are missing");
 		return false;
@@ -676,7 +684,7 @@ static bool load(char* problem, size_t size) {
 	if (hw.machine->array) {
 		jalUncross(hw.machine->array, hw.program, hw.programSize);
 	}
-	if (!romsPrepare() || !jalMapLoad(&hw.maps[0], "scroll1", 1, 4) || !jalMapLoad(&hw.maps[1], "scroll2", hw.machine->kind & FOURFOLD ? 4 : 1, 4)
+	if (!romsPrepare() || !bodiesLoad() || !jalMapLoad(&hw.maps[0], "scroll1", 1, 4) || !jalMapLoad(&hw.maps[1], "scroll2", hw.machine->kind & FOURFOLD ? 4 : 1, 4)
 		|| (!two && !jalMapLoad(&hw.maps[2], "scroll3", 1, 4)) || !ms1SoundLoad((enum Ms1Voices) hw.machine->voices, hw.raster->hertz, !real)) {
 		unload();
 		snprintf(problem, size, "ROMs are missing");
@@ -748,7 +756,7 @@ static void lineAsks(unsigned line) {
 		if (line == BLANK) {
 			ask(2);
 		}
-	} else if (line == BLANK || line == 80 + TOP || line == TOP) {
+	} else if (line == BLANK || line == 80 + TOP || (line == TOP && !(kind & GUARDED))) {  // (a guard that is there asks itself)
 		bool const later = system >= SYSTEM_B;
 		ask(line == BLANK ? later ? 4 : 2 : line == TOP ? later ? 2 : 3 : 1);
 	}

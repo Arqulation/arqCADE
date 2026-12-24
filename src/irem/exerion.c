@@ -49,7 +49,7 @@ static struct {
 	struct ArcMemory* program;
 	const uint8_t* mixer;
 	struct ArcTiles letters, bodies, large;
-	uint16_t* strips;                  // a dot's two bits at 2n, and whether one of them is set at 11 - n
+	uint16_t* strips;                  // a dot's two bits at 2n, and whether one of them is set at 8 + n
 	uint32_t colors[PENS];
 	uint16_t pens[2][64][4];           // the letters' and the sprites'
 	bool alone;                        // a copy without the second Z80
@@ -297,7 +297,7 @@ static bool stripsLoad(const uint8_t* rom) {
 	hw.strips = calloc(STRIPS * LINES * STRIP_LINE, sizeof(*hw.strips));
 	for (unsigned i = 0; hw.strips && i < STRIPS * LINES * 128; i++) {
 		unsigned const strip = i / (LINES * 128), pair = rom[i / 4] >> (i & 3), two = (pair & 1) | (pair >> 3 & 2);
-		hw.strips[(i / 128) * STRIP_LINE + i % 128] = (uint16_t) (two << 2 * strip | (two ? 0x100u >> strip : 0));
+		hw.strips[(i / 128) * STRIP_LINE + i % 128] = (uint16_t) (two << 2 * strip | (two ? 0x100u << strip : 0));
 	}
 	return hw.strips;
 }

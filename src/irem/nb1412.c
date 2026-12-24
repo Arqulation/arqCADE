@@ -20,7 +20,7 @@ enum { PLAY = 2 };               // in register HOW
 void nb1412Power(struct Nb1412* c) {
 	memset(c, 0, sizeof(*c));
 	c->timer = c->sample = INT64_MAX;
-	c->at = 0xFF, c->rate = 2, c->kept[0] = 0x18;
+	c->at = 0xFF, c->rate = 2, c->step = SAMPLE / 2, c->kept[0] = 0x18;
 }
 
 void nb1412Select(struct Nb1412* c, uint8_t at) {

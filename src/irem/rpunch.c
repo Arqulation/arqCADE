@@ -315,7 +315,7 @@ static bool tilesLoad(void) {
 	static const char* const tags[2] = { "tiles1", "tiles2" };
 	bool const copy = hw.machine->copy;
 	struct ArcLayout tile = { .width = 8, .height = 8, .planes = 4, .count = 0x4000, .step = 256 };
-	struct ArcLayout body = { .width = 16, .height = 32, .planes = 4, .count = 0x400, .step = 2048 };
+	struct ArcLayout body = { .width = 16, .height = 32, .planes = 4, .count = 0x800, .step = 2048 };
 	for (unsigned i = 0; i < 4; i++) {
 		tile.plane[i] = body.plane[i] = copy ? i * 8 : i;
 	}

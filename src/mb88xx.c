@@ -288,5 +288,5 @@ void mb88Loaded(struct Mb88* chip) {
 	}
 	chip->pc &= 0x7FF, chip->depth &= 3, chip->a &= 15, chip->x &= 7, chip->y &= 15;
 	chip->jumps &= 1, chip->zero &= 1, chip->carry &= 1, chip->over &= 1, chip->full &= 1, chip->busy &= 1, chip->line &= 1;
-	chip->high &= 15, chip->low &= 15, chip->before %= TIMER_PART, chip->serial &= 15, chip->counted &= 3, chip->count &= 1;
+	chip->high &= 15, chip->low &= 15, chip->before %= TIMER_PART, chip->serial &= 15, chip->counted = chip->counted > 4 ? 0 : chip->counted, chip->count &= 1;
 }
