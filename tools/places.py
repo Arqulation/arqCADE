@@ -16,7 +16,7 @@ BOARDS = {
 	},
 }
 
-A place is an address of the first processor's, a memory share's tag (":spriteram") or ":device#item" for what MAME's device of that tag saves under
+A place is an address of the first processor's (":fgcpu@E000" one of another's), a memory share's tag (":spriteram") or ":device#item" for what MAME's device of that tag saves under
 that name (":#m_ram" for the driver itself); with a size of its own, as (place, size), the rest counts as zeros. None is a memory that isn't there.
 A part whose name begins with "other " isn't what a picture is drawn from, and neither is the first if its name has "RAM" in it.
 "view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens.

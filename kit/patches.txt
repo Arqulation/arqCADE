@@ -58,3 +58,14 @@ turbobl maincpu:41d6=3e35
 dotrikun maincpu:27=3e35
 dotrikun2 maincpu:27=3e35 maincpu:83=18
 fball maincpu:6aee=3e35 maincpu:eaee=3e44 maincpu:1ab32=3e8f
+# the small boards'
+beaminv maincpu:534=3e35 maincpu:7cc=3e44 maincpu:bbb=3e8f
+pacominv maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+pacominva maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+ctainv maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
+worldinv maincpu:534=3e35 maincpu:7cc=3e44 maincpu:bbb=3e8f
+popper maincpu:3c5=3e35 maincpu:3c59=3e44 subcpu:50=3e35 subcpu:a19=3e44
+unksig maincpu:103=3e35
+unksiga maincpu:103=3e35
+unksigb maincpu:103=3e35
+catapult maincpu:3372=3e35 maincpu:359e=3e44 maincpu:3729=3e8f maincpu:38a7=3e06

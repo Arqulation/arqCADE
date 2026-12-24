@@ -79,8 +79,10 @@ local function words(name, size)
 		end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
-	if type(name) == "number" then
-		local space = manager.machine.devices[device .. ":maincpu"].spaces["program"]
+	local whose, at = tostring(name):match("^(.*)@(%x+)$")
+	if type(name) == "number" or whose then
+		local space = manager.machine.devices[whose or device .. ":maincpu"].spaces["program"]
+		name = whose and tonumber(at, 16) or name
 		local bytes = space:read_range(name, name + size - 1, 8)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
@@ -312,7 +314,7 @@ local function press()  -- after picture `count`: MAME has a switch's change a f
 end
 local function frame()
 	if count < most then
-		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"]
+		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"] or manager.machine.screens:at(1)
 		if snap == nil then
 			local ok, width, height = pcall(function() return video:snapshot_size() end)
 			if (os.getenv("KIT_VIEW") or "") ~= "" or screen.screen_type == "vector" then  -- (all of the screens: the size is what MAME was asked for; or lines, which it draws at 640x480)
