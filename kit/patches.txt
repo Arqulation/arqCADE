@@ -5,6 +5,27 @@ wyvernf0 maincpu:779=3e35 maincpu:7a8=3e44 maincpu:2e7a=3e8f maincpu:2eec=3e06 m
 wyvernf0a maincpu:6c3=3e35 maincpu:6f2=3e44 maincpu:2e69=3e8f maincpu:2edb=3e06 maincpu:303b=3e59 maincpu:30f7=3ef8 maincpu:312b=3e13 maincpu:313e=3e9a maincpu:315f=3e3d maincpu:3171=3e6c maincpu:3199=3e57 maincpu:3a93=3eee maincpu:3da6=3ee1 maincpu:45e9=3ea0 maincpu:4616=3e5b maincpu:461e=3e02 maincpu:5140=3e45 maincpu:51b9=3e94 maincpu:529b=3e1f maincpu:53dc=3ed6 maincpu:5cd9=3e69 maincpu:5f93=3e48 maincpu:614e=3ea3 maincpu:67f0=3e6a maincpu:68a1=3e4d maincpu:7316=3ebc maincpu:7fd7=3ee7
 # MAME 0.285 has this one's coin on the service coin's wire, and 0.289 where arqCADE has it: either counts here.
 sbowling maincpu:2c90=db00e6100f0f0f0f4fdb03b14f0fb1e6014f0601c9 maincpu:18f2=cd902c0000 maincpu:1906=3e00
+# Psikyo's 68EC020 programs count how many turns their waiting loop makes before each blank, and make their random numbers of it: the count is
+# taken out (addq.l #1 becomes three nops), and so is what the interrupt of every blank adds to the seed, which is then only turned on by the
+# program's own calls: a round of the main loop that takes longer than a frame in one emulator and not in the other changes nothing any more.
+samuraia maincpu:462=4e714e714e71 maincpu:764=6014
+samuraiak maincpu:462=4e714e714e71 maincpu:764=6014
+sngkace maincpu:462=4e714e714e71 maincpu:764=6014
+sngkacea maincpu:462=4e714e714e71 maincpu:764=6014
+gunbird maincpu:15e6a=4e714e714e71 maincpu:81c=6024
+gunbirdk maincpu:15e72=4e714e714e71 maincpu:81c=6024
+gunbirdj maincpu:15ea8=4e714e714e71 maincpu:81c=6024
+btlkroad maincpu:456=4e714e714e71 maincpu:750=6024
+btlkroadk maincpu:456=4e714e714e71 maincpu:750=6024
+s1945 maincpu:1995e=4e714e714e71 maincpu:634=6024
+s1945a maincpu:19b6a=4e714e714e71 maincpu:634=6024
+s1945j maincpu:199c2=4e714e714e71 maincpu:634=6024
+s1945k maincpu:19a86=4e714e714e71 maincpu:634=6024
+s1945n maincpu:194c4=4e714e714e71 maincpu:634=6024
+s1945nj maincpu:19648=4e714e714e71 maincpu:634=6024
+s1945bl maincpu:19648=4e714e714e71 maincpu:634=6024
+tengai maincpu:9fe=4e714e714e71 maincpu:5ca=6024
+tengaij maincpu:9fe=4e714e714e71 maincpu:5ca=6024
 # System 1's. Where a program is encrypted, "ours/" is what arqCADE's ROM has to hold for "ld a,NN" to come out of it, and "mame/" what MAME's memories hold
 # once it has decoded them.
 regulusu maincpu:1746=3e35

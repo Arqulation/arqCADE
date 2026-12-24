@@ -4,6 +4,7 @@
 
 #include "eeprom.h"
 
+#include <stddef.h>
 #include <string.h>
 
 enum { WRITE = 1750, ERASE = 1000, ALL = 8000 };  // microseconds
@@ -12,7 +13,8 @@ static const struct {
 	uint8_t head;        // bits of an instruction up to its last one of address
 	uint8_t cells;       // bits of address that count
 	uint8_t data;        // bits of a cell
-} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 } };
+} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 }, { 2 + 9, 8, 8 }, { 2 + 9, 9, 8 } };
+_Static_assert(offsetof(struct Eeprom66, more) == offsetof(struct Eeprom, data) + 128, "a 93C66's data is in one piece");
 
 void eepromPower(struct Eeprom* e, enum EepromKind kind) {
 	uint8_t data[sizeof(e->data)];
@@ -23,8 +25,12 @@ void eepromPower(struct Eeprom* e, enum EepromKind kind) {
 	e->line = 1;  // DO floats, and the boards pull it up; it is also how "ready" reads
 }
 
-static uint16_t cell(const struct Eeprom* e, unsigned at) {
-	return e->kind == EEPROM_WORDS ? (uint16_t) (e->data[at * 2] << 8 | e->data[at * 2 + 1]) : e->data[at];
+static uint8_t* byteAt(struct Eeprom* e, unsigned at) {
+	return at < sizeof(e->data) ? &e->data[at] : &((struct Eeprom66*) e)->more[at - sizeof(e->data)];
+}
+
+static uint16_t cell(struct Eeprom* e, unsigned at) {
+	return e->kind == EEPROM_WORDS ? (uint16_t) (e->data[at * 2] << 8 | e->data[at * 2 + 1]) : *byteAt(e, at);
 }
 
 static void put(struct Eeprom* e, unsigned at, uint16_t value) {
@@ -32,7 +38,7 @@ static void put(struct Eeprom* e, unsigned at, uint16_t value) {
 		e->data[at * 2] = (uint8_t) (value >> 8);
 		e->data[at * 2 + 1] = (uint8_t) value;
 	} else {
-		e->data[at] = (uint8_t) value;
+		*byteAt(e, at) = (uint8_t) value;
 	}
 }
 
@@ -74,7 +80,9 @@ static void take(struct Eeprom* e, bool in, int32_t now) {
 				return;
 			case 2:  // erase it all
 				if (e->writable) {
-					memset(e->data, 0xFF, sizeof(e->data));
+					for (unsigned i = 0; i < cells; i++) {
+						put(e, i, 0xFFFF);
+					}
 					e->busy = now + ALL;
 				}
 				e->started = 0, e->over = 1;
@@ -137,7 +145,7 @@ void eepromLoaded(struct Eeprom* e) {
 	e->busy = e->busy < 0 || e->busy > 100000 ? 0 : e->busy;
 	e->bits &= 31, e->over &= 1;
 	e->outBits = e->outBits > 16 ? 16 : e->outBits;
-	e->kind = e->kind > EEPROM_ER5911 ? EEPROM_BYTES : e->kind;
+	e->kind = e->kind > EEPROM_66_BYTES ? EEPROM_BYTES : e->kind;
 	e->address &= (uint16_t) ((1u << kinds[e->kind].cells) - 1);
 	e->line = e->line != 0;
 }

@@ -32,7 +32,7 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
@@ -226,8 +226,9 @@ def calls(text, macros):
 
 
 def number(text, constants):
+	constants = {"IP_ACTIVE_LOW": "0xFFFFFFFF", "IP_ACTIVE_HIGH": "0"} | constants
 	text = re.sub(r"\b[A-Z_]\w*\b", lambda m: str(constants.get(m.group(0), m.group(0))), text)
-	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^|\-]+", text):
+	if not re.fullmatch(r"[0-9a-fA-Fx+*/() <^|&~\-]+", text):
 		sys.exit("mksets: not a number: " + text)
 	return int(eval(text.replace("/", "//")))
 
