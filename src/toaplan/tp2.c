@@ -10,6 +10,7 @@
 // together, and on some a map of characters in front of it all, each of whose lines shows any line of the map, moved as far as it likes.
 
 #include "tp2.h"
+#include "dots.h"
 #include "gp9001.h"
 #include "tp2keys.h"
 #include "tp2sound.h"
@@ -216,66 +217,70 @@ static struct {
 	unsigned drawn;                         // the lines of this picture that are
 } hw;
 static struct Arc68kBus bus;
-static Gp9001Plane sprites[2];
-static uint16_t picture[GP9001_HEIGHT][GP9001_WIDTH];
+static struct Gp9001Plane sprites[2];
+static uint16_t picture[GP9001_HEIGHT][GP9001_BESIDE + GP9001_WIDTH + GP9001_BESIDE];
 
 // --- The picture ---
 
 // The dots of a line of a character, the leftmost in the lowest four bits
 static uint32_t letterLine(unsigned letter, unsigned y) {
-	uint32_t dots = 0;
-	for (unsigned i = 0; i < 4; i++) {
-		uint8_t pair;
-		if (hw.machine->text == TEXT_ROM) {
-			pair = hw.letters[letter * 32 + y * 4 + i];
-		} else if (hw.machine->text == TEXT_WORDS) {
-			pair = (uint8_t) board.characters[letter * 32 + y * 4 + i];
-		} else {
-			pair = (uint8_t) (board.characters[letter * 16 + y * 2 + i / 2] >> (i & 1 ? 8 : 0));
-		}
-		dots |= (uint32_t) (pair >> 4 | (pair & 15) << 4) << (8 * i);
+	if (hw.machine->text == TEXT_ROM) {
+		return dotsInOrder(&hw.letters[letter * 32 + y * 4]);
 	}
-	return dots;
+	uint8_t pairs[4];
+	for (unsigned i = 0; i < 4; i++) {
+		pairs[i] = (uint8_t) (hw.machine->text == TEXT_WORDS ? board.characters[letter * 32 + y * 4 + i] : board.characters[letter * 16 + y * 2 + i / 2] >> (i & 1 ? 8 : 0));
+	}
+	return dotsInOrder(pairs);
 }
 
-static void textLine(unsigned y, uint16_t to[GP9001_WIDTH]) {
+// (`to` has GP9001_BESIDE dots more at both ends)
+static void textLine(unsigned y, uint16_t* to) {
 	const struct Machine* const m = hw.machine;
 	uint16_t const select = m->textPlain ? (uint16_t) (0x8000 | y) : board.text[TEXT_ROWS + y];
 	// (MAME has the first line's word turn all of them.)
 	bool const turned = !((arcMameLike && !m->textPlain ? board.text[TEXT_ROWS] : select) & 0x8000);
 	unsigned const row = select & 0xFF, shift = board.text[TEXT_SHIFTS + row];
 	unsigned x = turned ? shift - m->textTurned : shift - m->textAcross;  // (turned, it is the last dot of the line that comes first)
-	for (int i = -(int) (x & 7); i < GP9001_WIDTH; i += 8, x += 8) {
+	uint16_t* at = to + (turned ? GP9001_BESIDE + GP9001_WIDTH - 8 + (x & 7) : GP9001_BESIDE - (x & 7));
+	for (unsigned i = 0; i <= GP9001_WIDTH / 8; i++, x += 8, at += turned ? -8 : 8) {
 		uint16_t const place = board.text[(row >> 3) * 64 + (x >> 3 & 63)];
-		uint32_t const dots = letterLine(place & 0x3FF, row & 7);
-		uint16_t const pens = (uint16_t) (TEXT_PENS | place >> 10 << 4);
-		for (int k = i < 0 ? -i : 0; dots && k < 8 && i + k < GP9001_WIDTH; k++) {
-			unsigned const dot = dots >> (4 * k) & 15;
-			if (dot) {
-				to[turned ? GP9001_WIDTH - 1 - i - k : i + k] = (uint16_t) (pens | dot);
-			}
+		uint32_t const line = letterLine(place & 0x3FF, row & 7);
+		if (line) {
+			Dots const dots = dotsOf(line, turned);
+			dotsStore(at, dotsPick((Dots) (dots != 0), dots | (uint16_t) (TEXT_PENS | place >> 10 << 4), dotsLoad(at)));
 		}
+	}
+}
+
+// Two GP9001s: the second's dots are seen where the first has none, or on some boards where its pen's upper bits are the lower ones
+static void pairLine(const uint16_t other[GP9001_WIDTH], uint16_t to[GP9001_WIDTH]) {
+	bool const byColor = hw.machine->pair == BY_COLOR;
+	for (unsigned x = 0; x < GP9001_WIDTH; x += 8) {
+		Dots const first = dotsLoad(to + x), second = dotsLoad(other + x);
+		Dots under = (Dots) ((first & 15) == 0);
+		if (byColor) {
+			under |= (Dots) ((first & 0x780) > (second & 0x780));
+		}
+		dotsStore(to + x, dotsPick(under & (Dots) ((second & 15) != 0), second, first));
 	}
 }
 
 // Draws the picture's lines up to one that isn't among them.
 static void drawTo(unsigned end) {
-	for (; hw.drawn < end; hw.drawn++) {
-		uint16_t* const to = picture[hw.drawn];
-		gp9001Line(&board.video[0], &hw.rom[0], (const uint16_t (*)[GP9001_WIDTH]) sprites[0], hw.drawn, to);
+	for (; hw.drawn < end && hw.drawn < GP9001_HEIGHT; hw.drawn++) {  // (an instruction may write a little past the frame's end)
+		uint16_t* const to = picture[hw.drawn] + GP9001_BESIDE;
+		gp9001Line(&board.video[0], &hw.rom[0], &sprites[0], hw.drawn, to);
 		if (hw.machine->pair != SINGLE) {
 			uint16_t other[GP9001_WIDTH];
-			gp9001Line(&board.video[1], &hw.rom[1], (const uint16_t (*)[GP9001_WIDTH]) sprites[1], hw.drawn, other);
-			for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-				bool const under = !(to[x] & 15) || (hw.machine->pair == BY_COLOR && (to[x] & 0x780) > (other[x] & 0x780));
-				to[x] = under && other[x] & 15 ? other[x] : to[x];
-			}
+			gp9001Line(&board.video[1], &hw.rom[1], &sprites[1], hw.drawn, other);
+			pairLine(other, to);
 		}
-		for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-			to[x] &= GP9001_PENS - 1;
+		for (unsigned x = 0; x < GP9001_WIDTH; x += 8) {
+			dotsStore(to + x, dotsLoad(to + x) & (GP9001_PENS - 1));
 		}
 		if (hw.machine->text) {
-			textLine(hw.drawn, to);
+			textLine(hw.drawn, picture[hw.drawn]);
 		}
 	}
 }
@@ -293,7 +298,7 @@ static void show(void) {
 	uint32_t* to = arcPicture;
 	for (unsigned y = 0; y < GP9001_HEIGHT; y++) {
 		for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-			*to++ = shown[picture[y][x]];
+			*to++ = shown[picture[y][GP9001_BESIDE + x]];
 		}
 	}
 }
@@ -647,7 +652,7 @@ static void frame(void) {
 			memcpy(lists[n], board.video[n].list, sizeof(lists[n]));
 		}
 		if (!arcMameLike) {
-			gp9001Sprites(&board.video[n], &hw.rom[n], lists[n], sprites[n]);
+			gp9001Sprites(&board.video[n], &hw.rom[n], lists[n], &sprites[n]);
 		}
 	}
 	runTo(0, asks);
@@ -658,7 +663,7 @@ static void frame(void) {
 	board.late = 0;
 	runTo(asks, TICKS_FRAME);
 	for (unsigned n = 0; n < videos && arcMameLike; n++) {
-		gp9001Sprites(&board.video[n], &hw.rom[n], hw.machine->live ? board.video[n].list : lists[n], sprites[n]);
+		gp9001Sprites(&board.video[n], &hw.rom[n], hw.machine->live ? board.video[n].list : lists[n], &sprites[n]);
 	}
 	drawTo(GP9001_HEIGHT);
 	show();

@@ -10,6 +10,7 @@
 // copy of one game has an MSM6295 for all of its sound.
 
 #include "psikyo.h"
+#include "dots.h"
 #include "../pic16c5x.h"
 #include "../ym2610.h"
 #include "../ymf278b.h"
@@ -21,7 +22,7 @@
 
 enum {
 	BASE_HERTZ = 14318181, TICKS_LINE = 456 * 2, TICKS_FRAME = 262 * TICKS_LINE, TICKS_BLANK = 38 * TICKS_LINE,
-	WIDTH = 320, HEIGHT = 224, COLORS = 0x1000,
+	WIDTH = 320, HEIGHT = 224, BESIDE = 16, COLORS = 0x1000,
 	LIST = 0x1000, SPRITES = 0x300, ORDER = 0xC00, SWITCHES = 0xFFF,  // the sprites' memory in words: what each is, the order they are drawn in, and its last word
 	ROWS = 0x2000, REGISTERS = 0x2200,                                // in the words of the maps' memory: how far each line is moved, and the registers
 	TILE_BYTES = 128, LAYER_PENS = 0x800, Z80_BANK = 0x8000,
@@ -112,23 +113,36 @@ static void okiTo(uint64_t ticks) {
 
 // --- The picture ---
 
-static uint16_t objects[HEIGHT][WIDTH];
+static uint16_t objects[HEIGHT][BESIDE + WIDTH + BESIDE];
 enum { SOLID = 0x8000 };     // a sprite's dot: its pen, its priority above that, and this
+
+// The pens 0 and 15 can be clear: a bit for each
+static inline Dots notClear(Dots dots, unsigned clear) {
+	Dots const none = { 0 }, first = (Dots) (dots == 0), last = (Dots) (dots == 15);
+	return ~((clear & 1 ? first : none) | (clear >> 15 ? last : none));
+}
 
 static void objectDraw(uint32_t code, unsigned pens, bool flipX, bool flipY, int left, int top, unsigned wide, unsigned high, unsigned clear) {
 	const uint8_t* const tile = hw.sprites + (size_t) (code % hw.spriteCount) * TILE_BYTES;
 	uint32_t const across = (16u << 16) / wide, down = (16u << 16) / high;
+	if (left <= -BESIDE || left >= WIDTH) {
+		return;
+	}
 	for (unsigned i = 0; i < high; i++) {
 		int const y = top + (int) i;
 		if (y < 0 || y >= HEIGHT) {
 			continue;
 		}
 		const uint8_t* const row = tile + ((flipY ? high - 1 - i : i) * down >> 16) * 8;
-		for (unsigned k = 0; k < wide; k++) {
-			int const x = left + (int) k;
+		uint16_t* const to = objects[y] + BESIDE + left;
+		for (unsigned k = 0; k < 16 && wide == 16; k += 8) {
+			Dots const dots = dotsOf(dotsInOrder(row + (flipX ? 8 - k : k) / 2), flipX);
+			dotsStore(to + k, dotsPick(notClear(dots, clear), dots | (uint16_t) pens, dotsLoad(to + k)));
+		}
+		for (unsigned k = 0; k < wide && wide != 16; k++) {
 			unsigned const from = (flipX ? wide - 1 - k : k) * across >> 16, dot = row[from >> 1] >> (from & 1 ? 0 : 4) & 15;
-			if (x >= 0 && x < WIDTH && !(clear >> dot & 1)) {
-				objects[y][x] = (uint16_t) (pens | dot);
+			if (!(clear >> dot & 1)) {
+				to[k] = (uint16_t) (pens | dot);
 			}
 		}
 	}
@@ -160,28 +174,27 @@ static unsigned control(unsigned layer) {
 	return board.map[REGISTERS + 9 + 2 * layer];
 }
 
-// The pens of a line of a map over what is there. mark: added to them
-static void layerLine(unsigned layer, unsigned y, uint16_t mark, uint16_t to[WIDTH]) {
+// The pens of a line of a map over what is there. mark: added to them. `to` has BESIDE dots more at both ends
+static void layerLine(unsigned layer, unsigned y, uint16_t mark, uint16_t* to) {
 	unsigned const flags = control(layer), size = flags >> 6 & 3, clear = flags & 2 ? 16 : flags & 8 ? 0 : 15;
 	const uint16_t *const map = board.map + layer * 0x1000, *const lines = board.map + ROWS + layer * 0x100;
 	unsigned const line = y + board.map[REGISTERS + 1 + 4 * layer], row = line >> 4;
-	unsigned at = board.map[REGISTERS + 3 + 4 * layer];
-	at += flags & 0x200 ? lines[y >> 4] : flags & 0x100 ? lines[y] : 0;
+	unsigned across = board.map[REGISTERS + 3 + 4 * layer];
+	across += flags & 0x200 ? lines[y >> 4] : flags & 0x100 ? lines[y] : 0;
 	if (flags & 1) {
 		return;
 	}
-	for (int i = -(int) (at & 15); i < WIDTH; i += 16, at += 16) {
+	uint16_t* at = to + BESIDE - (across & 15);
+	for (unsigned i = 0; i <= WIDTH / 16; i++, across += 16, at += 16) {
 		static const uint8_t bits[4] = { 6, 7, 8, 5 };  // how many tiles there are across, as a power of two: there are 4,096 in all
-		unsigned const column = at >> 4 & ((1u << bits[size]) - 1);
+		unsigned const column = across >> 4 & ((1u << bits[size]) - 1);
 		uint16_t const place = map[(row << bits[size] | column) & 0xFFF];
 		uint32_t const tile = ((place & 0x1FFFu) + 0x2000u * board.bank[layer]) % hw.tileCount;
-		const uint8_t* const dots = hw.tiles + (size_t) tile * TILE_BYTES + (line & 15) * 8;
+		const uint8_t* const from = hw.tiles + (size_t) tile * TILE_BYTES + (line & 15) * 8;
 		uint16_t const pens = (uint16_t) (mark | (LAYER_PENS + layer * 0x400) | place >> 13 << 4);
-		for (int k = i < 0 ? -i : 0; k < 16 && i + k < WIDTH; k++) {
-			unsigned const dot = dots[k >> 1] >> (k & 1 ? 0 : 4) & 15;
-			if (dot != clear) {
-				to[i + k] = (uint16_t) (pens | dot);
-			}
+		for (unsigned k = 0; k < 16; k += 8) {
+			Dots const dots = dotsOf(dotsInOrder(from + k / 2), false);
+			dotsStore(at + k, dotsPick((Dots) (dots != (uint16_t) clear), dots | pens, dotsLoad(at + k)));
 		}
 	}
 }
@@ -201,19 +214,22 @@ static void show(void) {
 	}
 	bool const turned = !(*hw.switches & 0x10000);  // (a switch has the picture upside down)
 	for (unsigned y = 0; y < HEIGHT; y++) {
-		uint16_t line[WIDTH];
+		uint16_t line[BESIDE + WIDTH + BESIDE];
 		uint32_t* const to = arcPicture + (size_t) (turned ? HEIGHT - 1 - y : y) * WIDTH;
 		uint16_t const back = LAYER_PENS + (control(0) & 8 ? 0 : 15);
-		for (unsigned x = 0; x < WIDTH; x++) {
+		for (unsigned x = 0; x < BESIDE + WIDTH + BESIDE; x++) {
 			line[x] = back;
 		}
 		layerLine(0, y, 0, line);
 		layerLine(1, y, SOLID, line);
-		for (unsigned x = 0; x < WIDTH; x++) {
+		for (unsigned x = 0; x < WIDTH; x += 8) {
 			// A sprite of priority 0 is before all, one of 1 behind the second map, the others behind all
-			unsigned const dot = objects[y][x], priority = dot >> 12 & 3;
-			bool const seen = dot && (!priority || (priority == 1 && !(line[x] & SOLID)));
-			to[turned ? WIDTH - 1 - x : x] = shown[(seen ? dot : line[x]) & (COLORS - 1)];
+			Dots const below = dotsLoad(line + BESIDE + x), dots = dotsLoad(objects[y] + BESIDE + x), priority = dots >> 12 & 3;
+			Dots const seen = (Dots) (dots != 0) & ((Dots) (priority == 0) | ((Dots) (priority == 1) & (Dots) ((below & SOLID) == 0)));
+			dotsStore(line + BESIDE + x, dotsPick(seen, dots, below) & (COLORS - 1));
+		}
+		for (unsigned x = 0; x < WIDTH; x++) {
+			to[turned ? WIDTH - 1 - x : x] = shown[line[BESIDE + x]];
 		}
 	}
 }

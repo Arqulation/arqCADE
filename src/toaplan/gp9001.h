@@ -18,6 +18,7 @@ enum {
 	GP9001_WIDTH = 320, GP9001_HEIGHT = 240, GP9001_DOTS = 432, GP9001_LINES = 262,  // (with the blanks)
 	GP9001_LIST = 0x400, GP9001_PENS = 0x800,
 	GP9001_BLANK = 230,  // the line on which it asks for its interrupt, counted from where MAME has the picture's first
+	GP9001_BESIDE = 8,   // dots that a drawn line has more at both ends, for pieces that stick out
 };
 enum Gp9001Port { GP9001_AT, GP9001_RAM, GP9001_REGISTER, GP9001_VALUE };  // the last reads as whether it is in the blank
 struct Gp9001 {                  // part of a board's state
@@ -50,8 +51,11 @@ static inline bool gp9001Shows(const struct Gp9001* v, enum Gp9001Port port) {
 uint16_t gp9001Beam(unsigned line, unsigned dot);
 
 // The sprites of a list, and then lines with everything: a priority in the upper four bits and a pen below it, 0 for nothing
-typedef uint16_t Gp9001Plane[GP9001_HEIGHT][GP9001_WIDTH];
-void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint16_t list[GP9001_LIST], Gp9001Plane to);
-void gp9001Line(const struct Gp9001* v, const struct Gp9001Rom* r, const Gp9001Plane sprites, unsigned y, uint16_t to[GP9001_WIDTH]);
+struct Gp9001Plane {
+	uint16_t dots[GP9001_HEIGHT][GP9001_BESIDE + GP9001_WIDTH + GP9001_BESIDE];
+	bool used[GP9001_HEIGHT];  // whether there is anything on a line
+};
+void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint16_t list[GP9001_LIST], struct Gp9001Plane* to);
+void gp9001Line(const struct Gp9001* v, const struct Gp9001Rom* r, const struct Gp9001Plane* sprites, unsigned y, uint16_t to[GP9001_WIDTH]);
 
 #endif

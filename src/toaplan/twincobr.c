@@ -9,6 +9,7 @@
 // 512 sprites, and a Z80 with a YM3812.
 
 #include "twincobr.h"
+#include "dots.h"
 #include "dsp.h"
 #include "scu.h"
 #include "../tiles.h"
@@ -19,7 +20,7 @@
 #include <string.h>
 
 enum {
-	DOT_HERTZ = 7000000, DOTS = 446, LINES = 286, WIDTH = 320, HEIGHT = 240, TICKS_FRAME = DOTS * LINES, TICKS_BLANK = (LINES - HEIGHT) * DOTS,
+	DOT_HERTZ = 7000000, DOTS = 446, LINES = 286, WIDTH = 320, HEIGHT = 240, BESIDE = 8, TICKS_FRAME = DOTS * LINES, TICKS_BLANK = (LINES - HEIGHT) * DOTS,
 	Z80_HERTZ = 3500000, FM_HERTZ = 3500000,
 	COLORS = 0x800, SHARED = 0x800, OWN = 0x880,
 };
@@ -77,23 +78,22 @@ static struct ArcZ80Bus mainBus, zbus;
 static uint16_t objects[HEIGHT][WIDTH];  // the sprites' pens, and what they are in front of above that
 static int drawn;                        // how many of the frame's rows there are
 
-// A row of a map over what is there, whose place among the layers goes to depth
-static void layerLine(enum Layer layer, int y, bool turned, uint16_t to[WIDTH], uint8_t depth[WIDTH]) {
+// A row of a map over what is there. `to` has BESIDE dots more at both ends, and above each pen its layer's place among them
+static void layerLine(enum Layer layer, int y, bool turned, uint16_t* to) {
 	const uint16_t* const map = layer == TEXT ? board.text : layer == FRONT ? board.front : board.back + (board.latch[0] & BACK_BANK ? 0x1000 : 0);
 	const struct ArcTiles* const tiles = &hw.tiles[layer];
 	unsigned const down = board.scroll[layer][1] + (unsigned) y + (turned ? 243 : 30), row = down >> 3 & (layer == TEXT ? 31 : 63);
 	unsigned const bank = layer == FRONT && board.latch[0] & FRONT_BANK ? 0x1000 : 0;
-	unsigned at = board.scroll[layer][0] + (turned ? 134u : 55u);
-	for (int i = -(int) (at & 7); i < WIDTH; i += 8, at += 8) {
-		uint16_t const cell = map[row << 6 | (at >> 3 & 63)];
+	unsigned across = board.scroll[layer][0] + (turned ? 134u : 55u);
+	uint16_t* at = to + BESIDE - (across & 7);
+	for (unsigned i = 0; i <= WIDTH / 8; i++, across += 8, at += 8) {
+		uint16_t const cell = map[row << 6 | (across >> 3 & 63)];
 		uint32_t const tile = (layer == TEXT ? cell & 0x7FFu : (cell & 0xFFFu) | bank) % tiles->count;
-		uint16_t const pens = (uint16_t) (layer == TEXT ? 1536 + (cell >> 11 << 3) : (layer == FRONT ? 1280 : 1024) + (cell >> 12 << 4));
-		const uint8_t* const dots = tiles->dots + (size_t) tile * 64 + (down & 7) * 8;
-		for (int k = i < 0 ? -i : 0; k < 8 && i + k < WIDTH; k++) {
-			if (dots[k] || layer == BACK) {
-				to[i + k] = pens + dots[k];
-				depth[i + k] = layer == TEXT ? 3 : layer == FRONT ? 2 : 1;
-			}
+		Dots const dots = dotsWide(tiles->dots + (size_t) tile * 64 + (down & 7) * 8);
+		if (layer == BACK) {
+			dotsStore(at, dots | (uint16_t) (1 << 12 | (1024 + (cell >> 12 << 4))));
+		} else {
+			dotsStore(at, dotsOver(dots, (uint16_t) (layer == TEXT ? 3 << 12 | (1536 + (cell >> 11 << 3)) : 2 << 12 | (1280 + (cell >> 12 << 4))), dotsLoad(at)));
 		}
 	}
 }
@@ -120,19 +120,18 @@ static void drawTo(int end) {
 	}
 	for (; drawn < end; drawn++) {
 		uint32_t* const to = arcPicture + (size_t) drawn * WIDTH;
-		uint16_t line[WIDTH];
-		uint8_t depth[WIDTH];
+		uint16_t line[BESIDE + WIDTH + BESIDE];
 		if (!(board.latch[0] & (hw.machine->z80 ? WARDNER_SHOWN : SHOWN))) {
 			memset(to, 0, WIDTH * sizeof(*to));
 			continue;
 		}
 		int const y = turned ? HEIGHT - 1 - drawn : drawn;
-		layerLine(BACK, y, turned, line, depth);
-		layerLine(FRONT, y, turned, line, depth);
-		layerLine(TEXT, y, turned, line, depth);
+		layerLine(BACK, y, turned, line);
+		layerLine(FRONT, y, turned, line);
+		layerLine(TEXT, y, turned, line);
 		for (int x = 0; x < WIDTH; x++) {
-			unsigned const from = (unsigned) (turned ? WIDTH - 1 - x : x), object = objects[drawn][x];
-			to[x] = colors[object >> 12 > depth[from] ? object & 0xFFF : line[from]];
+			unsigned const below = line[BESIDE + (turned ? WIDTH - 1 - x : x)], object = objects[drawn][x];
+			to[x] = colors[(object >> 12 > below >> 12 ? object : below) & 0xFFF];
 		}
 	}
 }
