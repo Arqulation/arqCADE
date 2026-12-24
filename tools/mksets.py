@@ -33,7 +33,7 @@ DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
-	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h"]
+	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/alpha/alpha68k.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
 # Drivers whose input lists are partly in other files
