@@ -4,7 +4,7 @@
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
 TILES, SPRITES = ":k052109#m_ram", ":k051960#m_ram"
-PAGES = ":k056832#m_videoram"
+PAGES, SCALED = ":k056832#m_videoram", "#2x400"  # (the second is the 053245's m_ram, which Lua doesn't get at by its name)
 HIGH = [":maincpu#4000-5fff", (":palette", 0x800), TILES, SPRITES, None, None]  # work RAM at 4000, with colors over its last quarter
 LOW = [":maincpu#0-1fff", (":palette", 0x400), TILES, SPRITES, None, None]
 
@@ -36,10 +36,10 @@ BOARDS = {
 		"size": "320x224",
 		"sizes": {"parodius": "288x224", "rollerg": "288x224", "vendetta": "304x224", "esckids": "320x240"},
 		"watch": [("work RAM", 0x2000), ("colors", 0x1000), ("tile RAM", 0x6000), ("sprites", 0x1000), ("turning map", 0x800)],
-		"places": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (":k053245#m_ram", 0x800), None],  # (the 2 KB below are a bank's)
+		"places": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (SCALED, 0x800), None],  # (the 2 KB below are a bank's)
 		"machines": {
-			"surpratk": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (":k053244#m_ram", 0x800), None],
-			"rollerg": [(":maincpu#2000-3aff", 0x1B00), (":palette", 0x800), None, (":k053244#m_ram", 0x800), ":k051316#m_ram"],
+			"surpratk": [(":maincpu#800-1fff", 0x1800), ":palette", TILES, (SCALED, 0x800), None],
+			"rollerg": [(":maincpu#2000-3aff", 0x1B00), (":palette", 0x800), None, (SCALED, 0x800), ":k051316#m_ram"],
 			"simpsons": [":maincpu#4000-5fff", ":palette", TILES, ":k053246#m_ram", None],
 			"vendetta": [":maincpu#2000-3fff", ":palette", TILES, ":k053246#m_ram", None],
 			"esckids": [":maincpu#0-1fff", ":palette", TILES, ":k053246#m_ram", None],
@@ -243,7 +243,7 @@ BOARDS = {
 	"asterix": {
 		"size": "288x224",
 		"watch": [("work RAM", 0x8000), ("colors", 0x1000), ("tile RAM", 0x20000), ("sprites", 0x800)],
-		"places": [0x100000, ":palette", PAGES, ":k053244#m_ram"],
+		"places": [0x100000, ":palette", PAGES, SCALED],
 	},
 	"gijoe": {
 		"size": "288x224",
@@ -260,5 +260,21 @@ BOARDS = {
 		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("tile RAM", 0x20000), ("sprites", 0x1000)],
 		"places": [":workram", (":palette", 0x2000), PAGES, ":k053246#m_ram"],
 		"machines": {"bucky": [0x80000, ":palette", PAGES, ":k053246#m_ram"]},
+	},
+	"dbz": {
+		"size": "384x256",
+		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("second turned map", 0x2000), ("first turned map", 0x2000),
+			("second map's lines", 0x1000), ("first map's lines", 0x1000)],
+		"places": [0x480000, ":palette", PAGES, ":k053246#m_ram", ":bg2_videoram", ":bg1_videoram", ":k053936_1#m_linectrl", ":k053936_2#m_linectrl"],
+	},
+	"bishi": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x8000), ("colors", 0x4000), ("tile RAM", 0x20000)],
+		"places": [0x400000, ":palette", PAGES],
+	},
+	"lethal": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x2000), ("colors", 0x4000), ("sprite RAM", 0x800), ("tile RAM", 0x20000)],
+		"places": [0x2000, ":palette", SCALED, PAGES],
 	},
 }

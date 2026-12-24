@@ -5,3 +5,6 @@
 ARC_BOARD(KONAMI121, k121Board, "konami/contra.cpp konami/combatsc.cpp konami/flkatck.cpp konami/fastlane.cpp konami/labyrunr.cpp konami/hcastle.cpp")
 ARC_BOARD(NEMESIS, nemesisBoard, "konami/nemesis.cpp")
 ARC_BOARD(TWIN16, twin16Board, "konami/twin16.cpp")
+ARC_BOARD(ASTERIX, asterixBoard, "konami/asterix.cpp")
+ARC_BOARD(GIJOE, gijoeBoard, "konami/gijoe.cpp")
+ARC_BOARD(MOO, mooBoard, "konami/moo.cpp")
