@@ -30,6 +30,11 @@ PLAY = """coin@600-605 coin:2@610-615 coin@640-645 coin:2@650-655 coin@680-685 c
     down@1820-1850 b1@1830-1833 b1:2@1840-1843 right@1860-1900 b1@1870-1873 b3@1890-1893"""
 KEYS = (PLAY if args.keys == "play" else args.keys).split()
 PRESSED = [word for key in KEYS for word in ("-press", key)]
+# KIT_PATCHES: a file (kit/patches.txt) of bytes that both emulators put into some sets' memories, as where a program takes a random number from what no two emulators have alike
+PATCHES = {}
+for line in open(os.environ["KIT_PATCHES"]) if os.environ.get("KIT_PATCHES") else []:
+    if line.strip() and line[0] != "#":
+        PATCHES[line.split()[0]] = [word for place in line.split()[1:] if not place.startswith("mame/") for word in ("-patch", place.removeprefix("ours/"))]
 HOPES = ["/var/media/*/roms", "/storage/roms", "/storage/games-*/roms", "/userdata/roms", "/roms", "/home/*/roms", "/home/*/ROMs",
          "/mnt/*/roms", "/media/*/*/roms"] + os.environ.get("ROMS", "").split()
 MAMES = ["mame", "/usr/games/mame", "/usr/bin/mame", "/usr/local/bin/mame", "/usr/lib/mame/mame", "/opt/mame/mame"]
@@ -50,7 +55,7 @@ def beside(frames, step):
     for y in range(0, HEIGHT, step):
         row = b""
         for frame in frames:
-            line = (frame or bytes(SIZE))[y * WIDTH * 4:(y + 1) * WIDTH * 4]
+            line = (frame or bytes(SIZE))[y * WIDTH * 4:(y * WIDTH + WIDTH // step * step) * 4]
             rgb = bytearray(WIDTH // step * 3)
             rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4 * step], line[1::4 * step], line[0::4 * step]
             row += bytes(rgb)
@@ -112,7 +117,7 @@ def in_mame(name, folder, work, **more):
     with open(work + "/start.inp", "wb") as f:  # (a recording with nothing in it but its date, which MAME then starts at: 2000-01-01, as arcrun does)
         f.write(struct.pack("<8sQBB2x12s32s", b"MAMEINP", 946684800, 3, 0, name[:11].encode(), b"") + zlib.compress(b""))
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, TZ="UTC0", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
-    return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
+    return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-seconds_to_run", str(args.frames // 59 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram", "-input_directory", work,
                  "-playback", "start.inp"], 900, env=environment, cwd=work)
@@ -125,7 +130,7 @@ def part(name, path, system, more):
         kept = {}
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
-        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, path], 600)
+        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, *PATCHES.get(name, []), path], 600)
         _, said, error = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
@@ -133,6 +138,9 @@ def part(name, path, system, more):
         said = [line for line in said.split("\n") if line.startswith("MAME reset")]
         text = apart.compare(streams[:2], streams[2:], shots, [int(line.split()[-1]) for line in said] + [int(more.get("ARC_KEYS_LAG", 0))]) + said
         text += [line for line in error.split("\n") if "mameframes.lua" in line][:1]  # (a fault in the script, such as a place that MAME doesn't have)
+        pictures, memories = len(streams[0].crcs), len(streams[2].crcs)
+        if memories != pictures:
+            text.insert(0, "arqCADE's memories (arcWatched) aren't as long as kit/watch has them: %d times that for %d pictures" % (memories, pictures))
         if shots:  # ours, MAME's, and where they differ
             frames = [f for _, a, b in shots for f in (a, b, bytes(v for k in range(0, SIZE, 4) for v in (b"\0\0\0\0" if a[k:k + 3] == b[k:k + 3] else b"\xff\xff\xff\0")))]
             png("%s/%s-apart.png" % (args.out, name), beside(frames, 1), WIDTH * len(frames))
@@ -166,7 +174,7 @@ def one(job):
     try:
         ours = Watch(work + "/ours")
         system = next((["-system", p] for p in [folder] + folders if os.path.exists(p + "/qsound.zip")), [])
-        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, path], 600)
+        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, *PATCHES.get(name, []), path], 600)
         ours.close()
         if code:
             out["verdict"] = "doesn't load" if code == 1 else "arqCADE stopped (%d)" % code
@@ -176,7 +184,7 @@ def one(job):
         pictures = len(set(ours.crcs))
         out["pictures"] = str(pictures)
         code, text, error = call([args.arcrun, *system, "-set", name, "-mode", "fast", "-f", "1800", "-state", "1500", "-statemode", "exact", "-ppm", work + "/played",
-                                  *(PRESSED or PRESS), path], 600)
+                                  *(PRESSED or PRESS), *PATCHES.get(name, []), path], 600)
         said = [line for line in text.split("\n") if "state" in line and "replays the same" not in line]
         out["state"] = "good" if code == 0 else ("; ".join(said) or error.strip() or "stopped (%d)" % code)[:200]
         played = None

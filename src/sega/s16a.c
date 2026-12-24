@@ -698,7 +698,7 @@ static bool load(char* problem, size_t size) {
 			snprintf(problem, size, "There isn't enough memory");
 			return false;
 		}
-		segacrp2Decrypt(sound->data, hw.soundOpcodes);
+		segacrp2Decrypt(5177, sound->data, hw.soundOpcodes);
 	}
 	static const char* const in[4] = { "SERVICE", "P1", "UNUSED", "P2" };
 	static const char* const more[][10] = {

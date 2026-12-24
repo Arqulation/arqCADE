@@ -73,7 +73,7 @@ AXES = {
 	"LIGHTGUN_X": ("GUN", 0), "LIGHTGUN_Y": ("GUN", 1),
 }
 REVERSE = 0x80
-STEP = 0x40    # a trackball that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
+STEP = 0x40    # a trackball or a dial that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
 UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
@@ -330,12 +330,15 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["stays"] = dip["kind"] == "BUTTON"
 		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
 			dip["stays"] = int(args[0])
+		elif macro in ("PORT_READ_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_CUSTOM_MEMBER") and dip["kind"] == "DEVICE":  # (who answers it)
+			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])
+			dip["name"] = "%s%s" % (text_of(args[0]) + ":" if len(args) > 1 and args[0].startswith('"') else "", who.group(1)) if who else ""
 		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
 			dip["kind"], dip["above"] = "GUN", float(args[2])
 			dip["number"] |= UNSEEN
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
-		elif macro == "PORT_RESET" and dip["kind"] == "TRACK":
+		elif macro == "PORT_RESET" and dip["kind"] in ("TRACK", "DIAL"):
 			dip["number"] |= STEP
 		elif macro in ("PORT_WRAPS", "PORT_INVERT") and dip["kind"] == "POSITION":
 			dip[macro] = True

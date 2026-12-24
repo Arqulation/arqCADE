@@ -62,6 +62,7 @@ extern struct ArcInput arcInput;
 // Loads the set that path is (a zip or a 7z), or the one named if a file holds several ("" for the
 // default). False with the reason in problem; on success it holds anything odd, or nothing.
 bool arcLoad(const char* path, const char* set, const char* systemFolder, char* problem, size_t size);
+extern void (*arcMemoriesReady)(void);  // for tools: called when a set's memories are there, before its board takes them
 void arcUnload(void);
 void arcPower(void);
 void arcRunFrame(void);

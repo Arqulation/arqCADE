@@ -320,7 +320,7 @@ static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Mi
 			continue;
 		}
 		if (rom->op == ARC_ROM_COPY) {
-			for (int m = 0; m < arcGame.memories; m++) {
+			for (int m = 0; m <= arcGame.memories; m++) {  // (the last is this one, as far as it is filled)
 				const struct ArcMemory* const from = &arcGame.memory[m];
 				const char* const tag = arcTags[from->tag];
 				if (arcNameCrc(tag, strlen(tag)) == rom->name && (uint64_t) rom->crc + rom->length <= from->size &&
@@ -437,4 +437,21 @@ uint8_t* arcChipFile(const char* zip, uint32_t crc, uint32_t size) {
 		}
 	}
 	return NULL;
+}
+
+bool arcSoundPack(const char* name, char* path, size_t size) {
+	static const char* const others[] = { "", "/arqcade", "/fbneo", "/mame", "/mame2003-plus", "/mame2010", "/mame2003" };
+	char folder[4096], in[4096 + 64];
+	folderOf(gamePath, folder, sizeof(folder));
+	snprintf(in, sizeof(in), "%s/samples", *folder ? folder : ".");
+	if (arcArchiveIn(in, name, path, size)) {
+		return true;
+	}
+	for (size_t i = 0; *systemPath && i < sizeof(others) / sizeof(others[0]); i++) {
+		snprintf(in, sizeof(in), "%s%s/samples", systemPath, others[i]);
+		if (arcArchiveIn(in, name, path, size)) {
+			return true;
+		}
+	}
+	return false;
 }

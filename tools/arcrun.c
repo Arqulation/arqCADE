@@ -25,6 +25,7 @@
 //                   gives the same bytes, and plays the same frames again: the pictures and sound must match
 //   -statemode m    the mode those frames are played in the second time
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
+//   -patch m:at=xx  puts bytes into a memory before the board takes it (maincpu:779=3e35), as kit/patches.txt has them
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   service2 to service4 (those that have names), test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
@@ -239,6 +240,25 @@ static void writeRaw(FILE* f) {
 	}
 }
 
+static char* patches[64];
+static int patchCount;
+
+static void patch(void) {
+	for (int i = 0; i < patchCount; i++) {
+		char region[32];
+		unsigned at, byte;
+		int n = 0;
+		const struct ArcMemory* m = NULL;
+		if (sscanf(patches[i], "%31[^:]:%x=%n", region, &at, &n) != 2 || !n || !(m = arcMemory(region))) {
+			fprintf(stderr, "arcrun: no such place: %s\n", patches[i]);
+			exit(1);
+		}
+		for (const char* b = patches[i] + n; sscanf(b, "%2x", &byte) == 1 && at < m->size; b += 2) {
+			m->data[at++] = (uint8_t) byte;
+		}
+	}
+}
+
 static int usage(const char* what) {
 	fprintf(stderr, "arcrun: %s (tools/arcrun.c lists the options)\n", what);
 	return 1;
@@ -269,12 +289,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch" };
 			int k = 0;
-			while (k < 15 && strcmp(a, names[k])) {
+			while (k < 16 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 15 || ++i >= argc) {
+			if (k == 16 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -292,6 +312,11 @@ int main(int argc, char** argv) {
 			case 12: raw = next; break;
 			case 13: memory = next; break;
 			case 14: arcSetScreens(atoi(next)); break;
+			case 15:
+				if (patchCount < 64) {
+					patches[patchCount++] = argv[i];
+				}
+				break;
 			case 11:
 				if (dipCount < 32) {
 					dips[dipCount++] = argv[i];
@@ -312,6 +337,7 @@ int main(int argc, char** argv) {
 		return n ? 0 : 1;
 	}
 	char problem[1024];
+	arcMemoriesReady = patch;
 	if (!arcLoad(path, set, folder, problem, sizeof(problem))) {
 		fprintf(stderr, "arcrun: %s\n", problem);
 		return 1;

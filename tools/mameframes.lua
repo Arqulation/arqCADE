@@ -13,6 +13,19 @@ local count, most = 0, tonumber(os.getenv("ARC_COUNT"))
 function arcReset()
 	print("MAME reset the machine after picture " .. count)
 end
+if os.getenv("KIT_PATCHES") then  -- (kit/patches.txt: bytes that both emulators put into a set's memories before it starts)
+	for line in io.lines(os.getenv("KIT_PATCHES")) do
+		if line:match("^(%S+)") == manager.machine.system.name then
+			for place, at, bytes in line:gmatch("(%S+):(%x+)=(%x+)") do
+				local who, name = place:match("^(%l+)/(.+)$")
+				name = ":" .. (name or place)
+				for n = 0, who == "ours" and -1 or #bytes / 2 - 1 do
+					(manager.machine.memory.regions[name] or manager.machine.memory.shares[name]):write_u8(tonumber(at, 16) + n, tonumber(bytes:sub(2 * n + 1, 2 * n + 2), 16))
+				end
+			end
+		end
+	end
+end
 local memory = os.getenv("ARC_MEMORY") and assert(io.open(os.getenv("ARC_MEMORY"), "wb"))
 local shares = manager.machine.memory.shares
 -- System 16B's and System 16A's, and of the boards after them with the same names
@@ -49,7 +62,7 @@ for _, part in ipairs(sega) do  -- (a|b: MAME's versions name some differently, 
 		end
 	end
 end
-for _, part in ipairs(sega) do  -- (other boards of the family have more of some)
+for _, part in ipairs(places and {} or sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
 local function words(name, size)
@@ -58,8 +71,12 @@ local function words(name, size)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
-	if tag then  -- (what a chip keeps to itself, in words)
-		local ok, bytes = pcall(function() return emu.item(manager.machine.devices[tag].items["0/" .. item]):read_block(0, size) end)
+	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
+		local ok, bytes = pcall(function()
+			local it = emu.item(manager.machine.devices[tag].items["0/" .. item])
+			local there = math.min(size, it.size * it.count)
+			return it:read_block(0, there) .. string.rep("\0", size - there)
+		end)
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	if type(name) == "number" then
@@ -77,10 +94,11 @@ local function words(name, size)
 		error("MAME has no share " .. name .. ", but " .. table.concat(known, " "))
 	end
 	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
-	for i = 0, size // 8 - 1 do
+	local there = math.min(size, share.size)  -- (as much as is asked for, whatever the memory's own size)
+	for i = 0, there // 8 - 1 do
 		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
 	end
-	return table.concat(w)
+	return table.concat(w) .. string.rep("\0", size - there // 8 * 8)
 end
 for _, part in ipairs(memory and places or {}) do  -- (so that a share that isn't there is told of before the first frame, and not at each)
 	if type(part[1]) == "string" then
@@ -98,9 +116,10 @@ end
 -- (with -snapview native -norotate, and at its own size).
 local video, snap, views = manager.machine.video, nil, nil
 -- MAME starts with eight colors in turn where a program never writes any, though that memory is 0. What starts otherwise isn't such
--- memory, and stays: colors from a PROM, or a chip's fixed table of what its colors look like.
+-- memory, and stays: colors from a PROM, or a chip's fixed table of what its colors look like. (Eight in all are a fixed table too, of the
+-- colors that three wires make, which happen to be the same.)
 for _, palette in pairs(manager.machine.palettes) do
-	local unset = true
+	local unset = palette.entries > 8
 	for i = 0, palette.entries - 1 do
 		local start = (i & 1 ~= 0 and 0xFF0000 or 0) | (i & 2 ~= 0 and 0xFF00 or 0) | (i & 4 ~= 0 and 0xFF or 0)
 		unset = unset and palette:pen_color(i) & 0xFFFFFF == start

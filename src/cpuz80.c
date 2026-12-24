@@ -20,7 +20,16 @@ static inline uint8_t busRead(uint16_t address) {
 
 static inline uint8_t busFetch(uint16_t address) {
 	const uint8_t* const page = bus->fetch[address >> 8];
-	return page ? page[address & 255] : busRead(address);
+	if (page) {
+		if (bus->longerOf) {
+			self->longer = (uint8_t) (self->longer + bus->longer);
+			if (self->longer >= bus->longerOf) {
+				self->longer = (uint8_t) (self->longer - bus->longerOf), clock_++;
+			}
+		}
+		return page[address & 255];
+	}
+	return busRead(address);
 }
 
 static inline void busWrite(uint16_t address, uint8_t data) {
@@ -61,6 +70,11 @@ void arcZ80Power(struct ArcZ80* p) {
 }
 
 void arcZ80Reset(struct ArcZ80* p) {
+	if (p == self) {               // (it is running, and this is its event's doing: between two of its instructions)
+		z80Reset();
+		p->nmi = 0;
+		return;
+	}
 	struct Z80 const outer = cpu;  // (which may be one that is running)
 	cpu = p->cpu;
 	z80Reset();
@@ -110,6 +124,14 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 
 int64_t arcZ80Now(void) {
 	return clock_;
+}
+
+uint16_t arcZ80Pc(void) {
+	return cpu.pc;
+}
+
+void arcZ80Wait(int64_t cycles) {
+	clock_ += cycles;
 }
 
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles) {
