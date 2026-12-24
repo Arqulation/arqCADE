@@ -120,7 +120,7 @@ PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "
 PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
 PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
 STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
-CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
+CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
 OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp", "src/mame/exidy/circus.cpp")
 
@@ -231,8 +231,10 @@ def macros_of(text, known={}):
 def calls(text, macros):
 	"""The macro calls in a block in order, the file's own ones replaced by what they stand for."""
 	bare = [name for name, (names, _) in macros.items() if names is None]
-	while bare and re.search(r"\b(%s)\b" % "|".join(bare), text):
-		text = re.sub(r"\b(%s)\b" % "|".join(bare), lambda m: macros[m.group(1)][1], text)
+	before = None
+	while bare and text != before:  # (what is in quotes is no macro, whatever its name)
+		before = text
+		text = re.sub(r'"(?:[^"\\\n]|\\.)*"|\b(?:%s)\b' % "|".join(bare), lambda m: m.group() if m.group()[0] == '"' else macros[m.group()][1], text)
 	at = 0
 
 	def nothing_left(until):

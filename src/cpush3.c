@@ -1,4 +1,4 @@
-/* Copyright (c) Jesus Ramos
+/* Copyright (c) Jesus Ramos, R. Belmont
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
@@ -317,12 +317,16 @@ static void timersShow(void) {
 static void timersTake(unsigned at, int size) {
 	for (unsigned n = 0; n < ARC_SH3_TIMERS; n++) {
 		struct ArcSh3Timer* const c = &self->timer[n];
-		const uint8_t* const from = self->low + TIMER0 + n * TIMER_BYTES;
+		unsigned const first = TIMER0 + n * TIMER_BYTES;
+		const uint8_t* const from = self->low + first;
 		uint32_t const control = get(from + 8, 2);
-		if (at < TIMER0 + n * TIMER_BYTES + 8 && at + (unsigned) size > TIMER0 + n * TIMER_BYTES + 4) {
+		if (at < first + 8 && at + (unsigned) size > first + 4) {
 			c->since = now;
 		}
 		c->constant = get(from, 4), c->count = get(from + 4, 4);
+		if (bus->flat && at == first + 8 && timerEach(n) && c->since < now) {
+			c->since = now, c->count -= c->count > 0;  // (MAME drops the count that has begun, so that its timers run a little fast)
+		}
 		c->control = (uint16_t) ((control & 0x3F) | (control & c->control & TIMER_UNDER));  // (the flag can only be taken away)
 	}
 }
@@ -637,9 +641,9 @@ static inline uint32_t load(struct ArcSh3* p, uint32_t address, int size, uint32
 		touch(p, address, 0, clock);
 		return size == 4 ? ram[at / 4] : size == 2 ? halfAt(ram, at & ~1u) : ((const uint8_t*) ram)[at ^ 3];
 	}
-	now = *clock, p->pc = pc;
+	now = *clock - bus->flat, p->pc = pc;  // (flat: when the instruction began, as in MAME)
 	uint32_t const value = otherRead(address, size);
-	*clock = now;
+	*clock = now + bus->flat;
 	return value;
 }
 
@@ -657,9 +661,9 @@ static inline void store(struct ArcSh3* p, uint32_t address, uint32_t data, int 
 		}
 		return;
 	}
-	now = *clock, p->pc = pc;
+	now = *clock - bus->flat, p->pc = pc;
 	otherWrite(address, data, size);
-	*clock = now;
+	*clock = now + bus->flat;
 }
 
 #define RN r[op >> 8 & 15]
@@ -671,8 +675,10 @@ static inline void store(struct ArcSh3* p, uint32_t address, uint32_t data, int 
 #define STORE2(a, d) (stored = true, store(p, (a), (d), 2, ram, ramSize, &clock, pc))
 #define STORE4(a, d) (stored = true, store(p, (a), (d), 4, ram, ramSize, &clock, pc))
 #define FETCH(a) halfAt(code, (a) - codeFirst)
+#define TAKES(more, inMame) (clock += bus->flat ? (inMame) : (more))  // clocks besides an instruction's one: by the manual, and (flat) as MAME has them
 
-// Runs until stopAt, or something that has to be looked at. It ends only between instructions that lie in different lines of the cache, and at jumps.
+// Runs until stopAt, or something that has to be looked at. It ends only between instructions that lie in different lines of the cache, and at jumps
+// (flat: between any two, but for a jump and its slot).
 static void execute(struct ArcSh3* p) {
 	#define LABEL(name) [I_##name] = &&n_##name,
 	#define SLOT_LABEL(name) [I_##name] = &&s_##name,
@@ -712,7 +718,7 @@ line:
 			pc = p->pc;
 			goto line;
 		}
-		codeLine = pc >> 29 == 5 ? 0 : 15;
+		codeLine = pc >> 29 == 5 || bus->flat ? 0 : 15;
 	}
 	touch(p, pc, 0, &clock);
 	op = FETCH(pc);
@@ -733,7 +739,7 @@ line:
 	n_BSRF: address = RN + pc + 2; p->pr = pc + 2; DELAYED(address);
 	n_BRAF: DELAYED(RN + pc + 2);
 	n_JSR: address = RN; p->pr = pc + 2; DELAYED(address);
-	n_JMP: DELAYED(RN);
+	n_JMP: target = RN; TAKES(1, 0); goto slot;
 	n_RTS: DELAYED(p->pr);
 	n_BRA: DELAYED(pc + 2 + (uint32_t) ((int32_t) (int16_t) (op << 4) >> 3));
 	n_BSR: p->pr = pc + 2; DELAYED(pc + 2 + (uint32_t) ((int32_t) (int16_t) (op << 4) >> 3));
@@ -741,7 +747,7 @@ line:
 		target = p->spc;
 		statusSet(p, p->ssr);
 		t = p->ssr & 1;
-		clock += 3;
+		TAKES(3, 1);
 		goto slot;
 	n_BTS:
 		if (t) {
@@ -769,12 +775,12 @@ line:
 		goto next;
 	n_SLEEP:
 		p->sleeping = true;
-		clock += 3;
+		TAKES(3, 2);
 		stopAt = INT64_MIN;
 		goto line;
 	n_TRAPA:
 		put(p->low + TRA, (op & 0xFF) << 2, 4);
-		clock += 5;
+		TAKES(5, 7);
 		p->t = t;
 		general(p, EVENT_TRAPA, pc);
 		pc = p->pc;
@@ -873,7 +879,13 @@ void arcSh3Run(struct ArcSh3* p, const struct ArcSh3Bus* b, int64_t until) {
 	while (p->clock < until) {
 		stopAt = until;
 		if (p->event <= p->clock) {
+			bool const wasWanted = wanted(p);
 			eventsTo(p->clock);
+			if (bus->flat && !wasWanted && wanted(p) && !p->sleeping) {  // (MAME runs one more instruction before what a timer or a transfer asks for)
+				stopAt = p->clock + 1;
+				execute(p);
+				continue;
+			}
 		}
 		if (wanted(p)) {
 			interrupt(p);

@@ -19,19 +19,29 @@ void msm5205Reset(struct Msm5205* m) {
 	m->step = 0;
 }
 
-int msm5205Next(struct Msm5205* m, unsigned nibble) {
+// The level after one more nibble, as far as it goes; the next step is made ready
+static int moved(struct Msm5205* m, unsigned nibble) {
 	int const size = sizes[m->step];
 	int change = size >> 3;
 	change += nibble & 1 ? size >> 2 : 0;
 	change += nibble & 2 ? size >> 1 : 0;
 	change += nibble & 4 ? size : 0;
-	int const level = nibble & 8 ? m->level - change : m->level + change;
-	// The data sheet: there's no protection from overflow, so past the top comes the bottom
-	m->level = (int16_t) (((level + 2048) & 4095) - 2048);
 	// Small moves make the next step a size smaller, large ones up to eight sizes larger
 	int const step = m->step + (nibble & 4 ? 2 * (int) (nibble & 3) + 2 : -1);
 	m->step = (uint8_t) (step < 0 ? 0 : step >= STEPS ? STEPS - 1 : step);
+	return nibble & 8 ? m->level - change : m->level + change;
+}
+
+int msm5205Next(struct Msm5205* m, unsigned nibble) {
+	// The data sheet: there's no protection from overflow, so past the top comes the bottom
+	m->level = (int16_t) (((moved(m, nibble) + 2048) & 4095) - 2048);
 	return m->level & ~3;
+}
+
+int msm6585Next(struct Msm5205* m, unsigned nibble) {
+	int const level = moved(m, nibble);
+	m->level = (int16_t) (level > 2047 ? 2047 : level < -2048 ? -2048 : level);
+	return m->level;
 }
 
 void msm5205Loaded(struct Msm5205* m) {
