@@ -590,7 +590,7 @@ static bool prepare(void) {
 		kabukiDecode(key, sound->data, hw.opcodes, sound->data, 0, 0x8000);
 		return true;
 	}
-	if (!*init) {
+	if (!*init || !strcmp(init, "kenseim")) {
 		return true;
 	}
 	if (!strcmp(init, "sf2ee")) {
