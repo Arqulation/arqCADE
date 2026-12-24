@@ -13,6 +13,7 @@ F2 System's, SemiCom's, Omega System's and others' boards of 1999 to 2002 (`vamp
 - **`boonggab`**: how its seven photo sensors follow each other when the figure is hit. One of them at a time is taken, which says how far it went.
 - **Eolith's blank**: how long its bit is there. 22 of 262 lines are taken, from the picture's end on.
 - **Eolith's register at FC400000**: what bit 8 does. `puzzlekg` sets it.
+- **`hidnc2k`**: two bits of the port at FC000000, for which MAME takes random numbers.
 - **`klondkp`** draws two pictures in turn. The first one is always shown, as in MAME.
 - **`pasha2`**: its music. An AT89C52 plays it on an Atmel DREAM, of which nobody knows enough. It is silent here, as in MAME.
 - **`yorijori`** doesn't work in MAME, and not here either.
@@ -21,3 +22,4 @@ F2 System's, SemiCom's, Omega System's and others' boards of 1999 to 2002 (`vamp
 
 - **Eolith's dots that are clear** (`candy` and all others with 16 bits a dot): a dot with its highest bit set isn't written, but only while bit 6 of the register at FC400000 is set. Every program sets it before it draws something over a picture, and clears it before it fills one. MAME always leaves such dots out, and notes that `candy`'s screens keep things which a real board wipes out.
 - **The banks of the QS1000's program** lie 64 KiB apart on every board. MAME has them 7F00h apart on `misncrft`, `wivernwg` and `yorijori`, so that all but the first are read from the wrong place. That `misncrft`'s sound stops in its fifth stage, as MAME notes, may come from there.
+- **`pasha2`** shows a picture for two blanks, as its program's loop asks. MAME has the processor sleep until the next interrupt after each look at the count, and shows each picture for three.
