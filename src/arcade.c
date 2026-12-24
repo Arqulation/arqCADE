@@ -8,6 +8,7 @@
 #include "board.h"
 #include "discrete/discrete.h"
 #include "samples.h"
+#include "vector.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,7 +23,7 @@ const struct ArcBoard* const arcBoards[ARC_BOARDS] = {
 #undef ARC_BOARD
 
 struct ArcOutput arcOutput;
-uint32_t arcPicture[ARC_WIDTH_MAX * ARC_HEIGHT_MAX];
+uint32_t arcPicture[ARC_PICTURE];
 struct ArcKept arcKept;
 struct ArcWork arcWork;
 struct ArcWork arcWatched[ARC_WATCHED];
@@ -117,12 +118,14 @@ void arcUnload(void) {
 	partCount = 0;
 	arcSamplesFree();
 	arcDiscreteFree();
+	arcVectorFree();
 	arcGameUnload();
 }
 
 void arcPower(void) {
 	if (board) {
-		memset(arcPicture, 0, sizeof(arcPicture));
+		size_t const dots = (size_t) arcOutput.width * (size_t) arcOutput.height, most = ARC_WIDTH_MAX * ARC_HEIGHT_MAX;
+		memset(arcPicture, 0, (dots > most ? dots : most) * sizeof(arcPicture[0]));
 		arcCoinLocks(~0u, 0);
 		board->power();
 	}
