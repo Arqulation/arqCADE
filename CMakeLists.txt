@@ -26,7 +26,7 @@ add_library(arq_cade STATIC ${ARC_SOURCES})
 target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-m68020 arqulators-z80 PRIVATE arqulators-mcs48 arqulators-m6809 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
-	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-sn76489 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opl arqulators-opll arqulators-qsound arqulators-upd7810 arqulators-v60)
+	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-sn76489 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opl arqulators-opll arqulators-qsound arqulators-tms9918 arqulators-upd7810 arqulators-v60)
 # (-ffp-contract=off: arithmetic in doubles, as the V60's and the sound circuits', the same on every machine)
 target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi -ffp-contract=off)
 # (its loops over the dots of a line, in vectors)

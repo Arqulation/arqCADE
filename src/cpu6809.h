@@ -29,7 +29,7 @@ struct Arc6809Bus {
 	void (*writeOther)(uint16_t address, uint8_t data);
 };
 
-void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write);  // whole pages, up to end
+void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write);  // whole pages; end: the last byte of them
 void arc6809Power(struct Arc6809* p, const struct Arc6809Bus* b);
 void arc6809Reset(struct Arc6809* p, const struct Arc6809Bus* b);
 void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until);  // (may not be called from its own bus)

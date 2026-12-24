@@ -40,7 +40,7 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 #include "m6809.inc"
 
 void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
-	for (unsigned page = start >> 8; page <= end >> 8; page++) {
+	for (unsigned page = start >> 8; page <= end >> 8 && page < 0x100; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;
 	}
