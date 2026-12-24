@@ -4,6 +4,7 @@
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
 TILES, SPRITES = ":k052109#m_ram", ":k051960#m_ram"
+PAGES = ":k056832#m_videoram"
 HIGH = [":maincpu#4000-5fff", (":palette", 0x800), TILES, SPRITES, None, None]  # work RAM at 4000, with colors over its last quarter
 LOW = [":maincpu#0-1fff", (":palette", 0x400), TILES, SPRITES, None, None]
 
@@ -238,5 +239,26 @@ BOARDS = {
 		"size": "256x224",
 		"watch": [("front map", 0x800), ("sprites", 0x800), ("first turning map", 0x800), ("second turning map", 0x800), ("other RAM", 0x2000)],
 		"places": [":fgram", ":spriteram", ":k051316_1#m_ram", ":k051316_2#m_ram", ":fgcpu@E000"],
+	},
+	"asterix": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x8000), ("colors", 0x1000), ("tile RAM", 0x20000), ("sprites", 0x800)],
+		"places": [0x100000, ":palette", PAGES, ":k053244#m_ram"],
+	},
+	"gijoe": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x10000), ("colors", 0x1000), ("tile RAM", 0x20000), ("sprites", 0x1000)],
+		"places": [":workram", ":palette", PAGES, ":k053246#m_ram"],
+	},
+	"xexex": {
+		"size": "384x256",
+		"watch": [("work RAM", 0x10000), ("colors", 0x2000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("road", 0x2000)],
+		"places": [":workram", ":palette", PAGES, ":k053246#m_ram", ":k053250#m_ram"],
+	},
+	"moo": {
+		"size": "384x224",
+		"watch": [("work RAM", 0x10000), ("colors", 0x4000), ("tile RAM", 0x20000), ("sprites", 0x1000)],
+		"places": [":workram", (":palette", 0x2000), PAGES, ":k053246#m_ram"],
+		"machines": {"bucky": [0x80000, ":palette", PAGES, ":k053246#m_ram"]},
 	},
 }
