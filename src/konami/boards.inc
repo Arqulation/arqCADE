@@ -7,6 +7,7 @@ ARC_BOARD(KONAMI90, k90Board, "konami/parodius.cpp konami/surpratk.cpp konami/ro
 ARC_BOARD(TMNT, tmntBoard, "konami/tmnt.cpp")
 ARC_BOARD(TMNT2, tmnt2Board, "konami/tmnt2.cpp")
 ARC_BOARD(GRADIUS3, gradius3Board, "konami/gradius3.cpp")
+ARC_BOARD(ULTRAMAN, ultramanBoard, "konami/ultraman.cpp")
 ARC_BOARD(XMEN, xmenBoard, "konami/xmen.cpp")
 ARC_BOARD(KONAMI121, k121Board, "konami/contra.cpp konami/combatsc.cpp konami/flkatck.cpp konami/fastlane.cpp konami/labyrunr.cpp konami/hcastle.cpp")
 ARC_BOARD(KONAMI342, k342Board, "konami/battlnts.cpp konami/bladestl.cpp konami/rockrage.cpp")
