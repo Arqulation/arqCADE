@@ -4,6 +4,7 @@
 
 ARC_BOARD(CAVE, caveBoard, "atlus/cave.cpp")
 ARC_BOARD(PGM, pgmBoard, "igs/pgm.cpp")
+ARC_BOARD(IGS011, igs011Board, "igs/igs011.cpp")
 ARC_BOARD(LORDGUN, lordgunBoard, "igs/lordgun.cpp")
 ARC_BOARD(IQBLOCK, iqblockBoard, "igs/iqblock.cpp")
 ARC_BOARD(PGM2, pgm2Board, "igs/pgm2.cpp")
