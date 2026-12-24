@@ -159,4 +159,24 @@ BOARDS = {
 			"shuttlei": [(":main_ram", 0x1800), None],
 		},
 	},
+	"rallyx": {
+		"size": "288x224", "sizes": {"locomotn": "256x224", "commsega": "256x224"},
+		"watch": [("work RAM", 0x800), ("video RAM", 0x1000), ("shots", 0x10)],
+		"places": [0x9800, 0x8000, ":radarattr"],
+	},
+	"warpwarp": {
+		"size": "272x224",
+		"watch": [("work RAM", 0x400), ("map", 0x800)],
+		"places": [(0x4000, 0x100), (0x2000, 0x400)],
+		"machines": {"bombbee": [0x2000, 0x4000], "warpwarp": [0x8000, 0x4000]},
+	},
+	"galaga": {
+		"size": "288x224",
+		"watch": [("1", 0x800), ("2", 0x800), ("3", 0x800), ("4", 0x800), ("5", 0x800), ("6", 0x800), ("7", 0x800), ("8", 0x800)],
+		"places": [0x8000, (0x8800, 0x400), (0x9000, 0x400), (0x9800, 0x400), None, None, None, None],
+		"machines": {
+			"bosco": [0x7800, 0x8000, 0x8800, None, None, None, None, None],
+			**dict.fromkeys(["xevious", "battles"], [0x7800, 0x8000, 0x9000, 0xA000, 0xB000, 0xB800, 0xC000, 0xC800]),
+		},
+	},
 }
