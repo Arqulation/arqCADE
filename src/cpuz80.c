@@ -11,7 +11,7 @@
 static struct Z80 cpu;
 static struct ArcZ80* self;
 static struct ArcZ80Bus* bus;
-static int64_t clock_;
+static int64_t clock_, until_;
 
 static inline uint8_t busRead(uint16_t address) {
 	const uint8_t* const page = bus->read[address >> 8];
@@ -91,15 +91,15 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	struct ArcZ80* const outer = self;
 	struct ArcZ80Bus* const outerBus = bus;
 	struct Z80 const outerCpu = cpu;
-	int64_t const outerClock = clock_;
+	int64_t const outerClock = clock_, outerUntil = until_;
 	self = p, bus = b;
-	cpu = p->cpu, clock_ = p->clock;
-	while (clock_ < until) {
+	cpu = p->cpu, clock_ = p->clock, until_ = until;
+	while (clock_ < until_) {
 		if (clock_ >= p->event) {
 			bus->event(clock_);
 		}
 		if (p->held) {
-			clock_ = p->event < until ? (p->event > clock_ ? p->event : clock_ + 1) : until;
+			clock_ = p->event < until_ ? (p->event > clock_ ? p->event : clock_ + 1) : until_;
 			continue;
 		}
 		if (p->nmi) {
@@ -118,7 +118,7 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 	p->cpu = cpu, p->clock = clock_;
 	self = outer;
 	if (outer) {
-		bus = outerBus, cpu = outerCpu, clock_ = outerClock;
+		bus = outerBus, cpu = outerCpu, clock_ = outerClock, until_ = outerUntil;
 	}
 }
 
@@ -128,6 +128,10 @@ int64_t arcZ80Now(void) {
 
 uint16_t arcZ80Pc(void) {
 	return cpu.pc;
+}
+
+void arcZ80Stop(void) {
+	until_ = clock_;
 }
 
 void arcZ80Wait(int64_t cycles) {
