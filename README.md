@@ -35,7 +35,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 | IGS and Cave | 275 | 45 | The PGM and PGM2, IGS's boards before them, Cave's with a 68000 and with an SH-3 |
 | Toaplan and Psikyo | 198 | 56 | With a 68000, a Z80 or an SH-2 |
 | Irem | 191 | 62 | From the M27 to the M107 |
-| Small makers | 190 | 104 | 48 boards of 1978 to 1997 |
+| Small makers | 261 | 140 | 63 boards of 1971 to 2002 |
 
 Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
 

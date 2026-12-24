@@ -4,6 +4,10 @@ any later one. The list is made by tools/licenses.py from what each source says 
 
 src/konami/k053252.h:
   src/devices/machine/k053252.cpp               Copyright Angelo Salese
+src/misc/cybertnk.c and src/misc/cybertnk.h:
+  src/mame/misc/cybertnk.cpp                    Copyright Angelo Salese, David Haywood
+src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.py):
+  src/mame/misc/cybertnk.cpp                    Copyright Angelo Salese, David Haywood
 src/taito/tc0090lvc.c and src/taito/tc0090lvc.h:
   src/devices/machine/tc009xlvc.cpp             Copyright Angelo Salese
 

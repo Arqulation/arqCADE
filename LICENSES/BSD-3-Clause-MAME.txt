@@ -159,6 +159,9 @@ src/cpukonami.c and src/cpukonami.h:
   src/devices/cpu/m6809/konami.cpp              Copyright Nathan Woods
 src/cpush3.h:
   src/devices/cpu/sh/sh7709s.cpp                Copyright Jesus Ramos
+src/cput11.c and src/cput11.h:
+  src/devices/cpu/t11/t11.cpp                   Copyright Aaron Giles
+  src/devices/cpu/t11/t11ops.hxx                Copyright Aaron Giles
 src/cvsd.c:
   src/devices/sound/hc55516.cpp                 Copyright Aaron Giles, Jonathan Gevaryahu
 src/dataeast/actfancr.c:
@@ -273,12 +276,17 @@ src/discrete/circuit.c:
   src/devices/sound/disc_inp.hxx                Copyright K.Wilkins
 src/discrete/discrete.h:
   src/devices/sound/discrete.h                  Copyright K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo
+src/ds5002.c and src/ds5002.h:
+  src/devices/cpu/mcs51/ds5002fp.cpp            Copyright Steve Ellenoff, Manuel Abadia, Couriersud
+  src/mame/gaelco/gaelco_ds5002fp.cpp           Copyright David Haywood
 src/eeprom.h:
   src/devices/machine/eeprom.cpp                Copyright Aaron Giles
 src/es5505.c and src/es5505.h:
   src/devices/sound/es5506.cpp                  Copyright Aaron Giles
 src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
+src/gae1.c and src/gae1.h:
+  src/devices/sound/gaelco.cpp                  Copyright Manuel Abadia, David Haywood
 src/ics2115.c and src/ics2115.h:
   src/devices/sound/ics2115.cpp                 Copyright Alex Marshall, nimitz, austere
 src/irem/drums.c:
@@ -530,6 +538,9 @@ src/misc/amspdwy.c and src/misc/amspdwy.h:
 src/misc/aquarium.c and src/misc/aquarium.h:
   src/mame/excellent/aquarium.cpp               Copyright David Haywood
   src/mame/excellent/excellent_spr.cpp          Copyright David Haywood
+src/misc/artmagic.c and src/misc/artmagic.h:
+  src/mame/misc/artmagic.cpp                    Copyright Aaron Giles, Nicola Salmoria
+  src/mame/misc/artmagic_v.cpp                  Copyright Aaron Giles, Nicola Salmoria
 src/misc/aztarac.c and src/misc/aztarac.h:
   src/mame/alliedleisure/aztarac.cpp            Copyright Mathis Rosenhauer
 src/misc/battlex.c and src/misc/battlex.h:
@@ -545,8 +556,12 @@ src/misc/cvs.c and src/misc/cvs.h:
   src/mame/misc/cvs.cpp                         Copyright Mike Coates, Couriersud
 src/misc/dday.c and src/misc/dday.h:
   src/mame/olympia/dday.cpp                     Copyright Zsolt Vasvari
+src/misc/discoboy.c and src/misc/discoboy.h:
+  src/mame/misc/discoboy.cpp                    Copyright David Haywood
 src/misc/diverboy.c and src/misc/diverboy.h:
   src/mame/edevices/diverboy.cpp                Copyright David Haywood
+src/misc/dreamwld.c and src/misc/dreamwld.h:
+  src/mame/misc/dreamwld.cpp                    Copyright David Haywood
 src/misc/dribling.c and src/misc/dribling.h:
   src/mame/modelracing/dribling.cpp             Copyright Aaron Giles, Enzo Lombardi
 src/misc/edevices.c and src/misc/edevices.h:
@@ -557,6 +572,8 @@ src/misc/efdt.c and src/misc/efdt.h:
   src/mame/misc/efdt.cpp                        Copyright ElSemi, Roberto Fresca
 src/misc/epos.c and src/misc/epos.h:
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
+src/misc/esd16.c and src/misc/esd16.h:
+  src/mame/misc/esd16.cpp                       Copyright Luca Elia, David Haywood
 src/misc/ettrivia.c and src/misc/ettrivia.h:
   src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
 src/misc/fantland.c and src/misc/fantland.h:
@@ -568,10 +585,26 @@ src/misc/flower.c and src/misc/flower.h:
   src/mame/misc/flower_a.cpp                    Copyright Angelo Salese
 src/misc/freekick.c and src/misc/freekick.h:
   src/mame/misc/freekick.cpp                    Copyright Tomasz Slanina, David Haywood
+src/misc/gaelco.c and src/misc/gaelco.h:
+  src/mame/gaelco/gaelco.cpp                    Copyright Manuel Abadia
+  src/mame/gaelco/thoop2.cpp                    Copyright Manuel Abadia, Peter Ferrie, David Haywood
+  src/mame/gaelco/glass.cpp                     Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/targeth.cpp                   Copyright Manuel Abadia, David Haywood
+src/misc/gaelco2.c and src/misc/gaelco2.h:
+  src/mame/gaelco/gaelco2.cpp                   Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/gaelco2_m.cpp                 Copyright Manuel Abadia
+  src/mame/gaelco/gaelco2_v.cpp                 Copyright Manuel Abadia, David Haywood
+src/misc/gaelcrpt.c and src/misc/gaelcrpt.h:
+  src/mame/gaelco/gaelcrpt.cpp                  Copyright Manuel Abadia
+src/misc/galgame.c and src/misc/galgame.h:
+  src/mame/misc/galgame.cpp                     Copyright Mariusz Wojcieszek
 src/misc/gotcha.c and src/misc/gotcha.h:
   src/mame/misc/gotcha.cpp                      Copyright Nicola Salmoria
 src/misc/gotya.c and src/misc/gotya.h:
   src/mame/gametron/gotya.cpp                   Copyright Zsolt Vasvari
+src/misc/gumbo.c and src/misc/gumbo.h:
+  src/mame/misc/gumbo.cpp                       Copyright David Haywood
+  src/mame/misc/pass.cpp                        Copyright David Haywood
 src/misc/himesiki.c and src/misc/himesiki.h:
   src/mame/nasco/himesiki.cpp                   Copyright Uki, David Haywood
 src/misc/indervid.c and src/misc/indervid.h:
@@ -579,11 +612,17 @@ src/misc/indervid.c and src/misc/indervid.h:
 src/misc/kickgoal.c and src/misc/kickgoal.h:
   src/mame/tch/kickgoal.cpp                     Copyright David Haywood
   src/mame/tch/topdrive.cpp                     Copyright David Haywood
+src/misc/ladyfrog.c and src/misc/ladyfrog.h:
+  src/mame/misc/ladyfrog.cpp                    Copyright Tomasz Slanina
 src/misc/littlerb.c and src/misc/littlerb.h:
   src/mame/tch/littlerb.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
 src/misc/lockon.c and src/misc/lockon.h:
   src/mame/tatsumi/lockon.cpp                   Copyright Philip Bennett
   src/mame/tatsumi/lockon_v.cpp                 Copyright Philip Bennett
+src/misc/mastboyo.c and src/misc/mastboyo.h:
+  src/mame/gaelco/mastboyo.cpp                  Copyright David Haywood
+src/misc/mcatadv.c and src/misc/mcatadv.h:
+  src/mame/misc/mcatadv.cpp                     Copyright Paul Priest, David Haywood
 src/misc/megaphx.c and src/misc/megaphx.h:
   src/mame/misc/megaphx.cpp                     Copyright David Haywood, Dirk Best
   src/mame/misc/inder_sb.cpp                    Copyright David Haywood
@@ -591,22 +630,30 @@ src/misc/mirax.c and src/misc/mirax.h:
   src/mame/misc/mirax.cpp                       Copyright Angelo Salese, Tomasz Slanina, Olivier Galibert
 src/misc/mole.c and src/misc/mole.h:
   src/mame/yachiyo/mole.cpp                     Copyright Phil Stroffolino
+src/misc/mosaic.c and src/misc/mosaic.h:
+  src/mame/misc/mosaic.cpp                      Copyright Nicola Salmoria
 src/misc/mrflea.c and src/misc/mrflea.h:
   src/mame/pacific/mrflea.cpp                   Copyright Phil Stroffolino
 src/misc/musclem.c and src/misc/musclem.h:
   src/mame/misc/musclem.cpp                     Copyright Phil Bennett
 src/misc/news.c and src/misc/news.h:
   src/mame/misc/news.cpp                        Copyright David Haywood
+src/misc/oneshot.c and src/misc/oneshot.h:
+  src/mame/misc/oneshot.cpp                     Copyright David Haywood, Paul Priest
 src/misc/onetwo.c and src/misc/onetwo.h:
   src/mame/dgrm/onetwo.cpp                      Copyright David Haywood, Pierpaolo Prazzoli
 src/misc/pengadvb.c and src/misc/pengadvb.h:
   src/mame/msx/pengadvb.cpp                     Copyright Mariusz Wojcieszek, hap
 src/misc/pirates.c and src/misc/pirates.h:
   src/mame/nix/pirates.cpp                      Copyright David Haywood, Nicola Salmoria, Paul Priest
+src/misc/pkscram.c and src/misc/pkscram.h:
+  src/mame/misc/pkscram.cpp                     Copyright David Haywood
 src/misc/popper.c and src/misc/popper.h:
   src/mame/omori/popper.cpp                     Copyright Dirk Best
 src/misc/ppmast93.c and src/misc/ppmast93.h:
   src/mame/edevices/ppmast93.cpp                Copyright David Haywood
+src/misc/quizo.c and src/misc/quizo.h:
+  src/mame/misc/quizo.cpp                       Copyright Tomasz Slanina
 src/misc/r2dtank.c and src/misc/r2dtank.h:
   src/mame/sigma/r2dtank.cpp                    Copyright David Haywood, Pierpaolo Prazzoli
 src/misc/shangkid.c and src/misc/shangkid.h:
@@ -616,8 +663,13 @@ src/misc/skyarmy.c and src/misc/skyarmy.h:
   src/mame/misc/skyarmy.cpp                     Copyright Tomasz Slanina, Ryan Holtz
 src/misc/speedspn.c and src/misc/speedspn.h:
   src/mame/tch/speedspn.cpp                     Copyright David Haywood, Farfetch'd
+src/misc/splash.c and src/misc/splash.h:
+  src/mame/gaelco/splash.cpp                    Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/splash_v.cpp                  Copyright Manuel Abadia, David Haywood
 src/misc/sstrangr.c and src/misc/sstrangr.h:
   src/mame/yachiyo/sstrangr.cpp                 Copyright Zsolt Vasvari
+src/misc/stuntair.c and src/misc/stuntair.h:
+  src/mame/misc/stuntair.cpp                    Copyright David Haywood
 src/misc/taxidriv.c and src/misc/taxidriv.h:
   src/mame/misc/taxidriv.cpp                    Copyright Nicola Salmoria
 src/misc/thief.c and src/misc/thief.h:
@@ -631,6 +683,16 @@ src/misc/vampire.c and src/misc/vampire.h:
   src/mame/misc/vampire.cpp                     Copyright Tomasz Slanina
 src/misc/wink.c and src/misc/wink.h:
   src/mame/midcoin/wink.cpp                     Copyright Nicola Salmoria, Pierpaolo Prazzoli
+src/misc/wrally.c and src/misc/wrally.h:
+  src/mame/gaelco/wrally.cpp                    Copyright Manuel Abadia, Mike Coates, Nicola Salmoria, Miguel Angel Horna
+  src/mame/gaelco/gaelco_wrally_sprites.cpp     Copyright Manuel Abadia, Mike Coates, Nicola Salmoria, Miguel Angel Horna, Luca Elia, David Haywood
+  src/mame/gaelco/blmbycar.cpp                  Copyright Luca Elia
+src/misc/xorwldms.c and src/misc/xorwldms.h:
+  src/mame/gaelco/xorworld_ms.cpp               Copyright 
+src/misc/xorworld.c and src/misc/xorworld.h:
+  src/mame/gaelco/xorworld.cpp                  Copyright Manuel Abadia
+src/misc/xyonix.c and src/misc/xyonix.h:
+  src/mame/misc/xyonix.cpp                      Copyright David Haywood
 src/nmk112.h:
   src/devices/machine/nmk112.cpp                Copyright Alex W. Jackson
 src/pgm/cave.c:
@@ -704,6 +766,8 @@ src/rtc9701.c and src/rtc9701.h:
   src/devices/machine/rtc9701.cpp               Copyright Angelo Salese, David Haywood
 src/s2636.c and src/s2636.h:
   src/devices/machine/s2636.cpp                 Copyright Vas Crabb
+src/saa1099.c and src/saa1099.h:
+  src/devices/sound/saa1099.cpp                 Copyright Juergen Buchmueller, Manuel Abadia
 src/sega/angelkds.c and src/sega/angelkds.h:
   src/mame/sega/angelkds.cpp                    Copyright David Haywood
 src/sega/blockade.c and src/sega/blockade.h:
@@ -1036,6 +1100,32 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/misc/cvs.cpp                         Copyright Mike Coates, Couriersud
   src/mame/edevices/fantland.cpp                Copyright Luca Elia
   src/mame/tatsumi/lockon.cpp                   Copyright Philip Bennett
+  src/mame/misc/gumbo.cpp                       Copyright David Haywood
+  src/mame/misc/pass.cpp                        Copyright David Haywood
+  src/mame/misc/quizo.cpp                       Copyright Tomasz Slanina
+  src/mame/misc/pkscram.cpp                     Copyright David Haywood
+  src/mame/misc/mosaic.cpp                      Copyright Nicola Salmoria
+  src/mame/misc/xyonix.cpp                      Copyright David Haywood
+  src/mame/misc/discoboy.cpp                    Copyright David Haywood
+  src/mame/misc/stuntair.cpp                    Copyright David Haywood
+  src/mame/misc/ladyfrog.cpp                    Copyright Tomasz Slanina
+  src/mame/misc/mcatadv.cpp                     Copyright Paul Priest, David Haywood
+  src/mame/misc/oneshot.cpp                     Copyright David Haywood, Paul Priest
+  src/mame/misc/dreamwld.cpp                    Copyright David Haywood
+  src/mame/misc/esd16.cpp                       Copyright Luca Elia, David Haywood
+  src/mame/misc/artmagic.cpp                    Copyright Aaron Giles, Nicola Salmoria
+  src/mame/misc/galgame.cpp                     Copyright Mariusz Wojcieszek
+  src/mame/gaelco/gaelco.cpp                    Copyright Manuel Abadia
+  src/mame/gaelco/thoop2.cpp                    Copyright Manuel Abadia, Peter Ferrie, David Haywood
+  src/mame/gaelco/glass.cpp                     Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/targeth.cpp                   Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/wrally.cpp                    Copyright Manuel Abadia, Mike Coates, Nicola Salmoria, Miguel Angel Horna
+  src/mame/gaelco/blmbycar.cpp                  Copyright Luca Elia
+  src/mame/gaelco/gaelco2.cpp                   Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/splash.cpp                    Copyright Manuel Abadia, David Haywood
+  src/mame/gaelco/xorworld.cpp                  Copyright Manuel Abadia
+  src/mame/gaelco/xorworld_ms.cpp               Copyright 
+  src/mame/gaelco/mastboyo.cpp                  Copyright David Haywood
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert

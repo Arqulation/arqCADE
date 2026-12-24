@@ -95,6 +95,7 @@ void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data);
 // While one runs, for the board's functions: its time, its IRQ level changed, and its run ended after this
 // instruction.
 int64_t arc68kNow(void);
+uint32_t arc68kPc(void);     // the program counter of the one that runs, as it stands: 8 bytes behind the start of an instruction that reads from a long address
 void arc68kIrq(struct Arc68k* p, int level);
 void arc68kStop(void);
 void arc68kWait(unsigned cycles);  // from what answers a read or a write: the 68000 is kept waiting

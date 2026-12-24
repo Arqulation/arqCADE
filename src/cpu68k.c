@@ -276,6 +276,10 @@ void arc68kRun(struct Arc68k* p, struct Arc68kBus* b, int64_t until) {
 	self = NULL;
 }
 
+uint32_t arc68kPc(void) {
+	return cpu.r.pc;
+}
+
 int64_t arc68kNow(void) {
 	return clock_;
 }

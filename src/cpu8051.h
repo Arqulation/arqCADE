@@ -20,6 +20,9 @@ struct Arc8051Bus {
 	void (*write)(uint16_t address, uint8_t data);   // may be NULL
 	uint8_t (*in)(unsigned port);                    // what is on a port's pins from outside; NULL for all ones
 	void (*out)(unsigned port, uint8_t data);        // a port's latch is written; may be NULL
+	// For a relative with registers of its own: what one (neither a port nor the PSW) reads as, and what it holds after a write. NULL for an 8051.
+	uint8_t (*special)(uint8_t place, uint8_t holds);
+	uint8_t (*specialSet)(uint8_t place, uint8_t holds, uint8_t data);
 };
 struct Arc8051 {
 	uint8_t ram[128];

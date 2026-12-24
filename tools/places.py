@@ -22,7 +22,7 @@ from that byte on), several with a "+" between them that follow each other here,
 first memory of the whole machine that has 400h parts of two bytes, "#2x400.2" the second: for chips in whose name MAME has a stroke, as "K053244/053245",
 whose items can't be had by their tag.
 A part whose name begins with "other " isn't what a picture is drawn from, and neither is the first if its name has "RAM" in it.
-"view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens.
+"view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens; "view" may be {"a set or machine": "its view"}.
 """
 import glob, importlib.util, json, re, subprocess, sys
 

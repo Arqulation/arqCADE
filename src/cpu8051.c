@@ -40,7 +40,7 @@ static uint8_t get(uint8_t n) {
 	if (n == PSW) {  // its lowest bit is the accumulator's parity
 		return (uint8_t) ((S(PSW) & 0xFE) | __builtin_parity(A));
 	}
-	return S(n);
+	return bus->special ? bus->special(n, S(n)) : S(n);
 }
 
 // What an instruction that changes a place in it reads: a port's latch, not its pins
@@ -63,7 +63,7 @@ static void set(uint8_t n, uint8_t data) {
 		p->ram[n] = data;
 		return;
 	}
-	S(n) = data;
+	S(n) = bus->specialSet && !port(n) && n != PSW ? bus->specialSet(n, S(n), data) : data;
 	if (port(n) && bus->out) {
 		bus->out(n >> 4 & 3, data);
 	} else if (n == IE || n == IP) {

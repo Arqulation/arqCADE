@@ -46,7 +46,7 @@ def look(name, near, path):
 def said(path):
 	"""What a MAME file says of itself: its license and its holders."""
 	head = open(sys.argv[1] + "/" + path, encoding="utf-8", errors="replace").read(800)
-	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders\s*:\s*(.*)", head).group(1).strip().rstrip(",.")
+	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders[ \t]*:[ \t]*(.*)", head).group(1).strip().rstrip(",.")
 
 parts, missing = {}, []
 ours = {os.path.basename(p) for p in glob.glob("src/**/*", recursive=True)}

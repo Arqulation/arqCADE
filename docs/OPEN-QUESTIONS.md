@@ -147,14 +147,17 @@ No maker's document was found for any of these, so each of the lists below is wh
 
 - **Sounds that nobody has measured**: `beaminv` and `dorachan` have circuits that are silent here. The three tones of `cvs` stand in for what an XP8038 makes. `flower`'s own chip: when a note repeats, how it ends, and which bits choose the volumes.
 - **Clocks and dividers**: `freekick`, `usgames`, `news`, `aquarium`, `blackt96`, `speedspn`, `mrflea`, `megaphx`'s sound, `fantland` and those like it, the rate of `littlerb`'s samples, the interrupts of `skyarmy`, and `timelimt`'s, which come with every second frame.
-- **Guards**: `mole`'s answers are known only for what its program asks, and one of them by where it asks from. So are `cvs`'s, `wink`'s, `pirates`' and `freekick`'s (an 8748 that was never read out). `epos`: the fourth of its ways to encrypt.
-- **PICs that were never read out**: the one behind the voices of `actionhw`, of which this has what is known from `kickgoal`'s and from the program's side.
+- **Guards**: `mole`'s answers are known only for what its program asks, and one of them by where it asks from. So are `cvs`'s, `wink`'s, `pirates`' and `freekick`'s (an 8748 that was never read out), the sums of `artmagic`'s and the words of `mosaic`'s. `epos`: the fourth of its ways to encrypt.
+- **PICs that were never read out**: the one behind the voices of `actionhw`, of which this has what is known from `kickgoal`'s and from the program's side. The one in the Z80's place in `fantstry`, which is silent here and in MAME.
 - **Colors**: `dday`'s back map, which MAME has from a picture of it; `carjmbre`'s backdrop; the colors above 256 of `efdt`.
 - **Turning the picture over** for a player on the other side: `mirax`, `taxidriv`, `vampire` and `battlex` have a bit for it that no known program sets, or that does something else.
 - **`vampire`**: what puts the addresses of two of its interrupts on the bus: they aren't where a 6809 looks for them. Also what is at 0814 and 0815.
 - **`sstrangr`**: which of two ports turns its SN76477 on. **`topdrive`**: its wheel's port, and what interrupt 6 is for. **`amspdwy`**: how far its wheel turns in a frame. **`wallc`**: the clock of its converter.
 - **`thief`**: how long the helper takes that copies shapes. **`megaphx`**: how a row that the picture chip has taken comes to be shown (`indervid.c`). **`littlerb`**: MAME runs its TMS34010 a fifth faster than its crystal, for some scenes flicker otherwise.
 - **`borntofi`** with trackballs: how many steps a turn has.
+- **`ultennis`**: what gives the interrupt that its program waits for after it has read a stick. Here it comes when the program reads that port, as in MAME.
+- **`pkscram`**: whether an interrupt that its YM2203 asks for while the program has it masked is lost, as in MAME, or comes when the mask is taken off, as here.
+- **`galgame`**: how fast its program ran on the PDP-11/20. Here and in MAME a T-11 at 3 MHz runs it.
 
 ### On purpose not as MAME has it
 

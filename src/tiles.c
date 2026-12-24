@@ -12,14 +12,14 @@ static unsigned bitAt(const struct ArcMemory* m, uint64_t bit) {
 
 bool arcTilesLoad(struct ArcTiles* t, const struct ArcMemory* from, const struct ArcLayout* l) {
 	size_t const each = (size_t) l->width * l->height;
-	t->width = l->width, t->height = l->height, t->count = l->count;
-	t->dots = l->count ? malloc(l->count * each) : NULL;
+	t->width = l->width, t->height = l->height, t->count = l->count || !from ? l->count : (uint32_t) ((uint64_t) from->size * 8 / l->step);
+	t->dots = from && t->count ? malloc(t->count * each) : NULL;
 	if (!t->dots) {
 		t->count = 0;
 		return false;
 	}
 	uint8_t* to = t->dots;
-	for (uint32_t n = 0; n < l->count; n++) {
+	for (uint32_t n = 0; n < t->count; n++) {
 		for (unsigned y = 0; y < l->height; y++) {
 			for (unsigned x = 0; x < l->width; x++) {
 				unsigned dot = 0;

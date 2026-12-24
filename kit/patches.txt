@@ -161,3 +161,4 @@ pacominv maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
 pacominva maincpu:4d0=3e35 maincpu:77d=3e44 maincpu:b80=3e8f
 worldinv maincpu:534=3e35 maincpu:7cc=3e44 maincpu:bbb=3e8f
 dorachan maincpu:239=3e35 maincpu:23d=3e44 maincpu:de4=3e8f maincpu:e59=3e06 maincpu:62f9=3e59 maincpu:6306=3ef8 maincpu:65bd=3e13 maincpu:6909=3e9a maincpu:6bd9=3e3d maincpu:6de0=3e6c maincpu:6df3=3e57 maincpu:6e95=3eee maincpu:6e9b=3ee1 maincpu:6ec1=3ea0 maincpu:7359=3e5b maincpu:74c7=3e02
+gfire2 maincpu:144c=3e35 maincpu:15b4=3e44 maincpu:160c=3e8f maincpu:1633=3e06 maincpu:437e=3e59 maincpu:4a88=3ef8 maincpu:5562=3e13 maincpu:8a73=3e9a

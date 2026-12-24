@@ -150,4 +150,116 @@ BOARDS = {
 		"watch": [("work RAM", 0x4000), ("words", 0x1000), ("glass", 0x200), ("sky", 0x1000), ("ground", 0x1000), ("objects", 0x200), ("other: ground RAM", 0x4000), ("other: sound RAM", 0x800)],
 		"places": [0, ":char_ram", ":hud_ram", ":scene_ram", ":ground_ram", ":object_ram", ":ground@0", ":audiocpu@7800"],
 	},
+	"gumbo": {
+		"size": "320x224", "watch": [("work RAM", 0x4000), ("front", 0x4000), ("back", 0x1000), ("colors", 0x400)],
+		"places": [0x80000, 0x1F0000, 0x1E0000, 0x1B0000],
+		"machines": {"dblpoint": [0x80000, 0x1E0000, 0x1F0000, 0x1B0000], "mspuzzle": [0x100000, 0x190000, 0x1C0000, 0x1A0000], "pass": [0x80000, 0x210000, 0x200000, 0x220000]},
+	},
+	"quizo": {
+		"size": "320x200", "watch": [("work RAM", 0x800), ("dots", 0x8000)], "places": [0x4000, ":#m_vram"],
+	},
+	"pkscram": {
+		"size": "256x192", "watch": [("work RAM", 0x3000), ("maps", 0x3000), ("colors", 0x1000)], "places": [0x41000, 0x44000, 0x48000],
+	},
+	"mosaic": {
+		"size": "320x224", "watch": [("work RAM", 0x8000), ("back", 0x1000), ("front", 0x1000), ("colors", 0x200)],
+		"places": [(0x20000, 0x2000), 0x22000, 0x23000, 0x24000], "machines": {"gfire2": [0x10000, 0x22000, 0x23000, 0x24000]},
+	},
+	"xyonix": {
+		"size": "320x224", "watch": [("work RAM", 0x2000), ("map", 0x2000)], "places": [0xC000, 0xE000],
+	},
+	"discoboy": {
+		"size": "384x240", "watch": [("work RAM", 0x2000), ("map", 0x1000), ("objects", 0x1000), ("looks", 0x800), ("colors", 0x1000)],
+		"places": [0xE000, ":tileram", ":spriteram", ":att_ram", ":palram_1+:palram_2"],
+	},
+	"stuntair": {
+		"size": "256x224", "watch": [("work RAM", 0x800), ("looks", 0x400), ("back", 0x400), ("objects", 0x800), ("front", 0x400)],
+		"places": [":nvram", ":bgattrram", ":bgram", ":sprram", ":fgram"],
+	},
+	"ladyfrog": {
+		"size": "256x224", "watch": [("work RAM", 0x2000), ("map", 0x800), ("objects", 0x100)], "places": [0xE000, ":videoram", 0xDC00],
+	},
+	"mcatadv": {
+		"size": "320x224", "watch": [("work RAM", 0x10000), ("map of layer 0", 0x2000), ("map of layer 1", 0x2000), ("objects", 0x8000), ("colors", 0x2000), ("sound RAM", 0x2000)],
+		"places": [0x100000, 0x400000, 0x500000, ":spriteram", ":palette", ":soundcpu@C000"],
+	},
+	"oneshot": {
+		"size": "320x240", "watch": [("work RAM", 0x8000), ("maps", 0x3000), ("objects", 0x1000), ("colors", 0x800)],
+		"places": [0x80000, ":mid_videoram+:fg_videoram+:bg_videoram", ":spriteram", ":palette"],
+	},
+	"cybertnk": {
+		"size": "512x224", "view": "Left-to-Right (Gapless)",
+		"watch": [("work RAM", 0x8000), ("maps", 0x6000), ("objects", 0x1000), ("colors", 0x8000), ("road", 0x1000), ("shared RAM", 0x1000), ("sound RAM", 0x2000)],
+		"places": [0x80000, ":tilemap0_vram+:tilemap1_vram+:tilemap2_vram", ":spr_ram", ":palette", ":roadram", ":sharedram", ":audiocpu@8000"],
+	},
+	"dreamwld": {
+		"size": "308x224", "watch": [("work RAM", 0x20000), ("maps", 0x4000), ("objects", 0x2000), ("colors", 0x2000), ("registers", 0x1C00)],
+		"places": [":workram", 0x800000, ":spriteram", ":palette", ":vregs"],
+	},
+	"esd16": {
+		"size": "320x240", "watch": [("work RAM", 0x10000), ("maps", 0x8000), ("objects", 0x800), ("colors", 0x1000), ("sound RAM", 0x800)],
+		"places": [0x100000, ":vram_0+:vram_1", ":spriteram", ":palette", ":audiocpu@F800"],
+		"machines": {
+			"fantstry": [0x100000, ":vram_0+:vram_1", ":spriteram", ":palette", None], "fantstrya": [0x900000, ":vram_0+:vram_1", ":spriteram", ":palette", None],
+			"jumppop": [(0x1A0000, 0x8000), ":vram_0+:vram_1", ":spriteram", ":palette", ":audiocpu@F800"],
+			"mchampdx": [0x200000, ":vram_0+:vram_1", ":spriteram", ":palette", ":audiocpu@F800"],
+			"tangtang": [0x700000, ":vram_0+:vram_1", ":spriteram", ":palette", ":audiocpu@F800"],
+		},
+	},
+	"artmagic": {
+		"size": "320x256", "watch": [("work RAM", 0x80000), ("dots", 0x80000), ("other: EEPROM", 0x800)],
+		"places": [(0x220000, 0x20000), ":vram0+:vram1", ":eeprom#m_data"], "machines": {"stonebal": [0x200000, ":vram0+:vram1", ":eeprom#m_data"]},
+	},
+	"galgame": {"size": "512x512", "watch": [("work RAM", 0x2000)], "places": [0]},
+	"gaelco": {
+		"size": "320x240", "sizes": {"xorwflat": "256x240", "glass": "368x240", "glass_ds5002fp": "368x240", "targeth": "336x232"},
+		"watch": [("work RAM", 0x10000), ("maps", 0x4000), ("objects", 0x1000), ("colors", 0x800), ("sound RAM", 0x1000), ("other: more of it", 0x800)],
+		"places": [0xFF0000, 0x100000, 0x440000, 0x200000, None, None],
+		"machines": {
+			"bigkarnk": [(0xFF8000, 0x8000), 0x100000, 0x440000, 0x200000, (":audiocpu@0", 0x800), None],
+			"xorwflat": [0xFF0000, 0x100000, 0x440000, 0x200000, ":audiocpu@C000", ":audiocpu@F800"],
+			"thoop2": [0xFE0000, (0x100000, 0x2000), 0x440000, 0x200000, None, None],
+			"glass": [(0xFEC000, 0x4000), (0x100000, 0x3000), 0x440000, 0x200000, None, None],
+			"glass_ds5002fp": [(0xFEC000, 0x4000), (0x100000, 0x3000), 0x440000, 0x200000, None, None],
+			"targeth": [0xFE0000, 0x100000, 0x440000, 0x200000, None, None],
+		},
+	},
+	"wrally": {
+		"size": "368x232", "sizes": {"blmbycar": "384x256", "watrball": "384x240"},
+		"watch": [("work RAM", 0x4000), ("maps", 0x4000), ("objects", 0x1000), ("colors", 0x4000)], "places": [0xFEC000, 0x100000, 0x440000, 0x200000],
+		"machines": {
+			"blmbycar": [0xFEC000, 0x104000, (":spriteram", 0x1000), 0x200000], "watrball": [0xFEC000, 0x104000, (":spriteram", 0x1000), 0x200000],
+		},
+	},
+	"gaelco2": {
+		"size": "320x240", "view": {"touchgo": "Dual Side-by-Side (Gapless)", "touchgo_d5002fp": "Dual Side-by-Side (Gapless)", "wrally2": "Dual Side-by-Side (Gapless)"},
+		"sizes": {
+			"touchgo": "960x240", "touchgo_d5002fp": "960x240", "wrally2": "768x240", "snowboar": "384x240", "play2000": "384x240", "srollnd": "384x240",
+			"saltcrdi": "384x240",
+		},
+		"watch": [("work RAM", 0x10000), ("video RAM", 0x10000), ("colors", 0x2000), ("registers", 4)], "places": [0xFE0000, 0x200000, 0x210000, 0x218004],
+		"machines": {"play2000": [0xFE0000, 0x200000, 0x214000, 0x218004], "srollnd": [0xFE0000, 0x200000, 0x214000, 0x218004]},
+	},
+	"splash": {
+		"size": "368x240", "sizes": {"funystrp": "384x240", "ringball": "384x240"},
+		"watch": [("work RAM", 0x4000), ("pixels", 0x40000), ("maps", 0x2000), ("objects", 0x1000), ("colors", 0x1000), ("sound RAM", 0x1000), ("other: more of it", 0xC000)],
+		"places": [0xFFC000, 0x800000, 0x880000, 0x900000, 0x8C0000, (":audiocpu@F800", 0x800), None],
+		"machines": {
+			"roldfrog": [0xFFC000, 0x800000, 0x880000, 0xD00000, 0x8C0000, ":audiocpu@7000", None],
+			"funystrp": [0xFFC000, 0x800000, 0x880000, 0xD00000, 0x8C0000, ":audiocpu@7000", 0xFF0000],
+			"ringball": [0xFFC000, 0x800000, 0x880000, 0xD00000, 0x8C0000, ":audiocpu@7000", 0xFF0000],
+		},
+	},
+	"xorworld": {
+		"size": "256x224", "watch": [("work RAM", 0x377C), ("map", 0x800), ("objects", 0x80)], "places": [0xFFC884, 0xFFC000, 0xFFC800],
+	},
+	"xorwldms": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x10000), ("front", 0x2000), ("middle", 0x2000), ("back", 0x2000), ("objects", 0x800), ("colors", 0x800), ("scrolls", 0x10),
+			("sound RAM", 0x800)],
+		"places": [0xFF0000, 0x80000, 0x90000, 0xA0000, 0x100000, 0x200000, 0xC0000, ":soundcpu@F000"],
+	},
+	"mastboyo": {
+		"size": "256x224", "watch": [("work RAM", 0x800), ("codes", 0x400), ("looks", 0x400)], "places": [0x4000, 0x5000, 0x5400],
+	},
 }

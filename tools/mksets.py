@@ -77,6 +77,7 @@ AXES = {
 }
 REVERSE = 0x80
 STEP = 0x40    # a trackball or a dial that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
+DS5002 = {"DS5002FP_SET_MON": 0xC6, "DS5002FP_SET_RPCTL": 0xD8, "DS5002FP_SET_CRCR": 0xC1}  # registers of that chip, among its RAM
 UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
@@ -348,6 +349,8 @@ def memories(body, macros, constants):
 			last[4] = max(last[4], seen)  # the file is as long as what is read or passed over in all
 		elif name == "ROM_FILL":
 			rows.append([value(args[2]), 0, value(args[0]), value(args[1]), 0, "FILL", 1, 0, "0"])
+		elif name in DS5002:
+			rows.append([value(args[0]), 0, DS5002[name], 1, 0, "FILL", 1, 0, "0"])
 		elif name == "ROM_COPY":
 			rows.append([value(args[1]), crc(text_of(args[0])), value(args[2]), value(args[3]), 0, "COPY", 1, 0, "0"])
 		elif name not in ("CRC", "SHA1", "BAD_DUMP", "NO_DUMP", "ROM_SYSTEM_BIOS", "ROM_DEFAULT_BIOS"):

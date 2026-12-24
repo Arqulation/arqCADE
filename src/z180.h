@@ -8,7 +8,7 @@
 
 // Hitachi's HD64180, which Zilog sells as the Z80180, and the HD647180X, the same with 16 KiB of ROM, 512 bytes of RAM and seven ports inside: a Z80
 // with some instructions more and fewer states for the others, and a memory management unit that maps its 64 KiB into 1 MiB. The Z80's instructions are
-// Arqulators'; what is here is the rest. Its serial ports, DMA and timers aren't: no board uses them yet.
+// Arqulators'; what is here is the rest. Its serial ports, its timers, and the DMA from and to ports aren't: no board uses them yet.
 //
 // It runs at half its crystal. Times are in its states from the frame's start, as with struct ArcZ80.
 
