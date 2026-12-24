@@ -199,4 +199,19 @@ BOARDS = {
 			("third picture", 0x8000), ("order", 0x8000)],
 		"places": [0x200000, ":mcuram", ":palette", ":spriteram", 0x920000, 0xB20000, 0xD20000, 0xE20000],
 	},
+	"dooyong": {
+		"size": "384x240",
+		"sizes": {"primella": "384x256"},
+		"watch": [("work RAM", 0x10000), ("text", 0x1000), ("sprites", 0x1000), ("colors", 0x1000)],
+		"places": [0x40000, None, None, ":palette"],
+		"machines": {
+			"lastday": [(0xE000, 0x1000), 0xD000, 0xF000, (":palette", 0x800)],
+			"gulfstrm": [(0xC000, 0x1000), 0xE000, 0xD000, (":palette", 0x800)],
+			"pollux": [(0xC000, 0x1000), 0xE000, 0xD000, ":#m_paletteram_flytiger"],
+			"bluehawk": [(0xF000, 0x1000), 0xD000, 0xE000, (":palette", 0x800)],
+			"flytiger": [(0xD000, 0x1000), 0xF000, 0xC000, ":#m_paletteram_flytiger"],
+			"primella": [(0xC000, 0x1400), 0xE000, None, (":palette", 0x800)],
+			"superx": [0xD0000, None, None, ":palette"],
+		},
+	},
 }
