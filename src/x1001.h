@@ -29,10 +29,15 @@ struct X1001Rom {
 	uint16_t top, bottom, width;   // the lines and dots of its picture that are seen
 	int8_t down, downTurned;       // where the sprites are, by a board's wiring, and turned over; and the columns
 	int8_t backDown, backDownTurned;
+	int8_t across, acrossTurned;   // the sprites again, to the right
+	bool banked;                   // two bits of a sprite's color say which 16,384 tiles its number is one of
+	bool together;                 // at the blank the columns are copied the same way as the sprites
+	uint16_t color;                // the first color
 };
 
 void x1001Power(struct X1001* x);
 void x1001Blank(struct X1001* x, const struct X1001Rom* rom);  // on boards that have the pair copy one bank to the other at each blank, if the program lets it
 void x1001Draw(const struct X1001* x, const struct X1001Rom* rom, uint16_t picture[X1001_HEIGHT][X1001_WIDTH]);  // over what is there
+void x1001DrawLines(const struct X1001* x, const struct X1001Rom* rom, int from, int to, uint16_t picture[X1001_HEIGHT][X1001_WIDTH]);  // without the last
 
 #endif
