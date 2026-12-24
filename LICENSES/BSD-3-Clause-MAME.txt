@@ -273,9 +273,16 @@ src/discrete/circuit.c:
   src/devices/sound/disc_inp.hxx                Copyright K.Wilkins
 src/discrete/discrete.h:
   src/devices/sound/discrete.h                  Copyright K.Wilkins, Couriersud, Derrick Renaud, Frank Palazzolo
+src/e132.c and src/e132.h:
+  src/devices/cpu/e132xs/e132xs.cpp             Copyright Pierpaolo Prazzoli
+  src/devices/cpu/e132xs/e132xs.h               Copyright Pierpaolo Prazzoli
+  src/devices/cpu/e132xs/e132xsop.hxx           Copyright Pierpaolo Prazzoli
+  src/devices/cpu/e132xs/e1defs.h               Copyright Pierpaolo Prazzoli
 src/eeprom.h:
   src/devices/machine/eeprom.cpp                Copyright Aaron Giles
 src/es5505.c and src/es5505.h:
+  src/devices/sound/es5506.cpp                  Copyright Aaron Giles
+src/es5506.c and src/es5506.h:
   src/devices/sound/es5506.cpp                  Copyright Aaron Giles
 src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
@@ -1139,6 +1146,44 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/toaplan/toaplan1.cpp                 Copyright Darren Olafson, Quench, Stephane Humbert
   src/mame/toaplan/rallybik.cpp                 Copyright Darren Olafson, Quench, Stephane Humbert
   src/mame/toaplan/fireshrk.cpp                 Copyright Darren Olafson, Quench, Stephane Humbert
+  src/mame/kaneko/snowbros.cpp                  Copyright David Haywood, Mike Coates
+  src/mame/kaneko/kaneko16.cpp                  Copyright Luca Elia, David Haywood
+  src/mame/kaneko/galpanic.cpp                  Copyright Nicola Salmoria
+  src/mame/kaneko/expro02.cpp                   Copyright Nicola Salmoria
+  src/mame/kaneko/airbustr.cpp                  Copyright Luca Elia
+  src/mame/kaneko/djboy.cpp                     Copyright Phil Stroffolino
+  src/mame/kaneko/sandscrp.cpp                  Copyright Luca Elia
+  src/mame/nmk/nmk16.cpp                        Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/kaneko/suprnova.cpp                  Copyright David Haywood, Sylvain Glaize, Paul Priest, Olivier Galibert
+  src/mame/kaneko/jchan.cpp                     Copyright David Haywood
+  src/mame/kaneko/galpani3.cpp                  Copyright David Haywood, Uki
+  src/mame/dooyong/dooyong.cpp                  Copyright Nicola Salmoria, Vas Crabb
+  src/mame/promat/1945kiii.cpp                  Copyright David Haywood
+  src/mame/promat/3x3puzzl.cpp                  Copyright Mariusz Wojcieszek, David Haywood, Stephane Humbert
+  src/mame/f32/crospang.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
+  src/mame/f32/silvmil.cpp                      Copyright David Haywood
+  src/mame/yunsung/nmg5.cpp                     Copyright Pierpaolo Prazzoli
+  src/mame/yunsung/yunsun16.cpp                 Copyright Luca Elia
+  src/mame/yunsung/yunsung8.cpp                 Copyright Luca Elia
+  src/mame/suna/suna16.cpp                      Copyright Luca Elia
+  src/mame/suna/go2000.cpp                      Copyright David Haywood
+  src/mame/suna/suna8.cpp                       Copyright Luca Elia
+  src/mame/suna/goindol.cpp                     Copyright Jarek Parchanski
+  src/mame/playmark/playmark.cpp                Copyright Nicola Salmoria, Pierpaolo Prazzoli, Quench
+  src/mame/playmark/powerbal.cpp                Copyright David Haywood, Pierpaolo Prazzoli
+  src/mame/playmark/sderby.cpp                  Copyright David Haywood, Roberto Fresca
+  src/mame/playmark/drtomy.cpp                  Copyright Pierpaolo Prazzoli
+  src/mame/unico/unico.cpp                      Copyright Luca Elia
+  src/mame/unico/drgnmst.cpp                    Copyright David Haywood
+  src/mame/unico/silkroad.cpp                   Copyright David Haywood, R. Belmont
+  src/mame/unico/goori.cpp                      Copyright David Haywood
+  src/mame/comad/galspnbl.cpp                   Copyright Nicola Salmoria
+  src/mame/comad/zerozone.cpp                   Copyright Brad Oliver
+  src/mame/comad/funybubl.cpp                   Copyright David Haywood
+  src/mame/nmk/cultures.cpp                     Copyright Pierpaolo Prazzoli
+  src/mame/nmk/macrossp.cpp                     Copyright David Haywood, Paul Priest
+  src/mame/promat/gstream.cpp                   Copyright David Haywood
+  src/mame/f32/f-32.cpp                         Copyright Pierpaolo Prazzoli
 src/sn76477.c:
   src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
 src/sp0250.c:
@@ -1307,6 +1352,8 @@ src/tispeech.c:
   src/devices/sound/tms5110.cpp                 Copyright Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
   src/devices/sound/tms5110r.hxx                Copyright Frank Palazzolo, Couriersud, Jonathan Gevaryahu
   src/devices/sound/tms5220.cpp                 Copyright Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
+src/tlcs90.c and src/tlcs90.h:
+  src/devices/cpu/tlcs90/tlcs90.cpp             Copyright Luca Elia
 src/tms32010.c and src/tms32010.h:
   src/devices/cpu/tms320c1x/tms320c1x.cpp       Copyright Tony La Porta
 src/tms36xx.c:
@@ -1314,10 +1361,87 @@ src/tms36xx.c:
 src/tms5110.c:
   src/devices/sound/tms5110.cpp                 Copyright Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
   src/devices/machine/tms6100.cpp               Copyright hap, Couriersud
+src/toaplan/calc.c and src/toaplan/calc.h:
+  src/mame/kaneko/kaneko_hit.cpp                Copyright Luca Elia, David Haywood, Stephane Humbert
+src/toaplan/calc3keys.h:
+  src/mame/kaneko/kaneko_calc3.cpp              Copyright Luca Elia, David Haywood
+src/toaplan/cultures.c:
+  src/mame/nmk/cultures.cpp                     Copyright Pierpaolo Prazzoli
+src/toaplan/decocopy.c:
+  src/mame/shared/decospr.cpp                   Copyright Bryan McPhail, David Haywood
+src/toaplan/dooyong.c:
+  src/mame/dooyong/dooyong.cpp                  Copyright Nicola Salmoria, Vas Crabb
+  src/mame/dooyong/dooyong_tilemap.cpp          Copyright Vas Crabb
+src/toaplan/drgnmst.c:
+  src/mame/unico/drgnmst.cpp                    Copyright David Haywood
+  src/mame/unico/drgnmst_v.cpp                  Copyright David Haywood
+src/toaplan/drtomy.c:
+  src/mame/playmark/drtomy.cpp                  Copyright Pierpaolo Prazzoli
 src/toaplan/dsp.c and src/toaplan/dsp.h:
   src/mame/toaplan/toaplan_dsp.cpp              Copyright Darren Olafson, Quench, Stephane Humbert
+src/toaplan/f32.c:
+  src/mame/f32/crospang.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
+  src/mame/f32/silvmil.cpp                      Copyright David Haywood
+src/toaplan/funybubl.c:
+  src/mame/comad/funybubl.cpp                   Copyright David Haywood
+src/toaplan/galpani3.c:
+  src/mame/kaneko/galpani3.cpp                  Copyright David Haywood, Uki
+  src/mame/kaneko/kaneko_grap2.cpp              Copyright David Haywood
+src/toaplan/galspnbl.c:
+  src/mame/comad/galspnbl.cpp                   Copyright Nicola Salmoria
+  src/mame/shared/tecmo_spr.cpp                 Copyright David Haywood
+src/toaplan/goindol.c:
+  src/mame/suna/goindol.cpp                     Copyright Jarek Parchanski
+src/toaplan/goori.c:
+  src/mame/unico/goori.cpp                      Copyright David Haywood
 src/toaplan/gp9001.c and src/toaplan/gp9001.h:
   src/mame/toaplan/gp9001.cpp                   Copyright Quench, David Haywood
+src/toaplan/gstream.c:
+  src/mame/promat/gstream.cpp                   Copyright David Haywood
+  src/mame/f32/f-32.cpp                         Copyright Pierpaolo Prazzoli
+src/toaplan/jchan.c:
+  src/mame/kaneko/jchan.cpp                     Copyright David Haywood
+src/toaplan/kaneko16.c:
+  src/mame/kaneko/kaneko16.cpp                  Copyright Luca Elia, David Haywood
+  src/mame/kaneko/kaneko16_v.cpp                Copyright Luca Elia, David Haywood
+src/toaplan/kanguard.c and src/toaplan/kanguard.h:
+  src/mame/kaneko/kaneko_calc3.cpp              Copyright Luca Elia, David Haywood
+  src/mame/kaneko/kaneko_toybox.cpp             Copyright David Haywood, Luca Elia, Sebastien Volpe
+src/toaplan/kanspr.c and src/toaplan/kanspr.h:
+  src/mame/kaneko/kaneko_spr.cpp                Copyright Luca Elia, David Haywood
+src/toaplan/macrossp.c:
+  src/mame/nmk/macrossp.cpp                     Copyright David Haywood, Paul Priest
+src/toaplan/nmg5.c:
+  src/mame/yunsung/nmg5.cpp                     Copyright Pierpaolo Prazzoli
+src/toaplan/nmk16.c:
+  src/mame/nmk/nmk16.cpp                        Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk16_v.cpp                      Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk_irq.cpp                      Copyright Sergio Galiano
+src/toaplan/nmkguard.c and src/toaplan/nmkguard.h:
+  src/mame/nmk/nmk16.cpp                        Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk214.cpp                       Copyright Sergio Galiano
+src/toaplan/nmkside.c and src/toaplan/nmkside.h:
+  src/mame/nmk/nmk16.cpp                        Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk004.cpp                       Copyright David Haywood, Alex Marshall
+  src/mame/shared/seibusound.cpp                Copyright Bryan McPhail, R. Belmont
+src/toaplan/nmkvideo.c and src/toaplan/nmkvideo.h:
+  src/mame/nmk/nmk16.cpp                        Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk16_v.cpp                      Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+  src/mame/nmk/nmk16spr.cpp                     Copyright Mirko Buffoni, Nicola Salmoria, Bryan McPhail, David Haywood, R. Belmont, Alex Marshall, Angelo Salese, Luca Elia
+src/toaplan/pandora.c and src/toaplan/pandora.h:
+  src/mame/kaneko/kan_pand.cpp                  Copyright David Haywood, Luca Elia
+src/toaplan/panic.c:
+  src/mame/kaneko/galpanic.cpp                  Copyright Nicola Salmoria
+  src/mame/kaneko/expro02.cpp                   Copyright Nicola Salmoria
+src/toaplan/playmark.c:
+  src/mame/playmark/playmark.cpp                Copyright Nicola Salmoria, Pierpaolo Prazzoli, Quench
+  src/mame/playmark/playmark_v.cpp              Copyright Nicola Salmoria, Pierpaolo Prazzoli, Quench
+  src/devices/machine/ticket.cpp                Copyright Aaron Giles
+src/toaplan/powerbal.c:
+  src/mame/playmark/powerbal.cpp                Copyright David Haywood, Pierpaolo Prazzoli
+src/toaplan/promat.c:
+  src/mame/promat/1945kiii.cpp                  Copyright David Haywood
+  src/mame/promat/3x3puzzl.cpp                  Copyright Mariusz Wojcieszek, David Haywood, Stephane Humbert
 src/toaplan/ps6406.c and src/toaplan/ps6406.h:
   src/mame/psikyo/psikyosh_v.cpp                Copyright David Haywood, Paul Priest
 src/toaplan/ps6807.c and src/toaplan/ps6807.h:
@@ -1330,12 +1454,35 @@ src/toaplan/psikyo.c:
 src/toaplan/psikyosh.c:
   src/mame/psikyo/psikyosh.cpp                  Copyright David Haywood, Paul Priest
   src/mame/psikyo/psikyo4.cpp                   Copyright David Haywood, Paul Priest
+src/toaplan/rlespr.c and src/toaplan/rlespr.h:
+  src/mame/kaneko/kaneko_rlespr.cpp             Copyright David Haywood
+src/toaplan/sandscrp.c:
+  src/mame/kaneko/sandscrp.cpp                  Copyright Luca Elia
 src/toaplan/scu.c and src/toaplan/scu.h:
   src/mame/toaplan/toaplan_scu.cpp              Copyright Quench
+src/toaplan/sderby.c:
+  src/mame/playmark/sderby.cpp                  Copyright David Haywood, Roberto Fresca
+src/toaplan/silkroad.c:
+  src/mame/unico/silkroad.cpp                   Copyright David Haywood, R. Belmont
+src/toaplan/skns.c:
+  src/mame/kaneko/suprnova.cpp                  Copyright David Haywood, Sylvain Glaize, Paul Priest, Olivier Galibert
+  src/mame/kaneko/suprnova_v.cpp                Copyright David Haywood, Sylvain Glaize, Paul Priest, Olivier Galibert
+  src/mame/kaneko/suprnova.h                    Copyright David Haywood, Sylvain Glaize, Paul Priest, Olivier Galibert
 src/toaplan/slapfght.c:
   src/mame/toaplan/slapfght.cpp                 Copyright K.Wilkins, Stephane Humbert
   src/mame/toaplan/slapfght_m.cpp               Copyright K.Wilkins, Stephane Humbert
   src/mame/toaplan/slapfght_v.cpp               Copyright K.Wilkins
+src/toaplan/snowbros.c:
+  src/mame/kaneko/snowbros.cpp                  Copyright David Haywood, Mike Coates
+  src/mame/kaneko/snowbros_v.cpp                Copyright David Haywood, Luca Elia
+src/toaplan/suna16.c:
+  src/mame/suna/suna16.cpp                      Copyright Luca Elia
+  src/mame/suna/suna16_v.cpp                    Copyright Luca Elia
+  src/mame/suna/go2000.cpp                      Copyright David Haywood
+src/toaplan/suna8.c:
+  src/mame/suna/suna8.cpp                       Copyright Luca Elia
+  src/mame/suna/suna8_v.cpp                     Copyright Luca Elia
+  src/mame/suna/suna8_a.cpp                     Copyright Luca Elia
 src/toaplan/toaplan1.c:
   src/mame/toaplan/toaplan1.cpp                 Copyright Darren Olafson, Quench, Stephane Humbert
   src/mame/toaplan/rallybik.cpp                 Copyright Darren Olafson, Quench, Stephane Humbert
@@ -1343,6 +1490,8 @@ src/toaplan/toaplan1.c:
   src/mame/toaplan/toaplan_bcu.cpp              Copyright Darren Olafson, Quench
   src/mame/toaplan/toaplan_fcu.cpp              Copyright Darren Olafson, Quench
   src/mame/toaplan/toaplan_video_controller.cpp Copyright Darren Olafson, Quench
+src/toaplan/toyboxkeys.h:
+  src/mame/kaneko/kaneko_toybox.cpp             Copyright David Haywood, Luca Elia, Sebastien Volpe
 src/toaplan/tp2.c:
   src/mame/toaplan/batsugun.cpp                 Copyright Quench, Yochizo, David Haywood
   src/mame/toaplan/dogyuun.cpp                  Copyright Quench, Yochizo, David Haywood
@@ -1371,11 +1520,24 @@ src/toaplan/tp2sound.c and src/toaplan/tp2sound.h:
   src/mame/toaplan/raizing.cpp                  Copyright Quench, Yochizo, David Haywood
   src/mame/toaplan/raizing_batrider.cpp         Copyright Quench, Yochizo, David Haywood
   src/mame/toaplan/tekipaki.cpp                 Copyright Quench, Yochizo, David Haywood
+src/toaplan/trio.c:
+  src/mame/kaneko/airbustr.cpp                  Copyright Luca Elia
+  src/mame/kaneko/djboy.cpp                     Copyright Phil Stroffolino
 src/toaplan/twincobr.c:
   src/mame/toaplan/twincobr.cpp                 Copyright Quench
   src/mame/toaplan/twincobr_m.cpp               Copyright Quench
   src/mame/toaplan/twincobr_v.cpp               Copyright Quench
   src/mame/toaplan/wardner.cpp                  Copyright Quench
+src/toaplan/unico.c:
+  src/mame/unico/unico.cpp                      Copyright Luca Elia
+src/toaplan/view2.c and src/toaplan/view2.h:
+  src/mame/kaneko/kaneko_tmap.cpp               Copyright Luca Elia, David Haywood
+src/toaplan/yunsun16.c:
+  src/mame/yunsung/yunsun16.cpp                 Copyright Luca Elia
+src/toaplan/yunsung8.c:
+  src/mame/yunsung/yunsung8.cpp                 Copyright Luca Elia
+src/toaplan/zerozone.c:
+  src/mame/comad/zerozone.cpp                   Copyright Brad Oliver
 src/upi41.c and src/upi41.h:
   src/devices/cpu/mcs48/mcs48.cpp               Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud
 src/v3021.c and src/v3021.h:
