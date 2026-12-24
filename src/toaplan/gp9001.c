@@ -98,6 +98,10 @@ uint16_t gp9001Beam(unsigned line, unsigned dot) {
 
 // --- The picture ---
 
+static unsigned scrolled(const struct Gp9001* v, const struct Gp9001Rom* r, unsigned n) {
+	return v->scroll[n] + (unsigned) (r->moved ? r->moved[n] : 0);
+}
+
 static void pieceDraw(const struct Gp9001Rom* r, uint32_t piece, uint16_t look, bool flipX, bool flipY, int x, int y, struct Gp9001Plane* to) {
 	if (x <= -8 || x >= GP9001_WIDTH || y <= -8 || y >= GP9001_HEIGHT) {
 		return;
@@ -122,7 +126,7 @@ static int placeOf(unsigned at, bool flip, bool turned, int size) {
 
 void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint16_t list[GP9001_LIST], struct Gp9001Plane* to) {
 	bool const turnX = v->turned >> 6 & 1, turnY = v->turned >> 7;
-	unsigned const across = v->scroll[6] - (turnX ? 0x17B : 0x1CC), down = v->scroll[7] - (turnY ? 0x108 : 0x1EF);
+	unsigned const across = scrolled(v, r, 6) - (turnX ? 0x17B : 0x1CC), down = scrolled(v, r, 7) - (turnY ? 0x108 : 0x1EF);
 	unsigned x = 0u - across, y = 0u - down;  // (of the sprite before, which one may be placed from)
 	int clocks = DRAWING_CLOCKS;
 	for (unsigned line = 0; line < GP9001_HEIGHT; line++) {
@@ -159,7 +163,7 @@ void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint
 // Over what is in a line that has GP9001_BESIDE dots more at both ends
 static void mapLine(const struct Gp9001* v, const struct Gp9001Rom* r, unsigned map, unsigned y, uint16_t* to) {
 	bool const turnX = v->turned >> (2 * map) & 1, turnY = v->turned >> (2 * map + 1) & 1;
-	unsigned const across = v->scroll[2 * map], down = v->scroll[2 * map + 1];
+	unsigned const across = scrolled(v, r, 2 * map), down = scrolled(v, r, 2 * map + 1);
 	// (Turned, it is the last dot of the line that comes first.)
 	unsigned x = (turnX ? across - 0x229 + 2 * map - GP9001_WIDTH : across - 0x1D6 - 2 * map) & MAP_MASK;
 	unsigned const line = (turnY ? down - 0x211 - y : down - 0x1EF + y) & MAP_MASK;

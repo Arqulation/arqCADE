@@ -36,6 +36,7 @@ struct Gp9001Rom {
 	uint32_t half;               // bytes from the first half of a piece to its second
 	uint32_t count;              // pieces
 	const uint8_t* banks;        // which 32,768 pieces stand in for each such part, eight of them; or NULL
+	const int16_t* moved;        // what a copy of the chip adds to each of the scroll registers; or NULL
 };
 
 void gp9001Load(struct Gp9001Rom* r, uint8_t* data, uint32_t size);  // (it puts the dots in order, where they are)

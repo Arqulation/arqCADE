@@ -66,7 +66,8 @@ static struct ArcZ180Bus hbus;
 
 static uint8_t okiByte(const struct Oki* o, uint32_t at) {
 	const struct Samples* const s = &samples[o - side.oki];
-	uint32_t const place = with.pieces ? (uint32_t) o->bank[at < 0x400 ? at >> 8 : at >> 16] * OKI_QUARTER + (at & (OKI_QUARTER - 1)) : (uint32_t) o->bank[0] * OKI_BANK + at;
+	uint32_t const place = with.parts == TP2_QUARTERS ? (uint32_t) o->bank[at < 0x400 ? at >> 8 : at >> 16] * OKI_QUARTER + (at & (OKI_QUARTER - 1))
+		: with.parts == TP2_LAST ? at + (at >> 16 == 3 ? (uint32_t) o->bank[0] * OKI_QUARTER : 0) : (uint32_t) o->bank[0] * OKI_BANK + at;
 	return place < s->size ? s->data[place] : 0;
 }
 #define MSM6295_NAME(x) tp2Msm##x
@@ -510,7 +511,7 @@ static unsigned sampleClocks(void) {
 
 static void clocksSet(void) {
 	side.clock.hertz = with.hertz, side.chipClock.hertz = with.chipHertz, side.okiClock.hertz = with.okiHertz, side.rateClock.hertz = PLAIN_RATE;
-	side.clock.base = side.chipClock.base = side.okiClock.base = side.rateClock.base = TP2_HERTZ;
+	side.clock.base = side.chipClock.base = side.okiClock.base = side.rateClock.base = with.ticks;
 }
 
 static bool memories(void) {
@@ -530,6 +531,7 @@ static bool memories(void) {
 
 bool tp2SoundLoad(const struct Tp2Sound* s, char* problem, size_t size) {
 	with = *s;
+	with.ticks = with.ticks ? with.ticks : TP2_HERTZ;
 	if (!memories()) {
 		snprintf(problem, size, "This set has no sound ROMs that arqCADE knows");
 		return false;
@@ -617,7 +619,7 @@ void tp2SoundPower(void) {
 void tp2SoundLoaded(void) {
 	struct ArcClock* const clocks[4] = { &side.clock, &side.chipClock, &side.okiClock, &side.rateClock };
 	for (unsigned i = 0; i < 4; i++) {
-		clocks[i]->rest %= TP2_HERTZ;
+		clocks[i]->rest %= with.ticks;
 	}
 	clocksSet();
 	side.held &= 1, side.waits &= 1, side.bank &= 15;
