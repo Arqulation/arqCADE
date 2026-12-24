@@ -43,4 +43,10 @@ BOARDS = {
 		"watch": [("work RAM", 0x800), ("kept RAM", 0x800), ("map", 0x400), ("sprites", 0x400)],
 		"places": [0x6000, 0x6800, 0x7400, 0x7000],
 	},
+	"popeye": {
+		"size": "512x448",
+		"watch": [("work RAM", 0x800), ("high RAM", 0x400), ("characters", 0x400), ("their colors", 0x400), ("blocks behind", 0x1000)],
+		"places": [(0x8800, 0x400), 0x8C00, ":videoram", ":colorram", ":#m_background_ram"],
+		"machines": dict.fromkeys(["skyskipr", "popeyej", "popeyejo", "popeyebl", "popeyeb2"], [0x8000, 0x8C00, ":videoram", ":colorram", ":#m_background_ram"]),
+	},
 }
