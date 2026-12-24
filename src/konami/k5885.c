@@ -33,7 +33,8 @@ static struct {
 	struct ArcTiles tiles[2], sprites[2], halves[2];  // of 8 x 8 dots, of 16 x 16, and the second kind as four of the first
 	uint16_t many[256];                               // the colors of dots with eight bits
 	uint16_t tilePens[SETS][16], spritePens[2][SETS][16];
-	bool other;                                       // farwest
+	bool other;                                       // farwest,
+	bool clocked;                                     // finalizrb: its 8749 has a clock at T1
 } hw;
 
 // --- What they share ---
@@ -49,6 +50,7 @@ static void turned(void) {
 
 static void reset(void) {
 	memset(board.registers, 0, sizeof(board.registers));
+	small.mcs.clocked = hw.clocked;
 	turned();
 }
 
@@ -456,7 +458,7 @@ static const struct SmallChip ddribbleChips[] = {
 
 enum { FINALIZR_P1, FINALIZR_P2, FINALIZR_SYSTEM, FINALIZR_DSW1, FINALIZR_DSW2, FINALIZR_DSW3 };
 enum { FINALIZR_SN, FINALIZR_DAC };
-enum { FINALIZR_LIST = 0x200, T1_CLOCKS = 24, NOT_BLANK = 0x80 };
+enum { FINALIZR_LIST = 0x200, NOT_BLANK = 0x80 };
 
 static uint8_t finalizrRead(uint16_t at) {
 	switch (at) {
@@ -503,8 +505,9 @@ static uint8_t finalizrIn(uint16_t port) {
 	return port == SMALL_T0 || port == SMALL_T1 ? 0 : 0xFF;
 }
 
-static uint8_t finalizrbIn(uint16_t port) {  // the clock that it gives out at T0 comes back at T1
-	return port == SMALL_T1 ? (uint8_t) (small.mcs.clock / T1_CLOCKS & 1) : finalizrIn(port);
+static uint8_t finalizrbIn(uint16_t port) {  // the clock that it gives out at T0 comes back at T1, as a 48th of its crystal's (MAME)
+	enum { CYCLE = 15, HALF = 24 };
+	return port == SMALL_T1 ? (uint8_t) (small.mcs.clock * CYCLE / HALF & 1) : finalizrIn(port);
 }
 
 static void finalizrOut(uint16_t port, uint8_t data) {
@@ -535,6 +538,11 @@ static bool finalizrLoad(void) {
 	smallMap(MAIN, 0x3000, 0x3FFF, objects(0), objects(0));
 	arcWork = (struct ArcWork) { objects(0), 0x1000, 0x3000 };
 	return programsMap(MAIN, 0x4000, 0x4000);
+}
+
+static bool finalizrbLoad(void) {
+	hw.clocked = true;
+	return finalizrLoad();
 }
 
 static void finalizrLine(unsigned n) {
@@ -922,7 +930,7 @@ static const struct SmallMachine machines[] = {
 		.cpus = { { SMALL_KONAMI1, MAIN_HERTZ, "maincpu", finalizrRead, finalizrWrite, NULL, NULL, false },
 			{ SMALL_8039, 9216000, "audiocpu", finalizrLatchRead, NULL, finalizrbIn, finalizrOut, false } },
 		.ports = { "P1", "P2", "SYSTEM", "DSW1", "DSW2", "DSW3" }, .chips = finalizrChips,
-		.load = finalizrLoad, .line = finalizrLine, .show = finalizrShow },
+		.load = finalizrbLoad, .line = finalizrLine, .show = finalizrShow },
 	{ IRONHORS, .name = "ironhors",
 		.cpus = { { SMALL_6809, MAIN_HERTZ, "maincpu", ironhorsRead, ironhorsWrite, NULL, NULL, false },
 			{ SMALL_Z80, 2 * MAIN_HERTZ, "soundcpu", ironhorsSoundRead, NULL, ironhorsSoundIn, ironhorsSoundOut, false } },
