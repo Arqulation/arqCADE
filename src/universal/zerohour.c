@@ -23,7 +23,7 @@ enum { SIDE = 32, GROUP = 0x20, PANEL = 28 };
 enum { BLACK = 2 * UNIVERSAL_COLORS, WHITE };         // colors behind the others
 enum { RECORDED, DAC };                               // sound chips
 enum { SHOT, ROCK_1, ROCK_2, WARNING = 7, MOTOR, COIN, SOUNDS };  // recorded sounds; the first eight are on the channels of the triggers
-enum { BEEPS = NODE_01, BEEP_PITCH, BEEP_ON };        // inputs of redclash's circuit
+enum { BEEPS = NODE_01, BEEP_PITCH = NODE_02, BEEP_ON = NODE_03 }; // inputs of redclash's circuit
 
 static struct UniversalStars stars;
 static struct {
