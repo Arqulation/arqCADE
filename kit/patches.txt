@@ -26,6 +26,45 @@ s1945nj maincpu:19648=4e714e714e71 maincpu:634=6024
 s1945bl maincpu:19648=4e714e714e71 maincpu:634=6024
 tengai maincpu:9fe=4e714e714e71 maincpu:5ca=6024
 tengaij maincpu:9fe=4e714e714e71 maincpu:5ca=6024
+# Psikyo's SH-2 programs count the turns of their waiting loops too, and multiply the seed of their random numbers by that: here each count is 1
+soldivid maincpu:1ae2a=e201 maincpu:1ae3e=e101 maincpu:1ae62=e301 maincpu:1ae76=e101 maincpu:1af60=e301 maincpu:1af74=e101 maincpu:1af98=e301 maincpu:1afac=e101
+soldividk maincpu:1ae2e=e201 maincpu:1ae42=e101 maincpu:1ae66=e301 maincpu:1ae7a=e101 maincpu:1af64=e301 maincpu:1af78=e101 maincpu:1af9c=e301 maincpu:1afb0=e101
+s1945ii maincpu:203d0=e101 maincpu:203e4=e101 maincpu:20406=e301 maincpu:2041a=e101 maincpu:2062e=e101 maincpu:20642=e101 maincpu:20670=e301 maincpu:20684=e101 maincpu:208cc=e101 maincpu:208e0=e101 maincpu:2090e=e301 maincpu:20922=e101
+daraku maincpu:47576=e201 maincpu:47592=e101 maincpu:47600=e101 maincpu:4761c=e101 maincpu:478aa=e201 maincpu:47910=e101 maincpu:47944=e101 maincpu:47978=e101
+sbomber maincpu:21842=e201 maincpu:2185a=e301 maincpu:21882=e101 maincpu:2189a=e301 maincpu:21aca=e201 maincpu:21ae2=e301 maincpu:21b16=e101 maincpu:21b2e=e301 maincpu:21da2=e201 maincpu:21dba=e301 maincpu:21dee=e101 maincpu:21e06=e301
+sbombera maincpu:2136e=e201 maincpu:21386=e301 maincpu:213ae=e101 maincpu:213c6=e301 maincpu:215f6=e201 maincpu:2160e=e301 maincpu:21642=e101 maincpu:2165a=e301 maincpu:218ce=e201 maincpu:218e6=e301 maincpu:2191a=e101 maincpu:21932=e301
+gunbird2 maincpu:2909a=e201 maincpu:290b2=e301 maincpu:290dc=e101 maincpu:290f6=e301 maincpu:2930c=e201 maincpu:29326=e301 maincpu:2934e=e101 maincpu:29366=e301 maincpu:2958a=e201 maincpu:295a2=e301 maincpu:295cc=e101 maincpu:295e6=e301
+gunbird2a maincpu:2909a=e201 maincpu:290b2=e301 maincpu:290dc=e101 maincpu:290f6=e301 maincpu:2930c=e201 maincpu:29326=e301 maincpu:2934e=e101 maincpu:29366=e301 maincpu:2958a=e201 maincpu:295a2=e301 maincpu:295cc=e101 maincpu:295e6=e301
+s1945iii maincpu:2bb8a=e201 maincpu:2bba2=e301 maincpu:2bbcc=e101 maincpu:2bbe6=e301 maincpu:2be08=e201 maincpu:2be22=e301 maincpu:2be4a=e101 maincpu:2be62=e301 maincpu:2c0a2=e201 maincpu:2c0ba=e301 maincpu:2c0e4=e101 maincpu:2c0fe=e301 maincpu:2c344=e201 maincpu:2c35e=e301 maincpu:2c386=e101 maincpu:2c39e=e301
+dragnblz maincpu:27b66=e201 maincpu:27b7e=e301 maincpu:27ba8=e101 maincpu:27bc2=e301 maincpu:27e0c=e201 maincpu:27e26=e301 maincpu:27e4e=e101 maincpu:27e66=e301 maincpu:280ce=e201 maincpu:280e6=e301 maincpu:28110=e101 maincpu:2812a=e301 maincpu:2839a=e201 maincpu:283b2=e301 maincpu:283dc=e101 maincpu:283f6=e301
+tgm2 maincpu:2906e=e301 maincpu:29086=e301 maincpu:290c2=e101 maincpu:290da=e301 maincpu:291bc=e301 maincpu:291d6=e301 maincpu:2928c=e101 maincpu:292a6=e301 maincpu:293c2=e301 maincpu:293da=e301 maincpu:29414=e101 maincpu:2942e=e301 maincpu:29608=e201 maincpu:29622=e301 maincpu:2965a=e101 maincpu:29672=e301
+tgm2p maincpu:2b56e=e301 maincpu:2b586=e301 maincpu:2b5c2=e101 maincpu:2b5da=e301 maincpu:2b6bc=e301 maincpu:2b6d6=e301 maincpu:2b78c=e101 maincpu:2b7a6=e301 maincpu:2b8c2=e301 maincpu:2b8da=e301 maincpu:2b914=e101 maincpu:2b92e=e301 maincpu:2bb08=e201 maincpu:2bb22=e301 maincpu:2bb5a=e101 maincpu:2bb72=e301
+gnbarich maincpu:2d20e=e201 maincpu:2d226=e301 maincpu:2d250=e101 maincpu:2d26a=e301 maincpu:2d4ae=e201 maincpu:2d4c6=e301 maincpu:2d4f0=e101 maincpu:2d50a=e301 maincpu:2d768=e201 maincpu:2d782=e301 maincpu:2d7aa=e101 maincpu:2d7c2=e301 maincpu:2da16=e201 maincpu:2da2e=e301 maincpu:2da58=e101 maincpu:2da72=e301
+mjgtaste maincpu:325fa=e201 maincpu:32612=e301 maincpu:3263c=e101 maincpu:32656=e301 maincpu:32842=e201 maincpu:3285a=e301 maincpu:32884=e101 maincpu:3289e=e301
+loderndf maincpu:1b10=e101 maincpu:1b3e=e301
+loderndfa maincpu:1b1c=e101 maincpu:1b4a=e301
+hotdebut maincpu:293c=e101 maincpu:2956=e301 maincpu:29bc=e101 maincpu:29ee=e201
+
+# Toaplan's Z80 boards of 1985 and 1986. The numbers leave the sum of every 8 KB as it was: some of these programs look at it
+perfrman maincpu:205a=3e1f maincpu:2078=3efd maincpu:20cf=3e45 maincpu:2145=3ed7 maincpu:224e=3e6b maincpu:264e=3eb1 maincpu:27e5=3e91 maincpu:27fa=3e8b maincpu:297a=3eb7 maincpu:31d7=3e65 maincpu:32da=3edd maincpu:32ec=3e3f maincpu:3527=3e03 maincpu:3549=3e19 maincpu:3f99=3e0e maincpu:43dc=3e0e
+perfrmanu maincpu:205a=3e1f maincpu:2078=3efd maincpu:20cf=3e45 maincpu:2145=3ed7 maincpu:224e=3e6b maincpu:264e=3eb1 maincpu:27e5=3e91 maincpu:27fa=3e8b maincpu:297a=3eb7 maincpu:31d7=3e65 maincpu:32da=3edd maincpu:32ec=3e3f maincpu:3527=3e03 maincpu:3549=3e19 maincpu:3f99=3e0e maincpu:43dc=3e0e
+tigerh maincpu:273f=3e0e maincpu:a562=3e0e
+tigerhj maincpu:273f=3e0e maincpu:a552=3e0e
+tigerhb1 maincpu:273f=3e0e maincpu:a552=3e0e
+tigerhb2 maincpu:273f=3e0e maincpu:a552=3e0e
+tigerhb3 maincpu:273f=3e0e maincpu:a552=3e0e
+tigerhbt maincpu:273f=3e0e maincpu:a552=3e0e
+slapfigh maincpu:4bfd=3e0e
+slapfigha maincpu:4bf6=3e0e
+slapfighb1 maincpu:4bfd=3e0e
+slapfighb2 maincpu:4bfd=3e0e
+slapfighb3 maincpu:4bfd=3e0e
+alcon maincpu:4bfd=3e0e
+grdian maincpu:1faa=3e0e maincpu:2313=3e1f maincpu:2781=3efd maincpu:2ed4=3e0e maincpu:4abd=3e1f maincpu:5038=3efd maincpu:57b5=3e0e maincpu:63a3=3e1f maincpu:718d=3efd maincpu:7382=3e45 maincpu:7c72=3ed7
+getstarj maincpu:209a=3e1f maincpu:23f6=3efd maincpu:2864=3e45 maincpu:2fb7=3ed7 maincpu:4b67=3e1f maincpu:50e2=3efd maincpu:585f=3e0e maincpu:6446=3e1f maincpu:7248=3efd maincpu:743d=3e45 maincpu:7d2d=3ed7
+getstarb1 maincpu:209a=3e1f maincpu:23f6=3efd maincpu:2864=3e45 maincpu:2fb7=3ed7 maincpu:4b67=3e1f maincpu:50e2=3efd maincpu:585f=3e0e maincpu:6446=3e1f maincpu:7248=3efd maincpu:743d=3e45 maincpu:7d2d=3ed7
+getstarb2 maincpu:209a=3e1f maincpu:23f6=3efd maincpu:2864=3e45 maincpu:2fb7=3ed7 maincpu:4b67=3e1f maincpu:50e2=3efd maincpu:585f=3e0e maincpu:6446=3e1f maincpu:7248=3efd maincpu:743d=3e45 maincpu:7d2d=3ed7
+
 # System 1's. Where a program is encrypted, "ours/" is what arqCADE's ROM has to hold for "ld a,NN" to come out of it, and "mame/" what MAME's memories hold
 # once it has decoded them.
 regulusu maincpu:1746=3e35

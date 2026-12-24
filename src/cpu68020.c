@@ -15,6 +15,19 @@ static int64_t clock_, until_;
 
 enum { OFFSET = (1 << ARC_68K_PAGE) - 1, BUS_CYCLE = 3 };
 
+// A program that waits goes round a short loop that only reads memory. Nothing else runs while a processor does, so that once a round has left everything
+// as it was, without a write and without asking the board, all further ones up to the end of the run do too: they are skipped. (Psikyo's programs count
+// those rounds: countOf.)
+static struct {
+	struct M68020 cpu;  // at the loop's start, a round ago,
+	int64_t clock;      // and when that was
+	uint32_t at;        // where the loop starts
+	uint32_t writes;    // since then
+	bool whole;         // cpu and clock are of this loop
+	bool asked;         // the board was, since then
+} turn;
+enum { NOWHERE = 1, NEAR = 64 };
+
 // Memory is words in the host's order, as the 68000s' is, so that boards and their chips see the same in either's.
 static inline uint32_t wordAt(const uint8_t* page, uint32_t address) {
 	uint16_t word;
@@ -39,6 +52,7 @@ static inline void wordTo(uint8_t* page, uint32_t address, uint32_t data) {
 
 // What isn't plain memory, a longword of the bus at a time
 static uint32_t otherRead(int size, uint32_t address) {
+	turn.asked = true;
 	unsigned const at = address & 3, bits = (unsigned) size * 8;
 	uint32_t const mask = size == 4 ? 0xFFFFFFFF : (1u << bits) - 1, all = address & 0xFFFFFC;
 	if (at + (unsigned) size <= 4) {
@@ -52,6 +66,7 @@ static uint32_t otherRead(int size, uint32_t address) {
 }
 
 static void otherWrite(int size, uint32_t address, uint32_t data) {
+	turn.asked = true;
 	unsigned const at = address & 3, bits = (unsigned) size * 8;
 	uint32_t const mask = size == 4 ? 0xFFFFFFFF : (1u << bits) - 1, all = address & 0xFFFFFC;
 	data &= mask;
@@ -113,7 +128,7 @@ static inline uint32_t busRead(int size, uint32_t address) {
 }
 
 static inline void busWrite(int size, uint32_t address, uint32_t data) {
-	address &= 0xFFFFFF;
+	address &= 0xFFFFFF, turn.writes++;
 	clock_ += (address & 3) + (unsigned) size > 4 ? 2 * BUS_CYCLE : BUS_CYCLE;
 	if (__builtin_expect((address & OFFSET) + (unsigned) size > OFFSET + 1, 0)) {
 		crossingWrite(size, address, data);
@@ -137,7 +152,11 @@ static inline void busWrite(int size, uint32_t address, uint32_t data) {
 static inline uint32_t programRead(uint32_t address) {
 	address &= 0xFFFFFC;
 	const uint8_t* const page = bus->read[address >> ARC_68K_PAGE];
-	return __builtin_expect(page != NULL, 1) ? longAt(page, address) : bus->readOther(address, 0xFFFFFFFF);
+	if (__builtin_expect(page != NULL, 1)) {
+		return longAt(page, address);
+	}
+	turn.asked = true;
+	return bus->readOther(address, 0xFFFFFFFF);
 }
 
 static unsigned acknowledge(unsigned level) {
@@ -156,6 +175,49 @@ static unsigned acknowledge(unsigned level) {
 #define M68020_ACKNOWLEDGE(level) acknowledge(level)
 #define M68020_STOPPED() ((void) (clock_ = clock_ > until_ ? clock_ : until_))
 #include "m68020.inc"
+
+static inline uint32_t wordHere(uint32_t address) {
+	const uint8_t* const page = bus->read[address >> ARC_68K_PAGE & (ARC_68K_PAGES - 1)];
+	return page ? wordAt(page, address) : 0;
+}
+
+// The count of a loop that is no more than addq.l or addq.w #1,A; tst.w B or cmp.w B,Dn; beq: A, or 0
+static uint32_t countOf(uint32_t at, uint32_t* most) {
+	uint32_t const a = (wordHere(at + 2) << 16 | wordHere(at + 4)) & 0xFFFFFF, b = (wordHere(at + 8) << 16 | wordHere(at + 10)) & 0xFFFFFF;
+	uint32_t const adds = wordHere(at), looks = wordHere(at + 6), size = adds == 0x5279 ? 2 : 4;
+	bool const those = (adds == 0x52B9 || adds == 0x5279) && (looks == 0x4A79 || (looks & 0xF1FF) == 0xB079) && wordHere(at + 12) == 0x67F2;
+	bool const apart = b + 2 <= a || a + size <= b;
+	*most = size == 2 ? UINT16_MAX : UINT32_MAX;
+	return those && apart && !(a & 1) && (a & OFFSET) + size <= OFFSET + 1 && bus->read[a >> ARC_68K_PAGE] == bus->write[a >> ARC_68K_PAGE] ? a : 0;
+}
+
+// Called at a loop's start, behind a branch back
+static void turnEnds(void) {
+	uint32_t most, count = turn.writes == 1 ? countOf(cpu.pc, &most) : 0;
+	if (turn.at != cpu.pc || turn.asked || (turn.writes && !count)) {
+		turn.at = cpu.pc, turn.whole = false;
+	} else if (turn.whole && !memcmp(&turn.cpu, &cpu, sizeof(cpu))) {
+		int64_t const length = clock_ - turn.clock;
+		int64_t rounds = (until_ - 1 - clock_) / length;
+		if (count) {
+			uint8_t* const page = bus->write[count >> ARC_68K_PAGE];
+			uint32_t const counted = most == UINT16_MAX ? wordAt(page, count) : longAt(page, count);
+			rounds = rounds < most - counted ? rounds : most - counted;  // (what it carries over would show)
+			if (most == UINT16_MAX) {
+				wordTo(page, count, counted + (uint32_t) rounds);
+			} else {
+				wordTo(page, count, (counted + (uint32_t) rounds) >> 16);
+				wordTo(page, count + 2, counted + (uint32_t) rounds);
+			}
+		}
+		clock_ += rounds * length;
+		turn.whole = false;
+	} else {
+		memcpy(&turn.cpu, &cpu, sizeof(cpu));
+		turn.clock = clock_, turn.whole = true;
+	}
+	turn.asked = false, turn.writes = 0;
+}
 
 void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void* read, void* write) {
 	for (uint32_t page = start >> ARC_68K_PAGE; page <= end >> ARC_68K_PAGE; page++) {
@@ -198,9 +260,12 @@ void arc68020Run(struct Arc68020* p, struct Arc68020Bus* b, int64_t until) {
 		return;
 	}
 	enter(p, b);
-	until_ = until;
+	until_ = until, turn.at = NOWHERE;
 	while (clock_ < until_) {
 		m68020Instruction();
+		if (__builtin_expect(cpu.start - cpu.pc < NEAR, 0) && clock_ < until_) {
+			turnEnds();
+		}
 	}
 	leave();
 }

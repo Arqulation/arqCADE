@@ -191,6 +191,16 @@ end
 local keys, lag, wires = {}, tonumber(os.getenv("ARC_KEYS_LAG") or "") or 0, nil
 for what, from, to in (os.getenv("ARC_KEYS") or ""):gmatch("(%S+)@(%d+)-(%d+)") do
 	keys[#keys + 1] = { what = what, from = tonumber(from) + lag, to = tonumber(to) + lag }
+	local name, setting = what:match("^dip=([^/]+)/(.+)$")  -- (a DIP switch by its names, with _ for each space, from the start)
+	for _, port in pairs(name and manager.machine.ioport.ports or {}) do
+		for _, f in pairs(port.fields) do
+			for value, words in pairs(f.type_class == "dipswitch" and f.name:gsub(" ", "_") == name and f.settings or {}) do
+				if words:gsub(" ", "_") == setting then
+					f.user_value = value
+				end
+			end
+		end
+	end
 end
 local function held(at)  -- by player, what is pressed in arcrun's frame `at`
 	local all = {}
@@ -203,7 +213,9 @@ local function held(at)  -- by player, what is pressed in arcrun's frame `at`
 				local name, player = key:match("^([^:]+):(%d)$")
 				name, player = name or key, all[tonumber(player or 1)]
 				local what, n = name:match("^(%a+)=(%-?%d+)$")
-				if what then
+				if what == "key" then
+					all[1]["key" .. n] = true
+				elseif what then
 					player[what] = tonumber(n)
 				else
 					player[name] = true
@@ -226,6 +238,8 @@ end
 local AXES = { AD_STICK_X = "x", PADDLE = "x", AD_STICK_Y = "y", PADDLE_V = "y", AD_STICK_Z = "z", PEDAL = "rt", PEDAL2 = "lt",
 	TRACKBALL_X = "x", TRACKBALL_Y = "y", LIGHTGUN_X = "x", LIGHTGUN_Y = "y" }
 local WAYS = { UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right" }
+-- A mahjong panel's keys behind A to N, by their numbers in sets.h
+local PANEL = { KAN = 14, PON = 15, CHI = 16, REACH = 17, RON = 18, BET = 19, LAST_CHANCE = 20, SCORE = 21, DOUBLE_UP = 22, FLIP_FLOP = 23, BIG = 24, SMALL = 25 }
 local function fields(port)  -- those in use, a bit at a time: port.fields is by name, and has one of two that share theirs
 	local all, seen = {}, {}
 	for n = 0, 31 do
@@ -277,6 +291,10 @@ local function wire()  -- every field that something is pressed on: a function f
 				value = function(all) return all[player].start end
 			elseif kind:match("^BUTTON%d") then
 				value = function(all) return all[player]["b" .. number] end
+			elseif kind:match("^MAHJONG_") then
+				local named = kind:sub(9)
+				local key = "key" .. (#named == 1 and named:byte() - 65 or PANEL[named] or "")
+				value = function(all) return all[1][key] end
 			elseif kind:match("^SERVICE%d") then  -- (those after the first that arqCADE has a name for, too)
 				local named = number > 1 and not f.name:match("^Service")
 				value = function(all) return all[1]["service" .. (named and number or "")] end

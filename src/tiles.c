@@ -5,6 +5,7 @@
 #include "tiles.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 static unsigned bitAt(const struct ArcMemory* m, uint64_t bit) {
 	return bit >> 3 < m->size ? m->data[bit >> 3] >> (~bit & 7) & 1 : 0;
@@ -76,10 +77,21 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 	int const left = x < c->left ? c->left - x : 0, right = x + width > c->right ? c->right - x : width;
 	int const top = y < c->top ? c->top - y : 0, bottom = y + height > c->bottom ? c->bottom - y : height;
 	const uint8_t* const from = t->dots + (size_t) (tile % t->count) * (unsigned) (width * height);
+	bool const seeThrough = pens[0] == ARC_CLEAR;
 	for (int j = top; j < bottom; j++) {
 		const uint8_t* const line = from + (flipY ? height - 1 - j : j) * width;
 		uint16_t* const to = c->dots + (y + j) * c->width + x;
-		for (int i = left; i < right; i++) {
+		int i = left;
+		for (; i + 8 <= right; i += 8) {  // (a quick look at eight: many are clear)
+			const uint8_t* const dots = flipX ? line + width - 8 - i : line + i;
+			uint64_t eight;
+			memcpy(&eight, dots, sizeof(eight));
+			for (int k = 0; k < 8 && (eight || !seeThrough); k++) {
+				uint16_t const pen = pens[dots[flipX ? 7 - k : k]];
+				to[i + k] = pen == ARC_CLEAR ? to[i + k] : pen;
+			}
+		}
+		for (; i < right; i++) {
 			uint16_t const pen = pens[line[flipX ? width - 1 - i : i]];
 			to[i] = pen == ARC_CLEAR ? to[i] : pen;
 		}

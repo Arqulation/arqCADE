@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 // The set tables, and sets loaded however they are packed: made-up ones (madeset.h) as split, merged and non-merged
-// zips. settest folder [all [part of]]: the folder is for the zips. With all, every set is packed and run for some
-// frames on whatever its made-up program does, which must do no harm (part 0 to of - 1 of them).
+// zips. settest folder [all [part of] | set…]: the folder is for the zips. With all, every set is packed and run for some
+// frames on whatever its made-up program does, which must do no harm (part 0 to of - 1 of them); with names, only these.
 
 #include "arcade.h"
 #include "board.h"
@@ -271,10 +271,22 @@ static void discs(void) {
 	madeFree(&f), madeFree(&ofClone);
 }
 
-static void every(int part, int of) {
+static bool named(const char* name, char** names, int count) {
+	for (int i = 0; i < count; i++) {
+		if (!strcmp(name, names[i])) {
+			return true;
+		}
+	}
+	return !count;
+}
+
+static void every(int part, int of, char** names, int count) {
 	qsoundZip("each");
 	int ran = 0, refused = 0;
 	for (int i = part; i < arcSetCount; i += of) {
+		if (!named(arcSets[i].name, names, count)) {
+			continue;
+		}
 		struct MadeFiles f = { 0 };
 		madeSet(&f, &arcSets[i], NULL);
 		const char* const path = at("each", arcSets[i].name);
@@ -339,8 +351,10 @@ static void every(int part, int of) {
 int main(int argc, char** argv) {
 	folder = argc > 1 ? argv[1] : "settest";
 	mkdir(folder, 0777);
-	if (argc > 2) {
-		every(argc > 4 ? atoi(argv[3]) : 0, argc > 4 ? atoi(argv[4]) : 1);
+	if (argc > 2 && strcmp(argv[2], "all")) {
+		every(0, 1, argv + 2, argc - 2);
+	} else if (argc > 2) {
+		every(argc > 4 ? atoi(argv[3]) : 0, argc > 4 ? atoi(argv[4]) : 1, NULL, 0);
 	} else {
 		tables();
 		family("ffight", "ffightj");

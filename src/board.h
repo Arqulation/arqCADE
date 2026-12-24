@@ -81,7 +81,12 @@ struct Arc68k {
 	uint8_t over;       // by how many cycles its last run came past its end, up to 255
 	uint8_t later;      // the interrupt that came waits for one more instruction
 	uint8_t took;       // the cycles of its last instruction, up to 255
-	uint8_t spare;
+	uint8_t puts;       // beside MAME: what that one has yet to write, after its run's end
+	struct Arc68kPut {
+		uint32_t address;  // with /UDS and /LDS in its two highest bits
+		uint16_t data;
+		uint16_t early;    // the cycles from there to the instruction's end
+	} put[8];
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words

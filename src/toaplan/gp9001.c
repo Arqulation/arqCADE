@@ -6,10 +6,9 @@
  * After MAME's toaplan/gp9001.cpp (BSD-3-Clause). */
 
 #include "gp9001.h"
+#include "dots.h"
 
-#include <string.h>
-
-enum { MAP_MASK = 0x1FF, PRIORITY = 0xF000, MAP_PRIORITY = 0xE000 };  // (of a map's four bits of priority the lowest doesn't count)
+enum { MAP_MASK = 0x1FF, MAP_PRIORITY = 0xE000 };  // (of a map's four bits of priority the lowest doesn't count)
 enum { SPRITE_CLOCKS = 8, PIECE_CLOCKS = 32, DRAWING_CLOCKS = GP9001_DOTS * GP9001_LINES };  // (as far as MAME's authors know)
 
 // --- The dots ---
@@ -36,14 +35,15 @@ void gp9001Load(struct Gp9001Rom* r, uint8_t* data, uint32_t size) {
 	}
 }
 
-static inline uint32_t dotsOf(const struct Gp9001Rom* r, uint32_t piece, unsigned y) {
+static inline uint32_t lineOf(const struct Gp9001Rom* r, uint32_t piece, unsigned y) {
 	uint32_t dots;
 	memcpy(&dots, r->data + (y & 4 ? r->half : 0) + piece * 16 + (y & 3) * 4, sizeof(dots));
 	return dots;
 }
 
 static inline uint32_t banked(const struct Gp9001Rom* r, uint32_t piece) {
-	return (r->banks ? (uint32_t) r->banks[piece >> 15 & 7] << 15 | (piece & 0x7FFF) : piece) % r->count;
+	piece = r->banks ? (uint32_t) r->banks[piece >> 15 & 7] << 15 | (piece & 0x7FFF) : piece;
+	return piece < r->count ? piece : piece % r->count;
 }
 
 // --- The ports ---
@@ -98,22 +98,21 @@ uint16_t gp9001Beam(unsigned line, unsigned dot) {
 
 // --- The picture ---
 
-static void pieceDraw(const struct Gp9001Rom* r, uint32_t piece, uint16_t look, bool flipX, bool flipY, int x, int y, Gp9001Plane to) {
+static unsigned scrolled(const struct Gp9001* v, const struct Gp9001Rom* r, unsigned n) {
+	return v->scroll[n] + (unsigned) (r->moved ? r->moved[n] : 0);
+}
+
+static void pieceDraw(const struct Gp9001Rom* r, uint32_t piece, uint16_t look, bool flipX, bool flipY, int x, int y, struct Gp9001Plane* to) {
 	if (x <= -8 || x >= GP9001_WIDTH || y <= -8 || y >= GP9001_HEIGHT) {
 		return;
 	}
 	for (unsigned line = 0; line < 8; line++) {
-		uint32_t const dots = dotsOf(r, piece, line);
+		uint32_t const dots = lineOf(r, piece, line);
 		int const down = y + (int) (flipY ? 7 - line : line);
-		if (!dots || down < 0 || down >= GP9001_HEIGHT) {
-			continue;
-		}
-		for (unsigned i = 0; i < 8; i++) {
-			unsigned const dot = dots >> (4 * i) & 15;
-			int const across = x + (int) (flipX ? 7 - i : i);
-			if (dot && across >= 0 && across < GP9001_WIDTH && look >= (to[down][across] & PRIORITY)) {
-				to[down][across] = (uint16_t) (look | dot);
-			}
+		if (dots && down >= 0 && down < GP9001_HEIGHT) {
+			uint16_t* const at = &to->dots[down][GP9001_BESIDE + x];
+			dotsStore(at, dotsOver(dotsOf(dots, flipX), look, dotsLoad(at)));
+			to->used[down] = true;
 		}
 	}
 }
@@ -125,12 +124,17 @@ static int placeOf(unsigned at, bool flip, bool turned, int size) {
 	return turned ? size - wrapped : wrapped;
 }
 
-void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint16_t list[GP9001_LIST], Gp9001Plane to) {
+void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint16_t list[GP9001_LIST], struct Gp9001Plane* to) {
 	bool const turnX = v->turned >> 6 & 1, turnY = v->turned >> 7;
-	unsigned const across = v->scroll[6] - (turnX ? 0x17B : 0x1CC), down = v->scroll[7] - (turnY ? 0x108 : 0x1EF);
+	unsigned const across = scrolled(v, r, 6) - (turnX ? 0x17B : 0x1CC), down = scrolled(v, r, 7) - (turnY ? 0x108 : 0x1EF);
 	unsigned x = 0u - across, y = 0u - down;  // (of the sprite before, which one may be placed from)
 	int clocks = DRAWING_CLOCKS;
-	memset(to, 0, sizeof(Gp9001Plane));
+	for (unsigned line = 0; line < GP9001_HEIGHT; line++) {
+		if (to->used[line]) {
+			memset(to->dots[line], 0, sizeof(to->dots[line]));
+			to->used[line] = false;
+		}
+	}
 	for (const uint16_t* s = list; s < list + GP9001_LIST; s += 4) {
 		if ((clocks -= SPRITE_CLOCKS) < 0) {
 			return;
@@ -156,34 +160,34 @@ void gp9001Sprites(const struct Gp9001* v, const struct Gp9001Rom* r, const uint
 	}
 }
 
-static void mapLine(const struct Gp9001* v, const struct Gp9001Rom* r, unsigned map, unsigned y, uint16_t to[GP9001_WIDTH]) {
+// Over what is in a line that has GP9001_BESIDE dots more at both ends
+static void mapLine(const struct Gp9001* v, const struct Gp9001Rom* r, unsigned map, unsigned y, uint16_t* to) {
 	bool const turnX = v->turned >> (2 * map) & 1, turnY = v->turned >> (2 * map + 1) & 1;
-	unsigned const across = v->scroll[2 * map], down = v->scroll[2 * map + 1];
+	unsigned const across = scrolled(v, r, 2 * map), down = scrolled(v, r, 2 * map + 1);
 	// (Turned, it is the last dot of the line that comes first.)
 	unsigned x = (turnX ? across - 0x229 + 2 * map - GP9001_WIDTH : across - 0x1D6 - 2 * map) & MAP_MASK;
 	unsigned const line = (turnY ? down - 0x211 - y : down - 0x1EF + y) & MAP_MASK;
 	const uint16_t* const row = v->maps[map] + (line >> 4) * 64;
-	for (int i = -(int) (x & 7); i < GP9001_WIDTH; i += 8, x += 8) {
+	uint16_t* at = to + (turnX ? GP9001_BESIDE + GP9001_WIDTH - 8 + (x & 7) : GP9001_BESIDE - (x & 7));
+	for (unsigned i = 0; i <= GP9001_WIDTH / 8; i++, x += 8, at += turnX ? -8 : 8) {
 		const uint16_t* const place = row + (x >> 4 & 31) * 2;
-		uint32_t const dots = dotsOf(r, banked(r, place[1] * 4u) + (x >> 3 & 1) + (line >> 2 & 2), line & 7);
-		uint16_t const look = (uint16_t) ((place[0] << 4 & MAP_PRIORITY) | (place[0] & 0x7F) << 4);
-		for (int k = i < 0 ? -i : 0; dots && k < 8 && i + k < GP9001_WIDTH; k++) {
-			unsigned const dot = dots >> (4 * k) & 15;
-			uint16_t* const p = &to[turnX ? GP9001_WIDTH - 1 - i - k : i + k];
-			if (dot && look >= (*p & PRIORITY)) {
-				*p = (uint16_t) (look | dot);
-			}
+		uint32_t const dots = lineOf(r, banked(r, place[1] * 4u) + (x >> 3 & 1) + (line >> 2 & 2), line & 7);
+		if (dots) {
+			dotsStore(at, dotsOver(dotsOf(dots, turnX), (uint16_t) ((place[0] << 4 & MAP_PRIORITY) | (place[0] & 0x7F) << 4), dotsLoad(at)));
 		}
 	}
 }
 
-void gp9001Line(const struct Gp9001* v, const struct Gp9001Rom* r, const Gp9001Plane sprites, unsigned y, uint16_t to[GP9001_WIDTH]) {
-	memset(to, 0, GP9001_WIDTH * sizeof(to[0]));
+void gp9001Line(const struct Gp9001* v, const struct Gp9001Rom* r, const struct Gp9001Plane* sprites, unsigned y, uint16_t to[GP9001_WIDTH]) {
+	uint16_t line[GP9001_BESIDE + GP9001_WIDTH + GP9001_BESIDE] = { 0 };
 	for (unsigned map = 0; map < 3; map++) {
-		mapLine(v, r, map, y, to);
+		mapLine(v, r, map, y, line);
 	}
-	for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-		uint16_t const s = sprites[y][x];
-		to[x] = s && (s & PRIORITY) >= (to[x] & PRIORITY) ? s : to[x];
+	if (!sprites->used[y]) {
+		memcpy(to, line + GP9001_BESIDE, GP9001_WIDTH * sizeof(to[0]));
+		return;
+	}
+	for (unsigned x = 0; x < GP9001_WIDTH; x += 8) {
+		dotsStore(to + x, dotsOver(dotsLoad(&sprites->dots[y][GP9001_BESIDE + x]), 0, dotsLoad(line + GP9001_BESIDE + x)));
 	}
 }

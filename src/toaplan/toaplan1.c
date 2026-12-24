@@ -11,6 +11,7 @@
 // colors; and a YM3812 with a Z80, which reads the panel and the switches as well, or on two of them with an HD647180X and its program inside.
 
 #include "toaplan1.h"
+#include "dots.h"
 #include "dsp.h"
 #include "scu.h"
 #include "../tiles.h"
@@ -21,7 +22,7 @@
 #include <string.h>
 
 enum {
-	DOT_HERTZ = 7000000, DOTS = 450, WIDTH = 320, HEIGHT = 240, MAIN_HERTZ = 10000000, Z80_HERTZ = 3500000, FM_HERTZ = 3500000,
+	DOT_HERTZ = 7000000, DOTS = 450, WIDTH = 320, HEIGHT = 240, BESIDE = 8, MAIN_HERTZ = 10000000, Z80_HERTZ = 3500000, FM_HERTZ = 3500000,
 	HD_HERTZ = 10000000 / 2,
 	LAYERS = 4, CELLS = 64 * 64, SPRITE_WORDS = 256 * 4, SIZES = 64, COLORS = 0x400, SHARED = 0x800,
 };
@@ -158,28 +159,22 @@ static void objectsDraw(void) {
 	}
 }
 
-// A row of a map over what is there, wherever its tiles' priorities are as high
-static void layerLine(unsigned layer, unsigned y, bool all, uint16_t to[WIDTH], uint8_t depth[WIDTH]) {
+// A row of a map over what is there, wherever its tiles' priorities are as high. `to` has BESIDE dots more at both ends, and the priority above each pen
+static void layerLine(unsigned layer, unsigned y, bool all, uint16_t* to) {
 	bool const turned = board.turned;
 	unsigned const further = 6 - 2 * layer;
 	unsigned across = (board.scroll[layer][0] >> 7) - board.offset[0] + (turned ? hw.machine->placing[2] - further : hw.machine->placing[0] + further);
 	unsigned const down = (board.scroll[layer][1] >> 7) - board.offset[1] + hw.machine->placing[turned ? 3 : 1] + hw.machine->top + y;
 	const uint16_t(*const cells)[2] = board.tile[layer] + (down >> 3 & 63) * 64;
-	for (int i = -(int) (across & 7); i < WIDTH; i += 8, across += 8) {
+	uint16_t* at = to + BESIDE - (across & 7);
+	for (unsigned i = 0; i <= WIDTH / 8; i++, across += 8, at += 8) {
 		const uint16_t* const cell = cells[across >> 3 & 63];
-		uint8_t const priority = (uint8_t) (cell[0] >> 12);
-		if (!all && (!priority || cell[1] & 0x8000)) {
+		if (!all && (!(cell[0] & 0xF000) || cell[1] & 0x8000)) {
 			continue;
 		}
-		const uint8_t* const dots = hw.tiles.dots + (size_t) ((cell[1] & 0x7FFFu) % hw.tiles.count) * 64 + (down & 7) * 8;
+		Dots const dots = dotsWide(hw.tiles.dots + (size_t) ((cell[1] & 0x7FFFu) % hw.tiles.count) * 64 + (down & 7) * 8);
 		uint16_t const pens = (uint16_t) ((cell[0] & 63) << 4);
-		for (int k = i < 0 ? -i : 0; k < 8 && i + k < WIDTH; k++) {
-			if (all) {
-				to[i + k] = pens | dots[k], depth[i + k] = 0;
-			} else if (dots[k] && priority >= depth[i + k]) {
-				to[i + k] = pens | dots[k], depth[i + k] = priority;
-			}
-		}
+		dotsStore(at, all ? dots | pens : dotsOver(dots, (cell[0] & 0xF000) | pens, dotsLoad(at)));
 	}
 }
 
@@ -204,17 +199,16 @@ static void drawTo(int end) {
 	}
 	for (; drawn < end; drawn++) {
 		uint32_t* const to = arcPicture + (size_t) drawn * WIDTH;
-		uint16_t line[WIDTH];
-		uint8_t depth[WIDTH];
+		uint16_t line[BESIDE + WIDTH + BESIDE];
 		unsigned const y = (unsigned) (board.turned ? HEIGHT - 1 - drawn : drawn);
-		layerLine(0, y, true, line, depth);
+		layerLine(0, y, true, line);
 		for (unsigned layer = LAYERS; layer--;) {
-			layerLine(layer, y, false, line, depth);
+			layerLine(layer, y, false, line);
 		}
 		const uint16_t* const object = objects[board.spritesTurned ? HEIGHT - 1 - drawn : drawn];
 		for (int x = 0; x < WIDTH; x++) {
-			unsigned const from = (unsigned) (board.turned ? WIDTH - 1 - x : x), dot = object[board.spritesTurned ? WIDTH - 1 - x : x];
-			to[x] = dot >> 12 > depth[from] ? colors[1][dot & (COLORS - 1)] : colors[0][line[from]];
+			unsigned const below = line[BESIDE + (board.turned ? WIDTH - 1 - x : x)], dot = object[board.spritesTurned ? WIDTH - 1 - x : x];
+			to[x] = dot >> 12 > below >> 12 ? colors[1][dot & (COLORS - 1)] : colors[0][below & (COLORS - 1)];
 		}
 	}
 }

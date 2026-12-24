@@ -7,8 +7,9 @@
 #include <string.h>
 
 enum {
-	P0 = 0x80, SP = 0x81, DPL = 0x82, DPH = 0x83, TCON = 0x88, TMOD = 0x89, TL0 = 0x8A, TL1 = 0x8B, TH0 = 0x8C, TH1 = 0x8D,
+	P0 = 0x80, SP = 0x81, DPL = 0x82, DPH = 0x83, PCON = 0x87, TCON = 0x88, TMOD = 0x89, TL0 = 0x8A, TL1 = 0x8B, TH0 = 0x8C, TH1 = 0x8D,
 	P1 = 0x90, SCON = 0x98, SBUF = 0x99, P2 = 0xA0, IE = 0xA8, P3 = 0xB0, IP = 0xB8, PSW = 0xD0, ACC = 0xE0, B = 0xF0,
+	T2CON = 0xC8, RCAP2L = 0xCA, RCAP2H = 0xCB, TL2 = 0xCC, TH2 = 0xCD,  // an 8052's
 	CARRY = 0x80, HALF = 0x40, OVER = 0x04,
 };
 
@@ -58,9 +59,59 @@ static void toOutside(uint16_t address, uint8_t data) {
 	}
 }
 
+// The cycles that a bit takes at the serial port
+static int32_t bitCycles(void) {
+	unsigned const mode = S(SCON) >> 6;
+	bool const fast = S(PCON) & 0x80;
+	if (mode == 0 || mode == 2) {
+		return mode ? fast ? 3 : 5 : 1;      // (32 or 64 clocks)
+	}
+	if (bus->more && (S(T2CON) & 0x10)) {
+		return (0x10000 - (S(RCAP2H) << 8 | S(RCAP2L))) * 16 / 6 + 1;
+	}
+	return (0x100 - S(TH1)) * (fast ? 16 : 32);  // (timer 1 in its mode 2, as the manual has it for this)
+}
+
+static void send(uint8_t data) {
+	static const uint8_t bits[4] = { 8, 9, 10, 10 };  // with the start bit, but not the stop bit
+	if (bus->sent) {
+		p->sending = data;
+		p->sends = p->stops + bitCycles() * bits[S(SCON) >> 6];
+		p->stops = 0;
+	} else {
+		S(SCON) |= 2;
+	}
+}
+
+static void sendOn(int32_t cycles) {
+	if (!p->sends) {
+		p->stops = p->stops > cycles ? p->stops - cycles : 0;
+		return;
+	}
+	p->sends -= cycles;
+	if (p->sends <= 0) {
+		int32_t const stop = bitCycles() + p->sends;
+		p->stops = S(SCON) >> 6 && stop > 0 ? stop : 0, p->sends = 0;
+		S(SCON) |= 2;
+		bus->sent(p->sending);
+	}
+}
+
+void arc8051Receive(struct Arc8051* cpu, uint8_t data) {
+	uint8_t* const control = &cpu->sfr[SCON - 0x80];
+	if ((*control & 0x11) == 0x10) {
+		cpu->sfr[SBUF - 0x80] = data;
+		*control |= 5;                       // (and its stop bit)
+	}
+}
+
 static void set(uint8_t n, uint8_t data) {
 	if (n < 0x80) {
 		p->ram[n] = data;
+		return;
+	}
+	if (n == SBUF) {  // (what is read there is the byte that came in)
+		send(data);
 		return;
 	}
 	S(n) = bus->specialSet && !port(n) && n != PSW ? bus->specialSet(n, S(n), data) : data;
@@ -68,8 +119,6 @@ static void set(uint8_t n, uint8_t data) {
 		bus->out(n >> 4 & 3, data);
 	} else if (n == IE || n == IP) {
 		p->hold = 1;
-	} else if (n == SBUF) {
-		S(SCON) |= 2;  // (sent at once)
 	}
 }
 
@@ -77,13 +126,13 @@ static inline uint8_t* reg(unsigned n) {
 	return &p->ram[(S(PSW) & 0x18) | n];
 }
 
-// @R0 and @R1, and the stack: RAM alone, of which there is none past 7F
+// @R0 and @R1, and the stack: RAM alone, of which an 8051 has none past 7F
 static uint8_t indirect(uint8_t at) {
-	return at < 0x80 ? p->ram[at] : 0xFF;
+	return at < 0x80 || bus->more ? p->ram[at] : 0xFF;
 }
 
 static void setIndirect(uint8_t at, uint8_t data) {
-	if (at < 0x80) {
+	if (at < 0x80 || bus->more) {
 		p->ram[at] = data;
 	}
 }
@@ -425,7 +474,24 @@ static bool count(unsigned mode, uint8_t* low, uint8_t* high, unsigned cycles) {
 	}
 }
 
+// An 8052's third timer, 16 bits: it starts again from RCAP2, or goes on from 0; or it makes the serial port's clock, six times as fast
+static void third(unsigned cycles) {
+	bool const beats = S(T2CON) & 0x30;
+	unsigned value = (unsigned) (S(TH2) << 8 | S(TL2)) + (beats ? 6 * cycles : cycles);
+	if (value > 0xFFFF) {
+		S(T2CON) |= beats ? 0 : 0x80;
+		value += beats || !(S(T2CON) & 1) ? (unsigned) (S(RCAP2H) << 8 | S(RCAP2L)) : 0;
+	}
+	S(TH2) = (uint8_t) (value >> 8), S(TL2) = (uint8_t) value;
+}
+
 static void timers(unsigned cycles) {
+	if (bus->more && (S(T2CON) & 6) == 4) {
+		third(cycles);
+	}
+	if (p->sends | p->stops) {
+		sendOn((int32_t) cycles);
+	}
 	uint8_t const run = S(TCON), mode = S(TMOD);
 	// (A gated one runs while its interrupt pin is high; one that counts a pin's edges has none to count.)
 	bool const run0 = (run & 0x10) && !(mode & 4) && (!(mode & 8) || !p->int0);
@@ -448,15 +514,17 @@ static void timers(unsigned cycles) {
 }
 
 void arc8051Pulse(struct Arc8051* cpu, unsigned timer) {
+	struct Arc8051* const outer = p;
 	p = cpu;
 	uint8_t const mode = (uint8_t) (S(TMOD) >> 4 * timer);
 	if ((mode & 4) && (S(TCON) & (timer ? 0x40 : 0x10)) && (!(mode & 8) || !(timer ? p->int1 : p->int0)) && (mode & 3) != 3
 			&& count(mode & 3, timer ? &S(TL1) : &S(TL0), timer ? &S(TH1) : &S(TH0), 1)) {
 		S(TCON) |= timer ? 0x80 : 0x20;
 	}
+	p = outer;
 }
 
-// The first interrupt that is due is taken. In order: INT0, timer 0, INT1, timer 1, the serial port.
+// The first interrupt that is due is taken. In order: INT0, timer 0, INT1, timer 1, the serial port, timer 2.
 static unsigned interrupts(void) {
 	uint8_t const t = S(TCON);
 	S(TCON) |= (uint8_t) ((t & 1 ? p->int0 && !p->was0 : p->int0) ? 2 : 0) | (uint8_t) ((t & 4 ? p->int1 && !p->was1 : p->int1) ? 8 : 0);
@@ -476,13 +544,14 @@ static unsigned interrupts(void) {
 		return 0;
 	}
 	uint8_t const c = S(TCON);
-	uint8_t const asked = (uint8_t) ((c >> 1 & 1) | (c >> 5 & 1) << 1 | (c >> 3 & 1) << 2 | (c >> 7) << 3 | (S(SCON) & 3 ? 16 : 0)) & on & 31;
+	uint8_t const asked = (uint8_t) ((c >> 1 & 1) | (c >> 5 & 1) << 1 | (c >> 3 & 1) << 2 | (c >> 7) << 3 | (S(SCON) & 3 ? 16 : 0)
+			| (bus->more && (S(T2CON) & 0xC0) ? 32 : 0)) & on;
 	uint8_t const high = asked & S(IP), take = high ? high : p->serving ? 0 : asked;
 	if (!take) {
 		return 0;
 	}
 	unsigned const n = (unsigned) __builtin_ctz(take);
-	static const uint8_t taken[5] = { 0x02, 0x20, 0x08, 0x80, 0 };
+	static const uint8_t taken[6] = { 0x02, 0x20, 0x08, 0x80, 0, 0 };
 	if (n == 1 || n == 3 || (n == 0 && (c & 1)) || (n == 2 && (c & 4))) {
 		S(TCON) &= (uint8_t) ~taken[n];
 	}
@@ -501,6 +570,8 @@ void arc8051Reset(struct Arc8051* cpu) {
 }
 
 void arc8051Run(struct Arc8051* cpu, const struct Arc8051Bus* b, int64_t until) {
+	struct Arc8051* const outer = p;         // (one that has sent a byte may have the other catch up)
+	const struct Arc8051Bus* const outside = bus;
 	p = cpu, bus = b;
 	while (p->clock < until) {
 		unsigned cycles = interrupts();
@@ -510,10 +581,12 @@ void arc8051Run(struct Arc8051* cpu, const struct Arc8051Bus* b, int64_t until) 
 		timers(cycles);
 		p->clock += cycles;
 	}
+	p = outer, bus = outside;
 }
 
 void arc8051Loaded(struct Arc8051* cpu) {
 	cpu->int0 = cpu->int0 != 0, cpu->int1 = cpu->int1 != 0, cpu->was0 = cpu->was0 != 0, cpu->was1 = cpu->was1 != 0;
 	cpu->serving &= 3;
-	cpu->clock = cpu->clock < 0 || cpu->clock > 100000 ? 0 : cpu->clock;
+	cpu->sends = cpu->sends < 0 ? 0 : cpu->sends, cpu->stops = cpu->stops < 0 ? 0 : cpu->stops;
+	cpu->clock = cpu->clock < -100 || cpu->clock > 100000 ? 0 : cpu->clock;
 }
