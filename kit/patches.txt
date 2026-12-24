@@ -158,3 +158,10 @@ griffono maincpu:269e=3e35 maincpu:30aa=3e44
 phoenixi maincpu:269e=3e35 maincpu:30aa=3e44
 vautourz maincpu:269e=3e35 maincpu:30aa=3e44
 vautourza maincpu:30aa=3e44
+gemini maincpu:751e=3e35 maincpu:a048=3e44
+geminij maincpu:751e=3e35 maincpu:a048=3e44
+alphamis maincpu:1198=3e35 maincpu:11c6=3e44 maincpu:11ef=3e8f maincpu:1219=3e06 maincpu:1238=3e59 maincpu:1526=3ef8 maincpu:66b5=3e13 maincpu:686b=3e9a maincpu:68d0=3e3d maincpu:696d=3e6c maincpu:69df=3e57
+arian maincpu:1198=3e35 maincpu:11c6=3e44 maincpu:11ef=3e8f maincpu:1219=3e06 maincpu:1238=3e59 maincpu:1526=3ef8 maincpu:66ae=3e13 maincpu:6864=3e9a maincpu:68c9=3e3d maincpu:6966=3e6c maincpu:69d8=3e57
+champbasj maincpu:66f=3e35 maincpu:5736=3e44 audiocpu:5d41=3e8f
+champbb2 maincpu:6da=3e35 maincpu:56b6=3e44 audiocpu:5d41=3e8f
+champbb2j maincpu:6d4=3e35 maincpu:5936=3e44 audiocpu:5d41=3e8f

@@ -7,6 +7,9 @@ src/adc0808.h:
   src/devices/machine/adc0808.cpp               Copyright Dirk Best
 src/alpha/columns.c and src/alpha/columns.h:
   src/mame/shared/alpha68k_spr.cpp              Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+src/alpha8201.c and src/alpha8201.h:
+  src/mame/alpha/alpha8201.cpp                  Copyright hap
+  src/devices/cpu/hmcs40/hmcs40.cpp             Copyright hap
 src/c355.c and src/c355.h:
   src/mame/shared/namco_c355spr.cpp             Copyright David Haywood, Phil Stroffolino, Bryan McPhail
 src/capcom/blktiger.c:
@@ -165,9 +168,24 @@ src/dataeast/actfancr.c:
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
   src/mame/dataeast/madmotor.cpp                Copyright Bryan McPhail
+src/dataeast/adsound.c and src/dataeast/adsound.h:
+  src/mame/alpha/ad_sound.cpp                   Copyright Acho A. Tang, Nicola Salmoria
+src/dataeast/alpha68k.c:
+  src/mame/alpha/alpha68k.cpp                   Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+  src/mame/alpha/alpha68k_v.cpp                 Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+src/dataeast/alpha68n.c and src/dataeast/alpha68n.h:
+  src/mame/alpha/alpha68k_i.cpp                 Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+  src/mame/alpha/alpha68k_n.cpp                 Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+src/dataeast/alphaspr.c and src/dataeast/alphaspr.h:
+  src/mame/shared/alpha68k_spr.cpp              Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+  src/mame/shared/alpha68k_palette.cpp          Copyright Angelo Salese
 src/dataeast/bac06.c and src/dataeast/bac06.h:
   src/mame/dataeast/decbac06.cpp                Copyright Bryan McPhail, David Haywood
   src/mame/dataeast/decmxc06.cpp                Copyright Bryan McPhail, David Haywood
+src/dataeast/battlane.c:
+  src/mame/technos/battlane.cpp                 Copyright Paul Leaman
+src/dataeast/blockout.c:
+  src/mame/technos/blockout.cpp                 Copyright Nicola Salmoria
 src/dataeast/brkthru.c:
   src/mame/dataeast/brkthru.cpp                 Copyright Phil Stroffolino
   src/mame/dataeast/sidepckt.cpp                Copyright Ernesto Corvi
@@ -185,6 +203,8 @@ src/dataeast/btime.c:
   src/devices/sound/ay8910.cpp                  Copyright Couriersud
 src/dataeast/bwing.c:
   src/mame/dataeast/bwing.cpp                   Copyright Acho A. Tang, Alex W. Jackson
+src/dataeast/champbas.c and src/dataeast/champbas.h:
+  src/mame/alpha/champbas.cpp                   Copyright Ernesto Corvi, Jarek Parchanski, Nicola Salmoria
 src/dataeast/cninja.c:
   src/mame/dataeast/boogwing.cpp                Copyright Bryan McPhail, David Haywood
   src/mame/dataeast/cbuster.cpp                 Copyright Bryan McPhail
@@ -203,6 +223,14 @@ src/dataeast/cninja.c:
   src/mame/dataeast/sshangha.cpp                Copyright Bryan McPhail, Charles MacDonald, David Haywood
   src/mame/dataeast/supbtime.cpp                Copyright Bryan McPhail, David Haywood, Dirk Best
   src/mame/dataeast/vaportra.cpp                Copyright Bryan McPhail
+src/dataeast/ddragon.c:
+  src/mame/technos/ddragon.cpp                  Copyright Philip Bennett, Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino, Ernesto Corvi, David Haywood, R. Belmont
+  src/mame/technos/ddragon_v.cpp                Copyright Philip Bennett, Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino, Ernesto Corvi, David Haywood, R. Belmont
+  src/mame/technos/chinagat.cpp                 Copyright Nicola Salmoria, Paul Hampson, Quench
+src/dataeast/ddragon3.c:
+  src/mame/technos/ddragon3.cpp                 Copyright Bryan McPhail, David Haywood
+  src/mame/technos/ddragon3_v.cpp               Copyright Bryan McPhail, David Haywood
+  src/mame/technos/wwfsstar.cpp                 Copyright David Haywood, Stephane Humbert
 src/dataeast/dec0.c:
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/dec0_m.cpp                  Copyright Bryan McPhail
@@ -252,6 +280,11 @@ src/dataeast/decomlc.c:
 src/dataeast/decosound.c and src/dataeast/decosound.h:
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/cninja.cpp                  Copyright Bryan McPhail
+src/dataeast/equites.c and src/dataeast/equites.h:
+  src/mame/alpha/equites.cpp                    Copyright Acho A. Tang, Nicola Salmoria
+  src/mame/alpha/splendor.cpp                   Copyright Acho A. Tang, Nicola Salmoria
+src/dataeast/gaiden.c:
+  src/mame/tecmo/gaiden.cpp                     Copyright Phil Stroffolino
 src/dataeast/karnov.c:
   src/mame/dataeast/karnov.cpp                  Copyright Bryan McPhail, Dirk Best
 src/dataeast/kchamp.c:
@@ -259,13 +292,97 @@ src/dataeast/kchamp.c:
   src/mame/dataeast/kchamp_v.cpp                Copyright Ernesto Corvi
 src/dataeast/kingofb.c:
   src/mame/dataeast/kingofb.cpp                 Copyright Ernesto Corvi
+src/dataeast/lasso.c:
+  src/mame/snk/lasso.cpp                        Copyright Phil Stroffolino, Nicola Salmoria, Luca Elia
 src/dataeast/lemmings.c:
   src/mame/dataeast/lemmings.cpp                Copyright Bryan McPhail
 src/dataeast/liberate.c:
   src/mame/dataeast/liberate.cpp                Copyright Bryan McPhail
   src/mame/dataeast/liberate_v.cpp              Copyright Bryan McPhail
+src/dataeast/mainsnk.c:
+  src/mame/snk/mainsnk.cpp                      Copyright David Haywood, Tomasz Slanina
+src/dataeast/meijinsn.c and src/dataeast/meijinsn.h:
+  src/mame/alpha/meijinsn.cpp                   Copyright Tomasz Slanina
+src/dataeast/miconkit.c and src/dataeast/miconkit.h:
+  src/mame/snk/miconkit.cpp                     Copyright hap
+src/dataeast/midas.c:
+  src/mame/snk/midas.cpp                        Copyright Luca Elia
+  src/mame/snk/neogeo_spr.cpp                   Copyright Bryan McPhail, Ernesto Corvi, Andrew Prime, Zsolt Vasvari
+  src/devices/machine/ticket.cpp                Copyright Aaron Giles
+src/dataeast/msmpair.c and src/dataeast/msmpair.h:
+  src/mame/technos/ddragon.cpp                  Copyright Philip Bennett, Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino, Ernesto Corvi, David Haywood, R. Belmont
+src/dataeast/msmplayer.c and src/dataeast/msmplayer.h:
+  src/mame/technos/chinagat.cpp                 Copyright Nicola Salmoria, Paul Hampson, Quench
+src/dataeast/munchmo.c:
+  src/mame/snk/munchmo.cpp                      Copyright Phil Stroffolino
+src/dataeast/mystston.c:
+  src/mame/technos/mystston.cpp                 Copyright Nicola Salmoria
+  src/mame/technos/matmania.cpp                 Copyright Brad Oliver
+  src/mame/technos/dogfgt.cpp                   Copyright Nicola Salmoria
+  src/mame/technos/bogeyman.cpp                 Copyright Bryan McPhail
+  src/mame/technos/ssozumo.cpp                  Copyright Takahiro Nogi
+  src/mame/technos/tagteam.cpp                  Copyright Steve Ellenoff, Brad Oliver
+src/dataeast/renegade.c:
+  src/mame/technos/renegade.cpp                 Copyright Phil Stroffolino, Carlos A. Lozano, Rob Rosenbrock
+src/dataeast/senjyo.c:
+  src/mame/tecmo/senjyo.cpp                     Copyright Mirko Buffoni
+  src/devices/machine/z80pio.cpp                Copyright Curt Coder
+src/dataeast/shadfrce.c:
+  src/mame/technos/shadfrce.cpp                 Copyright David Haywood
+src/dataeast/snk6502.c:
+  src/mame/snk/snk6502.cpp                      Copyright Nicola Salmoria, Dan Boris
+  src/mame/snk/snk6502_a.cpp                    Copyright Nicola Salmoria, Dan Boris
+  src/mame/snk/snk6502_v.cpp                    Copyright Nicola Salmoria, Dan Boris
+src/dataeast/snk68k.c:
+  src/mame/snk/snk68.cpp                        Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+  src/mame/snk/prehisle.cpp                     Copyright Bryan McPhail
+  src/mame/snk/bbusters.cpp                     Copyright Bryan McPhail
+  src/mame/snk/mechatt.cpp                      Copyright Bryan McPhail
+  src/mame/snk/snk_bbusters_spr.cpp             Copyright Bryan McPhail
+src/dataeast/snksound.c and src/dataeast/snksound.h:
+  src/mame/snk/snk68.cpp                        Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+  src/mame/snk/prehisle.cpp                     Copyright Bryan McPhail
+  src/mame/snk/bbusters.cpp                     Copyright Bryan McPhail
+  src/mame/snk/mechatt.cpp                      Copyright Bryan McPhail
+src/dataeast/snkz80.c:
+  src/mame/snk/snk.cpp                          Copyright Ernesto Corvi, Tim Lindquist, Carlos A. Lozano, Bryan McPhail, Jarek Parchanski, Nicola Salmoria, Tomasz Slanina, Phil Stroffolino, Acho A. Tang, Victor Trucco
+  src/mame/snk/snk_v.cpp                        Copyright Ernesto Corvi, Tim Lindquist, Carlos A. Lozano, Bryan McPhail, Jarek Parchanski, Nicola Salmoria, Tomasz Slanina, Phil Stroffolino, Acho A. Tang, Victor Trucco
+  src/devices/sound/snkwave.cpp                 Copyright Nicola Salmoria
+src/dataeast/spbactn.c:
+  src/mame/tecmo/spbactn.cpp                    Copyright David Haywood
+src/dataeast/spdodgeb.c:
+  src/mame/technos/spdodgeb.cpp                 Copyright Paul Hampson, Nicola Salmoria
+src/dataeast/tbowl.c:
+  src/mame/tecmo/tbowl.cpp                      Copyright David Haywood
+src/dataeast/tecmo.c:
+  src/mame/tecmo/tecmo.cpp                      Copyright Nicola Salmoria
+src/dataeast/tecmo16.c:
+  src/mame/tecmo/tecmo16.cpp                    Copyright Hau, Nicola Salmoria
+src/dataeast/tecmomix.c and src/dataeast/tecmomix.h:
+  src/mame/tecmo/tecmo_mix.cpp                  Copyright David Haywood
+src/dataeast/tecmospr.c and src/dataeast/tecmospr.h:
+  src/mame/shared/tecmo_spr.cpp                 Copyright David Haywood
+src/dataeast/tecmosys.c:
+  src/mame/tecmo/tecmosys.cpp                   Copyright Farfetch'd, David Haywood, Tomasz Slanina
+  src/mame/tecmo/tecmosys_v.cpp                 Copyright Farfetch'd, David Haywood, Tomasz Slanina
+  src/mame/tecmo/tecmosys_m.cpp                 Copyright Farfetch'd, David Haywood, Tomasz Slanina
+src/dataeast/tehkan.c:
+  src/mame/tecmo/bombjack.cpp                   Copyright Mirko Buffoni
+  src/mame/tecmo/solomon.cpp                    Copyright Mirko Buffoni
+  src/mame/tecmo/pbaction.cpp                   Copyright Nicola Salmoria
+src/dataeast/tehkanwc.c:
+  src/mame/tecmo/tehkanwc.cpp                   Copyright Ernesto Corvi, Roberto Fresca
 src/dataeast/tumbleb.c:
   src/mame/dataeast/tumbleb.cpp                 Copyright David Haywood, Bryan McPhail
+src/dataeast/vball.c:
+  src/mame/technos/vball.cpp                    Copyright Paul Hampson
+src/dataeast/wc90.c:
+  src/mame/tecmo/wc90.cpp                       Copyright Ernesto Corvi
+src/dataeast/wc90b.c:
+  src/mame/tecmo/wc90b.cpp                      Copyright Ernesto Corvi
+src/dataeast/xain.c:
+  src/mame/technos/xain.cpp                     Copyright Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino
+  src/mame/technos/xain_v.cpp                   Copyright Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino
 src/digitalker.c:
   src/devices/sound/digitalk.cpp                Copyright Olivier Galibert
 src/discrete/circuit.c:
@@ -279,6 +396,8 @@ src/es5505.c and src/es5505.h:
   src/devices/sound/es5506.cpp                  Copyright Aaron Giles
 src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
+src/i8155.c and src/i8155.h:
+  src/devices/machine/i8155.cpp                 Copyright Curt Coder, AJR
 src/ics2115.c and src/ics2115.h:
   src/devices/sound/ics2115.cpp                 Copyright Alex Marshall, nimitz, austere
 src/irem/drums.c:
@@ -913,6 +1032,54 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/dataeast/fghthist.cpp                Copyright Bryan McPhail
   src/mame/dataeast/dragngun.cpp                Copyright Bryan McPhail
   src/mame/dataeast/deco_mlc.cpp                Copyright Bryan McPhail
+  src/mame/technos/mystston.cpp                 Copyright Nicola Salmoria
+  src/mame/technos/matmania.cpp                 Copyright Brad Oliver
+  src/mame/technos/dogfgt.cpp                   Copyright Nicola Salmoria
+  src/mame/technos/bogeyman.cpp                 Copyright Bryan McPhail
+  src/mame/technos/ssozumo.cpp                  Copyright Takahiro Nogi
+  src/mame/technos/tagteam.cpp                  Copyright Steve Ellenoff, Brad Oliver
+  src/mame/technos/renegade.cpp                 Copyright Phil Stroffolino, Carlos A. Lozano, Rob Rosenbrock
+  src/mame/technos/xain.cpp                     Copyright Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino
+  src/mame/technos/ddragon.cpp                  Copyright Philip Bennett, Carlos A. Lozano, Rob Rosenbrock, Phil Stroffolino, Ernesto Corvi, David Haywood, R. Belmont
+  src/mame/technos/chinagat.cpp                 Copyright Nicola Salmoria, Paul Hampson, Quench
+  src/mame/technos/ddragon3.cpp                 Copyright Bryan McPhail, David Haywood
+  src/mame/technos/wwfsstar.cpp                 Copyright David Haywood, Stephane Humbert
+  src/mame/technos/blockout.cpp                 Copyright Nicola Salmoria
+  src/mame/technos/shadfrce.cpp                 Copyright David Haywood
+  src/mame/technos/vball.cpp                    Copyright Paul Hampson
+  src/mame/technos/battlane.cpp                 Copyright Paul Leaman
+  src/mame/technos/spdodgeb.cpp                 Copyright Paul Hampson, Nicola Salmoria
+  src/mame/tecmo/tecmo.cpp                      Copyright Nicola Salmoria
+  src/mame/tecmo/gaiden.cpp                     Copyright Phil Stroffolino
+  src/mame/tecmo/bombjack.cpp                   Copyright Mirko Buffoni
+  src/mame/tecmo/solomon.cpp                    Copyright Mirko Buffoni
+  src/mame/tecmo/pbaction.cpp                   Copyright Nicola Salmoria
+  src/mame/tecmo/senjyo.cpp                     Copyright Mirko Buffoni
+  src/mame/tecmo/tehkanwc.cpp                   Copyright Ernesto Corvi, Roberto Fresca
+  src/mame/tecmo/tecmo16.cpp                    Copyright Hau, Nicola Salmoria
+  src/mame/tecmo/tbowl.cpp                      Copyright David Haywood
+  src/mame/tecmo/spbactn.cpp                    Copyright David Haywood
+  src/mame/tecmo/wc90.cpp                       Copyright Ernesto Corvi
+  src/mame/tecmo/wc90b.cpp                      Copyright Ernesto Corvi
+  src/mame/tecmo/tecmosys.cpp                   Copyright Farfetch'd, David Haywood, Tomasz Slanina
+  src/mame/snk/snk.cpp                          Copyright Ernesto Corvi, Tim Lindquist, Carlos A. Lozano, Bryan McPhail, Jarek Parchanski, Nicola Salmoria, Tomasz Slanina, Phil Stroffolino, Acho A. Tang, Victor Trucco
+  src/mame/snk/snk68.cpp                        Copyright Bryan McPhail, Acho A. Tang, Nicola Salmoria
+  src/mame/snk/prehisle.cpp                     Copyright Bryan McPhail
+  src/mame/snk/bbusters.cpp                     Copyright Bryan McPhail
+  src/mame/snk/mechatt.cpp                      Copyright Bryan McPhail
+  src/mame/snk/lasso.cpp                        Copyright Phil Stroffolino, Nicola Salmoria, Luca Elia
+  src/mame/snk/mainsnk.cpp                      Copyright David Haywood, Tomasz Slanina
+  src/mame/snk/munchmo.cpp                      Copyright Phil Stroffolino
+  src/mame/snk/miconkit.cpp                     Copyright hap
+  src/mame/snk/snk6502.cpp                      Copyright Nicola Salmoria, Dan Boris
+  src/mame/snk/midas.cpp                        Copyright Luca Elia
+  src/mame/alpha/alpha68k.cpp                   Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+  src/mame/alpha/alpha68k_i.cpp                 Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+  src/mame/alpha/alpha68k_n.cpp                 Copyright Pierpaolo Prazzoli, Bryan McPhail, Stephane Humbert, Angelo Salese
+  src/mame/alpha/champbas.cpp                   Copyright Ernesto Corvi, Jarek Parchanski, Nicola Salmoria
+  src/mame/alpha/equites.cpp                    Copyright Acho A. Tang, Nicola Salmoria
+  src/mame/alpha/splendor.cpp                   Copyright Acho A. Tang, Nicola Salmoria
+  src/mame/alpha/meijinsn.cpp                   Copyright Tomasz Slanina
   src/mame/irem/m72.cpp                         Copyright Nicola Salmoria
   src/mame/irem/vigilant.cpp                    Copyright Mike Balfour
   src/mame/irem/olibochu.cpp                    Copyright Nicola Salmoria
