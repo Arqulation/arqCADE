@@ -496,6 +496,20 @@ BOARDS = {
 			"demndrgn": [0xE800, None, ":nvram", None],
 		},
 	},
+	"mcr68": {
+		"size": "512x480",
+		"watch": [("work RAM", 0x4000), ("picture", 0x1000), ("more", 0x1000), ("objects", 0x800), ("colors", 0x80)],
+		"places": [0x60000, ":videoram", 0x71000, ":spriteram", ":palette"],
+		"machines": {
+			"pigskin": [0x140000, ":videoram", None, ":spriteram", ":palette"],
+			"trisport": [":nvram", ":videoram", None, ":spriteram", ":palette"],
+		},
+	},
+	"zwackery": {
+		"size": "512x480",
+		"watch": [("work RAM", 0x4000), ("picture", 0x1000), ("more", 0x1000), ("objects", 0x800), ("colors", 0x80)],
+		"places": [(0x80000, 0x1000), ":videoram", 0x84000, None, ":palette"],
+	},
 	"exterm": {
 		"size": "256x240",
 		"watch": [("work RAM", 0x80000), ("video RAM", 0x20000), ("objects", 0x20000), ("colors", 0x1000)],
