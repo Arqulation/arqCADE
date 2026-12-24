@@ -309,6 +309,11 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, arc68kNow());
 }
 
+// For the place of the beam, which MAME rounds to the nearest dot
+static uint64_t beamTicks(void) {
+	return nowTicks() + (arcMameLike ? TICKS_DOT / 2 : 0);
+}
+
 static int32_t microseconds(uint64_t ticks) {
 	return (int32_t) (ticks / (TP2_HERTZ / 1000000));
 }
@@ -367,11 +372,11 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	unsigned const at = (address - p->first) >> 1;
 	switch (p->kind) {
 	case VIDEO:
-		return gp9001Read(&board.video[p->n], at >> 1, lineAt(nowTicks()));
+		return gp9001Read(&board.video[p->n], at >> 1, lineAt(beamTicks()));
 	case VIDEO_BACK:
-		return gp9001Read(&board.video[p->n], 3 - (at >> 1), lineAt(nowTicks()));
+		return gp9001Read(&board.video[p->n], 3 - (at >> 1), lineAt(beamTicks()));
 	case BEAM:
-		return gp9001Beam(lineAt(nowTicks()), (unsigned) (nowTicks() % TICKS_LINE) / TICKS_DOT);
+		return gp9001Beam(lineAt(beamTicks()), (unsigned) (beamTicks() % TICKS_LINE) / TICKS_DOT);
 	case SWITCHES:
 		return (uint16_t) *hw.port[p->n];
 	case CHIP:
