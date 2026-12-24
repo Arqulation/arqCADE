@@ -370,4 +370,14 @@ BOARDS = {
 		"places": [0xF00000, 0x800000, ":scr0_videoram+:scr1_videoram+:scr2_videoram+:text_videoram", ":scr0_linezoom+:scr1_linezoom+:scr2_linezoom+:text_linezoom",
 			":scr0_videoregs+:scr1_videoregs+:scr2_videoregs+:text_videoregs", 0xA00000],
 	},
+	"gstream": {
+		"size": "320x240",
+		"sizes": {"mosaicf2": "320x224"},
+		"watch": [("work RAM", 0x20000), ("video RAM", 0x4000), ("colors", 0x7000), ("battery RAM", 0x2000)],
+		"places": [0xC0000, 0x80000000, 0x4F400000, 0xFFC00000],
+		"machines": {
+			"x2222": [0x70000, 0x80000000, None, 0xFFC00000],
+			"mosaicf2": [0, 0x40000000, None, None],
+		},
+	},
 }
