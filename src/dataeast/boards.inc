@@ -4,6 +4,7 @@
 
 ARC_BOARD(DEC0, dec0Board, "dataeast/dec0.cpp")
 ARC_BOARD(ACTFANCR, actfancrBoard, "dataeast/actfancr.cpp dataeast/stadhero.cpp dataeast/madmotor.cpp")
+ARC_BOARD(CNINJA, cninjaBoard, "dataeast/cninja.cpp dataeast/cbuster.cpp dataeast/darkseal.cpp dataeast/dietgo.cpp dataeast/funkyjet.cpp dataeast/supbtime.cpp dataeast/vaportra.cpp dataeast/pktgaldx.cpp dataeast/dblewing.cpp dataeast/sshangha.cpp dataeast/mirage.cpp dataeast/dreambal.cpp dataeast/rohga.cpp dataeast/dassault.cpp dataeast/boogwing.cpp")
 ARC_BOARD(TUMBLEB, tumblebBoard, "dataeast/tumbleb.cpp")
 ARC_BOARD(LEMMINGS, lemmingsBoard, "dataeast/lemmings.cpp")
 ARC_BOARD(DEC8, dec8Board, "dataeast/dec8.cpp")
