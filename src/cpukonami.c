@@ -249,7 +249,7 @@ static void branch(struct Core* c, bool taken) {
 
 static void longBranch(struct Core* c, bool taken) {
 	uint16_t const offset = nextWord(c);
-	c->cycles += taken ? 2 : 1;
+	c->cycles += 1;
 	c->r->pc = (uint16_t) (c->r->pc + (taken ? offset : 0));
 }
 
@@ -322,14 +322,11 @@ static void changeBytes(struct Core* c, unsigned what, unsigned where) {
 		uint8_t* const to = where ? &r->b : &r->a;
 		uint8_t const data = changeByte(r, what, *to);
 		*to = what == TST ? *to : data;
-		c->cycles += 1;
 	} else {
 		uint16_t const at = indexed(c);
 		uint8_t const data = changeByte(r, what, get(c, at));
-		if (what == TST) {
-			c->cycles += 2;
-		} else {
-			c->cycles += 1;
+		c->cycles += what == CLR || what == INC || what == DEC || what == TST;
+		if (what != TST) {
 			put(c, at, data);
 		}
 	}
@@ -342,14 +339,12 @@ static void changeWords(struct Core* c, unsigned what, bool memory) {
 		if (what != TST) {
 			setAccumulators(r, data);
 		}
-		c->cycles += 1;
 	} else {
 		uint16_t const at = indexed(c);
 		uint16_t const data = changeWord(r, what, what == CLR ? 0 : getWord(c, at));
 		if (what == TST) {
-			c->cycles += 2;
-		} else {
 			c->cycles += 1;
+		} else {
 			putWord(c, at, data);
 		}
 	}
@@ -479,7 +474,6 @@ static void step(struct Core* c) {
 			return;
 		}
 		uint16_t const a = which == 5 || which >= 10 ? accumulators(r) : *wordOf(r, which - 5);
-		c->cycles += 1;
 		if (which < 10) {
 			flags16(r, NZVC, a, data, (uint32_t) a - data);
 		} else {
@@ -508,17 +502,17 @@ static void step(struct Core* c) {
 	case 0x09: r->y = indexed(c), r->cc = (uint8_t) (r->y ? r->cc & ~Z : r->cc | Z), c->cycles += 1; break;
 	case 0x0A: r->u = indexed(c), c->cycles += 1; break;
 	case 0x0B: r->s = indexed(c), r->nmiArmed = true, c->cycles += 1; break;
-	case 0x0C: { uint8_t const which = next(c); c->cycles += 3; push(c, &r->s, which); break; }
-	case 0x0D: { uint8_t const which = next(c); c->cycles += 3; push(c, &r->u, which); break; }
-	case 0x0E: { uint8_t const which = next(c); c->cycles += 2; pull(c, &r->s, which); break; }
-	case 0x0F: { uint8_t const which = next(c); c->cycles += 2; pull(c, &r->u, which); break; }
+	case 0x0C: { uint8_t const which = next(c); c->cycles += 2; push(c, &r->s, which); break; }
+	case 0x0D: { uint8_t const which = next(c); c->cycles += 2; push(c, &r->u, which); break; }
+	case 0x0E: { uint8_t const which = next(c); c->cycles += 1; pull(c, &r->s, which); break; }
+	case 0x0F: { uint8_t const which = next(c); c->cycles += 1; pull(c, &r->u, which); break; }
 
 	case 0x38: c->bus->lines(next(c)); break;
 	case 0x39: c->bus->lines(get(c, indexed(c))); break;
 	case 0x3A: put(c, indexed(c), r->a); flags8(r, NZV, 0, r->a, r->a); break;
 	case 0x3B: put(c, indexed(c), r->b); flags8(r, NZV, 0, r->b, r->b); break;
-	case 0x3C: r->cc &= next(c), c->cycles += 1; break;
-	case 0x3D: r->cc |= next(c), c->cycles += 1; break;
+	case 0x3C: r->cc &= next(c); break;
+	case 0x3D: r->cc |= next(c); break;
 	case 0x3E: case 0x3F: exchange(c); break;
 
 	case 0x80: case 0x81: case 0x82: changeBytes(c, CLR, op - 0x80u); break;
@@ -526,7 +520,7 @@ static void step(struct Core* c) {
 	case 0x86: case 0x87: case 0x88: changeBytes(c, NEG, op - 0x86u); break;
 	case 0x89: case 0x8A: case 0x8B: changeBytes(c, INC, op - 0x89u); break;
 	case 0x8C: case 0x8D: case 0x8E: changeBytes(c, DEC, op - 0x8Cu); break;
-	case 0x8F: c->cycles += 1, pull(c, &r->s, PUSH_PC); break;
+	case 0x8F: pull(c, &r->s, PUSH_PC); break;
 	case 0x90: case 0x91: case 0x92: changeBytes(c, TST, op - 0x90u); break;
 	case 0x93: case 0x94: case 0x95: changeBytes(c, LSR, op - 0x93u); break;
 	case 0x96: case 0x97: case 0x98: changeBytes(c, ROR, op - 0x96u); break;
@@ -545,18 +539,18 @@ static void step(struct Core* c) {
 	case 0xA7: changeWords(c, ROL, true); break;
 	case 0xA8: r->pc = indexed(c); break;
 	case 0xA9: { uint16_t const to = indexed(c); c->cycles += 2; call(c, to); break; }
-	case 0xAA: { int8_t const offset = (int8_t) next(c); c->cycles += 3; call(c, (uint16_t) (r->pc + offset)); break; }
-	case 0xAB: { uint16_t const offset = nextWord(c); c->cycles += 4; call(c, (uint16_t) (r->pc + offset)); break; }
+	case 0xAA: { int8_t const offset = (int8_t) next(c); c->cycles += 2; call(c, (uint16_t) (r->pc + offset)); break; }
+	case 0xAB: { uint16_t const offset = nextWord(c); c->cycles += 2; call(c, (uint16_t) (r->pc + offset)); break; }
 	case 0xAC: r->b = flags8(r, NZV, r->b, 1, r->b - 1u), c->cycles += 1, branch(c, !(r->cc & Z)); break;
 	case 0xAD: r->x = flags16(r, NZV, r->x, 1, r->x - 1u), c->cycles += 1, branch(c, !(r->cc & Z)); break;
-	case 0xAE: c->cycles += 1; break;
+	case 0xAE: break;
 
-	case 0xB0: r->x = (uint16_t) (r->x + r->b), c->cycles += 2; break;
-	case 0xB1: decimal(r), c->cycles += 1; break;
-	case 0xB2: r->a = r->b & 0x80 ? 0xFF : 0, flags16(r, NZ, 0, 0, accumulators(r)), c->cycles += 1; break;
+	case 0xB0: r->x = (uint16_t) (r->x + r->b); break;
+	case 0xB1: decimal(r); break;
+	case 0xB2: r->a = r->b & 0x80 ? 0xFF : 0, flags16(r, NZ, 0, 0, accumulators(r)); break;
 	case 0xB3:
 		setAccumulators(r, flags16(r, Z, 0, 0, (uint32_t) r->a * r->b));
-		carry(r, r->b & 0x80), c->cycles += 10;
+		carry(r, r->b & 0x80), c->cycles += 9;
 		break;
 	case 0xB4: multiplyWords(r), c->cycles += 21; break;
 	case 0xB5: divideWord(r), c->cycles += 10; break;
