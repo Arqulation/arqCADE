@@ -1,11 +1,11 @@
-/* Copyright (c) Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud
+/* Copyright (c) Frank Palazzolo, Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
 
-// The voice inside Texas Instruments' speech chips, the TMS5110 and the TMS5220 and their kin: a pulse or noise through a filter of ten stages. Its
-// loudness, its pitch and the stages' coefficients come 40 times a second as numbers of places in tables, and it glides from one to the next in eight
-// steps. The chips differ in their tables and in how they are told what to say.
+// The voice inside Texas Instruments' speech chips, the TMS5100, the TMS5110 and the TMS5220 and their kin: a pulse or noise through a filter of ten
+// stages. Its loudness, its pitch and the stages' coefficients come 40 times a second as numbers of places in tables, and it glides from one to the next in
+// eight steps. The chips differ in their tables and in how they are told what to say.
 
 #ifndef ARQCADE_TISPEECH_H
 #define ARQCADE_TISPEECH_H
@@ -15,7 +15,7 @@
 
 enum { TI_STAGES = 10, TI_SILENCE = 0, TI_STOP = 15 };  // the last two: loudnesses that mean more
 
-enum TiKind { TI_5110A, TI_M58817, TI_5200, TI_5220 };
+enum TiKind { TI_5110A, TI_M58817, TI_5200, TI_5220, TI_5100 };
 
 struct TiFrame {                 // what a frame holds, as numbers of places in the tables
 	uint8_t loudness, pitch;     // pitch 0: noise

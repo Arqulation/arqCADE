@@ -42,7 +42,8 @@ struct ArcNec {
 	uint8_t vector;     // what is on the bus when INT is taken
 	uint8_t held;       // held in reset
 	uint8_t edges, pins;  // INTP0 to INTP2 of the V25 and V35: rising edges that wait, and the lines (arcNecPin)
-	uint8_t spare[2];
+	uint8_t polls;      // the POLL pin is high: a POLL instruction doesn't end
+	uint8_t spare;
 };
 // The clock counts the cycles of the V20, V30 and V33. A V25's or V35's counts those that its pins get, two to eight for each of its own.
 void arcNecMap(struct ArcNecBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte

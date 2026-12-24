@@ -3,8 +3,8 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
 
-// Texas Instruments' TMS5110A and Mitsubishi's M58817: speech chips that get their orders over four lines (CTL) and a strobe (PDC), and what to say from
-// a ROM made for them, a bit at a time. With them that ROM, the TMS6100 and Mitsubishi's M58819, and the logic with which other boards put an ordinary
+// Texas Instruments' TMS5100 and TMS5110A and Mitsubishi's M58817: speech chips that get their orders over four lines (CTL) and a strobe (PDC), and what to
+// say from a ROM made for them, a bit at a time. With them that ROM, the TMS6100 and Mitsubishi's M58819, and the logic with which other boards put an ordinary
 // ROM in its place and let a small PROM give the orders.
 
 #ifndef ARQCADE_TMS5110_H
