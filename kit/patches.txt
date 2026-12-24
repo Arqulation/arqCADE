@@ -44,6 +44,7 @@ dkongjr maincpu:2cd=21196000
 dkongo maincpu:2cd=21196000
 dkongf maincpu:2ba=21196000
 dkongjrj maincpu:2cd=21196000
+119 maincpu:679=3e35
 mspactwin ours/maincpu:9276=c7e8 mame/decrypted_opcodes_high:1276=3e mame/maincpu:9277=35 ours/maincpu:932b=3722 mame/decrypted_opcodes_high:132b=3e mame/maincpu:932c=44
 mspactwina ours/maincpu:9276=c7e8 mame/decrypted_opcodes_high:1276=3e mame/maincpu:9277=35 ours/maincpu:932b=3722 mame/decrypted_opcodes_high:132b=3e mame/maincpu:932c=44
 strtheat ours/maincpu:17c2=624e mame/maincpu:117c2=3e35 ours/maincpu:17fa=62ac mame/maincpu:117fa=3e44 ours/maincpu:3698=62c1 mame/maincpu:13698=3e8f ours/maincpu:3a71=62e8 mame/maincpu:13a71=3e06
