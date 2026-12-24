@@ -27,7 +27,7 @@ enum SmallChipKind {
 	SMALL_S_SCC,      // a 051649: port n is its address n
 	SMALL_S_WAVES,    // a 005289: 0 and 1 are its voices' pins, 2 and 3 TG1 and TG2; LD1 with an address is 1000 and that, LD2 2000 and that
 	SMALL_S_OKI,      // an MSM6295
-	SMALL_S_ADPCM,    // an MSM5205 with S1 high and S2 low: 0 is the nibble at its pins; reads as 1 once for each one that it has taken
+	SMALL_S_ADPCM,    // an MSM5205 with S1 high and S2 low: 0 is the nibble at its pins, and bit 7 its reset; reads as 1 once for each one that it has taken
 	SMALL_S_ADM,      // a TC8830F: 0 takes a nibble, 1 is its reset
 };
 struct SmallChip {

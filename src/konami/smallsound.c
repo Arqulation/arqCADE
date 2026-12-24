@@ -55,7 +55,7 @@ struct Adpcm {
 	int32_t level;
 	uint8_t have;                     // clocks since it took a nibble
 	uint8_t nibble, taken;            // what is at its pins, and that it has taken one since somebody looked
-	uint8_t spare;
+	uint8_t held;                     // its reset pin is high: silence
 };
 struct Chip {                         // the state of one
 	struct ArcClock clock;            // its clocks from the board's ticks
@@ -216,7 +216,7 @@ static void adpcmTo(struct Chip* c, int64_t clock, struct ArcStream* s) {
 		a->have = (uint8_t) (a->have + ADPCM_CLOCKS);
 		if (a->have >= ADPCM_NIBBLE) {
 			a->have = 0, a->taken = 1;
-			a->level = msm5205Next(&a->chip, a->nibble);
+			a->level = a->held ? 0 : msm5205Next(&a->chip, a->nibble);
 		}
 		arcStreamAdd(s, a->level, a->level);
 	}
@@ -388,7 +388,12 @@ void smallSoundWrite(unsigned n, unsigned port, uint8_t data) {
 	case SMALL_S_SCC: k051649Write(&c->u.scc, (uint8_t) port, data); break;
 	case SMALL_S_WAVES: wavesWrite(&c->u.waves, port, data); break;
 	case SMALL_S_OKI: smallOkiWrite(&hw.oki[n], &c->u.oki, data); break;
-	case SMALL_S_ADPCM: c->u.adpcm.nibble = data & 15; break;
+	case SMALL_S_ADPCM:
+		c->u.adpcm.nibble = data & 15, c->u.adpcm.held = data >> 7;
+		if (data >> 7) {
+			msm5205Reset(&c->u.adpcm.chip);
+		}
+		break;
 	case SMALL_S_ADM:
 		if (port) {
 			tc8830fReset(&c->u.adm, &hw.adm[n]);
