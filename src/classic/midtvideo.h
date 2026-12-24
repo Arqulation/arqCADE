@@ -18,13 +18,16 @@ enum { MID_T_COMMAND = 1 };              // the register that starts it
 struct MidTVideo {                       // a state part of its own
 	uint8_t upper;                       // the half of a dot's word that is seen: its palette
 	uint8_t bank;                        // of the ROM, of 8 MiB
-	uint8_t spare[6];
+	uint16_t control;                    // the word that chose them, on the W unit
+	uint8_t spare[4];
 };
 extern struct MidTVideo midTVideo;
 
 bool midTVideoLoad(bool isLarge, char* problem, size_t size);  // isLarge: the ROM is more than 4 MiB; sets midBus's rowRead and rowWrite too
 void midTVideoPower(void);
-uint16_t midTVideoRead(uint32_t at);
+uint16_t midTHalfRead(uint32_t at, bool upper);
+void midTHalfWrite(uint32_t at, uint16_t data, bool upper);
+uint16_t midTVideoRead(uint32_t at);   // the half that midTVideo.upper says
 void midTVideoWrite(uint32_t at, uint16_t data);
 uint16_t midTRomRead(uint32_t byte);     // from a byte on, whatever the bank
 void midTBlitWrite(unsigned n, uint16_t data);

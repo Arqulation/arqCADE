@@ -138,18 +138,26 @@ uint16_t midTBlitRead(unsigned n) {                    // (the first shows wheth
 
 // --- Memory ---
 
-uint16_t midTVideoRead(uint32_t at) {
+uint16_t midTHalfRead(uint32_t at, bool upper) {
 	const uint16_t* const two = midVideo + (at >> 4 << 1 & (VIDEO - 1));
-	return midTVideo.upper ? (uint16_t) (two[0] >> 8 | (two[1] & 0xFF00)) : (uint16_t) ((two[0] & 0xFF) | two[1] << 8);
+	return upper ? (uint16_t) (two[0] >> 8 | (two[1] & 0xFF00)) : (uint16_t) ((two[0] & 0xFF) | two[1] << 8);
 }
 
-void midTVideoWrite(uint32_t at, uint16_t data) {
+void midTHalfWrite(uint32_t at, uint16_t data, bool upper) {
 	uint16_t* const two = midVideo + (at >> 4 << 1 & (VIDEO - 1));
-	if (midTVideo.upper) {
+	if (upper) {
 		two[0] = (uint16_t) ((two[0] & 0xFF) | data << 8), two[1] = (two[1] & 0xFF) | (data & 0xFF00);
 	} else {                                           // the palette comes from the chip that draws
 		two[0] = (uint16_t) ((data & 0xFF) | mid.blit[PALETTE] << 8), two[1] = data >> 8 | (mid.blit[PALETTE] & 0xFF00);
 	}
+}
+
+uint16_t midTVideoRead(uint32_t at) {
+	return midTHalfRead(at, midTVideo.upper);
+}
+
+void midTVideoWrite(uint32_t at, uint16_t data) {
+	midTHalfWrite(at, data, midTVideo.upper);
 }
 
 uint16_t midTRomRead(uint32_t byte) {

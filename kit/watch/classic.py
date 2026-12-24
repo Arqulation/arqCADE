@@ -435,4 +435,14 @@ BOARDS = {
 		"watch": [("work RAM", 0x80000), ("colors", 0x10000)],
 		"places": [0x01000000, ":palette"],
 	},
+	"midwunit": {
+		"size": "400x254",
+		"watch": [("work RAM", 0x80000), ("colors", 0x10000)],
+		"places": [0x01000000, ":palette"],
+	},
+	"midxunit": {
+		"size": "400x254",
+		"watch": [("work RAM", 0x80000), ("colors", 0x10000)],
+		"places": [0x20000000, ":palette"],
+	},
 }

@@ -24,7 +24,8 @@ static struct {
 } hw;
 static uint32_t shown[SHOWN_HEIGHT][SHOWN_WIDTH];  // numbers of colors beside MAME, the colors themselves else
 static const struct MidMachine* const machines[] = {
-	&midZunit, &midCvsd4Slow, &midCvsd4Fast, &midCvsd6Slow, &midAdpcm6Fast, &midAdpcm6Faster, &midTerm2, &midYawdim, &midYawdim2, &midTunitAdpcm, &midMk2,
+	&midZunit, &midCvsd4Slow, &midCvsd4Fast, &midCvsd6Slow, &midAdpcm6Fast, &midAdpcm6Faster, &midTerm2, &midYawdim, &midYawdim2, &midTunitAdpcm, &midMk2, &midWunit,
+	&midWunitMadeUp, &midXunit,
 };
 
 static int64_t paced(int64_t clock) {
@@ -228,6 +229,7 @@ static void frame(void) {
 	hw.turns = (struct Turns) { .cpus = { { run, &mid.at, hw.m->cycle, NULL, (int32_t) mid.early } }, .longest = MID_SECOND / 60, .fine = MID_SECOND / 2000000,
 		.fineUntil = hw.m->sound->fineUntil, .next = next, .happen = happen };
 	hw.turns.count = 1 + hw.m->sound->cpus(&hw.turns.cpus[1]);
+	hw.turns.count += hw.m->cpus ? hw.m->cpus(&hw.turns.cpus[hw.turns.count]) : 0;
 	hw.past = 0;
 	int64_t const units = arc34010Picture(&mid.main, &midBus, &mid.screen, runTo);
 	show();
@@ -251,4 +253,7 @@ static void frame(void) {
 	mid.late = 0;
 }
 
-const struct ArcBoard midUnitBoard = { "Midway", load, unload, power, frame, NULL };
+static void mode(void) {
+}
+
+const struct ArcBoard midUnitBoard = { "Midway", load, unload, power, frame, mode };

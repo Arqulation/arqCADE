@@ -43,7 +43,8 @@ static struct {
 	uint16_t count, period, scale;                     // the timer's
 	uint8_t index;                                     // which address register the serial port uses
 	uint8_t plays, timerOn, held;
-	uint8_t spare[2];
+	uint8_t answers;                                   // the line that says so
+	uint8_t spare;
 } s;
 static struct {
 	struct DcsWiring w;
@@ -261,6 +262,13 @@ static void programWrite(uint16_t at, uint32_t data) {
 
 // --- The game's side ---
 
+static void answerLine(bool there) {
+	if (hw.w.answers && s.answers != there) {
+		s.answers = there;
+		hw.w.answers(there);
+	}
+}
+
 void dcsWrite(uint16_t data, int64_t at) {
 	laterAdd(&s.later, at, COMMAND | (unsigned) (data >> 8) << 8, (uint8_t) data);
 }
@@ -270,6 +278,7 @@ void dcsHold(bool held, int64_t at) {
 }
 
 uint16_t dcsRead(void) {
+	answerLine(false);
 	s.latches |= DCS_OUTPUT_EMPTY;
 	return s.output;
 }
@@ -284,6 +293,7 @@ static void begin(void) {                              // at the moment at which
 	bankMap();
 	memset(s.registers, 0, sizeof(s.registers));
 	s.latches = DCS_INPUT_EMPTY | DCS_OUTPUT_EMPTY;
+	answerLine(false);
 	s.ring = 0, s.step = 0;
 	s.timerOn = 0, s.scale = 1;
 	arc2105Reset(&s.cpu);
@@ -317,6 +327,7 @@ void dcsHappen(int64_t now) {
 			break;
 		default:
 			s.output = data, s.latches &= (uint16_t) ~DCS_OUTPUT_EMPTY;
+			answerLine(true);
 			break;
 		}
 	}
@@ -348,7 +359,7 @@ static void loaded(void) {
 	arc2105Loaded(&s.cpu);
 	laterLoaded(&s.later);
 	s.early = s.early < 0 || s.early >= hw.cycle ? 0 : s.early;
-	s.held &= 1, s.plays &= 1, s.timerOn &= 1, s.index &= 7, s.bank &= PAGES - 1;
+	s.held &= 1, s.answers &= 1, s.plays &= 1, s.timerOn &= 1, s.index &= 7, s.bank &= PAGES - 1;
 	s.scale = s.scale < 1 || s.scale > 256 ? 1 : s.scale;
 	s.wordCycles = s.wordCycles < 32 ? HERTZ / 31250 : s.wordCycles;
 	if (s.plays && (s.step <= 0 || !s.ring || s.halfCycles <= 0)) {

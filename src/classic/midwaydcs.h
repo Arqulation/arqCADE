@@ -22,6 +22,7 @@ struct DcsWiring {
 	enum DcsBoard kind;
 	int64_t units;                // to a second: a whole number for each of the 10 million cycles
 	double gain;
+	void (*answers)(bool there);  // a line that says that an answer waits; or NULL
 };
 enum { DCS_INPUT_EMPTY = 0x800, DCS_OUTPUT_EMPTY = 0x400 };
 

@@ -5,7 +5,7 @@
  *
  * After MAME's williams/midyunit.cpp, midyunit_v.cpp, midtunit.cpp and midtunit_v.cpp (BSD-3-Clause). */
 
-// What Williams' and Midway's boards of 1988 to 1996 have in common: a TMS34010 (or 34020) runs the game and times its picture, whose dots are
+// What Williams' and Midway's boards of 1988 to 1997 have in common: a TMS34010 (or 34020) runs the game and times its picture, whose dots are
 // words, eight bits to choose a color with and eight of a palette; a chip beside it draws objects out of a ROM of its own and asks for an
 // interrupt when it is done. Each kind of board has its own memory map and its own such chip, and one of several boards for its sound.
 
@@ -18,7 +18,7 @@
 
 #define MID_SECOND 1200000000ll        // the units that all times are in
 #define MID_NEVER INT64_MAX
-enum { MID_ROW = 512, MID_VIDEO = 0x80000, MID_RAM = 0x40000, MID_COLORS = 0x8000 };  // in words
+enum { MID_ROW = 512, MID_VIDEO = 0x80000, MID_RAM = 0x100000, MID_COLORS = 0x8000 };  // in words
 
 struct MidSound {
 	void (*power)(void);
@@ -49,6 +49,7 @@ struct MidMachine {
 	void (*power)(void);
 	void (*reset)(void);
 	void (*loaded)(void);
+	unsigned (*cpus)(struct TurnsCpu* cpus);  // processors that it has besides
 	int64_t (*next)(void);
 	void (*happen)(int64_t now);
 	void (*frame)(int64_t frame);
@@ -71,7 +72,7 @@ extern struct MidState mid;
 extern uint16_t midVideo[MID_VIDEO], midRam[MID_RAM];
 extern struct Arc34010Bus midBus;
 extern const struct MidMachine midZunit, midCvsd4Slow, midCvsd4Fast, midCvsd6Slow, midAdpcm6Fast, midAdpcm6Faster, midTerm2, midYawdim, midYawdim2;
-extern const struct MidMachine midTunitAdpcm, midMk2;
+extern const struct MidMachine midTunitAdpcm, midMk2, midWunit, midWunitMadeUp, midXunit;
 
 extern const struct ArcBoard midUnitBoard;
 

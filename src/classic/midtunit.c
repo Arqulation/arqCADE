@@ -166,7 +166,7 @@ static uint16_t shiftRead(uint32_t at) {               // mk2's PLD
 	case 0x01A190E: case 0x01A190F: case 0x01A3D0C: case 0x01A3D0D: case 0x01A3D0E: case 0x01A3D0F: return board.shift;
 	case 0x01A191C: case 0x01A191D: return board.shift >> 1;
 	case 0x01D9D1E: case 0x01D9D1F: case 0x01DEF92: case 0x01DEF93: return 2;
-	default: return 0xFFFF;
+	default: return 0;
 	}
 }
 
@@ -177,11 +177,9 @@ static void controlWrite(uint16_t data) {
 
 static uint16_t soundRead(uint32_t at) {
 	if (!hw.isDcs) {                                   // (the state is a stand-in, MAME's too)
-		if (at >= 0x01D00020 || !board.waits) {
-			return 0xFFFF;
-		}
-		board.waits--;
-		return 0;
+		bool const waits = at < 0x01D00020 && board.waits;
+		board.waits -= waits;
+		return !waits && (at < 0x01D00020 || (at >= 0x01D01020 && at < 0x01D01040)) ? 0xFFFF : 0;
 	}
 	if (at < 0x01D00020) {
 		return dcsControl() >> 4;
@@ -214,16 +212,16 @@ static uint16_t memoryRead(uint32_t at) {
 		return romRead(at);
 	}
 	switch (at >> 20) {
-	case 0x016: return at < 0x01600040 ? (uint16_t) *hw.ports[at >> 4 & 3] : 0xFFFF;
+	case 0x016: return at < 0x01600040 ? (uint16_t) *hw.ports[at >> 4 & 3] : 0;
 	case 0x01A:
 		return at >= 0x01A80000 && at < 0x01A80100 ? midTBlitRead(at >> 4 & 15) : shiftRead(at);
-	case 0x01B: return isGuard(at) ? guardRead() : 0xFFFF;
+	case 0x01B: return isGuard(at) ? guardRead() : 0;
 	case 0x01D: return soundRead(at);
 	default:
 		if (at >= 0xFF800000) {
 			return hw.init->turbo && at >> 4 == 0xFFFFF40 ? midChance() : hw.program[(at - 0xFF800000) >> 4];
 		}
-		return 0xFFFF;
+		return 0;
 	}
 }
 
@@ -313,7 +311,7 @@ static bool load(char* problem, size_t size) {
 		midBus.read[0xFFFFF400 >> ARC_34010_PAGE] = NULL;
 	}
 	struct WilliamsWiring const wiring = { WILLIAMS_ADPCM, "adpcm", MID_SECOND, 1.0, hw.init->first, hw.init->last, false };
-	struct DcsWiring const dcs = { DCS_2K, MID_SECOND, 1.0 };
+	struct DcsWiring const dcs = { DCS_2K, MID_SECOND, 1.0, NULL };
 	if (!midTVideoLoad(hw.isDcs, problem, size) || !(hw.isDcs ? dcsLoad(&dcs, problem, size) : williamsLoad(&wiring, problem, size))) {
 		return false;
 	}
