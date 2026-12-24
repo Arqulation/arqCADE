@@ -196,7 +196,9 @@ def one(job):
         theirs, share = None, -1
         # (What is pressed reaches a program in the same frame or the one after, by when in the frame it looks. And one of the two may
         # have started sooner: then it is pressed as much sooner there.)
-        lags = [0, 1, -1][:3 if KEYS else 1] if mame else []
+        # (KIT_LAG says how much where it can't be seen in the pictures.)
+        first = int(os.environ.get("KIT_LAG") or 0)
+        lags = [first, first + 1, first - 1][:3 if KEYS else 1] if mame else []
         while lags:
             lag = lags.pop(0)
             watch, more = Watch("%s/mame%d" % (work, lag)), dict(ARC_KEYS=" ".join(KEYS), ARC_KEYS_LAG=str(lag))
@@ -219,7 +221,7 @@ def one(job):
                 theirs, same, share, best = watch, as_theirs, 100 * sum(as_theirs) / len(as_theirs), more
             if share >= 95:
                 break
-            if KEYS and lag == 0:
+            if KEYS and lag == 0 and not first:
                 started = later(ours.crcs, watch.crcs, min(int(key.split("@")[1].split("-")[0]) for key in KEYS))
                 lags = [n for n in (started, started + 1, started - 1) if n] if started else lags
         if theirs and theirs.crcs:

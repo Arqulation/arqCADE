@@ -31,7 +31,8 @@
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   service2 to service4 (those that have names), test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
 //                   triggers, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
-//                   key=n for a mahjong panel's key (sets.h), joined by +
+//                   key=n for a mahjong panel's key (sets.h), joined by +. dip=NAME/SETTING is a DIP switch by its names, with _ for
+//                   each space, from the start whatever the frames say
 //
 // It prints hashes of the last picture, of all of them and of all the sound, and exits with 1 when a set doesn't load and 2 when a
 // state doesn't replay the same.
@@ -57,6 +58,8 @@ struct Press {
 enum { PRESSES = 256 };
 static struct Press presses[PRESSES];
 static int pressCount;
+static const char* switched[16];
+static int switchedCount;
 
 static uint64_t hash(uint64_t h, const void* data, size_t size) {
 	const uint8_t* const d = data;
@@ -107,12 +110,41 @@ static bool parsePress(char* text) {
 			p->service |= key[7] ? 1u << (key[7] - '1') : 1;
 		} else if (!strcmp(key, "test")) {
 			p->test = true;
+		} else if (!strncmp(key, "dip=", 4) && switchedCount < 16) {
+			switched[switchedCount++] = key + 4;
 		} else if (!bit) {
 			return false;
 		}
 	}
 	pressCount++;
 	return true;
+}
+
+static bool sameName(const char* name, const char* words, size_t length) {
+	size_t i = 0;
+	while (i < length && words[i] == (name[i] == ' ' ? '_' : name[i])) {
+		i++;
+	}
+	return i == length && !name[i];
+}
+
+// NAME/SETTING, on every switch of that name
+static void switchByName(const char* words) {
+	size_t const name = strcspn(words, "/");
+	bool found = false;
+	for (int i = 0; i < arcSwitches(); i++) {
+		const struct ArcField* const f = arcSwitch(i);
+		for (int k = 0; words[name] && sameName(arcStrings[f->name], words, name) && k < f->settings; k++) {
+			const struct ArcSetting* const s = &arcSettings[f->first + k];
+			if (sameName(arcStrings[s->name], words + name + 1, strlen(words + name + 1))) {
+				arcSwitchSet(i, s->value);
+				found = true;
+			}
+		}
+	}
+	if (!found) {
+		printf("no switch %s\n", words);
+	}
 }
 
 static void play(long frame) {
@@ -353,6 +385,9 @@ int main(int argc, char** argv) {
 		if (equals) {
 			arcSwitchSet(atoi(dips[i]), (uint32_t) strtoul(equals + 1, NULL, 16));
 		}
+	}
+	for (int i = 0; i < switchedCount; i++) {
+		switchByName(switched[i]);
 	}
 	if (showInfo) {
 		info();
