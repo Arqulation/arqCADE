@@ -59,8 +59,60 @@ const struct ArcSet* arcSetNamed(const char* name) {
 	return NULL;
 }
 
-// Whether every file a set needs is in the archives, by checksum
+static bool lists(const struct ArcSet* set, uint32_t crc, uint32_t size) {
+	for (unsigned r = 0; r < set->regions; r++) {
+		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
+		for (unsigned i = 0; i < region->count; i++) {
+			const struct ArcRom* const rom = &arcRoms[region->first + i];
+			if (rom->op == ARC_ROM_LOAD && rom->crc == crc && rom->size == size) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// The system programs that several games' boards share are sets of their own, the games' parents, which have clones themselves.
+// Nobody packs them with the games: their zip is beside them. The one that a set needs, NULL for none
+static const struct ArcSet* systemOf(const struct ArcSet* set) {
+	static int systems[16], count = -1;
+	if (count < 0) {
+		count = 0;
+		for (int i = 0; i < arcSetCount; i++) {
+			int const above = arcSets[i].parent >= 0 ? arcSets[arcSets[i].parent].parent : -1;
+			bool known = above < 0;
+			for (int k = 0; k < count && !known; k++) {
+				known = systems[k] == above;
+			}
+			if (!known && count < (int) (sizeof(systems) / sizeof(systems[0]))) {
+				systems[count++] = above;
+			}
+		}
+	}
+	int const own = (int) (set - arcSets);
+	while (set->parent >= 0) {
+		set = &arcSets[set->parent];
+	}
+	for (int k = 0; k < count; k++) {
+		if (&arcSets[systems[k]] == set && systems[k] != own) {
+			return set;
+		}
+	}
+	return NULL;
+}
+
+// The set whose versions it and its clones are
+static const struct ArcSet* original(const struct ArcSet* set) {
+	const struct ArcSet* const system = systemOf(set);
+	while (set->parent >= 0 && &arcSets[set->parent] != system) {
+		set = &arcSets[set->parent];
+	}
+	return set;
+}
+
+// Whether every file a set needs is in the archives, by checksum, but for its system's
 static bool complete(const struct ArcSet* set, const struct ArcArchive* a, int count) {
+	const struct ArcSet* const system = systemOf(set);
 	int files = 0;
 	for (unsigned r = 0; r < set->regions; r++) {
 		const struct ArcRegion* region = &arcRegions[set->firstRegion + r];
@@ -73,10 +125,10 @@ static bool complete(const struct ArcSet* set, const struct ArcArchive* a, int c
 			for (int k = 0; k < count && !found; k++) {
 				found = arcArchiveFind(&a[k], rom->crc, rom->size);
 			}
-			if (!found) {
+			if (!found && !(system && lists(system, rom->crc, rom->size))) {
 				return false;
 			}
-			files++;
+			files += found;
 		}
 	}
 	return files > 0;
@@ -125,19 +177,6 @@ static bool findDisc(const struct ArcSet* set, const char* disc, char* path, siz
 		}
 	}
 	*path = 0;
-	return false;
-}
-
-static bool lists(const struct ArcSet* set, uint32_t crc, uint32_t size) {
-	for (unsigned r = 0; r < set->regions; r++) {
-		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
-		for (unsigned i = 0; i < region->count; i++) {
-			const struct ArcRom* const rom = &arcRoms[region->first + i];
-			if (rom->op == ARC_ROM_LOAD && rom->crc == crc && rom->size == size) {
-				return true;
-			}
-		}
-	}
 	return false;
 }
 
@@ -190,13 +229,6 @@ static const struct ArcSet* likely(const struct ArcArchive* a) {
 		}
 	}
 	return best;
-}
-
-static int root(const struct ArcSet* set) {
-	while (set->parent >= 0) {
-		set = &arcSets[set->parent];
-	}
-	return (int) (set - arcSets);
 }
 
 static void openBeside(const char* name) {
@@ -294,13 +326,13 @@ int arcSetsIn(const char* path, const char* systemFolder, const struct ArcSet** 
 		found[count++] = named;
 	}
 	// A clone's own zip is that clone, whatever else it happens to complete.
-	if (named && (named->parent >= 0 || *named->lender)) {
+	if (named && (original(named) != named || *named->lender)) {
 		arcArchiveClose(&a);
 		return playable(path, found, count, to, most);
 	}
 	for (int i = 0; i < arcSetCount && count < CANDIDATES; i++) {
 		const struct ArcSet* const set = &arcSets[i];
-		if (set != named && (!named || root(set) == root(named)) && complete(set, &a, 1)) {
+		if (set != named && (!named || original(set) == original(named)) && complete(set, &a, 1)) {
 			found[count++] = set;
 		}
 	}

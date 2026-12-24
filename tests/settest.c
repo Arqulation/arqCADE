@@ -416,10 +416,147 @@ static void every(int part, int of, char** names, int count) {
 	CHECK(!refused);
 }
 
+// Every set in every packing: each by itself (non-merged), a clone's zip without its parent's files beside the parent's (split), and
+// one zip with every version's files, all together or each clone's in a folder (merged). Its memories come out the same, with nothing
+// said to be missing. A set whose parent isn't one of ours: with half of its files in that one's zip.
+static bool same(const struct ArcSet* set, const char* path, uint64_t hash, const char* how) {
+	bool const good = arcGameLoad(set, path, NULL, problem, sizeof(problem)) && !*problem && gameHash() == hash;
+	if (!CHECK(good)) {
+		printf("%s, %s: %s\n", set->name, how, *problem ? problem : "other contents");
+	}
+	return good;
+}
+
+// A set that others share for its system program: some that have it for a parent are parents themselves
+static bool isSystem(int set) {
+	for (int i = 0; i < arcSetCount; i++) {
+		if (arcSets[i].parent >= 0 && arcSets[arcSets[i].parent].parent == set) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void packed(int part, int of) {
+	static bool systems[1 << 16];
+	for (int i = 0; i < arcSetCount; i++) {
+		systems[i] = arcSets[i].parent < 0 && isSystem(i);
+	}
+	static uint64_t hashes[4096];
+	int families = 0, sets = 0, passed = 0;
+	for (int r = 0, n = 0; r < arcSetCount; r++) {
+		int const system = arcSets[r].parent >= 0 && systems[arcSets[r].parent] ? arcSets[r].parent : -1;
+		if ((arcSets[r].parent >= 0 && system < 0) || n++ % of != part) {
+			continue;
+		}
+		static int members[4096];
+		int count = 0;
+		for (int pass = 0; pass < 2; pass++) {  // the parent first
+			for (int i = 0; i < arcSetCount; i++) {
+				int up = i;
+				while (up != r && arcSets[up].parent >= 0) {
+					up = arcSets[up].parent;
+				}
+				if (up == r && (i == r || !systems[r]) && (i == r) == !pass && !discOf(&arcSets[i])) {
+					members[count++] = i;
+				}
+			}
+		}
+		families++;
+		struct MadeFiles every = { 0 }, shared = { 0 };  // shared: the system's, in its own zip beside the merged ones
+		struct MadeZip apart;
+		if (system >= 0) {
+			madeSet(&shared, &arcSets[system], NULL);
+			madeSet(&every, &arcSets[system], NULL);
+			one(at("folders", arcSets[system].name), &shared, NULL), one(at("flat", arcSets[system].name), &shared, NULL);
+		}
+		char folders[1024], flat[1024];           // (at() soon gives its places to others)
+		snprintf(folders, sizeof(folders), "%s", at("folders", arcSets[r].name));
+		snprintf(flat, sizeof(flat), "%s", at("flat", arcSets[r].name));
+		if (!CHECK(madeZipOpen(&apart, folders))) {
+			continue;
+		}
+		for (int k = 0; k < count; k++) {
+			const struct ArcSet* const set = &arcSets[members[k]];
+			struct MadeFiles own = { 0 }, above = { 0 };
+			madeSet(&own, set, NULL);
+			for (int up = set->parent; up >= 0; up = arcSets[up].parent) {
+				madeSet(&above, &arcSets[up], NULL);
+			}
+			char whole[1024], split[1024], beside[1024];
+			snprintf(whole, sizeof(whole), "%s", at("whole", set->name));
+			snprintf(split, sizeof(split), "%s", at("split", set->name));
+			one(whole, &own, NULL);
+			hashes[k] = arcGameLoad(set, whole, NULL, problem, sizeof(problem)) ? gameHash() : 0;
+			passed += !hashes[k];
+			if (!hashes[k] && !CHECK(strstr(problem, "never read out"))) {
+				printf("%s, by itself: %s\n", set->name, problem);
+			}
+			if (hashes[k] && set->parent >= 0) {
+				one(split, &own, &above);
+				for (int up = set->parent; up >= 0; up = arcSets[up].parent) {  // (each with only what its own parent hasn't)
+					struct MadeFiles its = { 0 }, over = { 0 };
+					madeSet(&its, &arcSets[up], NULL);
+					for (int next = arcSets[up].parent; next >= 0; next = arcSets[next].parent) {
+						madeSet(&over, &arcSets[next], NULL);
+					}
+					one(at("split", arcSets[up].name), &its, &over);
+					madeFree(&its), madeFree(&over);
+				}
+				same(set, split, hashes[k], "split");
+				unlink(split);
+				for (int up = set->parent; up >= 0; up = arcSets[up].parent) {
+					unlink(at("split", arcSets[up].name));
+				}
+			} else if (hashes[k] && *set->lender && own.count > 1) {
+				struct MadeFiles const half = { own.file, own.count / 2 };
+				one(split, &own, &half);
+				snprintf(beside, sizeof(beside), "%s", at("split", set->lender));
+				one(beside, &half, NULL);
+				same(set, split, hashes[k], "split");
+				unlink(split), unlink(beside);
+			}
+			unlink(whole);
+			madeZipAdd(&apart, &own, k ? set->name : "", &every);
+			madeSet(&every, set, NULL);
+			madeFree(&own), madeFree(&above);
+			sets++;
+		}
+		madeZipClose(&apart);
+		if (count > 1) {
+			one(flat, &every, &shared);
+			static const struct ArcSet* found[128];
+			int const offered = arcSetsIn(flat, NULL, found, 128);
+			for (int k = 0; k < count; k++) {
+				const struct ArcSet* const set = &arcSets[members[k]];
+				if (!hashes[k]) {
+					continue;
+				}
+				same(set, folders, hashes[k], "merged, in folders");
+				same(set, flat, hashes[k], "merged, together");
+				bool is = false;
+				for (int i = 0; i < offered; i++) {
+					is |= found[i] == set;
+				}
+				if (!CHECK(is)) {
+					printf("%s isn't offered from its merged zip\n", set->name);
+				}
+			}
+			unlink(flat);
+		}
+		unlink(folders);
+		arcGameUnload();
+		madeFree(&every), madeFree(&shared);
+	}
+	printf("%d families, %d sets in every packing, %d of them never read out\n", families, sets, passed);
+}
+
 int main(int argc, char** argv) {
 	folder = argc > 1 ? argv[1] : "settest";
 	mkdir(folder, 0777);
-	if (argc > 2 && strcmp(argv[2], "all")) {
+	if (argc > 4 && !strcmp(argv[2], "packed")) {
+		packed(atoi(argv[3]), atoi(argv[4]));
+	} else if (argc > 2 && strcmp(argv[2], "all")) {
 		every(0, 1, argv + 2, argc - 2);
 	} else if (argc > 2) {
 		every(argc > 4 ? atoi(argv[3]) : 0, argc > 4 ? atoi(argv[4]) : 1, NULL, 0);
