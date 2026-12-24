@@ -10,7 +10,7 @@
 
 #define OPN_NAME(x) ym2610Opn##x
 #define OPN_CHANNELS channels
-static unsigned channels = 0x36;  // channels 2, 3, 5 and 6 of the family's six, or all in a YM2610B
+static unsigned channels = 0x36;  // channels 2, 3, 5 and 6 of the family's six, or all in a YM2610B; a YM2608's first three, until it is told to use all
 #define OPN_DAC 0
 #define OPN_OPNB 1
 #include "opn.inc"
@@ -39,12 +39,25 @@ void ym2610Power(struct Ym2610* y, bool six) {
 	y->endMask = 0xBF;
 }
 
+static unsigned drumChannels(const struct Ym2610* y) {
+	return y->asks & 0x80 ? 0x3F : 7;
+}
+
+void ym2608Power(struct Ym2610* y) {
+	enum { FLAGS = 0x1F, OTHERS = 0x1C };       // all may ask, but only the timers' show
+	ym2610Power(y, true);
+	y->drums = 1, y->asks = FLAGS, y->masked = OTHERS;
+	channels = drumChannels(y);
+}
+
 // --- The six channels at one pitch ---
+
+static const uint16_t drums[7] = { 0x0000, 0x01C0, 0x0440, 0x1B80, 0x1D00, 0x1F80, 0x2000 };  // where a YM2608's begin
 
 static void aKey(struct Ym2610* y, unsigned c, bool on) {
 	memset(&y->a[c], 0, sizeof(y->a[c]));
 	y->a[c].playing = on;
-	y->a[c].place = (uint32_t) (y->aRegister[A_START + c] | y->aRegister[A_START + 8 + c] << 8) << 8;
+	y->a[c].place = y->drums ? drums[c] : (uint32_t) (y->aRegister[A_START + c] | y->aRegister[A_START + 8 + c] << 8) << 8;
 }
 
 static void aStep(struct Ym2610* y, unsigned c, const struct Ym2610Rom* rom) {
@@ -59,7 +72,7 @@ static void aStep(struct Ym2610* y, unsigned c, const struct Ym2610Rom* rom) {
 	}
 	if (!y->a[c].nibble) {
 		// The end is the last 256 bytes that play; only its low 20 bits are compared.
-		uint32_t const end = (uint32_t) ((y->aRegister[A_END + c] | y->aRegister[A_END + 8 + c] << 8) + 1) << 8;
+		uint32_t const end = y->drums ? drums[c + 1] : (uint32_t) ((y->aRegister[A_END + c] | y->aRegister[A_END + 8 + c] << 8) + 1) << 8;
 		if (!((y->a[c].place ^ end) & 0xFFFFF)) {
 			y->a[c].playing = 0, y->a[c].level = 0;
 			y->ends |= (uint8_t) (1 << c);
@@ -89,7 +102,10 @@ static void aAdd(const struct Ym2610* y, unsigned c, int32_t out[2]) {
 // --- The channel of any pitch ---
 
 static uint32_t bPlace(const struct Ym2610* y, unsigned n) {
-	return (uint32_t) (y->bRegister[n] | y->bRegister[n + 1] << 8) << 8;
+	return (uint32_t) (y->bRegister[n] | y->bRegister[n + 1] << 8) << (y->drums ? 5 : 8);
+}
+static uint32_t bLast(const struct Ym2610* y, unsigned n) {  // the last byte there
+	return bPlace(y, n) + (y->drums ? 0x1F : 0xFF);
 }
 
 static void bStart(struct Ym2610* y) {
@@ -114,7 +130,7 @@ static void bStep(struct Ym2610* y, const struct Ym2610Rom* rom) {
 	unsigned const data = y->b.nibble ? y->b.byte & 15 : y->b.byte >> 4;
 	y->b.nibble ^= 1;
 	if (!y->b.nibble) {
-		if (y->b.place == bPlace(y, B_END) + 0xFF) {
+		if (y->b.place == bLast(y, B_END)) {
 			if (y->bRegister[B_CONTROL] & 0x10) {  // again from the start
 				bStart(y);
 			} else {
@@ -123,7 +139,7 @@ static void bStep(struct Ym2610* y, const struct Ym2610Rom* rom) {
 				return;
 			}
 		} else {
-			y->b.place = y->b.place == bPlace(y, B_LIMIT) + 0xFF ? 0 : (y->b.place + 1) & 0xFFFFFF;
+			y->b.place = y->b.place == bLast(y, B_LIMIT) ? 0 : (y->b.place + 1) & 0xFFFFFF;
 		}
 	}
 	static const uint8_t scales[8] = { 57, 57, 57, 57, 77, 102, 128, 153 };
@@ -184,13 +200,64 @@ static void bWrite(struct Ym2610* y, unsigned n, uint8_t data) {
 	}
 }
 
-void ym2610Write(struct Ym2610* y, unsigned port, uint8_t data, int64_t now) {
+static void aWrite(struct Ym2610* y, unsigned n, uint8_t data) {
+	y->aRegister[n] = data;
+	for (unsigned c = 0; c < 6 && n == A_KEYS; c++) {
+		if (data >> c & 1) {
+			aKey(y, c, !(data & 0x80));
+		}
+	}
+}
+
+static bool addressed(struct Ym2610* y, unsigned port, uint8_t data) {  // whether this byte is for a register
 	if (!(port & 1)) {
 		y->address = (uint16_t) ((port & 2) << 7 | data);
+	}
+	return port & 1 && (port & 2) << 7 == (y->address & 0x100);  // (else the address was given to the other pair)
+}
+
+void ym2608Write(struct Ym2610* y, unsigned port, uint8_t data, int64_t now) {
+	enum { ASKS = 0x29, FLAGS = 0x110 };
+	if (!addressed(y, port, data)) {
 		return;
 	}
-	if ((port & 2) << 7 != (y->address & 0x100)) {
-		return;  // the address was given to the other pair
+	unsigned const n = y->address;
+	if (n < 0x0E) {
+		ssgWrite(&y->psg, (uint8_t) n, data);
+	} else if (n >= 0x10 && n < 0x20) {
+		aWrite(y, n & 15, data);
+	} else if (n == ASKS) {
+		y->asks = data;
+		channels = drumChannels(y);
+	} else if (n >= 0x100 && n < 0x110) {
+		bWrite(y, n & 15, data);
+	} else if (n == FLAGS) {
+		if (data & 0x80) {
+			y->fm.timerA.line = y->fm.timerB.line = 0;
+		} else {
+			y->masked = data;
+		}
+	} else if (n >= 0x20) {
+		ym2610OpnWriteAddress(&y->fm, (uint16_t) n);
+		ym2610OpnWriteData(&y->fm, data);
+	}
+	y->busy = now + BUSY;
+}
+
+uint8_t ym2608Read(struct Ym2610* y, unsigned port, int64_t now) {
+	enum { ENDED = 4, PLAYING = 0x20, NUMBER = 1 };
+	uint8_t const busy = now < y->busy ? 0x80 : 0, timers = ym2610OpnReadStatus(&y->fm) & 3;
+	switch (port & 3) {
+	case 0: return timers | busy;
+	case 1: return y->address < 0x0E ? ssgRead(&y->psg, (uint8_t) y->address) : y->address < 0x10 ? 0xFF : y->address == 0xFF ? NUMBER : 0;
+	case 2: return (uint8_t) (((timers | (y->b.ended ? ENDED : 0) | (y->b.playing ? PLAYING : 0)) & ~(y->masked & 0x1F)) | busy);
+	default: return 0;
+	}
+}
+
+void ym2610Write(struct Ym2610* y, unsigned port, uint8_t data, int64_t now) {
+	if (!addressed(y, port, data)) {
+		return;
 	}
 	unsigned const n = y->address;
 	if (n < 0x10) {
@@ -204,12 +271,7 @@ void ym2610Write(struct Ym2610* y, unsigned port, uint8_t data, int64_t now) {
 		y->ends &= (uint8_t) ~(data & 0xBF);
 		y->b.ended = data & 0x80 ? 0 : y->b.ended;
 	} else if (n >= 0x100 && n < 0x130) {
-		y->aRegister[n & 0x3F] = data;
-		for (unsigned c = 0; c < 6 && n == 0x100 + A_KEYS; c++) {
-			if (data >> c & 1) {
-				aKey(y, c, !(data & 0x80));
-			}
-		}
+		aWrite(y, n & 0x3F, data);
 	} else if (n >= 0x20) {
 		ym2610OpnWriteAddress(&y->fm, (uint16_t) n);
 		ym2610OpnWriteData(&y->fm, data);
@@ -231,7 +293,7 @@ uint8_t ym2610Read(struct Ym2610* y, unsigned port, int64_t now) {
 }
 
 bool ym2610Irq(const struct Ym2610* y) {
-	return ym2610OpnReadStatus(&y->fm) & 3;
+	return ym2610OpnReadStatus(&y->fm) & 3 & (y->drums ? y->asks & ~y->masked : 3);
 }
 
 int64_t ym2610Next(const struct Ym2610* y) {
@@ -263,4 +325,5 @@ void ym2610Loaded(struct Ym2610* y) {
 	y->b.level = within(y->b.level, -32768, 32767), y->b.before = within(y->b.before, -32768, 32767);
 	y->b.step = within(y->b.step, 127, 24576);
 	y->address &= 0x1FF;
+	channels = y->drums ? drumChannels(y) : channels;
 }
