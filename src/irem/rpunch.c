@@ -269,9 +269,9 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		board.scroll[address >> 1 & 3] = data & 0x1FF;
 	} else if (!(mask & 0xFF)) {
 		return;
-	} else if (address == 0xC0008) {
+	} else if (address == 0xC0028) {
 		board.chosen = low & 15;
-	} else if (address == 0xC0028 && board.chosen == 0x0B) {
+	} else if (address == 0xC0008 && board.chosen == 0x0B) {
 		board.asks = low == TWICE ? 2 : 1, board.half = 0;  // (from the next blank on)
 	} else if (address == (hw.machine->copy ? 0xB0000 : 0xC000E)) {
 		soundSend(low);
