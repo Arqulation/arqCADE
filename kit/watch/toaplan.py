@@ -142,4 +142,22 @@ BOARDS = {
 		"watch": [("work RAM", 0x10000), ("maps", 0x4000), ("colors", 0x1000), ("sprite RAM", 0x1000)],
 		"places": [0x700000, 0x400000, 0x600000, ":pandora#m_spriteram"],
 	},
+	"skns": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("maps", 0x8000), ("lines", 0x2000), ("colors", 0x20000), ("sprites", 0x4000), ("sprites' registers", 0x40),
+			("maps' registers", 0x80), ("colors' registers", 0x20)],
+		"places": [0x06000000, 0x02500000, 0x02600000, 0x02A40000, 0x02000000, 0x02100000, 0x02400000, 0x02A00000],
+	},
+	"jchan": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("other guard's RAM", 0x10000), ("other shared RAM", 0x4000), ("maps", 0x4000), ("sprites", 0x4000), ("second sprites", 0x4000),
+			("colors", 0x10000)],
+		"places": [0x200000, ":mcuram", ":mainsub_shared", ":view2:vram_1+:view2:vram_0+:view2:scroll_1+:view2:scroll_0", ":spriteram_1", ":spriteram_2", ":palette"],
+	},
+	"galpani3": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("other guard's RAM", 0x10000), ("colors", 0x8000), ("sprites", 0x4000), ("first picture", 0x8000), ("second picture", 0x8000),
+			("third picture", 0x8000), ("order", 0x8000)],
+		"places": [0x200000, ":mcuram", ":palette", ":spriteram", 0x920000, 0xB20000, 0xD20000, 0xE20000],
+	},
 }
