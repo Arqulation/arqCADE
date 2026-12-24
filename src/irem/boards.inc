@@ -2,4 +2,5 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+ARC_BOARD(OLIBOCHU, olibochuBoard, "irem/olibochu.cpp")
 ARC_BOARD(M80, m80Board, "irem/m80.cpp")
