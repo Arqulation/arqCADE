@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 ARC_BOARD(PACMAN, pacmanBoard, "pacman/pacman.cpp pacman/pengo.cpp pacman/jrpacman.cpp")
+ARC_BOARD(FASTFRED, fastfredBoard, "galaxian/fastfred.cpp")
 ARC_BOARD(PHOENIX, phoenixBoard, "phoenix/phoenix.cpp phoenix/safarir.cpp")
 ARC_BOARD(NAUGHTYB, naughtybBoard, "phoenix/naughtyb.cpp")
 ARC_BOARD(DKONG, dkongBoard, "nintendo/dkong.cpp")

@@ -17,6 +17,12 @@ BOARDS = {
 			"drivfrcp": SMALL, "_8bpm": SMALL, "porky": SMALL, "rocktrv2": NO_SPRITES, "bigbucks": NO_SPRITES,
 		},
 	},
+	"fastfred": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("video RAM", 0x400), ("columns and sprites", 0x400)],
+		"places": [0xC000, 0xD000, 0xD800],
+		"machines": { "jumpcoas": [0xC000, 0xD800, 0xD000], "imago": [0xC000, 0xD000, (0xD800, 0x100)] },
+	},
 	"phoenix": {
 		"size": "256x208",
 		"watch": [("RAM, first page", 0x1000), ("second page", 0x1000)],
