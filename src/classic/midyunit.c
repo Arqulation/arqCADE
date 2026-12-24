@@ -475,7 +475,7 @@ static void happen(int64_t now) {
 		for (unsigned i = 0; i < 4; i++) {
 			levels[i] = hw.sticks[i] ? (uint8_t) *hw.sticks[i] : 0xFF;
 		}
-		adc0844Done(&board.adc, levels);
+		adc0844Done(&board.adc, levels, 4);
 	}
 }
 
