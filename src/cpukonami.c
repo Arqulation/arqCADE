@@ -20,6 +20,8 @@ struct Core {
 	unsigned cycles;
 };
 
+static const struct Core* running;  // while a run is on
+
 static uint8_t get(struct Core* c, uint16_t at) {
 	const uint8_t* const page = c->bus->memory.read[at >> 8];
 	c->cycles++;
@@ -596,6 +598,7 @@ static void step(struct Core* c) {
 
 void arcKonamiRun(struct Arc6809* p, const struct ArcKonamiBus* b, int64_t until) {
 	struct Core c = { b, &p->cpu, 0 };
+	running = &c;
 	while (p->clock < until && !p->held) {
 		unsigned const taken = arc6809Next(p);
 		c.cycles = 0;
@@ -607,7 +610,12 @@ void arcKonamiRun(struct Arc6809* p, const struct ArcKonamiBus* b, int64_t until
 		}
 		p->clock += c.cycles;
 	}
+	running = NULL;
 	p->clock = p->clock < until ? until : p->clock;
+}
+
+unsigned arcKonamiInto(void) {
+	return running ? running->cycles : 0;
 }
 
 void arcKonamiReset(struct Arc6809* p, const struct ArcKonamiBus* b) {

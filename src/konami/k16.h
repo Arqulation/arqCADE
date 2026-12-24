@@ -136,7 +136,8 @@ struct K16Machine {
 	bool saves;                      // it has an ER5911
 	const char* tilesRom;            // the chips' ROMs, NULL for a board without them. (The 052109's tiles can be in a RAM, too.)
 	const char* spritesRom;
-	const char* zoomedRom;           // the 053245's
+	const char* zoomedRom;           // the 053245's,
+	const struct ArcLayout* zoomedLayout;  // and where its dots are, if elsewhere than usual (MAME doesn't know of such a board's)
 	const char* packedRom;           // the 053247's
 	const char* zoomRom[K16_ZOOMS];
 	void (*tile)(unsigned layer, unsigned bank, struct K052109Cell* c);

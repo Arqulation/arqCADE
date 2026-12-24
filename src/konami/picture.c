@@ -28,12 +28,17 @@ void konamiPictureFree(struct KonamiPicture* p) {
 	p->dots = NULL, p->marks = NULL, p->beneath = NULL;
 }
 
+void konamiPictureUnmark(struct KonamiPicture* p) {
+	size_t const first = (size_t) p->width * (size_t) p->from;
+	memset(p->marks + first, 0, (size_t) p->width * (size_t) p->to - first);
+}
+
 void konamiPictureFill(struct KonamiPicture* p, unsigned color) {
 	size_t const first = (size_t) p->width * (size_t) p->from, end = (size_t) p->width * (size_t) p->to;
 	for (size_t i = first; i < end; i++) {
 		p->dots[i] = (uint16_t) color;
 	}
-	memset(p->marks + first, 0, end - first);
+	konamiPictureUnmark(p);
 }
 
 void konamiPictureShow(const struct KonamiPicture* p, const uint32_t* colors, const uint32_t* dark, const uint32_t* bright) {

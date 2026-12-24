@@ -86,11 +86,12 @@ void arcSamplesLoad(const char* pack, const char* const* names, char* problem, s
 	unsigned missing = 0;
 	for (unsigned i = 0; names[i] && i < ARC_SAMPLE_SOUNDS; i++) {
 		char name[128];
-		int const n = snprintf(name, sizeof(name), "%s.wav", names[i]);
-		uint32_t const wanted = arcNameCrc(name, (size_t) n);
+		int const n = snprintf(name, sizeof(name), "%.*s.wav", (int) strcspn(names[i], "#"), names[i]);
+		const char* const other = strchr(names[i], '#');
+		uint32_t const wanted = arcNameCrc(name, (size_t) n), otherwise = other ? (uint32_t) strtoul(other + 1, NULL, 16) : wanted;
 		bool there = false;
 		for (int k = 0; k < a.count && !there; k++) {
-			if (a.members[k].name == wanted) {
+			if (a.members[k].name == wanted || a.members[k].name == otherwise) {
 				uint8_t* const file = arcArchiveRead(&a, &a.members[k]);
 				there = file && wave(i, file, a.members[k].size);
 				free(file);

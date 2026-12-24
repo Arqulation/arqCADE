@@ -121,7 +121,8 @@ static const struct Kind {
 	uint8_t swapped;                                  // the maps' and the scrolls' RAM have the second map first,
 	uint8_t colorsFirst;                              // or the tiles' colors before their numbers
 	bool words;                                       // a color is one word, and not two bytes
-	uint32_t converter;                               // the ADC0804's clock
+	uint32_t converter;                               // the ADC0804's clock,
+	uint8_t busy, busyAt;                             // its line, which is high until a result is there, and the port that has it
 }* kind;
 
 static struct {
@@ -253,7 +254,12 @@ static uint16_t mainRead(uint32_t address, uint16_t mask) {
 	(void) mask;
 	const struct Place* const p = placeOf(address, false);
 	switch (p ? p->what : P_END) {
-	case P_PORT: return (uint16_t) *smallHw.port[p->n];
+	case P_PORT:
+		if (kind->busy && p->n == kind->busyAt) {
+			converterTo();
+			return (uint16_t) ((*smallHw.port[p->n] & ~(uint32_t) kind->busy) | (board.converter.ready ? 0 : kind->busy));
+		}
+		return (uint16_t) *smallHw.port[p->n];
 	case P_WHEEL: return smallHw.port[WHEEL] && *smallHw.port[WHEEL] != 0xFFFFFFFF ? wheelRead() : 0;
 	case P_SHARED:
 		smallTo(SOUND);
@@ -383,9 +389,11 @@ static void oldWrite(uint16_t address, uint8_t data) {
 		smallSoundWrite(WAVES, LD_1 | (address & 0xFFF), data);
 	} else if ((address & 0xF000) == 0xC000) {
 		smallSoundWrite(WAVES, LD_2 | (address & 0xFFF), data);
-	} else if ((address & FILTERS) == FILTERS) {      // (only its address counts, as for the speech chip's lines)
+	} else if ((address & FILTERS) == FILTERS) {
+		// Only its address counts, as for the speech chip's lines. (MAME doesn't look at it on nemesis and konamigt, and never has a capacitor there.)
+		bool const on = (address & CAPACITOR) && !(arcMameLike && kind->places == nemesisPlaces);
 		for (unsigned i = 0; i < 3; i++) {
-			smallSoundFilter(SECOND_PSG, i, (address & CAPACITOR) != 0);
+			smallSoundFilter(SECOND_PSG, i, on);
 		}
 	} else if ((address & ~SPEECH_BITS) == 0xE000 && smallHw.machine->chips[SPEECH].kind == SMALL_S_VLM) {
 		speechLines(address & SPEECH_BITS, data);
@@ -509,15 +517,22 @@ static void columnsDraw(struct KonamiPicture* p, int y, const struct Column* c, 
 	}
 }
 
+// Of the two bits that turn the picture one turns the maps from left to right, and the sprites both ways; the other one only the maps, from top to
+// bottom. A game can have its maps upside down all the time and set just this one: then the sprites, and the lines' places in the memory of the
+// scrolls, stand the other way round to the maps. (The whole picture is turned at its end.)
+static bool apart(void) {
+	return smallHw.turnX != smallHw.turnY;
+}
+
 static void mapsShow(struct KonamiPicture* p) {
 	enum { TURNED = -0x107, X_HIGH = 0x100, X_AT = 0x200 };
 	static struct Column columns[2][SEEN_COLUMNS];
 	for (int y = p->from; y < p->to; y++) {
-		unsigned const line = (unsigned) (y + p->top);
+		unsigned const line = (unsigned) (y + p->top), at = apart() ? 0xFF - line : line;
 		unsigned depths[2], fine[2];
 		for (unsigned n = 0; n < 2; n++) {
 			const uint16_t* const xs = board.scroll + (n ^ kind->swapped) * X_AT;
-			unsigned const x = (unsigned) ((xs[line] & 0xFF) + (xs[X_HIGH + line] & 1) * 0x100 + (smallHw.turnX ? TURNED : 0)) & 0x1FF;
+			unsigned const x = (unsigned) ((xs[at] & 0xFF) + (xs[X_HIGH + at] & 1) * 0x100 + (smallHw.turnX ? TURNED : 0)) & 0x1FF;
 			fine[n] = x % 8, depths[n] = columnsOf(columns[n], n, line, x);
 		}
 		for (unsigned depth = 0; depth < 4; depth += 2) {
@@ -543,10 +558,11 @@ static void spriteDraw(struct KonamiPicture* p, const struct KonamiClip* clip, c
 	}
 	unsigned const width = sizes[how >> 3 & 7][0], height = sizes[how >> 3 & 7][1], size = width * height;
 	uint32_t const scale = (FULL << 16) / zoom + 0x02AB;
+	int const across = (int) ((scale * width + 0x8000) >> 16), down = (int) ((scale * height + 0x8000) >> 16);
 	int const x = (int) (s[5] & 0xFF) - (color & 1 ? 0x100 : 0), y = s[6] & 0xFF;
 	struct KonamiStamp const stamp = { .dots = hw.dots + number * UNIT / size % (DOTS / size) * size, .columns = (uint8_t) width, .rows = (uint8_t) height,
-		.color = (color & 0x1E) << 3, .under = 1u << HIDES | 1u << (HIDES | SHOWS), .last = 15, .turnX = how & 1, .turnY = color & 0x20 };
-	konamiStamp(p, clip, &stamp, x, y, (int) ((scale * width + 0x8000) >> 16), (int) ((scale * height + 0x8000) >> 16));
+		.color = (color & 0x1E) << 3, .under = 1u << HIDES | 1u << (HIDES | SHOWS), .last = 15, .turnX = how & 1, .turnY = !(color & 0x20) == apart() };
+	konamiStamp(p, clip, &stamp, x, apart() ? 0x100 - (int) (scale * height >> 16) - y : y, across, down);
 }
 
 static void spritesShow(struct KonamiPicture* p) {    // those with the highest number in front, and of equal ones the last
@@ -801,19 +817,19 @@ static const struct SmallMachine machines[] = {
 };
 enum { MACHINES = sizeof(machines) / sizeof(machines[0]) };
 static const struct Kind kinds[MACHINES] = {
-	{ nemesisPlaces, nemesisOuts, { 1, 0 }, BEAT_1, 0, 0, true, 0 },
-	{ nemesisPlaces, konamigtOuts, { 2, 1 }, BEAT_GT, 0, 0, true, 0 },
-	{ gx400Places, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0 },
-	{ gradiusPlaces, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0 },
-	{ rf2Places, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0 },
-	{ bubblePlaces, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0 },
-	{ bubbleGradiusPlaces, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0 },
-	{ bubbleRf2Places, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0 },
-	{ salamandPlaces, salamandOuts, { 1, 2 }, BEAT_1, 1, 0, false, 0 },
-	{ blkpnthrPlaces, salamandOuts, { 2, 1 }, BEAT_2, 0, 1, false, 0 },
-	{ hcrashPlaces, salamandOuts, { 2, 1 }, BEAT_HCRASH, 1, 0, false, ADC_HCRASH_HERTZ },
-	{ citybombPlaces, citybombOuts, { 1, 2 }, BEAT_1, 0, 0, false, ADC_CITY_HERTZ },
-	{ nyanpaniPlaces, salamandOuts, { 1, 2 }, BEAT_1, 0, 0, false, 0 },
+	{ nemesisPlaces, nemesisOuts, { 1, 0 }, BEAT_1, 0, 0, true, 0, 0, 0 },
+	{ nemesisPlaces, konamigtOuts, { 2, 1 }, BEAT_GT, 0, 0, true, 0, 0, 0 },
+	{ gx400Places, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0, 0, 0 },
+	{ gradiusPlaces, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0, 0, 0 },
+	{ rf2Places, gx400Outs, { 2, 1 }, BEAT_GX400, 0, 0, true, 0, 0, 0 },
+	{ bubblePlaces, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0, 0, 0 },
+	{ bubbleGradiusPlaces, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0, 0, 0 },
+	{ bubbleRf2Places, bubbleOuts, { 2, 1 }, BEAT_BUBBLE, 0, 0, true, 0, 0, 0 },
+	{ salamandPlaces, salamandOuts, { 1, 2 }, BEAT_1, 1, 0, false, 0, 0, 0 },
+	{ blkpnthrPlaces, salamandOuts, { 2, 1 }, BEAT_2, 0, 1, false, 0, 0, 0 },
+	{ hcrashPlaces, salamandOuts, { 2, 1 }, BEAT_HCRASH, 1, 0, false, ADC_HCRASH_HERTZ, 0x40, IN1 },
+	{ citybombPlaces, citybombOuts, { 1, 2 }, BEAT_1, 0, 0, false, ADC_CITY_HERTZ, 0x80, IN2 },
+	{ nyanpaniPlaces, salamandOuts, { 1, 2 }, BEAT_1, 0, 0, false, 0, 0, 0 },
 };
 
 static bool load(char* problem, size_t size) {

@@ -705,6 +705,7 @@ void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
 		}
 		return;
 	}
+	int64_t const outer = until_;     // (of another of them, from whose bus this one is run)
 	until_ = until;
 	while (p->clock < until_ && !p->held) {
 		if (p->later) {
@@ -724,6 +725,7 @@ void arc6801Run(struct Arc6801* p, const struct Arc6801Bus* b, int64_t until) {
 			timer(p, b);
 		}
 	}
+	until_ = outer;
 }
 
 void arc6801Reset(struct Arc6801* p, const struct Arc6801Bus* b) {

@@ -275,18 +275,24 @@ static unsigned chosen(void) {
 	return small.registers[SELECT] & SELECT_CHIP ? 1 : 0;
 }
 
-// (MAME's way with the trackballs, whose counters nobody has understood yet: each gives which way it last went beside its lower seven bits.)
+// The trackballs' counters: seven bits of how far an axis has gone, and in bit 7 which way it went last. The program makes sixteen directions out of a
+// ball's two axes, and a ball that goes exactly along one of them would be on the edge between two: the axis that stands still gets the sign that makes
+// it straight. The second player's ball sits a quarter turn further: its first counter goes up to the right, its second one downwards. (MAME hasn't got
+// that; the program's table for it, behind the first player's, shows it.)
 static uint8_t trackballRead(unsigned n) {
 	uint8_t* const sign = board.sign;
 	if (*smallHw.port[COMBATSC_IN1] != 0xFFFFFFFF) {  // (a board with levers)
 		return n ? 0 : smallPort(COMBATSC_IN1);
 	}
 	for (unsigned i = 0; !n && i < 4; i += 2) {
-		uint8_t change[2];
+		uint8_t now[2] = { smallPort(COMBATSC_TRACKS + i), smallPort(COMBATSC_TRACKS + i + 1) }, change[2];
+		if (i && !arcMameLike) {
+			uint8_t const up = now[0];
+			now[0] = now[1], now[1] = (uint8_t) -up;
+		}
 		for (unsigned axis = 0; axis < 2; axis++) {
-			uint8_t const now = smallPort(COMBATSC_TRACKS + i + axis);
-			change[axis] = (uint8_t) (now - board.place[i + axis]);
-			sign[i + axis] = change[axis] & 0x80, board.place[i + axis] = now;
+			change[axis] = (uint8_t) (now[axis] - board.place[i + axis]);
+			sign[i + axis] = change[axis] & 0x80, board.place[i + axis] = now[axis];
 		}
 		if (!change[0] && change[1]) {
 			sign[i] = sign[i + 1] ^ 0x80;

@@ -352,8 +352,8 @@ def memories(body, macros, constants):
 					skip = value(flag[9:-1])
 				elif re.match(r"ROM_GROUPSIZE\(", flag):
 					group = value(flag[14:-1])
-				elif flag in ("ROM_GROUPWORD", "ROM_GROUPDWORD"):
-					group = {"ROM_GROUPWORD": 2, "ROM_GROUPDWORD": 4}[flag]
+				elif flag in ("ROM_GROUPBYTE", "ROM_GROUPWORD", "ROM_GROUPDWORD"):
+					group = {"ROM_GROUPBYTE": 1, "ROM_GROUPWORD": 2, "ROM_GROUPDWORD": 4}[flag]
 				elif flag == "ROM_REVERSE":
 					swap = True
 				elif flag in ("ROM_SHIFT_NIBBLE_HI", "ROM_SHIFT_NIBBLE_LO"):

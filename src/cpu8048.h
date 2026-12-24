@@ -18,7 +18,8 @@ struct Arc8048 {                 // part of a board's state
 	int64_t clock;               // in machine cycles, each 15 pulses of its crystal, from the frame's start; while it runs: where its instruction begins
 	uint8_t irq;                 // its INT pin is pulled low
 	uint8_t held;                // held in reset
-	uint8_t spare[6];
+	uint8_t clocked;             // T1 has a clock whose level can change with every machine cycle: it is asked for in each, with `clock` at that one
+	uint8_t spare[5];
 };
 struct Arc8048Bus {
 	const uint8_t* program;

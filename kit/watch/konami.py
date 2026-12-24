@@ -277,4 +277,107 @@ BOARDS = {
 		"watch": [("work RAM", 0x2000), ("colors", 0x4000), ("sprite RAM", 0x800), ("tile RAM", 0x20000)],
 		"places": [0x2000, ":palette", SCALED, PAGES],
 	},
+	"mystwarr": {
+		"size": "288x224",
+		"sizes": {"viostorm": "384x224", "viostormbl": "384x224", "martchmp": "384x224", "gaiapols": "376x224"},
+		"watch": [("work RAM", 0x10000), ("colors", 0x2000), ("tile RAM", 0x20000), ("sprites", 0x1000), ("road", 0x4000), ("turned map's lines", 0x1000),
+			("turned map's registers", 0x20)],
+		"places": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, None, None],
+		"machines": {
+			"metamrph": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", ":k053250_1#m_ram", None, None],
+			"dadandrn": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, ":k053936_0_li16", ":k053936_0_ct16"],
+			"gaiapols": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, ":k053936_0_li16", ":k053936_0_ct16"],
+		},
+	},
+	"marineb": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("numbers and sprites", 0x400), ("how and sprites", 0x400), ("list", 0x40)],
+		"places": [0x8000, 0x8800, 0x9000, None],
+		"machines": {"hoccer": [0x8000, 0x8800, 0x9000, 0x8C00]},
+	},
+	"zodiack": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("lists", 0x400), ("front map", 0x400), ("back map", 0x400), ("other sound RAM", 0x400)],
+		"places": [0x5800, 0x9000, 0xA000, 0xB000, ":audiocpu@2000"],
+	},
+	"espial": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("numbers", 0x800), ("how", 0x800), ("colors", 0x800), ("sprites", 0x20), ("sprites and scrolls", 0x40), ("other sound RAM", 0x400)],
+		"places": [0x5800, (0x8400, 0x400), (0x8C00, 0x400), (0x9400, 0x400), 0x8000, 0x9000, ":audiocpu@2000"],
+		"machines": {"netwars": [0x5800, ":videoram", ":attributeram", ":colorram", 0x8000, 0x9000, ":audiocpu@2000"]},
+	},
+	"vastar": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("near map", 0x1000), ("far map", 0x1000), ("front map and lists", 0xC00), ("other RAM", 0x800)],
+		"places": [0xF000, 0x8000, 0x9000, 0xC400, None],
+		"machines": {
+			"dogfightp": [0xF000, (0x9000, 0x400), (0xA000, 0x400), (0xB000, 0x400), None],
+			"akazukin": [0xF800, 0x8000, 0x9000, 0xA000, ":sub@4000"],
+		},
+	},
+	"funkybee": {
+		"size": "236x224",
+		"watch": [("RAM", 0x800), ("numbers and sprites", 0x2000), ("how and sprites", 0x2000)],
+		"places": [0x8000, 0xA000, 0xC000],
+	},
+	"sub": {
+		"size": "256x224",
+		"watch": [("RAM", 0x1000), ("how", 0x400), ("numbers", 0x400), ("sprites", 0x40), ("sprites and scrolls", 0x60), ("other sound RAM", 0x800)],
+		"places": [0xB000, 0xC000, 0xC400, 0xD000, 0xD800, ":soundcpu@4000"],
+	},
+	"kyugo": {
+		"size": "288x224",
+		"watch": [("shared RAM", 0x800), ("back map", 0x800), ("its how", 0x800), ("front map and sprites", 0x800), ("sprites' how", 0x800), ("sprites", 0x800)],
+		"places": [0xF000, 0x8000, 0x8800, 0x9000, ":spriteram_1", 0xA000],
+	},
+	"ladybug": {
+		"size": "240x192",
+		"watch": [("RAM", 0x1000), ("sprites", 0x400), ("map", 0x800), ("other RAM", 0x400), ("columns", 0x100)],
+		"places": [0x6000, ":video#m_spr_ram", ":video#m_bg_ram", None, None],
+		"machines": {
+			"sraider": [0x6000, ":video#m_spr_ram", ":video#m_bg_ram", ":sub@6000", ":grid_data"],
+			"mrsdyna": [0x6000, ":video#m_spr_ram", ":video#m_bg_ram", ":sub@6000", ":grid_data"],
+		},
+	},
+	"zerohour": {
+		"size": "240x192",
+		"watch": [("RAM", 0x800), ("sprites", 0x400), ("map", 0x400)],
+		"places": [0x3000, 0x3800, 0x4000],
+		"machines": {"redclash": [0x6000, 0x6800, 0x4000]},
+	},
+	"mrdo": {
+		"size": "240x192",
+		"watch": [("RAM", 0x1000), ("back map", 0x800), ("front map", 0x800), ("sprites", 0x100)],
+		"places": [0xE000, 0x8000, 0x8800, ":spriteram"],
+	},
+	"docastle": {
+		"size": "240x192",
+		"watch": [("RAM", 0x1800), ("sprites", 0x200), ("numbers", 0x400), ("how", 0x400), ("other RAM", 0x800)],
+		"places": [0x8000, ":spriteram", ":videoram", ":colorram", ":subcpu@8000"],
+		"machines": {
+			"dorunrun": [0x2000, ":spriteram", ":videoram", ":colorram", ":subcpu@8000"],
+			"idsoccer": [0x4000, ":spriteram", ":videoram", ":colorram", ":subcpu@8000"],
+		},
+	},
+	"cheekyms": {
+		"size": "256x192",
+		"watch": [("RAM", 0x400), ("map", 0x400), ("sprites", 0x20)],
+		"places": [0x3000, ":videoram", ":spriteram"],
+	},
+	"berzerk": {
+		"size": "256x224",
+		"watch": [("RAM", 0x400), ("picture", 0x2000), ("colors", 0x800)],
+		"places": [":nvram", ":videoram", ":colorram"],
+	},
+	"zaccaria": {
+		"size": "256x224",
+		"watch": [("RAM", 0x800), ("map", 0x800), ("columns", 0x40), ("sprites A", 0x20), ("sprites B", 0x40), ("first sound RAM", 0x80), ("second sound RAM", 0x80)],
+		"places": [0x7000, ":videoram", ":attributesram", ":spriteram1", ":spriteram2", ":audiopcb:audiocpu@0000", ":audiopcb:melodycpu@0000"],
+	},
+	"capbowl": {
+		"size": "360x245",
+		"watch": [("RAM", 0x800), ("sound RAM", 0x800), ("picture", 0x10000)],
+		"places": [":nvram", ":audiocpu@0000", ":tms34061#m_vram"],
+		"sizes": {"bowlrama": "360x240"},
+	},
 }
