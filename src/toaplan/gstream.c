@@ -32,7 +32,7 @@ static const struct Machine {
 	uint32_t hertz;
 	uint32_t ram, second;                    // the bytes at 0, and at 40000000
 	uint32_t blank;                          // ticks of a frame; the times are MAME's guesses
-	uint32_t variables;                      // where the program has them in its memory
+	uint32_t variables;                      // where the program has them in its memory, for the comparison with MAME
 	uint16_t height;
 } machines[] = {
 	{ "gstream", GSTREAM, 16000000 * 4, RAM, 0, NO_BLANK, 0xC0000, 240 },
@@ -386,8 +386,8 @@ static bool load(char* problem, size_t size) {
 		}
 	}
 	arcKept = m->kind == GSTREAM ? (struct ArcKept) { (uint8_t*) board.kept, KEPT } : m->kind == MOSAIC ? (struct ArcKept) { settings.data, sizeof(settings.data) } : (struct ArcKept) { NULL, 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) ram + m->variables, 0x20000, m->variables };
-	arcWatched[0] = arcWork;
+	arcWork = (struct ArcWork) { (uint8_t*) ram, m->ram, 0 };
+	arcWatched[0] = (struct ArcWork) { (uint8_t*) ram + m->variables, 0x20000, m->variables };
 	arcWatched[1] = (struct ArcWork) { m->kind == MOSAIC ? (uint8_t*) second : (uint8_t*) board.video, sizeof(board.video), VIDEO_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), COLORS_AT };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.kept, KEPT, KEPT_AT };

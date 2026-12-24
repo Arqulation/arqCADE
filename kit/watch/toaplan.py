@@ -11,6 +11,7 @@ def gp9001(name):
 VIDEO, PAIR = [gp9001("gp9001"), None], [gp9001("gp9001_0"), gp9001("gp9001_1")]
 TEXT = "+".join(":tx_tilemap:" + part for part in ("videoram", "lineselect", "linescroll"))
 SHARED = (":shared_ram", 0x2000)
+SPRITE_LISTS = [0x40000000, 0x80000000]
 
 BOARDS = {
 	"toaplan2": {
@@ -379,5 +380,32 @@ BOARDS = {
 			"x2222": [0x70000, 0x80000000, None, 0xFFC00000],
 			"mosaicf2": [0, 0x40000000, None, None],
 		},
+	},
+	"vamphalf": {
+		"size": "320x236",
+		"sizes": {"aoh": "384x224"},
+		"watch": [("work RAM", 0x20000), ("sprites", 0x8800), ("colors", 0x10000)],
+		"places": [0x40000, *SPRITE_LISTS],
+		"machines": dict([(name, [0x10000 * at, *SPRITE_LISTS]) for name, at in {"misncrft": 6, "misncrfta": 6, "coolmini": 12, "coolminii": 12, "mrkicker": 6,
+			"suplup": 16, "wyvernwg": 10, "finalgdr": 5, "mrkickera": 6, "dquizgo2": 12, "dtfamily": 12, "toyland": 7, "jmpbreaka": 13, "jmpbreak": 8, "poosho": 12,
+			"newxpang": 6, "newxpanga": 0, "worldadv": 12, "mrdig": 13, "solitaire": 5, "aoh": 40, "boonggab": 14, "yorijori": 0}.items()]),
+	},
+	"eolith": {
+		"size": "320x240",
+		"sizes": {"klondkp": "320x200"},
+		"watch": [("work RAM", 0x20000), ("colors", 0x200)],
+		"places": [0x40020000, None],
+		"machines": {"fort2b": [0x20000, None], "fort2ba": [0x20000, None], "klondkp": [0x10000, None], "crazywar": [0x40000, ":palette"]},
+	},
+	"limenko": {
+		"size": "384x240",
+		"watch": [("work RAM", 0x20000), ("maps", 0x18000), ("sprites", 0x2000), ("colors", 0x2000), ("registers", 0x10)],
+		"places": [0x120000, 0x80000000, 0x80018000, 0x8001C000, 0x8001FFEC],
+		"machines": dict([(name, [at, 0x80000000, 0x80018000, 0x8001C000, 0x8001FFEC]) for name, at in {"dynabomb": 0xD0000, "legendoh": 0x20000, "spotty": 0x50000, "hrthouse": 0}.items()]),
+	},
+	"pasha2": {
+		"size": "384x240",
+		"watch": [("work RAM", 0x20000), ("colors", 0x400)],
+		"places": [0x80000, 0xE0000000],
 	},
 }
