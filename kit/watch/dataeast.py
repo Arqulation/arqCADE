@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What the comparison with MAME watches on these boards (tools/places.py says what each line means)"""
 
-def bac06(chip, size=0x800):  # a chip's map
-	return (":%s#m_pf_data" % chip, size)
+def bac06(chip, size=0x800):  # a chip's map (MAME 0.289 has a share for it, 0.285 kept it as an item of the chip's)
+	return (":%s:vram|:%s#m_pf_data" % (chip, chip), size)
 
 def simpl156(block):  # its boards have the same memories, each somewhere else
 	return [block, block + 0x10000, block + 0x50000, block + 0x54000, None, None, (block + 0x20000, 0x1000), block + 0x60000]
@@ -14,12 +14,12 @@ BOARDS = {
 		"size": "256x240",
 		"watch": [("work RAM", 0x4000), ("sprites", 0x800), ("text", 0x2000), ("first map", 0x800), ("second map", 0x800), ("colors", 0x800),
 			("blues", 0x800), ("the first map's lines", 0x400)],
-		"places": [0xFF8000, 0xFFC000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", ":palette_ext", (":tilegen2#m_pf_rowscroll", 0x400)],
+		"places": [0xFF8000, 0xFFC000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", ":palette_ext", (":tilegen2:rowscroll|:tilegen2#m_pf_rowscroll", 0x400)],
 		"machines": {
-			"slyspy": [0x304000, 0x308000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2#m_pf_rowscroll", 0x400)],
-			"midres": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2#m_pf_rowscroll", 0x400)],
-			"midresb": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2#m_pf_rowscroll", 0x400)],
-			"midresbj": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2#m_pf_rowscroll", 0x400)],
+			"slyspy": [0x304000, 0x308000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2:rowscroll|:tilegen2#m_pf_rowscroll", 0x400)],
+			"midres": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2:rowscroll|:tilegen2#m_pf_rowscroll", 0x400)],
+			"midresb": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2:rowscroll|:tilegen2#m_pf_rowscroll", 0x400)],
+			"midresbj": [0x100000, 0x120000, bac06("tilegen1", 0x2000), bac06("tilegen2"), bac06("tilegen3"), ":palette", None, (":tilegen2:rowscroll|:tilegen2#m_pf_rowscroll", 0x400)],
 		},
 	},
 	"actfancr": {

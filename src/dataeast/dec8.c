@@ -99,7 +99,10 @@ static uint8_t port(enum Port n) {
 	if (n != m->blankPort) {
 		return data;
 	}
-	bool const blank = nowTicks() < TICKS_BLANK;
+	// It is read in the fifth cycle of an LDA. (ghostb waits for the blank while the blank interrupts it, and gets on only when the blank
+	// starts within the LDA, before that cycle.)
+	uint64_t const at = arcTicks(&board.clock, running->clock + 4);
+	bool const blank = at < TICKS_BLANK || at >= TICKS_FRAME;
 	return (uint8_t) ((data & ~m->blankBit) | (blank != m->blankLow ? m->blankBit : 0));
 }
 
