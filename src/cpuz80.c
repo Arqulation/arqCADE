@@ -23,7 +23,7 @@ static inline uint8_t busFetch(uint16_t address) {
 	if (page) {
 		if (bus->longerOf) {
 			self->longer = (uint8_t) (self->longer + bus->longer);
-			if (self->longer >= bus->longerOf) {
+			while (self->longer >= bus->longerOf) {
 				self->longer = (uint8_t) (self->longer - bus->longerOf), clock_++;
 			}
 		}
@@ -112,6 +112,9 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 				bus->acknowledge();
 			}
 			continue;
+		}
+		if (cpu.halt) {
+			busFetch(cpu.pc);          // (a halted one goes on fetching, with whatever holds that up)
 		}
 		z80Instruction();
 	}

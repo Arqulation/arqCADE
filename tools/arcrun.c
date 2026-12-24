@@ -25,6 +25,7 @@
 //                   gives the same bytes, and plays the same frames again: the pictures and sound must match
 //   -statemode m    the mode those frames are played in the second time
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
+//   -vector n[,w[,g]]  how large a vector monitor's picture is drawn: its lines, the beam's width (1) and its glow (0)
 //   -patch m:at=xx  puts bytes into a memory before the board takes it (maincpu:779=3e35), as kit/patches.txt has them
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
@@ -289,12 +290,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch", "-vector" };
 			int k = 0;
-			while (k < 16 && strcmp(a, names[k])) {
+			while (k < 17 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 16 || ++i >= argc) {
+			if (k == 17 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -312,6 +313,15 @@ int main(int argc, char** argv) {
 			case 12: raw = next; break;
 			case 13: memory = next; break;
 			case 14: arcSetScreens(atoi(next)); break;
+			case 16: {
+				int lines = 960;
+				double width = 1, glow = 0;
+				if (sscanf(next, "%d,%lf,%lf", &lines, &width, &glow) < 1) {
+					return usage("-vector can't be read");
+				}
+				arcVectorLook(lines, width, glow);
+				break;
+			}
 			case 15:
 				if (patchCount < 64) {
 					patches[patchCount++] = argv[i];

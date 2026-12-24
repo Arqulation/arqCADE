@@ -37,9 +37,9 @@ static struct {
 } hw;
 static struct ArcZ80Bus bus;
 
-// The beam has been where it has been.
+// The beam has been where it has been. (The Z80 may end its last instruction behind the picture's end.)
 static void drawTo(unsigned until) {
-	for (; hw.drawn < until; hw.drawn++) {
+	for (until = until < DOTS ? until : DOTS; hw.drawn < until; hw.drawn++) {
 		unsigned const x = hw.drawn % WIDTH, y = hw.drawn / WIDTH;
 		if (!(x & 7)) {
 			board.latch = board.ram[y >> 1 << 4 | x >> 3];

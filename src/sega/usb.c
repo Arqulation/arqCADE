@@ -39,7 +39,8 @@ static struct {
 	uint8_t noiseLeft, turnLeft, mixLeft;    // steps until each comes again
 	uint8_t half, turned;                    // the tones' clock is every other step; the level that starts the pulses
 	uint8_t in, given, port, held;           // from the main board, to it, the 8035's port 2, and whether it is held in reset
-	uint8_t spare[7];
+	uint8_t shut;                            // what comes after it lets nothing through
+	uint8_t spare[6];
 	uint8_t work[WORK], program[PROGRAM];
 } usb;
 static struct {
@@ -129,7 +130,7 @@ static void stepsTo(int64_t until) {
 			}
 		}
 		if (!usb.mixLeft) {
-			double const level = usb.sum * (0.1 / MIX_STEPS * 32768 * FRACTION);
+			double const level = usb.shut ? 0 : usb.sum * (0.1 / MIX_STEPS * 32768 * FRACTION);
 			int32_t const sample = level > -1e9 && level < 1e9 ? (int32_t) floor(level + 0.5) : 0;
 			arcStreamAdd(&stream, sample, sample);
 			usb.sum = 0, usb.mixLeft = MIX_STEPS;
@@ -232,6 +233,12 @@ void segaUsbProgramWrite(uint16_t at, uint8_t data) {
 	}
 }
 
+void segaUsbHeard(uint64_t ticks, bool heard) {
+	cpuTo(arcCycles(&usb.clock, ticks));
+	stepsTo(usb.at * STEPS);
+	usb.shut = !heard;
+}
+
 static double sound(double level) {
 	return level > -1e6 && level < 1e6 ? level : 0;
 }
@@ -255,7 +262,7 @@ static void stateLoaded(void) {
 	usb.noiseLeft = usb.noiseLeft && usb.noiseLeft <= NOISE_STEPS ? usb.noiseLeft : NOISE_STEPS;
 	usb.turnLeft = usb.turnLeft && usb.turnLeft <= TURN_STEPS ? usb.turnLeft : TURN_STEPS;
 	usb.mixLeft = usb.mixLeft && usb.mixLeft <= MIX_STEPS ? usb.mixLeft : MIX_STEPS;
-	usb.half &= 1, usb.turned &= 1, usb.held &= 1;
+	usb.half &= 1, usb.turned &= 1, usb.held &= 1, usb.shut &= 1;
 	arcStreamLoaded(&stream);
 }
 

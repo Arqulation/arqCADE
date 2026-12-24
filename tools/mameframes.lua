@@ -320,7 +320,7 @@ local function frame()
 		local screen = manager.machine.screens[device .. ":screen"] or manager.machine.screens[":lscreen"] or manager.machine.screens[":screen.0"]
 		if snap == nil then
 			local ok, width, height = pcall(function() return video:snapshot_size() end)
-			if (os.getenv("KIT_VIEW") or "") ~= "" then  -- (all of the screens: the size is what MAME was asked for)
+			if (os.getenv("KIT_VIEW") or "") ~= "" or screen.screen_type == "vector" then  -- (all of the screens: the size is what MAME was asked for; or lines, which it draws at 640x480)
 				screen = { width = width, height = height }
 				views = screen
 			end
@@ -351,3 +351,13 @@ local function frame()
 	end
 end
 arcSubscription = emu.add_machine_frame_notifier and emu.add_machine_frame_notifier(frame) or emu.register_frame_done(frame)
+-- $KIT_SLICES: MAME lets one processor run for a while and then the next, on some boards for hundreds of instructions, so that one sees late what
+-- another did. A timer of our own cuts that to so many turns a second.
+local slices = tonumber(os.getenv("KIT_SLICES") or "")
+if slices then
+	print(coroutine.resume(coroutine.create(function()
+		while true do
+			emu.wait(1 / slices)
+		end
+	end)))
+end
