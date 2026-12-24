@@ -162,6 +162,45 @@ gemini maincpu:751e=3e35 maincpu:a048=3e44
 geminij maincpu:751e=3e35 maincpu:a048=3e44
 alphamis maincpu:1198=3e35 maincpu:11c6=3e44 maincpu:11ef=3e8f maincpu:1219=3e06 maincpu:1238=3e59 maincpu:1526=3ef8 maincpu:66b5=3e13 maincpu:686b=3e9a maincpu:68d0=3e3d maincpu:696d=3e6c maincpu:69df=3e57
 arian maincpu:1198=3e35 maincpu:11c6=3e44 maincpu:11ef=3e8f maincpu:1219=3e06 maincpu:1238=3e59 maincpu:1526=3ef8 maincpu:66ae=3e13 maincpu:6864=3e9a maincpu:68c9=3e3d maincpu:6966=3e6c maincpu:69d8=3e57
-champbasj maincpu:66f=3e35 maincpu:5736=3e44 audiocpu:5d41=3e8f
-champbb2 maincpu:6da=3e35 maincpu:56b6=3e44 audiocpu:5d41=3e8f
-champbb2j maincpu:6d4=3e35 maincpu:5936=3e44 audiocpu:5d41=3e8f
+champbasj maincpu:66f=3e35 maincpu:fd1=d8 maincpu:5736=3e44 maincpu:5e20=c9 audiocpu:5d41=3e8f
+champbb2 maincpu:6da=3e35 maincpu:fb2=d8 maincpu:56b6=3e44 maincpu:5ec7=c9 audiocpu:5d41=3e8f
+champbb2j maincpu:6d4=3e35 maincpu:f9f=d8 maincpu:5936=3e44 maincpu:5880=c9 audiocpu:5d41=3e8f
+aso maincpu:92e=3e35 maincpu:1189=3e44 maincpu:11b7=3e8f maincpu:11e0=3e06 maincpu:120a=3e59 maincpu:1229=3ef8 maincpu:1285=3e13 maincpu:1519=3e9a maincpu:53c8=3e3d maincpu:557e=3e6c maincpu:55e3=3e57 maincpu:5680=3eee maincpu:56f2=3ee1
+athena maincpu:8c9=3e35 maincpu:7569=3e44 maincpu:78e0=3e8f maincpu:79e8=3e06 maincpu:7bef=3e59 maincpu:8060=3ef8 maincpu:82c0=3e13 maincpu:835c=3e9a maincpu:83ed=3e3d
+baluba maincpu:54ed=3e35
+bermudat maincpu:4c7a=3e35 maincpu:4c89=3e44
+champbas maincpu:5e2=3e35 maincpu:ff8=d8 maincpu:5735=3e44 maincpu:5ff8=c9 audiocpu:5d41=3e8f
+exctscc2 maincpu:2f2c=3e35 maincpu:3078=3e44 maincpu:3086=3e8f maincpu:35bf=3e06 maincpu:3819=3e59 maincpu:3850=3ef8 maincpu:3b9d=3e13 maincpu:4c5d=3e9a maincpu:52b6=3e3d
+exctsccr maincpu:a0e=3e35 maincpu:2c8e=3e44 maincpu:2dd3=3e8f maincpu:2de1=3e06 maincpu:331a=3e59 maincpu:3574=3ef8 maincpu:35ab=3e13 maincpu:38db=3e9a maincpu:4854=3e3d maincpu:4ead=3e6c
+fsoccer maincpu:2b52=3e35 maincpu:2f6d=3e44
+geminib maincpu:751e=3e35 maincpu:a048=3e44
+gridiron maincpu:19e3=3e35 maincpu:3c2d=3e44 sub:4d=3e8f
+hal21 maincpu:1f92=3e35 maincpu:1fa9=3e44 maincpu:1fbe=3e8f maincpu:1fd3=3e06 maincpu:2c7d=3e59 maincpu:2d10=3ef8 maincpu:2d6c=3e13 maincpu:2d93=3e9a maincpu:3376=3e3d maincpu:348d=3e6c maincpu:355b=3e57 maincpu:35b2=3eee
+ikari maincpu:2ed7=3e35 maincpu:2f4d=3e44 maincpu:2f5b=3e8f maincpu:4cc0=3e06 maincpu:4d6a=3e59 maincpu:4e3b=3ef8 maincpu:4eff=3e13 maincpu:52dc=3e9a maincpu:5bf0=3e3d
+pbaction2 maincpu:1baf=3e35 maincpu:aabf=3e44
+pbaction maincpu:2cf=3e35 maincpu:2ed=3e44 maincpu:2fc=3e8f maincpu:774=3e06 maincpu:bdb=3e59 maincpu:be8=3ef8 maincpu:2263=3e13 maincpu:2269=3e9a maincpu:30fd=3e3d maincpu:32c7=3e6c maincpu:32d7=3e57 maincpu:3315=3eee maincpu:331e=3ee1 maincpu:332a=3ea0 maincpu:5d1f=3e5b
+pbactiont maincpu:50b=3e35 maincpu:529=3e44 maincpu:538=3e8f maincpu:923=3e06 maincpu:bd8=3e59 maincpu:be5=3ef8 maincpu:2263=3e13 maincpu:2269=3e9a maincpu:30f9=3e3d maincpu:32c3=3e6c maincpu:32d3=3e57 maincpu:3311=3eee maincpu:331a=3ee1 maincpu:3326=3ea0 maincpu:5d1f=3e5b
+psychos maincpu:136d=3e35 sub:6ea=3e44
+rygar maincpu:6e2e=3e35 maincpu:80db=3e44 maincpu:8c9b=3e8f maincpu:8ca9=3e06 maincpu:8d1c=3e59 maincpu:8d83=3ef8 maincpu:8dfd=3e13 maincpu:9045=3e9a maincpu:9231=3e3d maincpu:9408=3e6c maincpu:94cf=3e57 maincpu:9695=3eee maincpu:a6af=3ee1 maincpu:a70a=3ea0 maincpu:a75c=3e5b maincpu:1488f=3e02 maincpu:154ed=3e45
+senjyo maincpu:58c3=3e35 maincpu:5f5b=3e44 maincpu:613e=3e8f
+silkwormj maincpu:37ad=3e35 maincpu:5ca8=3e44 maincpu:5e66=3e8f maincpu:5e77=3e06 maincpu:5e93=3e59 maincpu:5eb5=3ef8 maincpu:61fd=3e13 maincpu:6f3c=3e9a maincpu:6f44=3e3d maincpu:760b=3e6c maincpu:79a8=3e57 maincpu:7c76=3eee maincpu:7d12=3ee1 maincpu:7fa8=3ea0 maincpu:8451=3e5b maincpu:87f0=3e02 maincpu:88cb=3e45
+silkworm maincpu:37ad=3e35 maincpu:5ca8=3e44 maincpu:5e66=3e8f maincpu:5e77=3e06 maincpu:5e93=3e59 maincpu:5eb5=3ef8 maincpu:61fd=3e13 maincpu:6f3c=3e9a maincpu:6f44=3e3d maincpu:760b=3e6c maincpu:79a8=3e57 maincpu:7c76=3eee maincpu:7d12=3ee1 maincpu:7fa8=3ea0 maincpu:8451=3e5b maincpu:87f0=3e02 maincpu:88cb=3e45
+silkwormp maincpu:3227=3e35 maincpu:5749=3e44 maincpu:5907=3e8f maincpu:5918=3e06 maincpu:5934=3e59 maincpu:5956=3ef8 maincpu:687a=3e13 maincpu:6882=3e9a maincpu:6f49=3e3d maincpu:72e6=3e6c maincpu:75b2=3e57 maincpu:764e=3eee maincpu:78e4=3ee1 maincpu:7d8d=3ea0 maincpu:811b=3e5b maincpu:81f6=3e02
+solomon maincpu:2d1f=3e35 maincpu:2d22=3e44 maincpu:430a=3e8f maincpu:430d=3e06 maincpu:54c5=3e59 maincpu:54c8=3ef8 maincpu:59e5=3e13 maincpu:59e8=3e9a maincpu:5ddf=3e3d maincpu:5de2=3e6c
+starforcb maincpu:e9e=3e35
+starforce maincpu:3db8=3e35
+starforc maincpu:7da=3e35 maincpu:22ce=3e44 maincpu:2e4b=3e8f
+talbot maincpu:702=3e35 maincpu:949=3e44 maincpu:2714=3e8f maincpu:2767=3e06 maincpu:3140=3e59 maincpu:338c=3ef8 maincpu:34a9=3e13 maincpu:34c9=3e9a maincpu:34e9=3e3d maincpu:3507=3e6c
+tbasebal maincpu:6d4=3e0e maincpu:5936=3e0e audiocpu:5d41=3e8f
+tdfever2 maincpu:33cf=3e35 maincpu:37c3=3e44 maincpu:3aff=3e8f maincpu:5028=3e06 maincpu:5038=3e59
+tdfever maincpu:14e6=3e35 maincpu:458f=3e44 maincpu:459f=3e8f maincpu:4ce2=3e06 maincpu:637a=3e59
+teedoff maincpu:5bdf=3e35 sub:23b2=3e44
+tnk3 maincpu:2a5a=3e35 maincpu:3871=3e44
+vangrd2 maincpu:3197=3e35
+victroad maincpu:2865=3e35 maincpu:28e1=3e44 maincpu:28f0=3e8f maincpu:3d28=3e06 maincpu:4993=3e59 maincpu:4bcb=3ef8 maincpu:4c91=3e13 maincpu:4fdb=3e9a maincpu:50b7=3e3d maincpu:5158=3e6c maincpu:549c=3e57 maincpu:54f6=3eee maincpu:5570=3ee1 maincpu:5892=3ea0 maincpu:589d=3e5b maincpu:58d6=3e02 maincpu:58e3=3e45 maincpu:68b5=3e94 maincpu:6af0=3e1f maincpu:6cf8=3ed6
+worldwar maincpu:582f=3e35 maincpu:583e=3e44
+tbowl maincpu:209a=3e35 maincpu:20c9=3e44 maincpu:21dd=3e8f maincpu:2251=3e06 maincpu:2292=3e59 maincpu:22d7=3ef8 maincpu:231c=3e13 maincpu:2327=3e9a maincpu:24a7=3e3d maincpu:24c2=3e6c sub:f03=3e57 sub:30b3=3eee sub:36cd=3ee1 sub:37a4=3ea0 sub:37c5=3e5b sub:4adf=3e02 sub:53a0=3e45 sub:5d0c=3e94 sub:5dbe=3e1f sub:6e25=3ed6 sub:6ed8=3e69 sub:6f3c=3e48 sub:8c3a=3ea3
+twcup90 maincpu:429=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
+twcup90t maincpu:3a7=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
+twcup90b1 maincpu:3a7=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
+eurogael maincpu:3a7=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
