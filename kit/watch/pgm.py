@@ -181,4 +181,11 @@ BOARDS = {
 		"watch": [("work RAM", 0x10000), ("colors", 0x10000), ("sprites", 0x40000), ("sprite chip", 0x40)],
 		"places": [0x200000, ":palette", ":video:spriteram", ":video:vregs"],
 	},
+	"ssv": {
+		"size": "336x240",
+		"sizes": {"drifto94": "336x238", "keithlcy": "336x238", "gdfs": "338x240", "hypreact": "338x240", "hypreac2": "338x240", "cairblad": "338x240",
+			"sxyreact": "338x240", "stmblade": "352x240", "pastelis": "352x240", "mslider": "352x240", "srmp7": "336x239", "eaglshot": "320x224"},
+		"watch": [("work RAM", 0x10000), ("sprites", 0x40000), ("colors", 0x20000), ("picture chip", 0x80)],
+		"places": [":mainram", ":spriteram", ":palette", ":scroll"],
+	},
 }

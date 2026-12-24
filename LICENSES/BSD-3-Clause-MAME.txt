@@ -747,6 +747,12 @@ src/pgm/setavideo.c and src/pgm/setavideo.h:
   src/mame/seta/downtown.cpp                    Copyright Luca Elia
 src/pgm/sprite013.c and src/pgm/sprite013.h:
   src/mame/atlus/sprite013.cpp                  Copyright Luca Elia
+src/pgm/ssv.c and src/pgm/ssv.h:
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
+src/pgm/ssvsub.c and src/pgm/ssvsub.h:
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
+src/pgm/ssvvideo.c and src/pgm/ssvvideo.h:
+  src/mame/seta/ssv_v.cpp                       Copyright Luca Elia, Roberto Zandona, David Haywood
 src/pgm/tile038.c and src/pgm/tile038.h:
   src/devices/video/tmap038.cpp                 Copyright Luca Elia, Paul Priest, David Haywood
   src/mame/atlus/cave_v.cpp                     Copyright Luca Elia
@@ -1114,6 +1120,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/seta/downtown.cpp                    Copyright Luca Elia
   src/mame/seta/kiwame.cpp                      Copyright Luca Elia
   src/mame/seta/seta2.cpp                       Copyright Luca Elia, David Haywood
+  src/mame/seta/ssv.cpp                         Copyright Luca Elia
   src/mame/sega/segas16b.cpp                    Copyright Aaron Giles
   src/mame/sega/segas16b_isgsm.cpp              Copyright David Haywood
   src/mame/sega/segas16a.cpp                    Copyright Aaron Giles
@@ -1215,6 +1222,8 @@ src/sn76477.c:
   src/devices/sound/sn76477.cpp                 Copyright Zsolt Vasvari
 src/sp0250.c:
   src/devices/sound/sp0250.cpp                  Copyright Olivier Galibert
+src/st0020.c and src/st0020.h:
+  src/mame/seta/st0020.cpp                      Copyright Luca Elia, David Haywood
 src/taito/arkanoid.c:
   src/mame/taito/arkanoid.cpp                   Copyright Brad Oliver, Stephane Humbert
   src/mame/taito/arkanoid_m.cpp                 Copyright Brad Oliver, Stephane Humbert
@@ -1450,6 +1459,8 @@ src/toaplan/twincobr.c:
   src/mame/toaplan/twincobr_m.cpp               Copyright Quench
   src/mame/toaplan/twincobr_v.cpp               Copyright Quench
   src/mame/toaplan/wardner.cpp                  Copyright Quench
+src/upd7001.h:
+  src/devices/machine/upd7001.cpp               Copyright AJR
 src/upi41.c and src/upi41.h:
   src/devices/cpu/mcs48/mcs48.cpp               Copyright Dan Boris, Mirko Buffoni, Aaron Giles, Couriersud
 src/v3021.c and src/v3021.h:
