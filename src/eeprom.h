@@ -7,12 +7,17 @@
 // on DI at CLK's rising edges, and what is read goes out on DO at the same edges after a zero. CS goes low between two
 // instructions. A write keeps the chip busy for a while: it takes no instruction then, and DO is low once it is selected
 // again. The sheets give the longest times; those here are MAME's (devices/machine/eeprom.cpp), which lie below them.
+//
+// The ER5911 holds as much and works the same way, with three differences: two bits more before the address, no instruction to erase a single cell
+// (that code writes, too), and a pin of its own that says whether it is busy, which DO doesn't.
 
 #ifndef ARQCADE_EEPROM_H
 #define ARQCADE_EEPROM_H
 
 #include <stdbool.h>
 #include <stdint.h>
+
+enum EepromKind { EEPROM_BYTES, EEPROM_WORDS, EEPROM_ER5911 };  // the 93C46 as either, and the ER5911 as bytes
 
 struct Eeprom {
 	uint32_t in;          // the bits taken since the start bit
@@ -21,16 +26,19 @@ struct Eeprom {
 	uint16_t address;
 	uint8_t bits, outBits;
 	uint8_t selected, clock, started, reading;
-	uint8_t writable, line, wide;
+	uint8_t writable, line, kind;
 	uint8_t over;         // an instruction is, and CS hasn't gone low since
 	uint8_t data[128];    // words are kept high byte first
 };
 
-void eepromPower(struct Eeprom* e, bool wide);  // the data stays
+void eepromPower(struct Eeprom* e, enum EepromKind kind);  // the data stays
 // now: microseconds from the frame's start
 void eepromSet(struct Eeprom* e, bool select, bool clock, bool in, int32_t now);
 static inline bool eepromOut(const struct Eeprom* e, int32_t now) {
-	return e->line && (!e->selected || e->started || e->reading || e->over || now >= e->busy);
+	return e->line && (!e->selected || e->started || e->reading || e->over || e->kind == EEPROM_ER5911 || now >= e->busy);
+}
+static inline bool eepromReady(const struct Eeprom* e, int32_t now) {  // the ER5911's own pin for it
+	return now >= e->busy;
 }
 void eepromFrame(struct Eeprom* e, int32_t length);
 void eepromLoaded(struct Eeprom* e);

@@ -173,7 +173,7 @@ void tonesWire(struct Tones* state, const struct TonesWiring* how, const uint8_t
 	arcZ80Map(&bus, 0x0000, how->programEnd, program, NULL);
 	arcZ80Map(&bus, how->ram, how->ram + TONES_RAM - 1, state->ram, state->ram);
 	arcZ80Map(&bus, 0xE000, 0xEFFF, program + 0xE000, NULL);  // (its test program, where there is one)
-	chip[0] = chip[1] = (struct PsgWiring) { how->yamaha, false, STEPS, NULL, firstOut };
+	chip[0] = chip[1] = (struct PsgWiring) { .yamaha = how->yamaha, .steps = STEPS, .out = firstOut };
 	chip[1].out = secondOut;
 	arcStreamPart(&music);
 	arcStreamPart(&noises[0]);

@@ -8,21 +8,27 @@
 
 enum { WRITE = 1750, ERASE = 1000, ALL = 8000 };  // microseconds
 
-void eepromPower(struct Eeprom* e, bool wide) {
+static const struct {
+	uint8_t head;        // bits of an instruction up to its last one of address
+	uint8_t cells;       // bits of address that count
+	uint8_t data;        // bits of a cell
+} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 } };
+
+void eepromPower(struct Eeprom* e, enum EepromKind kind) {
 	uint8_t data[sizeof(e->data)];
 	memcpy(data, e->data, sizeof(data));
 	memset(e, 0, sizeof(*e));
 	memcpy(e->data, data, sizeof(data));
-	e->wide = wide;
+	e->kind = (uint8_t) kind;
 	e->line = 1;  // DO floats, and the boards pull it up; it is also how "ready" reads
 }
 
 static uint16_t cell(const struct Eeprom* e, unsigned at) {
-	return e->wide ? (uint16_t) (e->data[at * 2] << 8 | e->data[at * 2 + 1]) : e->data[at];
+	return e->kind == EEPROM_WORDS ? (uint16_t) (e->data[at * 2] << 8 | e->data[at * 2 + 1]) : e->data[at];
 }
 
 static void put(struct Eeprom* e, unsigned at, uint16_t value) {
-	if (e->wide) {
+	if (e->kind == EEPROM_WORDS) {
 		e->data[at * 2] = (uint8_t) (value >> 8);
 		e->data[at * 2 + 1] = (uint8_t) value;
 	} else {
@@ -32,15 +38,15 @@ static void put(struct Eeprom* e, unsigned at, uint16_t value) {
 
 // A bit taken: acts once an instruction, or an instruction and its data, is whole
 static void take(struct Eeprom* e, bool in, int32_t now) {
-	unsigned const addressBits = e->wide ? 6 : 7, dataBits = e->wide ? 16 : 8, cells = 1u << addressBits;
+	unsigned const head = kinds[e->kind].head, addressBits = head - 2, dataBits = kinds[e->kind].data, cells = 1u << kinds[e->kind].cells;
 	e->in = e->in << 1 | in;
 	e->bits++;
-	unsigned const head = 2 + addressBits;
 	if (e->bits < head) {
 		return;
 	}
 	unsigned const whole = e->bits > head ? e->in >> dataBits : e->in;
 	unsigned const code = (e->bits > head && e->bits < head + dataBits ? 0 : whole) >> addressBits & 3, at = whole & (cells - 1);
+	unsigned const more = whole >> (addressBits - 2) & 3;  // the four instructions with code 0
 	if (e->bits == head) {
 		switch (code) {
 		case 2:  // read: a zero first, then the cells one after another for as long as the clock goes
@@ -51,6 +57,9 @@ static void take(struct Eeprom* e, bool in, int32_t now) {
 			e->line = 0;
 			return;
 		case 3:  // erase
+			if (e->kind == EEPROM_ER5911) {
+				return;  // a write there: the data is still to come
+			}
 			if (e->writable) {
 				put(e, at, 0xFFFF);
 				e->busy = now + ERASE;
@@ -58,9 +67,9 @@ static void take(struct Eeprom* e, bool in, int32_t now) {
 			e->started = 0, e->over = 1;
 			return;
 		case 0:
-			switch (at >> (addressBits - 2)) {
+			switch (more) {
 			case 0: case 3:  // writing forbidden, allowed
-				e->writable = at >> (addressBits - 2) == 3;
+				e->writable = more == 3;
 				e->started = 0, e->over = 1;
 				return;
 			case 2:  // erase it all
@@ -70,6 +79,10 @@ static void take(struct Eeprom* e, bool in, int32_t now) {
 				}
 				e->started = 0, e->over = 1;
 				return;
+			default:
+				if (e->kind == EEPROM_ER5911) {  // which has no such instruction
+					e->started = 0, e->over = 1;
+				}
 			}
 		}
 		return;  // write, or write them all: the data is still to come
@@ -102,10 +115,10 @@ void eepromSet(struct Eeprom* e, bool select, bool clock, bool in, int32_t now) 
 	}
 	if (e->reading) {
 		if (!e->outBits) {
-			unsigned const cells = e->wide ? 64 : 128;
+			unsigned const cells = 1u << kinds[e->kind].cells;
 			e->address = (uint16_t) ((e->address + 1u) & (cells - 1));
 			e->out = cell(e, e->address);
-			e->outBits = e->wide ? 16 : 8;
+			e->outBits = kinds[e->kind].data;
 		}
 		e->line = e->out >> --e->outBits & 1;
 	} else if (e->started) {
@@ -124,6 +137,7 @@ void eepromLoaded(struct Eeprom* e) {
 	e->busy = e->busy < 0 || e->busy > 100000 ? 0 : e->busy;
 	e->bits &= 31, e->over &= 1;
 	e->outBits = e->outBits > 16 ? 16 : e->outBits;
-	e->address &= e->wide ? 63 : 127;
+	e->kind = e->kind > EEPROM_ER5911 ? EEPROM_BYTES : e->kind;
+	e->address &= (uint16_t) ((1u << kinds[e->kind].cells) - 1);
 	e->line = e->line != 0;
 }

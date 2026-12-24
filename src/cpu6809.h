@@ -25,6 +25,7 @@ struct Arc6809Bus {
 	const uint8_t* read[256];  // memory, in pages of 256 bytes; where there is none, the calls below
 	uint8_t* write[256];
 	const uint8_t* opcodes[256];  // where the first byte of each instruction reads as something else than data
+	bool prefixed;             // the byte after a 10 or 11 at its start reads so as well
 	uint8_t (*readOther)(uint16_t address);
 	void (*writeOther)(uint16_t address, uint8_t data);
 };

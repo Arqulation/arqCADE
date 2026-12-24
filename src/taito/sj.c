@@ -115,7 +115,8 @@ static void fourthOut(unsigned port, uint8_t data) {  // (its other port has cap
 }
 
 static const struct PsgWiring chips[4] = {
-	{ false, false, STEPS, switches, NULL, 0 }, { false, true, STEPS, NULL, secondOut, 0 }, { false, true, STEPS, NULL, thirdOut, 0 }, { false, true, STEPS, NULL, fourthOut, 0 },
+	{ .steps = STEPS, .in = switches }, { .tied = true, .steps = STEPS, .out = secondOut }, { .tied = true, .steps = STEPS, .out = thirdOut },
+	{ .tied = true, .steps = STEPS, .out = fourthOut },
 };
 
 static void psgRun(unsigned n, uint64_t ticks) {

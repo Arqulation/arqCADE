@@ -65,6 +65,25 @@ end
 for _, part in ipairs(places and {} or sega) do  -- (other boards of the family have more of some)
 	part[2] = not part[3] and shares[part[1]] and shares[part[1]].size or part[2]
 end
+local formed = {}
+-- "#2x400": the first of all that the machine's parts keep which has 400h words of two bytes, and "#2x400.2" the second. (Lua doesn't get at the
+-- items of a chip that has a stroke in MAME's name for it, as the 053244/053245.)
+local function itemOfForm(size, count, which)
+	local form, left = size .. "x" .. count .. "." .. which, which
+	if not formed[form] then
+		for n = 0, 99999 do
+			local it = emu.item(n)
+			if it.size == 0 then break end
+			left = left - (it.size == tonumber(size) and it.count == tonumber(count, 16) and 1 or 0)
+			if left == 0 then
+				formed[form] = it
+				break
+			end
+		end
+		assert(formed[form], "nothing in the machine has the form " .. form)
+	end
+	return formed[form]
+end
 local function words(name, size)
 	if name == "pcr" then  -- (Taito's color chip keeps its RAM to itself)
 		local ok, bytes = pcall(function() return emu.item((manager.machine.devices[":tc0110pcr"] or manager.machine.devices[":tc0110pcr_1"]).items["0/m_ram"]):read_block(0, size) end)
@@ -72,11 +91,16 @@ local function words(name, size)
 	end
 	local tag, item = tostring(name):match("^(.*)#(.*)$")
 	if tag then  -- (what a chip keeps to itself, in words; where it is less than asked for, the rest counts as zeros)
+		local width, count, which = item:match("^(%d)x(%x+)%.?(%d*)$")
 		local ok, bytes = pcall(function()
-			local it = emu.item(manager.machine.devices[tag].items["0/" .. item])
+			local it = width and itemOfForm(width, count, tonumber(which) or 1) or emu.item((assert(manager.machine.devices[tag].items["0/" .. item], "MAME's " .. tag .. " has no " .. item)))
 			local there = math.min(size, it.size * it.count)
 			return it:read_block(0, there) .. string.rep("\0", size - there)
 		end)
+		if not ok and tag ~= ":none" and not formed[name] then
+			formed[name] = true
+			print("nothing to compare: " .. tostring(bytes))
+		end
 		return ok and bytes and #bytes == size and (bytes:gsub("(.)(.)", "%2%1")) or string.rep("\0", size)
 	end
 	local whose, at = tostring(name):match("^(.*)@(%x+)$")
@@ -86,7 +110,9 @@ local function words(name, size)
 		local bytes = space:read_range(name, name + size - 1, 8)
 		return device == "" and space.data_width > 8 and space.endianness ~= "little" and bytes or (bytes:gsub("(.)(.)", "%2%1"))  -- (a V70 has the low byte first, and so has arcrun a Z80's)
 	end
-	local share, w = shares[name], {}
+	local whole, from = tostring(name):match("^(.*)%+(%x+)$")  -- (a part of one, from that byte on)
+	from = tonumber(from or "0", 16)
+	local share, w = shares[whole or name], {}
 	if not share then
 		local known = {}
 		for tag in pairs(shares) do
@@ -96,9 +122,10 @@ local function words(name, size)
 		error("MAME has no share " .. name .. ", but " .. table.concat(known, " "))
 	end
 	local order = share.bitwidth == 8 and share.endianness == "big" and "<I2I2I2I2" or ">I2I2I2I2"  -- (a 6809's bytes as a Z80's)
-	local there = math.min(size, share.size)  -- (as much as is asked for, whatever the memory's own size)
+	local there = math.min(size, share.size - from)  -- (as much as is asked for, whatever the memory's own size)
 	for i = 0, there // 8 - 1 do
-		w[i + 1] = string.pack(order, share:read_u16(i * 8), share:read_u16(i * 8 + 2), share:read_u16(i * 8 + 4), share:read_u16(i * 8 + 6))
+		w[i + 1] = string.pack(order, share:read_u16(from + i * 8), share:read_u16(from + i * 8 + 2), share:read_u16(from + i * 8 + 4),
+			share:read_u16(from + i * 8 + 6))
 	end
 	return table.concat(w) .. string.rep("\0", size - there // 8 * 8)
 end
@@ -325,6 +352,9 @@ local function frame()
 			if (os.getenv("KIT_VIEW") or "") ~= "" or screen.screen_type == "vector" then  -- (all of the screens: the size is what MAME was asked for; or lines, which it draws at 640x480)
 				screen = { width = width, height = height }
 				views = screen
+			end
+			if not views then  -- (some of MAME's machines stretch their picture over black edges)
+				screen.container.xscale, screen.container.yscale, screen.container.xoffset, screen.container.yoffset = 1, 1, 0, 0
 			end
 			snap = ok and width == screen.width and height == screen.height
 			if not snap then

@@ -23,15 +23,40 @@ void ssgPower(struct Ay8910* chip, struct Ssg* s) {
 	ssgAyPower(chip);
 }
 
+static int32_t levelOf(const struct Ay8910* chip, unsigned channel, uint8_t level) {
+	// (Each step of the part's envelope is two of this one's.)
+	bool const upper = level && (!(chip->regs[8 + channel] & ENVELOPE) || chip->envelopeHolding || chip->envelopeHalf == (chip->envelopeAttack != 0));
+	return levels[level * 2 + upper];
+}
+
 static void loudness(const struct Ay8910* chip, const uint8_t level[3], const uint8_t (*percent)[2], int32_t now[2]) {
-	bool const rising = chip->envelopeAttack != 0;
 	now[0] = now[1] = 0;
 	for (unsigned c = 0; c < 3; c++) {
-		// (Each step of the part's envelope is two of this one's.)
-		bool const upper = level[c] && (!(chip->regs[8 + c] & ENVELOPE) || chip->envelopeHolding || chip->envelopeHalf == rising);
-		int32_t const x = levels[level[c] * 2 + upper];
+		int32_t const x = levelOf(chip, c, level[c]);
 		now[0] += percent ? x * percent[c][0] : x, now[1] += percent ? x * percent[c][1] : x;
 	}
+}
+
+// Goes on for as many steps as nothing changes in, at most `most`, and says how many those were
+static unsigned steps(struct Ay8910* chip, unsigned most, uint8_t level[3]) {
+	const uint8_t* const r = chip->regs;
+	if (((r[8] | r[9] | r[10]) & ENVELOPE) && !chip->envelopeHolding) {  // (the envelope moves in the middle of one of the part's steps too)
+		unsigned const until = ssgAyUntilWrap(chip->envelopeCount, (unsigned) (r[11] | r[12] << 8)) - 1;
+		most = most < until ? most : until;
+	}
+	ssgAyLevels(chip, level);
+	unsigned const n = most ? ssgAySkip(chip, most, 7) : 0;
+	if (n) {
+		return n;
+	}
+	ssgAyStep(chip, level);
+	return 1;
+}
+
+static int32_t blocked(struct Ssg* s, unsigned side, int32_t level) {  // by the capacitor
+	int32_t const sound = level - (int32_t) (s->rest[side] >> DC);
+	s->rest[side] += sound;
+	return sound;
 }
 
 void ssgTo(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, const uint8_t (*percent)[2], struct ArcStream* out) {
@@ -40,22 +65,10 @@ void ssgTo(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, con
 		return;
 	}
 	s->at += left * step;
-	const uint8_t* const r = chip->regs;
-	bool const follows = (r[8] | r[9] | r[10]) & ENVELOPE;
 	int32_t const whole = percent ? 100 * s->sample : s->sample;
 	while (left) {
 		uint8_t level[3];
-		unsigned most = left < 4096 ? (unsigned) left : 4096;
-		if (follows && !chip->envelopeHolding) {  // (the envelope moves in the middle of one of the part's steps too)
-			unsigned const until = ssgAyUntilWrap(chip->envelopeCount, (unsigned) (r[11] | r[12] << 8)) - 1;
-			most = most < until ? most : until;
-		}
-		ssgAyLevels(chip, level);
-		unsigned n = most ? ssgAySkip(chip, most, 7) : 0;
-		if (!n) {
-			ssgAyStep(chip, level);
-			n = 1;
-		}
+		unsigned const n = steps(chip, left < 4096 ? (unsigned) left : 4096, level);
 		left -= n;
 		int32_t now[2];
 		loudness(chip, level, percent, now);
@@ -64,14 +77,32 @@ void ssgTo(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, con
 			s->sums[0] += now[0] * (int32_t) take, s->sums[1] += now[1] * (int32_t) take;
 			s->part = (uint8_t) (s->part + take), clocks -= take;
 			if (s->part == s->sample) {
-				int32_t sound[2];
-				for (unsigned i = 0; i < 2; i++) {
-					sound[i] = s->sums[i] / whole - (int32_t) (s->rest[i] >> DC);
-					s->rest[i] += sound[i], s->sums[i] = 0;
-				}
-				s->part = 0;
-				arcStreamAdd(out, sound[0], sound[1]);
+				int32_t const l = blocked(s, 0, s->sums[0] / whole), r = blocked(s, 1, s->sums[1] / whole);
+				s->sums[0] = s->sums[1] = 0, s->part = 0;
+				arcStreamAdd(out, l, r);
 			}
+		}
+	}
+}
+
+void ssgToThrough(struct Ay8910* chip, struct Ssg* s, int64_t clock, unsigned step, SsgThrough* through, void* of, struct ArcStream* out) {
+	for (; s->sample && s->at + s->sample <= clock; s->at += s->sample) {
+		int32_t sums[3] = { 0, 0, 0 };
+		for (unsigned left = s->sample / step; left;) {
+			uint8_t level[3];
+			unsigned const n = steps(chip, left, level);
+			left -= n;
+			for (unsigned c = 0; c < 3; c++) {
+				sums[c] += levelOf(chip, c, level[c]) * (int32_t) (n * step);
+			}
+		}
+		for (unsigned c = 0; c < 3; c++) {
+			sums[c] /= s->sample;
+		}
+		int32_t const all = through(of, sums);
+		if (out) {
+			int32_t const sound = blocked(s, 0, all);
+			arcStreamAdd(out, sound, sound);
 		}
 	}
 }
