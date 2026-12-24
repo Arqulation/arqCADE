@@ -32,9 +32,23 @@ def drivers():
 DRIVERS = drivers()
 
 # Headers whose macros the drivers use
-SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/toaplan/toaplipt.h"]
+SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
+# Drivers whose input lists are partly in other files
+MORE_INPUTS = {
+	"src/mame/igs/pgm.cpp": ["src/mame/igs/pgmprot_%s.cpp" % f for f in ("orlegend", "igs025_igs012", "igs025_igs022", "igs025_igs028", "igs027a_type1", "igs027a_type2", "igs027a_type3")],
+	"src/mame/igs/igs011.cpp": ["src/mame/igs/igsmahjong.cpp"],
+}
+# What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
+OUR_INPUTS = {
+	("src/mame/igs/pgm2.cpp", "pgm2"): """
+		PORT_START("CARDS")
+		PORT_CONFNAME( 0x01, 0x00, "Memory Cards" )
+		PORT_CONFSETTING( 0x00, "Out" )
+		PORT_CONFSETTING( 0x01, "In" )
+	""",
+}
 
 # How each load macro spreads a file: bytes at a time, reversed or not, bytes passed over after each group.
 LOADS = {
@@ -59,15 +73,24 @@ AXES = {
 	"LIGHTGUN_X": ("GUN", 0), "LIGHTGUN_Y": ("GUN", 1),
 }
 REVERSE = 0x80
-STEP = 0x40    # a trackball that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
+STEP = 0x40    # a trackball or a dial that reads as how far it has moved since the frame before (sets.h ARC_TRACK_STEP)
 UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): MAME has a crosshair for those
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
-AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|OTHER$|TILT$")
+AT_REST = re.compile(r"LIGHTGUN_Z$|POSITIONAL_V$|TILT$")
+# A gambling cabinet's keys: the player's next free buttons, and those of who runs it: the next free service switches. Each has this name unless
+# the list gives it one.
+PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "Key Out", "GAMBLE_BET": "Bet", "GAMBLE_DEAL": "Deal", "GAMBLE_TAKE": "Take Score",
+	"GAMBLE_D_UP": "Double Up", "GAMBLE_HALF": "Half Gamble", "GAMBLE_HIGH": "High", "GAMBLE_LOW": "Low", "GAMBLE_STAND": "Stand", "POKER_CANCEL": "Cancel"}
+PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
+PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
+CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
+# Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
+OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp",)
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0}
+ROTATIONS = {"ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
 NOT_WIRED = "HW_TYPE"
@@ -212,7 +235,10 @@ def memories(body, macros, constants):
 	def value(text):
 		return number(text, constants)
 
-	for name, args in calls(body, macros):
+	listed = list(calls(body, macros))
+	choices = {text_of(args[1]): value(args[0]) for name, args in listed if name == "ROM_SYSTEM_BIOS"}
+	chosen = next((choices[text_of(args[0])] for name, args in listed if name == "ROM_DEFAULT_BIOS"), min(choices.values(), default=0))
+	for name, args in listed:
 		if name in ("ROM_REGION", "ROM_REGION16_BE", "ROM_REGION16_LE", "ROM_REGION32_BE", "ROM_REGION32_LE", "ROM_REGION64_BE"):
 			tag, rows = text_of(args[1]), []
 			out.append([tag, value(args[0]), 255 if "ERASEFF" in args[2] else 0, bool(OPTIONAL.search(tag)), rows, "INVERT" in args[2]])
@@ -224,19 +250,30 @@ def memories(body, macros, constants):
 			rows.append([int(check.group(1), 16) if check else 0, strings.add(text_of(args[0])), 0, 0, 0, "DISC", 1, 0, "0" if check else "ARC_ROM_NODUMP"])
 		elif name in LOADS or name == "ROMX_LOAD":
 			group, swap, skip = LOADS[name] if name in LOADS else (1, False, 0)
-			half = name[13:] if "_NIB_" in name else None
+			half, ours = name[13:] if "_NIB_" in name else None, True
 			for flag in re.split(r"\s*\|\s*", args[4]) if name == "ROMX_LOAD" else ():
 				if re.match(r"ROM_SKIP\(", flag):
 					skip = value(flag[9:-1])
 				elif flag in ("ROM_SHIFT_NIBBLE_HI", "ROM_SHIFT_NIBBLE_LO"):
 					half = {"HI": "HIGH", "LO": "LOW"}[flag[-2:]]
+				elif re.match(r"ROM_BIOS\(", flag):  # one of several system programs: a set has the one that MAME starts with
+					ours = value(flag[9:-1]) == chosen
+				elif flag in ("ROM_GROUPWORD", "ROM_GROUPDWORD"):
+					group = 2 if flag == "ROM_GROUPWORD" else 4
+				elif flag == "ROM_REVERSE":
+					swap = True
 				elif flag != "ROM_NIBBLE":
 					sys.exit("mksets: a way to load a file it doesn't know: " + flag)
+			if not ours:
+				last = None
+				continue
 			check, flags = hash_of(args[3])
 			last = [check, crc(text_of(args[0])), value(args[1]), value(args[2]), value(args[2]), "LOAD", group, skip,
 				"|".join((["ARC_ROM_SWAP"] if swap else []) + (["ARC_ROM_" + half] if half else []) + flags) or "0"]
 			rows.append(last)
 		elif name in ("ROM_CONTINUE", "ROM_RELOAD", "ROM_IGNORE"):
+			if last is None:
+				continue  # (of a choice that isn't taken)
 			at, length = (0, value(args[0])) if name == "ROM_IGNORE" else (value(args[0]), value(args[1]))
 			rows.append([0, 0, at, length, 0, name[4:]] + last[6:])
 			if name != "ROM_RELOAD":
@@ -245,7 +282,7 @@ def memories(body, macros, constants):
 			rows.append([value(args[2]), 0, value(args[0]), value(args[1]), 0, "FILL", 1, 0, "0"])
 		elif name == "ROM_COPY":
 			rows.append([value(args[1]), crc(text_of(args[0])), value(args[2]), value(args[3]), 0, "COPY", 1, 0, "0"])
-		elif name not in ("CRC", "SHA1", "BAD_DUMP", "NO_DUMP"):
+		elif name not in ("CRC", "SHA1", "BAD_DUMP", "NO_DUMP", "ROM_SYSTEM_BIOS", "ROM_DEFAULT_BIOS"):
 			sys.exit("mksets: a ROM macro it doesn't know: " + name)
 	return out
 
@@ -278,8 +315,7 @@ def ports_of(name, blocks, macros, constants, have=None):
 			word = "UNUSED" if AT_REST.match(word) else word
 			m = re.fullmatch(r"(BUTTON|START|COIN|SERVICE)(\d+)", word)
 			key = word[8:] if word.startswith("MAHJONG_") else None
-			reset = word == "MEMORY_RESET"  # (another of the coin door's buttons, inside the cabinet)
-			if not m and not reset and word not in KINDS and word not in AXES and key not in MAHJONG:
+			if not m and word not in KINDS and word not in AXES and key not in MAHJONG and word not in PANEL and word not in CLERK and word != "OTHER":
 				sys.exit("mksets: a kind of input it doesn't know: " + word)
 			if word in AXES:
 				kind, axis = AXES[word]
@@ -288,8 +324,8 @@ def ports_of(name, blocks, macros, constants, have=None):
 					dip["settings"] = [dict(value=0, name=""), dict(value=mask // (mask & -mask), name="")]
 			elif key:
 				put(mask, rest_of(mask, args[1]), "KEY", MAHJONG.index(key))
-			elif reset:
-				put(mask, rest_of(mask, args[1]), "SERVICE", 4, "Memory Reset")
+			elif word in PANEL or word in CLERK or word == "OTHER":
+				put(mask, rest_of(mask, args[1]), "PANEL" if word in PANEL else "CLERK" if word in CLERK else word, 0, PANEL.get(word) or CLERK.get(word) or "")
 			else:
 				put(mask, rest_of(mask, args[1]), m.group(1) if m else KINDS[word], int(m.group(2)) if m else 0)
 			target = dip
@@ -305,12 +341,15 @@ def ports_of(name, blocks, macros, constants, have=None):
 			dip["stays"] = dip["kind"] == "BUTTON"
 		elif macro == "PORT_IMPULSE" and dip["kind"] == "COIN":
 			dip["stays"] = int(args[0])
+		elif macro in ("PORT_READ_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_CUSTOM_MEMBER") and dip["kind"] == "DEVICE":  # (who answers it)
+			who = re.search(r"::(\w+(?:<[^<>]*>)?)\s*\)*$", args[-1])
+			dip["name"] = "%s%s" % (text_of(args[0]) + ":" if len(args) > 1 and args[0].startswith('"') else "", who.group(1)) if who else ""
 		elif macro == "PORT_CROSSHAIR" and dip["kind"] in ("STICK", "GUN"):  # (a stick with one is a gun)
 			dip["kind"], dip["above"] = "GUN", float(args[2])
 			dip["number"] |= UNSEEN
 		elif macro == "PORT_REVERSE" and dip["kind"] in ("STICK", "TRACK", "GUN", "DIAL"):
 			dip["number"] |= REVERSE
-		elif macro == "PORT_RESET" and dip["kind"] == "TRACK":
+		elif macro == "PORT_RESET" and dip["kind"] in ("TRACK", "DIAL"):
 			dip["number"] |= STEP
 		elif macro in ("PORT_WRAPS", "PORT_INVERT") and dip["kind"] == "POSITION":
 			dip[macro] = True
@@ -381,10 +420,22 @@ def at_rest(f):
 	return dict(f, value=(least + (most - least + 1) // 2) * step) if f["value"] // step in (least, most) else f
 
 
-def cabinet(name, blocks, macros, constants):
+def numbered(have, others):
+	"""The keys that MAME has kinds of their own for, as buttons and service switches: the next numbers that are free. others: OTHERS_ARE_BUTTONS"""
+	all_ = [f for list_ in have.values() for f in list_]
+	for f in all_:
+		if f["kind"] == "OTHER":
+			f["kind"] = "PANEL" if others and f["name"] else "FIXED"
+		if f["kind"] in ("PANEL", "CLERK"):
+			f["kind"] = "BUTTON" if f["kind"] == "PANEL" else "SERVICE"
+			f["number"] = 1 + max(g["number"] for g in all_ if g["kind"] == f["kind"] and g["player"] == f["player"])
+	return have
+
+
+def cabinet(name, blocks, macros, constants, others):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
-	for tag, list_ in as_delivered(settled(ports_of(name, blocks, macros, constants))).items():
+	for tag, list_ in numbered(as_delivered(settled(ports_of(name, blocks, macros, constants))), others).items():
 		if tag == NOT_WIRED:
 			continue
 		out = []
@@ -433,8 +484,8 @@ def main():
 			body = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*", "", text, flags=re.M)
 			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\s*\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
 			blocks = {}
-			for listing in [without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) for shared in SHARED_INPUTS] + [body]:
-				blocks |= {m.group(1): m.group(2) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
+			for listing in [without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) for shared in SHARED_INPUTS + MORE_INPUTS.get(path, [])] + [body]:
+				blocks |= {m.group(1): m.group(2) + OUR_INPUTS.get((path, m.group(1)), "") for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
 			for m in re.finditer(r"^(GAMEL?|CONS)\(", body, re.M):
 				a, _ = arguments(body, m.end())
 				if m.group(1) != "CONS":
@@ -444,7 +495,7 @@ def main():
 					turn = "ROT0"
 				if (path, inputs) not in cabinets:  # (a file's names for them are its own)
 					cabinets[path, inputs] = len(cabinet_rows)
-					cabinet_rows.append(cabinet(inputs, blocks, macros, constants))
+					cabinet_rows.append(cabinet(inputs, blocks, macros, constants, path in OTHERS_ARE_BUTTONS))
 				rows = []
 				for tag, size, fill, optional, list_, inverted in memories(lists[name], macros, constants):
 					rows.append((size, roms.add([tuple(r) for r in list_]), len(list_), tags.add(tag), fill, int(optional), int(inverted)))

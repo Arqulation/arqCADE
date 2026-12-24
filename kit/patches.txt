@@ -25,3 +25,56 @@ s1945nj maincpu:19648=4e714e714e71
 s1945bl maincpu:19648=4e714e714e71
 tengai maincpu:9fe=4e714e714e71
 tengaij maincpu:9fe=4e714e714e71
+# System 1's. Where a program is encrypted, "ours/" is what arqCADE's ROM has to hold for "ld a,NN" to come out of it, and "mame/" what MAME's memories hold
+# once it has decoded them.
+regulusu maincpu:1746=3e35
+swat ours/maincpu:132c=b61d mame/decrypted_opcodes:132c=3e mame/maincpu:132d=35
+4dwarrio ours/maincpu:12da=6f65 mame/decrypted_opcodes:12da=3e mame/maincpu:12db=35
+mrviking ours/maincpu:1074=b6bd mame/decrypted_opcodes:1074=3e mame/maincpu:1075=35 ours/maincpu:1c4f=9ecc mame/decrypted_opcodes:1c4f=3e mame/maincpu:1c50=44 ours/maincpu:33db=b62f mame/decrypted_opcodes:33db=3e mame/maincpu:33dc=8f ours/maincpu:351f=b62e mame/decrypted_opcodes:351f=3e mame/maincpu:3520=06 ours/maincpu:35ca=16f9 mame/decrypted_opcodes:35ca=3e mame/maincpu:35cb=59 ours/maincpu:3686=b6d0 mame/decrypted_opcodes:3686=3e mame/maincpu:3687=f8 ours/maincpu:37df=b63b mame/decrypted_opcodes:37df=3e mame/maincpu:37e0=13 ours/maincpu:4b99=b63a mame/decrypted_opcodes:4b99=3e mame/maincpu:4b9a=9a ours/maincpu:4ba5=b6b5 mame/decrypted_opcodes:4ba5=3e mame/maincpu:4ba6=3d ours/maincpu:51bd=b644 mame/decrypted_opcodes:51bd=3e mame/maincpu:51be=6c ours/maincpu:532c=167f mame/decrypted_opcodes:532c=3e mame/maincpu:532d=57 ours/maincpu:533b=b666 mame/decrypted_opcodes:533b=3e mame/maincpu:533c=ee
+mrvikingj ours/maincpu:ffb=b695 mame/decrypted_opcodes:ffb=3e mame/maincpu:ffc=35 ours/maincpu:1bd3=b6cc mame/decrypted_opcodes:1bd3=3e mame/maincpu:1bd4=44 ours/maincpu:3312=b62f mame/decrypted_opcodes:3312=3e mame/maincpu:3313=8f ours/maincpu:3456=b62e mame/decrypted_opcodes:3456=3e mame/maincpu:3457=06 ours/maincpu:3501=b6f9 mame/decrypted_opcodes:3501=3e mame/maincpu:3502=59 ours/maincpu:35bd=b670 mame/decrypted_opcodes:35bd=3e mame/maincpu:35be=f8 ours/maincpu:3716=b69b mame/decrypted_opcodes:3716=3e mame/maincpu:3717=13 ours/maincpu:4ad0=1612 mame/decrypted_opcodes:4ad0=3e mame/maincpu:4ad1=9a ours/maincpu:4adc=169d mame/decrypted_opcodes:4adc=3e mame/maincpu:4add=3d ours/maincpu:50f4=b6cc mame/decrypted_opcodes:50f4=3e mame/maincpu:50f5=6c ours/maincpu:5263=9e7f mame/decrypted_opcodes:5263=3e mame/maincpu:5264=57 ours/maincpu:5272=b6c6 mame/decrypted_opcodes:5272=3e mame/maincpu:5273=ee
+wmatch ours/maincpu:123a=1e15 mame/decrypted_opcodes:123a=3e mame/maincpu:123b=35 ours/maincpu:37c6=966c mame/decrypted_opcodes:37c6=3e mame/maincpu:37c7=44 ours/maincpu:4319=1eaf mame/decrypted_opcodes:4319=3e mame/maincpu:431a=8f
+regulus ours/maincpu:1746=b695 mame/decrypted_opcodes:1746=3e mame/maincpu:1747=35
+starjack maincpu:1c2=3e35 maincpu:283=3e44 maincpu:1ea7=3e8f maincpu:1eb3=3e06
+shtngmst maincpu:e34=3e35 maincpu:fec=3e44 maincpu:2171=3e8f maincpu:2194=3e06 maincpu:246c=3e59 maincpu:3504=3ef8 maincpu:3b7a=3e13 maincpu:3bba=3e9a maincpu:3ca3=3e3d maincpu:3cb9=3e6c maincpu:3cf1=3e57 maincpu:3f0b=3eee maincpu:3f5d=3ee1 maincpu:3fae=3ea0 maincpu:3fcf=3e5b maincpu:3feb=3e02 maincpu:40b5=3e45 maincpu:40c3=3e94 maincpu:41a2=3e1f maincpu:41c3=3ed6 maincpu:4298=3e69 maincpu:42b7=3e48 maincpu:42c9=3ea3 maincpu:42dc=3e6a maincpu:4474=3e4d maincpu:44d7=3ebc maincpu:492e=3ee7 maincpu:4a09=3ebe maincpu:4a39=3ef1 maincpu:4a48=3ef0 maincpu:4fcc=3eeb maincpu:5008=3ed2 maincpu:51c3=3e55 maincpu:5492=3ee4 maincpu:54c5=3eaf maincpu:54ed=3ea6 maincpu:561f=3e79
+bullfgt ours/maincpu:142b=3e35 mame/decrypted_opcodes:142b=3e mame/maincpu:142c=35
+thetogyu ours/maincpu:142f=3e3d mame/decrypted_opcodes:142f=3e mame/maincpu:1430=35
+spatter ours/maincpu:19a4=be35 mame/decrypted_opcodes:19a4=3e mame/maincpu:19a5=35
+ssanchan ours/maincpu:6559=9e35 mame/decrypted_opcodes:6559=3e mame/maincpu:655a=35
+spattera ours/maincpu:19a2=1e15 mame/decrypted_opcodes:19a2=3e mame/maincpu:19a3=35
+# VIC Dual's
+colision maincpu:111a=3e35 maincpu:136e=3e44
+# the third of Turbo's boards, whose stars and enemies both
+buckrogn maincpu:4869=3e35 subcpu:389=3e44
+buckrogn2 maincpu:49e9=3e35 subcpu:389=3e44
+buckrog ours/maincpu:4869=9e1d mame/decrypted_opcodes:4869=3e mame/maincpu:486a=35 subcpu:389=3e44
+zoom909 ours/maincpu:4882=be35 mame/decrypted_opcodes:4882=3e mame/maincpu:4883=35 subcpu:389=3e44
+# the G-80 (raster)
+spaceod maincpu:3323=3e35 maincpu:3bcb=3e44 maincpu:3d37=3e8f maincpu:3dca=3e06 maincpu:4547=3e59 maincpu:454d=3ef8 maincpu:4650=3e13
+spaceod2 maincpu:3322=3e35 maincpu:3bcb=3e44 maincpu:3d37=3e8f maincpu:3dca=3e06 maincpu:4547=3e59 maincpu:454d=3ef8 maincpu:4650=3e13
+pignewt maincpu:43f0=3e35 maincpu:9bf0=3e44
+pignewta maincpu:3e3f=3e35
+sindbadm ours/maincpu:35b6=16bd mame/decrypted_opcodes:35b6=3e mame/maincpu:35b7=35
+elim2 maincpu:67f6=3e35
+elim2a maincpu:661c=3e35
+elim2c maincpu:66ed=3e35
+elim4 maincpu:6b31=3e35
+elim4p maincpu:6a1c=3e35 maincpu:6ee8=3e44
+spacfury maincpu:332d=3e35
+spacfurya maincpu:32dc=3e35
+spacfuryb maincpu:32df=3e35
+spacfurybl maincpu:32df=3e35
+zektor maincpu:8e52=3e35
+tacscan maincpu:7bb6=3e35
+startrek maincpu:1497=3e35
+razmataz ours/maincpu:15bc=b695 mame/decrypted_opcodes:15bc=3e mame/maincpu:15bd=35
+ixion ours/maincpu:1e12=9e15 mame/decrypted_opcodes:1e12=3e mame/maincpu:1e13=35
+turboa ours/maincpu:41d6=da59 mame/maincpu:41d6=3e35
+turbob ours/maincpu:41c6=da59 mame/maincpu:41c6=3e35
+turboc ours/maincpu:41a5=da59 mame/maincpu:41a5=3e35
+turbod ours/maincpu:41a5=da59 mame/maincpu:41a5=3e35
+turboe ours/maincpu:41a5=da59 mame/maincpu:41a5=3e35
+turbobl maincpu:41d6=3e35
+# the one that a bare board shows
+dotrikun maincpu:27=3e35
+dotrikun2 maincpu:27=3e35 maincpu:83=18
+fball maincpu:6aee=3e35 maincpu:eaee=3e44 maincpu:1ab32=3e8f

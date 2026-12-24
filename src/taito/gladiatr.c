@@ -11,6 +11,7 @@
 // were never read out: here is what the programs on both sides of them and the later board's say that they do.
 
 #include "gladiatr.h"
+#include "pair.h"
 #include "../cpu6809.h"
 #include "../dac.h"
 #include "../msm5205.h"
@@ -57,13 +58,11 @@ static struct {
 	uint8_t held;                    // a bit for each controller that is in reset
 	uint8_t opnWas;
 	uint8_t toVoice, full, pins;     // the 6809's latch, and what it last wrote
-	uint8_t late;
+	uint8_t late, spare;
 	uint16_t serial;                 // where in its turn the two wires' clock was at the frame's start
-	// The first board's controllers
-	uint8_t asked, result, told;     // what its main program last told the one; what the sub said of its test, and whether it has
-	uint8_t toMain, toSub;
-	uint8_t alive, choice, perCoin, credits, coin;
-	uint8_t spare[8];
+	struct TaitoPair pair;           // the first board's controllers
+	struct TaitoHands hands;
+	uint8_t others[4];
 } board;
 static struct {
 	const uint32_t* port[PORTS];
@@ -190,83 +189,15 @@ static void stances(void) {
 	}
 }
 
-// --- The first board's controllers ---
+// --- The first board's controllers (pair.h) ---
 
-// The main program first reads its switches there. Then it gives an order at a time: 1 is for what the sub said of its own test, 40 if it
-// is well; 2 for the sub's switches; and from 3 on each byte that one side writes is the next that the other reads. Bit 6 is for the parity,
-// which the main side has even and the sub side odd: so it goes over the other way round.
-enum { WELL = 0x40, NOTHING = 0x17, PARITY = 0x40 };
+static uint8_t mainSwitches(void) {
+	return (uint8_t) ((input(SWITCHES_1) & 0x1F) << 2);
+}
 
 static uint8_t subSwitches(void) {  // (its program counts the coins' kinds from open switches on)
 	uint8_t const s = input(SWITCHES_2);
 	return (uint8_t) (((~s & 0x0F) | (s & 0x10)) << 2);
-}
-
-static uint8_t linkRead(unsigned a0) {
-	if (a0) {
-		return board.asked != 1 || board.told || arcMameLike;
-	}
-	switch (board.asked) {
-	case 0: return (uint8_t) ((input(SWITCHES_1) & 0x1F) << 2);
-	case 1: return arcMameLike ? WELL : board.result;
-	case 2: return subSwitches();
-	default: return board.toMain;
-	}
-}
-
-static void linkWrite(unsigned a0, uint8_t data) {
-	if (!a0) {
-		board.toSub = data ^ PARITY;
-		return;
-	}
-	if (data == 3 && board.asked != 3) {
-		board.toMain = NOTHING, board.toSub = WELL;
-	}
-	board.asked = data & 3;
-}
-
-static uint8_t subLinkRead(unsigned a0) {
-	return a0 ? 1 : !board.told ? subSwitches() : board.asked == 3 ? board.toSub : 0;
-}
-
-static void subLinkWrite(unsigned a0, uint8_t data) {
-	if (a0) {
-		board.told = data == 0xF0 ? 0 : board.told;
-	} else if (!board.told) {
-		board.result = data, board.told = 1;
-	} else {
-		board.toMain = data ^ PARITY;
-	}
-}
-
-// The one with the controls: it is asked for one of three groups, and has a credit to tell of in the highest bit
-static uint8_t handsRead(unsigned a0) {
-	if (a0) {
-		return 1;
-	}
-	if (board.alive) {
-		board.alive = 0;
-		return 0x66;
-	}
-	uint8_t const credit = board.credits ? 0x80 : 0;
-	board.credits -= credit != 0;
-	return (uint8_t) ((board.choice & 2 ? input(P1) & 0x3F : board.choice & 4 ? input(P2) & 0x3F : input(COINS) & 0x1F) | credit);
-}
-
-static void handsWrite(unsigned a0, uint8_t data) {
-	if (!a0) {
-		board.choice = data & 7;
-	} else if (data == 0x80) {
-		board.alive = 1;
-	} else if ((data & 0xF8) == 0x80) {
-		board.perCoin = data & 7;
-	}
-}
-
-static void coins(void) {
-	uint8_t const now = input(COINS) >> 7;
-	board.credits = (uint8_t) (now && !board.coin ? board.credits + (board.perCoin ? board.perCoin : 1) : board.credits);
-	board.coin = now;
 }
 
 // --- The voices ---
@@ -366,7 +297,7 @@ static uint8_t subIn(uint16_t port) {
 		return data;
 	case 1: case 3: case 4:
 		if (hw.first) {
-			return port >> 5 & 1 ? (port >> 5 & 2 ? 0 : subLinkRead(a0)) : handsRead(a0);
+			return !(port >> 5 & 1) ? taitoHandsRead(&board.hands, a0, input(COINS), input(P1), input(P2)) : port >> 5 & 2 ? 0 : taitoPairRead(&board.pair, a0, subSwitches());
 		}
 		chipsTo(subTicks());
 		unsigned const n = (port >> 5 & 7) == 1 ? SECOND : port >> 5 & 1 ? MORE : HANDS;
@@ -392,9 +323,9 @@ static void subOut(uint16_t port, uint8_t data) {
 	case 1: case 3: case 4:
 		if (hw.first) {
 			if ((port >> 5 & 7) == 1) {
-				subLinkWrite(a0, data);
+				taitoPairWrite(&board.pair, a0, data);
 			} else if ((port >> 5 & 7) == 4) {
-				handsWrite(a0, data);
+				taitoHandsWrite(&board.hands, a0, data);
 			}
 			break;
 		}
@@ -430,7 +361,7 @@ static uint8_t mainIn(uint16_t port) {
 	switch (port >> 5 & 7) {
 	case 4:
 		if (hw.first) {
-			return linkRead(port & 1);
+			return taitoPairMainRead(&board.pair, port & 1, mainSwitches(), subSwitches());
 		}
 		chipsTo(nowTicks());
 		return upi41Read(&board.chip[FIRST], &chipBus[FIRST], port & 1);
@@ -443,7 +374,7 @@ static void subReset(bool hold) {  // The main program resets the other half whe
 	chipsTo(nowTicks());
 	if (hold && !board.sub.held) {
 		arcZ80Reset(&board.sub);
-		board.sub.irq = 0, board.told = 0;
+		board.sub.irq = 0, board.pair.told = 0;
 	}
 	board.sub.held = hold;
 	chipHold(SECOND, hold && !hw.first);
@@ -465,7 +396,7 @@ static void mainOut(uint16_t port, uint8_t data) {
 		break;
 	case 4:
 		if (hw.first) {
-			linkWrite(port & 1, data);
+			taitoPairMainWrite(&board.pair, port & 1, data);
 		} else {
 			chipsTo(nowTicks());
 			upi41Write(&board.chip[FIRST], &chipBus[FIRST], port & 1, data);
@@ -600,7 +531,8 @@ static void stateLoaded(void) {
 		board.latch[i] &= 1;
 	}
 	board.due = board.due < 0 ? 0 : board.due, board.askNext = board.askNext < 0 || board.askNext > SUB_HERTZ ? 0 : board.askNext;
-	board.late &= 1, board.asked &= 3, board.serial &= 2 * SERIAL - 1;
+	board.late &= 1, board.serial &= 2 * SERIAL - 1;
+	taitoPairLoaded(&board.pair);
 	bankSet();
 	voiceBankSet();
 	subPins();
@@ -780,7 +712,7 @@ static void power(void) {
 static void frame(void) {
 	clocksSet();
 	if (hw.first) {
-		coins();
+		taitoHandsCoin(&board.hands, input(COINS) >> 7);
 	} else {
 		stances();
 	}

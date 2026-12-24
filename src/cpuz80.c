@@ -23,7 +23,7 @@ static inline uint8_t busFetch(uint16_t address) {
 	if (page) {
 		if (bus->longerOf) {
 			self->longer = (uint8_t) (self->longer + bus->longer);
-			if (self->longer >= bus->longerOf) {
+			while (self->longer >= bus->longerOf) {
 				self->longer = (uint8_t) (self->longer - bus->longerOf), clock_++;
 			}
 		}
@@ -70,6 +70,11 @@ void arcZ80Power(struct ArcZ80* p) {
 }
 
 void arcZ80Reset(struct ArcZ80* p) {
+	if (p == self) {               // (it is running, and this is its event's doing: between two of its instructions)
+		z80Reset();
+		p->nmi = 0;
+		return;
+	}
 	struct Z80 const outer = cpu;  // (which may be one that is running)
 	cpu = p->cpu;
 	z80Reset();
@@ -107,6 +112,9 @@ void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until) {
 				bus->acknowledge();
 			}
 			continue;
+		}
+		if (cpu.halt) {
+			busFetch(cpu.pc);          // (a halted one goes on fetching, with whatever holds that up)
 		}
 		z80Instruction();
 	}

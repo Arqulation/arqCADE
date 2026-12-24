@@ -27,6 +27,7 @@ struct PsgWiring {
 	uint8_t steps;             // to a sample
 	uint8_t (*in)(unsigned port);              // what drives a port's pins; NULL for nothing
 	void (*out)(unsigned port, uint8_t data);  // NULL for a board that takes nothing from them
+	uint32_t ohms;             // of the resistor from each output to ground: 0 for the 1,000 that most boards have
 };
 
 void psgPower(struct Psg* p);
