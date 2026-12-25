@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// The libretro core as a frontend uses it: coretest core.so folder [picture.ppm [mahjong.zip]]. A merged set of our own asks for its
+// The libretro core as a frontend uses it: coretest core.so folder [picture.ppm [mahjong.zip|gun.zip]]. A merged set of our own asks for its
 // version, the one chosen starts, the DIP switches are offered as options and reach the board, and states and the picture's
 // shape are as they should be. The picker's screen goes to picture.ppm.
 
@@ -114,9 +114,30 @@ static size_t audio(const int16_t* data, size_t frames) {
 }
 static void poll(void) {
 }
+static int mouse[2][2], arrow[2];  // how far each player's moves this frame, and where the first one's points
 static int16_t state(unsigned port, unsigned device, unsigned index, unsigned id) {
 	(void) index;
+	if (device == RETRO_DEVICE_MOUSE) {
+		return port < 2 && id < 2 ? (int16_t) mouse[port][id] : 0;
+	}
+	if (device == RETRO_DEVICE_POINTER) {
+		return !port && id < 2 ? (int16_t) arrow[id] : 0;
+	}
 	return !port && device == RETRO_DEVICE_JOYPAD && id < 16 ? held >> id & 1 : 0;
+}
+
+// Where a crosshair of this color is
+static bool cross(uint32_t color, int* x, int* y) {
+	size_t const line = pitch / 4;
+	for (*y = 2; *y < (int) height - 2; ++*y) {
+		for (*x = 2; *x < (int) width - 2; ++*x) {
+			const uint32_t* const at = picture + (size_t) *y * line + *x;
+			if (at[0] == color && at[-2] == color && at[2] == color && at[-2 * (int) line] == color && at[2 * line] == color) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 static void write(const char* path) {
@@ -302,7 +323,28 @@ int main(int argc, char** argv) {
 	// A real game with a mahjong panel, played on a pad: the cursor moves, the key under it gets to the board, and going back to a state brings all back
 	if (argc > 4) {
 		game.path = argv[4];
-		CHECK(p_retro_load_game(&game) && strstr(shown, "0:Key to the Right;"));
+		CHECK(p_retro_load_game(&game));
+	}
+	if (argc > 4 && strstr(shown, "0:Aim Across;")) {
+		// Mice: the first player's points, the second one's moves the aim
+		for (int i = 0; i < 300; i++) {
+			p_retro_run();
+		}
+		int x, y, a, b;
+		mouse[0][0] = mouse[1][0] = mouse[1][1] = 1, arrow[0] = 16384, arrow[1] = -8192;
+		p_retro_run();
+		CHECK(cross(0xFF2020, &x, &y) && abs(x - (int) width * 3 / 4) < 3 && abs(y - (int) height * 3 / 8) < 3);
+		CHECK(cross(0x2060FF, &x, &y));
+		mouse[0][0] = 0, mouse[1][0] = 40, mouse[1][1] = -20;
+		p_retro_run();
+		CHECK(cross(0x2060FF, &a, &b) && abs(a - x - 40) < 2 && abs(b - y + 20) < 2);
+		mouse[1][0] = mouse[1][1] = 0;
+		p_retro_run();
+		CHECK(cross(0x2060FF, &x, &y) && x == a && y == b && cross(0xFF2020, &a, &b) && abs(a - (int) width * 3 / 4) < 3);
+		write(argv[3]);
+		p_retro_unload_game();
+	} else if (argc > 4) {
+		CHECK(strstr(shown, "0:Key to the Right;") != NULL);
 		static const unsigned way[] = { RETRO_DEVICE_ID_JOYPAD_SELECT, RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_RIGHT };
 		for (int i = 0; i < 1200; i++) {
 			held = i >= 1000 && i % 50 < 5 ? 1u << way[(i - 1000) / 50] : 0;

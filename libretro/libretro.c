@@ -730,8 +730,22 @@ static void readGun(unsigned p) {
 		to->aimed = true;
 		return;
 	}
-	enum { DEAD = 0x1000, STEP = 3072, PAD = 20000 };  // PAD: how far the d-pad pushes the stick
+	// A mouse: the first player's aims where its arrow is, which a click does as well, and the others' move the aim, a dot of the picture at a time
+	int const moved[2] = { state(p, RETRO_DEVICE_MOUSE, RETRO_DEVICE_ID_MOUSE_X), state(p, RETRO_DEVICE_MOUSE, RETRO_DEVICE_ID_MOUSE_Y) };
+	to->buttons |= p && state(p, RETRO_DEVICE_MOUSE, RETRO_DEVICE_ID_MOUSE_LEFT) ? ARC_BUTTON1 : 0;
+	to->buttons |= state(p, RETRO_DEVICE_MOUSE, RETRO_DEVICE_ID_MOUSE_RIGHT) ? ARC_BUTTON1 << 1 : 0;
+	to->buttons |= state(p, RETRO_DEVICE_MOUSE, RETRO_DEVICE_ID_MOUSE_MIDDLE) ? ARC_BUTTON1 << 2 : 0;
 	bool const points = optionIs(environ_cb, "arq_cade_gun_aim", "points");
+	if (!points && (moved[0] || moved[1])) {
+		int const arrow[2] = { p ? 0 : state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_X), p ? 0 : state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_Y) };
+		to->aimed = arrow[0] || arrow[1];
+		for (unsigned i = 0; i < 2; i++) {
+			int const by = moved[i] * (65534 / ((i ? arcOutput.height : arcOutput.width) | 1));
+			to->aim[i] = (int16_t) (to->aimed ? arrow[i] : by < -32767 ? -32767 : by > 32767 ? 32767 : by);
+		}
+		return;
+	}
+	enum { DEAD = 0x1000, STEP = 3072, PAD = 20000 };  // PAD: how far the d-pad pushes the stick
 	const char* const percent = optionValue(environ_cb, "arq_cade_gun_speed");
 	int const speed = percent ? atoi(percent) : 100;
 	for (unsigned i = 0; i < 2; i++) {

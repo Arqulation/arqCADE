@@ -9,7 +9,7 @@ for us). "Here" is this tree; what is marked untested was written that day.
 | Button layouts to choose from | yes | Classic, Modern, 6-Panel | Pad, Modern, Panel (untested) |
 | 4-way sticks | yes | not documented | yes, by itself for the 860 sets whose cabinet had one in MAME's lists, or as chosen (untested) |
 | Turbo buttons | a plugin | by the frontend | yes (untested) |
-| Light guns, touch, mouse, analog aim | yes | yes | yes; the mouse aims no gun yet |
+| Light guns, touch, mouse, analog aim | yes | yes | yes; a mouse for each player, which aims guns as well (tried in 3 games) |
 | Dials, trackballs, pedals, second sticks | yes | yes | yes, with a mouse for each player (untested beyond the first) |
 | Mahjong panels | keyboard | not documented | keyboard, or a cursor along the keys on a pad, with buttons for the calls (tried in 4 games) |
 | DIP switches as options, test and service switches | its own menu | yes | yes |
