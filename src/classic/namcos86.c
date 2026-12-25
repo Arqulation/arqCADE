@@ -60,6 +60,7 @@ static struct {
 	struct Cus4x maps[MAPS];
 	struct NamcoSprites sprites;
 	int64_t mixes;                 // when MAME's sound comes next
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	int64_t said;                  // how far the recorded sounds have got, in samples
 	struct Speaker {
 		uint32_t place;            // in its ROM of 64 KiB
@@ -340,7 +341,7 @@ static void happen(int64_t until) {
 		} else if (sceneAt() <= at) {
 			scene++;
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -388,6 +389,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&tones);
 	arcStreamLoaded(&recordings);
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.said = 0;
 	for (unsigned i = 0; i < SPEAKERS; i++) {
 		board.speakers[i].loud &= 3, board.speakers[i].base &= 7, board.speakers[i].playing &= 1;

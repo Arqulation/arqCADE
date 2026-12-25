@@ -50,6 +50,7 @@ static struct {
 	struct ArcClock fmClock;
 	struct ArcDac dac;
 	int64_t mixes;                 // when MAME's sound comes next
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	int64_t converted;             // when the converter gets to its next state
 	uint16_t own[OWN / 2], road[NAMCO_ROAD_WORDS];
 	uint16_t sprites[4 * SPRITES], shown[4 * SPRITES];                // as the 68000 has written them, and as they were at the blank
@@ -366,7 +367,7 @@ static void happen(int64_t until) {
 		if (board.converted <= at) {
 			convert();
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(HERTZ, &board.mixedPart);
 		}
 	}
 }
@@ -436,6 +437,7 @@ static void loadedState(void) {
 		board.at[i] = clocks[i];
 	}
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.converter &= 3, board.channel &= 7;
 	bool const waits = board.converter != IDLE && board.converted >= 0 && board.converted <= CONVERSION;
 	board.converter = waits ? board.converter : IDLE, board.converted = waits ? board.converted : INT64_MAX;

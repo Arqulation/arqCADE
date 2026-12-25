@@ -39,6 +39,7 @@ static struct {
 	struct Wsg8 wsg;
 	struct NamcoIo io[2];
 	int64_t mixes, works;          // when MAME's sound comes next, and when the controllers do their work
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	uint8_t ram[RAM], own[OWN];
 	uint8_t switches, due, flipped, scroll, upper, quiet, kicked, late;  // due: which controllers work; upper: which half of the switches is read
 } board;
@@ -319,7 +320,7 @@ static void happen(int64_t until) {
 		} else if (!ended && BLANK_UNITS - hw.hair <= at) {
 			ended = true;
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -348,6 +349,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&voices);
 	board.due &= 3, board.flipped &= 1, board.upper &= 1, board.kicked &= 1, board.late &= 1;
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.works = board.works < 0 ? 0 : board.works;
 }
 

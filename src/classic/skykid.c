@@ -39,6 +39,7 @@ static struct {
 	struct Wsg8 wsg;
 	struct Cus4x maps;             // baraduke's
 	int64_t mixes;                 // when MAME's sound comes next
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	uint8_t ram[RAM + TEXT];       // from the main one's 2000 on, or 0000 on pacland's; baraduke's sprites from 0000 on, and then its characters
 	uint8_t shapes[0x1800], own[OWN];
 	uint16_t scroll[2];
@@ -444,7 +445,7 @@ static void happen(int64_t until) {
 		} else if (sceneAt() <= at) {
 			scene++;
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -471,6 +472,7 @@ static void loadedState(void) {
 	wsg8Loaded(&board.wsg);
 	arcStreamLoaded(&voices);
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.palette &= 3, board.flipped &= 1, board.chosen &= 7, board.copies &= 1, board.kicked &= 1, board.late &= 1;
 	board.asks[MAIN] &= 1, board.asks[OTHER] &= 1;
 	if (hw.banks) {

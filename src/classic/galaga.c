@@ -43,6 +43,7 @@ static struct {
 	struct Er2055 kept;
 	struct ArcSamples recorded;
 	int64_t mixes, ticks;          // when MAME's sound comes next, and the 52XX's outer clock (in millionths of a unit)
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	int64_t asks;                  // when battles' two processors are called next
 	uint8_t ownRam[0x100];         // the fourth's
 	uint8_t switches, quiet, kicked, late, begun;
@@ -424,7 +425,7 @@ static void happen(int64_t until) {
 		} else if (board.asks <= at) {
 			ask();
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -445,6 +446,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&recordings);
 	board.begun &= 1, board.late &= 1, board.kicked &= 1;
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.ticks = hw.speech ? board.ticks < 0 || board.ticks > 5000000000 ? 0 : board.ticks : INT64_MAX;
 	board.asks = board.asks < 0 ? 0 : board.asks;
 }

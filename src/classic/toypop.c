@@ -37,6 +37,7 @@ static struct {
 	struct Wsg8 wsg;
 	struct NamcoIo io[3];
 	int64_t mixes, calls;          // when MAME's sound comes next, and when the second 6809 is called
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	uint8_t ram[0x2000];           // the characters and what else the first has
 	uint8_t shared[SHARED];
 	uint8_t called, paints, bank, flipped, late, spare[3];  // called, paints: whether the first and the 68000 are called at the blank
@@ -273,7 +274,7 @@ static void happen(int64_t until) {
 			board.cpu[SPEAKER].irq = 1;
 			board.calls += CALLS;
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -310,6 +311,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&voices);
 	board.called &= 1, board.paints &= 1, board.bank &= 1, board.flipped &= 1, board.late &= 1;
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.calls = board.calls < 0 || board.calls > CALLS ? CALLS : board.calls;
 }
 
