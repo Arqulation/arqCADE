@@ -136,7 +136,7 @@ static uint8_t readOther(uint16_t at) {
 	case 0xA000: return (uint8_t) *hw.port[IN0];
 	case 0xA800: return (uint8_t) *hw.port[IN1];
 	case 0xB000: return (uint8_t) *hw.port[TEST];
-	default: return 0;
+	default: return at >= 0x8820 && at < 0x8880 ? board.bodies[0][at & 0x7F] : 0;
 	}
 }
 

@@ -38,14 +38,14 @@ static const struct Machine {
 	uint32_t psg, second;             // the clocks of the AY-3-8910s and of the second Z80
 	float gain;
 } machines[] = {
-	{ "cclimber", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 1.0F },
-	{ "cclimberx", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 1.0F },
-	{ "ckongb", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 1.0F },
-	{ "cannonb", CANNON, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 1.0F },
+	{ "cclimber", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 0.5F },
+	{ "cclimberx", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 0.5F },
+	{ "ckongb", CLIMBER, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 0.5F },
+	{ "cannonb", CANNON, 2, 4, 0, 6144000, 384, 264, 1536000, 0, 0.5F },
 	{ "rpatrol", PATROL, 0, 4, 0, 6144000, 384, 264, 1536000, 0, 0.5F },
 	{ "tangramq", PUZZLE, 0, 5, 2, 6144000, 384, 264, 2000000, 4000000, 0.35F },
 	{ "yamato", SHIP, 0, 4, 0, 6000000, 396, 256, 1500000, 1500000, 0.25F },  // (lines of 15.14 kHz, 59.15 Hz were measured)
-	{ "toprollr", ROLLER, 4, 4, 0, 6000000, 396, 256, 1500000, 0, 1.0F },
+	{ "toprollr", ROLLER, 4, 4, 0, 6000000, 396, 256, 1500000, 0, 0.5F },
 	{ "swimmer", SWIMMER, 0, 5, 2, 6144000, 384, 264, 2000000, 2000000, 0.25F },
 	{ "guzzler", GUZZLER, 0, 5, 2, 6144000, 384, 264, 2000000, 2000000, 0.25F },
 	{ "au", PALETTE, 0, 4, 0, 6144000, 384, 264, 1536000, 3072000, 0.25F },
@@ -230,7 +230,7 @@ static void changes(void) {
 // --- Sound ---
 
 static void talkLevel(void) {
-	int const level = board.talk.level * 2048 * board.talk.volume / 31;
+	int const level = (board.talk.level - 8) * 4096 * board.talk.volume / 31;  // (the volume acts on the whole swing of it)
 	arcDacLevels(&board.dac, (int16_t) level, (int16_t) level);
 }
 

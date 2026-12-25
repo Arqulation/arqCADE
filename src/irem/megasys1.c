@@ -539,18 +539,15 @@ static void stateLoaded(void) {
 	}
 }
 
-// The PROM as it is. Codes for which it has something else than one of the four (a copy has none at all) get the order that MAME has for them.
+// The PROM as it is; two of its lines count. A copy has none, and gets the order that MAME has for it.
 static void picksLoad(const struct ArcMemory* prom) {
+	bool const good = prom && prom->size >= 0x200;
 	for (unsigned code = 0; code < 16; code++) {
-		bool good = prom && prom->size >= 0x200;
-		for (unsigned i = 0; good && i < 32; i++) {
-			good = prom->data[code * 32 + i] < 4;
-		}
 		for (unsigned i = 0; i < 32; i++) {
 			bool const low = i & 1, body = i & 0x10;
 			unsigned const usual = i & 8 ? 2 : body && !low ? BODY : i & 4 ? 1 : body ? BODY : 0;
 			unsigned const first = i & 4 ? 1 : body ? BODY : 0;         // the first board's, which has no choice
-			hw.pick[code][i] = (uint8_t) (hw.machine->system == SYSTEM_Z ? first : good ? prom->data[code * 32 + i] : usual);
+			hw.pick[code][i] = (uint8_t) (hw.machine->system == SYSTEM_Z ? first : good ? prom->data[code * 32 + i] & 3 : usual);
 		}
 		// Where nothing is there the PROM has map 0 whatever the code. By MAME it is the lowest map of the code's order that is seen, and chimerab's first
 		// pictures speak for that: map 0's color there is one that its program seems not to know of.
