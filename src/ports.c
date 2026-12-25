@@ -350,6 +350,17 @@ bool arcGunAt(int player, int* x, int* y) {
 	return true;
 }
 
+uint32_t arcPanelKeys(void) {
+	uint32_t keys = 0;
+	for (int i = 0; list && i < list->count; i++) {
+		for (int k = 0; k < port(i)->count; k++) {
+			const struct ArcField* const f = &arcFields[port(i)->first + k];
+			keys |= f->kind == ARC_FIELD_KEY && f->number < ARC_KEYS ? 1u << f->number : 0;
+		}
+	}
+	return keys;
+}
+
 bool arcHasField(int kind, int player) {
 	return fieldOf(kind, player, 0) != NULL;
 }

@@ -37,6 +37,7 @@ struct ArcOutput {
 };
 extern struct ArcOutput arcOutput;
 extern uint32_t arcPicture[ARC_PICTURE];     // XRGB8888, arcOutput.width to a line
+extern bool arcPictureSkipped;                // nobody will see this frame: a board may leave arcPicture as it is, and does everything else (tests/skiptest.c)
 extern int16_t arcSound[2 * ARC_SOUND_MAX];                  // pairs, left first
 extern unsigned arcSoundCount;                               // the pairs this frame
 
@@ -116,6 +117,7 @@ int arcPlayers(void);
 bool arcHasDial(void);
 // Where a player's gun points in the picture, false when there's nothing to show: no gun, or the game shows it
 bool arcGunAt(int player, int* x, int* y);
+uint32_t arcPanelKeys(void);            // the keys that the set's mahjong panels have, a bit for each of enum ArcKey (sets.h)
 bool arcHasField(int kind, int player);  // whether the set has a control of enum ArcFieldKind (sets.h)
 
 #endif

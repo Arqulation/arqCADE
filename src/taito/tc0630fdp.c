@@ -6,6 +6,7 @@
  * After MAME's taito/taito_f3_v.cpp (BSD-3-Clause). */
 
 #include "tc0630fdp.h"
+#include "../arcade.h"
 
 #include "../simd.h"
 
@@ -600,13 +601,19 @@ void tc0630Show(struct Tc0630* t, const struct Tc0630Rom* rom, const uint16_t* c
 	if (!rom->late) {
 		list(t, rom);
 		draw(t, rom);
-		picture(t, rom, colors, to, pitch);
+		if (!arcPictureSkipped) {
+			picture(t, rom, colors, to, pitch);
+		}
 	} else if (rom->late == 1) {
-		picture(t, rom, colors, to, pitch);
+		if (!arcPictureSkipped) {
+			picture(t, rom, colors, to, pitch);
+		}
 		list(t, rom);
 		draw(t, rom);
 	} else {
-		picture(t, rom, colors, to, pitch);
+		if (!arcPictureSkipped) {
+			picture(t, rom, colors, to, pitch);
+		}
 		draw(t, rom);
 		list(t, rom);
 	}

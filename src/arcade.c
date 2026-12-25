@@ -27,6 +27,7 @@ const struct ArcBoard* const arcBoards[ARC_BOARDS] = {
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_PICTURE];
+bool arcPictureSkipped;
 struct ArcKept arcKept;
 struct ArcWork arcWork;
 unsigned arcWorkTurn;

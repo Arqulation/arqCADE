@@ -276,7 +276,9 @@ static void frame(void) {
 	board.late = 0;
 	arcSh3Run(&board.cpu, &hw.bus, board.frameClocks);
 	soundTo(board.frameClocks);
-	picture();
+	if (!arcPictureSkipped) {
+		picture();
+	}
 	rtc9701Run(&board.clock, (uint32_t) board.frameClocks, HERTZ);
 	arcSh3Frame(&board.cpu, board.frameClocks);
 	board.drawn = board.drawn > board.frameClocks ? board.drawn - board.frameClocks : 0;

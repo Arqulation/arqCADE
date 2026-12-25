@@ -269,7 +269,7 @@ static void mapsDraw(int top, int bottom) {
 
 static void drawTo(int line) {
 	line = line > HEIGHT ? HEIGHT : line;
-	if (line <= drawn) {
+	if (line <= drawn || arcPictureSkipped) {
 		return;
 	}
 	if (has(ALONE)) {

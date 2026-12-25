@@ -987,6 +987,9 @@ static void draw(void) {
 		width += s32Width(&boards[n / hw.screens].video);
 	}
 	arcOutput.width = (int) width;
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* to = arcPicture;
 	for (unsigned n = 0; n < hw.sides; n++) {
 		unsigned const from = n * hw.screens, low = first > from ? first - from : 0, high = end < from + hw.screens ? end - from : hw.screens;

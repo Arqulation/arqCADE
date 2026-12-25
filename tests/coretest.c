@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// The libretro core as a frontend uses it: coretest core.so folder [picture.ppm]. A merged set of our own asks for its
+// The libretro core as a frontend uses it: coretest core.so folder [picture.ppm [mahjong.zip]]. A merged set of our own asks for its
 // version, the one chosen starts, the DIP switches are offered as options and reach the board, and states and the picture's
 // shape are as they should be. The picker's screen goes to picture.ppm.
 
@@ -297,6 +297,39 @@ int main(int argc, char** argv) {
 		CHECK(p_retro_load_game(&game) && strstr(logged, "(ffight)"));
 		p_retro_run();
 		CHECK(width == 384);
+		p_retro_unload_game();
+	}
+	// A real game with a mahjong panel, played on a pad: the cursor moves, the key under it gets to the board, and going back to a state brings all back
+	if (argc > 4) {
+		game.path = argv[4];
+		CHECK(p_retro_load_game(&game) && strstr(shown, "0:Key to the Right;"));
+		static const unsigned way[] = { RETRO_DEVICE_ID_JOYPAD_SELECT, RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_RIGHT };
+		for (int i = 0; i < 1200; i++) {
+			held = i >= 1000 && i % 50 < 5 ? 1u << way[(i - 1000) / 50] : 0;
+			p_retro_run();
+		}
+		held = 0;
+		size_t const panel = p_retro_serialize_size(), board = panel - 16;  // (without what the core itself remembers)
+		uint8_t *const before = calloc(3, panel), *const pressed = before + panel, *const idle = pressed + panel;
+		CHECK(p_retro_serialize(before, panel) && before[board + 13] == 2);
+		held = 1 << RETRO_DEVICE_ID_JOYPAD_B;
+		for (int i = 0; i < 6; i++) {
+			p_retro_run();
+		}
+		write(argv[3]);
+		CHECK(p_retro_serialize(pressed, panel) && p_retro_unserialize(before, panel));
+		held = 0;
+		for (int i = 0; i < 6; i++) {
+			p_retro_run();
+		}
+		CHECK(p_retro_serialize(idle, panel) && memcmp(idle, pressed, board));
+		CHECK(p_retro_unserialize(before, panel));
+		held = 1 << RETRO_DEVICE_ID_JOYPAD_B;
+		for (int i = 0; i < 6; i++) {
+			p_retro_run();
+		}
+		CHECK(p_retro_serialize(idle, panel) && !memcmp(idle, pressed, panel));
+		free(before);
 		p_retro_unload_game();
 	}
 	p_retro_deinit();

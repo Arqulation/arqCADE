@@ -484,7 +484,9 @@ static void frame(void) {
 	if (hw.machine->arm) {
 		igs027Frame(TICKS_FRAME);
 	}
-	igs023Draw(&board.video, &hw.picture, arcPicture);
+	if (!arcPictureSkipped) {
+		igs023Draw(&board.video, &hw.picture, arcPicture);
+	}
 	soundFrame();
 
 	v3021Run(&board.calendar, TICKS_FRAME, CPU_HERTZ);

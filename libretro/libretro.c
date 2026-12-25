@@ -10,6 +10,7 @@
 
 #include "arcade.h"
 #include "files.h"
+#include "letters.h"
 #include "libretro.h"
 #include "options.h"
 #include "picker.h"
@@ -372,7 +373,9 @@ struct Beside {
 	uint8_t across[ARC_PLAYERS];     // whether the direction pressed last was left or right
 	uint8_t before[ARC_PLAYERS];     // the directions a frame ago
 	uint8_t scores;                  // scoresBack
-	uint8_t none[3];
+	uint8_t key;                     // of a mahjong panel: the one that the pad's cursor is on,
+	uint8_t keySeen;                 // for how many frames more that is shown,
+	uint8_t keyMoves;                // and for how many the d-pad has been held
 };
 static struct Beside beside;
 
@@ -439,6 +442,7 @@ static void placeServices(void) {
 		services[n] = 16;
 		for (; arcServiceName(n + 1) && services[n] == 16 && next < sizeof(ids) / sizeof(ids[0]); next++) {
 			bool taken = triggers && (ids[next] == RETRO_DEVICE_ID_JOYPAD_L2 || ids[next] == RETRO_DEVICE_ID_JOYPAD_R2);
+			taken |= panel && next > 2;                    // (the calls of a mahjong panel: padKeys)
 			for (int b = 0; b < ARC_BUTTONS; b++) {
 				taken |= layout()[b] == ids[next] && arcButtonName(0, b + 1);
 			}
@@ -448,7 +452,7 @@ static void placeServices(void) {
 }
 
 static void setDescriptors(void) {
-	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + ARC_SERVICES + 2];
+	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + ARC_SERVICES + 12];
 	static char names[ARC_PLAYERS][ARC_BUTTONS][48];
 	int n = 0;
 	for (int p = 0; p < arcPlayers(); p++) {
@@ -495,6 +499,17 @@ static void setDescriptors(void) {
 				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, sticks[i].index, sticks[i].id, sticks[i].name };
 			}
 		}
+	}
+	static const struct {
+		unsigned id;
+		const char* name;
+	} hand[] = {
+		{ RETRO_DEVICE_ID_JOYPAD_LEFT, "Key to the Left" }, { RETRO_DEVICE_ID_JOYPAD_RIGHT, "Key to the Right" }, { RETRO_DEVICE_ID_JOYPAD_B, "Press the Key" },
+		{ RETRO_DEVICE_ID_JOYPAD_A, "Ron" }, { RETRO_DEVICE_ID_JOYPAD_Y, "Chi" }, { RETRO_DEVICE_ID_JOYPAD_X, "Pon" }, { RETRO_DEVICE_ID_JOYPAD_L, "Kan" },
+		{ RETRO_DEVICE_ID_JOYPAD_R, "Reach" }, { RETRO_DEVICE_ID_JOYPAD_UP, "Bet" },
+	};
+	for (size_t i = 0; panel && i < sizeof(hand) / sizeof(hand[0]); i++) {
+		list[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, hand[i].id, hand[i].name };
 	}
 	for (int i = 0; i < ARC_SERVICES; i++) {
 		const char* const name = arcServiceName(i + 1);
@@ -620,6 +635,66 @@ static const struct {
 	{ RETROK_LALT, "Pon" }, { RETROK_SPACE, "Chi" }, { RETROK_LSHIFT, "Reach" }, { RETROK_z, "Ron" }, { RETROK_3, "Bet" }, { RETROK_RALT, "Last Chance" },
 	{ RETROK_RCTRL, "Score" }, { RETROK_RSHIFT, "Double Up" }, { RETROK_y, "Flip Flop" }, { RETROK_RETURN, "Big" }, { RETROK_BACKSPACE, "Small" },
 };
+
+// And on a pad: left and right go along all the keys that the set has, one button presses the one that is shown, and the calls have buttons of their own
+static const struct {
+	unsigned id;
+	enum ArcKey key;
+} padKeys[] = {
+	{ RETRO_DEVICE_ID_JOYPAD_A, ARC_KEY_RON }, { RETRO_DEVICE_ID_JOYPAD_Y, ARC_KEY_CHI }, { RETRO_DEVICE_ID_JOYPAD_X, ARC_KEY_PON },
+	{ RETRO_DEVICE_ID_JOYPAD_L, ARC_KEY_KAN }, { RETRO_DEVICE_ID_JOYPAD_R, ARC_KEY_REACH }, { RETRO_DEVICE_ID_JOYPAD_UP, ARC_KEY_BET },
+};
+
+static uint32_t padPanel(void) {
+	enum { FIRST = 18, EACH = 5, SHOWN = 180 };
+	uint32_t const has = arcPanelKeys();
+	bool const left = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT), right = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	bool const press = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B);
+	beside.keyMoves = left == right ? 0 : beside.keyMoves < FIRST + EACH ? beside.keyMoves + 1 : FIRST + 1;
+	beside.keySeen = left || right || press ? SHOWN : beside.keySeen ? beside.keySeen - 1 : 0;
+	beside.key %= ARC_KEYS;
+	bool const moves = beside.keyMoves == 1 || beside.keyMoves == FIRST + EACH;
+	for (unsigned i = 0; has && (moves || !(has >> beside.key & 1)) && i < ARC_KEYS; i++) {
+		beside.key = (uint8_t) ((beside.key + (left ? ARC_KEYS - 1 : 1)) % ARC_KEYS);
+		if (has >> beside.key & 1) {
+			break;
+		}
+	}
+	uint32_t keys = press ? 1u << beside.key : 0;
+	for (size_t i = 0; i < sizeof(padKeys) / sizeof(padKeys[0]); i++) {
+		keys |= input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, padKeys[i].id) ? 1u << padKeys[i].key : 0;
+	}
+	return keys;
+}
+
+// The keys along the picture's lower edge while the pad's cursor is in use, as much of them as there is room for
+static void drawPanel(void) {
+	int const width = arcOutput.width, high = 12, y = arcOutput.height - high;
+	uint32_t const has = arcPanelKeys();
+	int all = 0, before = 0;
+	for (int k = 0; k < ARC_KEYS; k++) {
+		int const wide = has >> k & 1 ? 6 * (int) strlen(panelKeys[k].name) + 6 : 0;
+		all += wide, before += k < beside.key ? wide : 0;
+	}
+	if (y < 0 || !all) {
+		return;
+	}
+	for (int i = 0; i < high * width; i++) {
+		arcPicture[y * width + i] = 0x101418;
+	}
+	int x = all <= width ? (width - all) / 2 : before < width / 2 ? 0 : before > all - width / 2 ? width - all : width / 2 - before;
+	for (int k = 0; k < ARC_KEYS; k++) {
+		int const letters = has >> k & 1 ? (int) strlen(panelKeys[k].name) : 0, wide = letters ? 6 * letters + 6 : 0;
+		for (int i = 0; i < wide * high; i++) {
+			int const column = x + i % wide, row = i / wide - 2, c = (i % wide - 3 + 6) / 6 - 1, bit = i % wide - 3 - 6 * c;
+			bool const ink = c >= 0 && c < letters && bit < 5 && row >= 0 && row < 8 && arcLetters[panelKeys[k].name[c] - 32][row] >> (4 - bit) & 1;
+			if (column >= 0 && column < width) {
+				arcPicture[(y + i / wide) * width + column] = k == beside.key ? ink ? 0xFFFFFF : 0x1F6F78 : ink ? 0xD8DCE0 : 0x101418;
+			}
+		}
+		x += wide;
+	}
+}
 
 static int state(unsigned p, unsigned device, unsigned id) {
 	return input_state_cb(p, device, 0, id);
@@ -766,6 +841,7 @@ static void readInput(void) {
 	for (unsigned k = 0; panel && k < ARC_KEYS; k++) {
 		arcInput.keys |= input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, panelKeys[k].key) ? 1u << k : 0;
 	}
+	arcInput.keys |= panel ? padPanel() : 0;
 	for (int i = 0; i < ARC_SERVICES; i++) {
 		arcInput.service |= services[i] < 16 && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, services[i]) ? 1u << i : 0;
 	}
@@ -823,6 +899,11 @@ void retro_run(void) {
 			*at = cheats[i].value;
 		}
 	}
+	// A frame that the frontend won't show (run-ahead's, or netplay catching up) isn't drawn
+	int shows = RETRO_AV_ENABLE_VIDEO;
+	bool dupe = false;
+	arcPictureSkipped = environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &shows) && !(shows & RETRO_AV_ENABLE_VIDEO) &&
+		environ_cb(RETRO_ENVIRONMENT_GET_CAN_DUPE, &dupe) && dupe;
 	arcRunFrame();
 	scoresFrame();
 	if (arcOutput.aspect != shape) {                   // (a cabinet's lamps under the picture)
@@ -830,10 +911,13 @@ void retro_run(void) {
 		retro_get_system_av_info(&info);
 		environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info.geometry);
 	}
-	if (guns && !optionIs(environ_cb, "arq_cade_crosshair", "disabled")) {
+	if (guns && !arcPictureSkipped && !optionIs(environ_cb, "arq_cade_crosshair", "disabled")) {
 		drawCrosshairs();
 	}
-	video_cb(arcPicture, (unsigned) arcOutput.width, (unsigned) arcOutput.height, (size_t) arcOutput.width * sizeof(uint32_t));
+	if (panel && beside.keySeen && !arcPictureSkipped) {
+		drawPanel();
+	}
+	video_cb(arcPictureSkipped ? NULL : arcPicture, (unsigned) arcOutput.width, (unsigned) arcOutput.height, (size_t) arcOutput.width * sizeof(uint32_t));
 	if (arcSoundCount) {
 		audio_batch_cb(arcSound, arcSoundCount);
 	}
