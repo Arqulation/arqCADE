@@ -4,10 +4,12 @@
 
 // Small chips by themselves, against their data sheets
 
+#include "arcade.h"
 #include "cpu8088.h"
 #include "pit8253.h"
 #include "ppi.h"
 #include "s2636.h"
+#include "strips.h"
 #include "tiles.h"
 
 #include <stdio.h>
@@ -293,8 +295,40 @@ static void tileRows(void) {
 	equal(apart, 0, "tiles drawn otherwise than dot by dot", __LINE__);
 }
 
+// Every line of a picture drawn once, whoever draws it, and none after arcStrips has returned
+static uint8_t drawnLines[512];
+static unsigned outside;
+static void drawLines(int top, int bottom) {
+	for (int y = top; y < bottom; y++) {
+		for (volatile int wait = 0; wait < 40; wait++) {
+		}
+		drawnLines[y]++;
+	}
+	outside += top < 0 || bottom > 512 || top >= bottom;
+}
+static void strips(void) {
+	unsigned wrong = 0;
+	for (unsigned mode = 0; mode < 3; mode++) {
+		arcSetMode((int) mode, true);
+		for (unsigned n = 0; n < 6000; n++) {
+			int const height = 1 + (int) roll(512);
+			memset(drawnLines, 0, sizeof(drawnLines));
+			arcStrips(drawLines, height);
+			for (int y = 0; y < 512; y++) {
+				wrong += drawnLines[y] != (y < height);
+			}
+			if (n % 1000 == 999) {
+				arcStripsStop();
+			}
+		}
+	}
+	arcSetMode(ARC_MODE_EXACT, false);
+	equal(wrong + outside, 0, "lines not drawn once", __LINE__);
+}
+
 int main(void) {
 	tileRows();
+	strips();
 	pit8253();
 	ppi();
 	s2636();
