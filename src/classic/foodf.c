@@ -326,7 +326,6 @@ static void frame(void) {
 		asksSet();
 	}
 	int64_t const cycles = arcCycles(&board.clock, FRAME);
-	board.askings = 0;
 	running = true;
 	while (board.cpu.clock < cycles || nextEvent() < FRAME) {
 		int64_t const next = nextEvent(), until = next < FRAME ? arcCycles(&board.clock, next) : cycles;
@@ -352,6 +351,7 @@ static void frame(void) {
 	arc68kFrame(&board.cpu, cycles);
 	arcClockFrame(&board.clock, FRAME);
 	board.converter.done -= board.converter.busy ? FRAME : 0;
+	board.askings = 0;
 	board.late = 0;
 }
 
