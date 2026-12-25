@@ -93,6 +93,14 @@ static inline void put(uint16_t* to, const struct Pen* p, unsigned dot) {
 	*to = p->shadow ? *to & 0x7FFF : (uint16_t) color;
 }
 
+static int larger(int a, int b) {
+	return a > b ? a : b;
+}
+
+static int smaller(int a, int b) {
+	return a < b ? a : b;
+}
+
 // How many entries of the list it takes besides its own
 static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const uint16_t* data, const int offset[2], const struct Rect* in, const struct Rect* out) {
 	static const uint16_t masks[4][4] = {
@@ -155,29 +163,57 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 		}
 	}
 
-	unsigned const dots = deep ? 4 : 8, bits = deep ? 8 : 4;
+	// Where each of its columns begins, counted in dots from x0 on: the same on all lines
+	unsigned const dots = deep ? 4 : 8, bits = deep ? 8 : 4, last = (1u << bits) - 1;
+	int const count = (endX - x0) * stepX;
+	int16_t begin[1024 + 8];
+	unsigned columns = 0;
+	for (int k = 0, past = 0; k < count && columns < 1024; past -= 0x10000) {
+		begin[columns++] = (int16_t) k;
+		for (; past < 0x10000 && k < count; k++) {
+			past += across;
+		}
+	}
+	for (unsigned i = 0; i < 8; i++) {
+		begin[columns + i] = (int16_t) count;
+	}
+	int const low = larger(stepX > 0 ? in->left - x0 : x0 - in->right, 0), high = smaller(stepX > 0 ? in->right - x0 + 1 : x0 - in->left + 1, count);
+	bool const clear = !indirect || !nothing;   // eight dots of 0 are nothing at all
+	uint16_t colors[16];
+	uint8_t shown[16] = { 0 };
+	for (unsigned dot = 0; dot < 16 && !deep; dot++) {
+		colors[dot] = indirect ? pen.table[dot] : (uint16_t) (pen.color | dot);
+		shown[dot] = indirect ? (pen.table[dot] & pen.seeThrough) != pen.seeThrough : dot != 0;
+	}
 	int part = 0;
-	for (int y = y0; y != endY; y += stepY) {
+	for (int y = y0; y != endY && (stepY > 0 ? y <= in->bottom : y >= in->top); y += stepY) {
 		if (y >= in->top && y <= in->bottom) {
 			bool const hole = y >= out->top && y <= out->bottom;
 			uint16_t* const line = buffer[y];
 			uint32_t at = address;
-			int past = 0;
-			for (int x = x0; x != endX; at++) {
+			for (unsigned n = 0; n < columns; n += dots, at++) {
 				uint32_t const word = word32(source + 4 * (size_t) (at & mask));
-				unsigned dot = 0;
-				for (unsigned i = 0; i < dots; i++) {
-					dot = word >> (32 - bits * (i + 1)) & ((1u << bits) - 1);
-					bool const blank = dot == (i == 0 || i == dots - 1 ? nothing : 0);
-					while (past < 0x10000 && x != endX) {
-						if (!blank && x >= in->left && x <= in->right && (!hole || x < out->left || x > out->right)) {
-							put(&line[x], &pen, dot);
-						}
-						x += stepX, past += across;
-					}
-					past -= 0x10000;
+				if (begin[n] >= high) {
+					break;
 				}
-				if (nothing && dot == nothing) {
+				for (unsigned i = 0; i < dots && begin[n + dots] > low && (word || !clear); i++) {
+					unsigned const dot = word >> (32 - bits * (i + 1)) & last;
+					if (dot == (i == 0 || i == dots - 1 ? nothing : 0) || (!deep && !shown[dot])) {
+						continue;
+					}
+					for (int k = larger(begin[n + i], low), end = smaller(begin[n + i + 1], high); k < end; k++) {
+						int const x = x0 + stepX * k;
+						if (hole && x >= out->left && x <= out->right) {
+							continue;
+						}
+						if (deep) {
+							put(&line[x], &pen, dot);
+						} else {
+							line[x] = pen.shadow ? line[x] & 0x7FFF : colors[dot];
+						}
+					}
+				}
+				if (nothing && (word & last) == nothing) {
 					break;  // the last dot says that the line ends here
 				}
 			}
@@ -187,14 +223,6 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 		part &= 0xFFFF;
 	}
 	return more;
-}
-
-static int larger(int a, int b) {
-	return a > b ? a : b;
-}
-
-static int smaller(int a, int b) {
-	return a < b ? a : b;
 }
 
 static void drawList(struct S32Video* v, const struct S32Graphics* g) {
