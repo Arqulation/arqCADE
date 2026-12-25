@@ -236,7 +236,7 @@ static uint16_t readOther(uint32_t at, uint16_t mask) {
 	} else if (m->sound && at == m->sound && m->s.kind != METRO_OPLL_BUS) {
 		return metroSoundRead(m->s.kind == METRO_OPL4 ? METRO_FM : METRO_VOICE, now());
 	} else if (m->s.kind == METRO_OPLL_BUS && at == m->sound + 0x100000) {
-		return metroSoundRead(METRO_VOICE, now());
+		return (uint16_t) (metroSoundRead(METRO_VOICE, now()) * (m->layout == PUZZLE ? 0x101 : 1));  // (there it is on both halves of the bus)
 	} else if (m->eeprom && at == m->eeprom) {
 		if (m->select) {
 			eepromPulse();
@@ -346,6 +346,8 @@ static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
 			}
 			soundLooked(now());
 		}
+	} else if (m->layout == PUZZLE && at == m->sound + 0x100000) {
+		metroSoundWrite(METRO_VOICE, (uint8_t) (mask & 0xFF ? data : data >> 8), now());
 	} else if (m->s.kind == METRO_OPLL_BUS && at && mask & 0xFF) {
 		busWrite(at, (uint8_t) data);
 	}
