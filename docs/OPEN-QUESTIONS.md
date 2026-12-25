@@ -184,14 +184,15 @@ No maker's document was found for any of these, so each of the lists below is wh
 - **`kinst`, `kinst2`**: the R4600 has no caches here, and each access to a ROM costs what MAME gives it. How long a real one takes to load isn't known. Other versions of these two programs are left out: MAME has them as choices of one set.
 - **`funcube`** and its followers: how long the picture's blank is (2.5 ms is MAME's guess), and what the later boards read over I2C: nothing answers there.
 - **`copsnrob`**: where on their way the guns stand at each of the codes.
+- **The clocks of `cloak`**: two processors that wait for each other through shared memory. MAME marks both speeds as guesses, and lets either run ahead by up to a millisecond. Three of its versions are the same here as there, the others part by under one dot in forty; `jedi`, which has two processors as well, by at most one in fourteen.
 
 ### On purpose not as MAME has it
 
 - **The random numbers of a POKEY**: MAME's chip only runs between two of its time slices, so a program may read an old number, or the same one twice. Ours gives the number of the moment. `arcrun -mame` does as MAME.
 - **`funcube2` to `funcube5`**: a masked interrupt stays masked in the ColdFire. MAME lets those from outside through. An I2C transfer ends at once and without an answer, where MAME returns random bits.
 - **`funcube2` to `funcube5` skip what their programs ask of a small processor** that nobody has read. MAME changes the same places.
-- **The clocks of `cloak`**: two processors that wait for each other through shared memory. MAME marks both speeds as guesses, and lets either run ahead by up to a millisecond. Three of its versions are the same here as there, the others part by under one dot in forty; `jedi`, which has two processors as well, by at most one in fourteen.
 - **Levers without a spring** (`spcenctr`'s height, for one): MAME starts them at one end; here they start halfway, where a pad's stick rests.
+- **The outlines of the NA-1's tiles** (`zelost`): MAME keeps those a tile had when it was last written to a map, so its title lacks the upper and lower edge of its frame. Here an outline counts from the moment it changes.
 
 ## Processors, and circuits that are calculated
 
@@ -216,4 +217,3 @@ No maker's document was found for any of these, so each of the lists below is wh
 - The older CPS-B chips' register places come from MAME's table. The study (its versions page) only says that they are fixed in each version.
 - A set whose driver is GPL-2.0-only or GPL-3 needs a decision before its board is written. None so far is. Some of Taito's are GPL-2.0-or-later and one chip is LGPL-2.1-or-later, which go with this repo's own.
 - The V25's table and the two tables of `krame` are work of MAME's authors, not something read out of a chip.
-- **The outlines of the NA-1's tiles** (`zelost`): MAME keeps those a tile had when it was last written to a map, so its title lacks the upper and lower edge of its frame. Here an outline counts from the moment it changes.
