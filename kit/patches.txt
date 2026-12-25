@@ -154,3 +154,29 @@ griffono maincpu:269e=3e35 maincpu:30aa=3e44
 phoenixi maincpu:269e=3e35 maincpu:30aa=3e44
 vautourz maincpu:269e=3e35 maincpu:30aa=3e44
 vautourza maincpu:30aa=3e44
+vastar maincpu:1501=3e44 maincpu:16b3=3e79 maincpu:21a2=3e2e maincpu:223b=3e63 maincpu:2880=3e18 maincpu:3ba8=3e4d maincpu:3ce5=3e02 maincpu:43f0=3e37
+vastar2 maincpu:1514=3e44 maincpu:16c6=3e79 maincpu:21b5=3e2e maincpu:224e=3e63 maincpu:2893=3e18 maincpu:3bbb=3e4d maincpu:3cf8=3e02 maincpu:4403=3e37
+vastar3 maincpu:1540=3e44 maincpu:16ec=3e79 maincpu:21e0=3e2e maincpu:2279=3e63 maincpu:229d=3e18 maincpu:28bd=3e4d maincpu:3bd4=3e02 maincpu:3d10=3e37 maincpu:4409=3e6c
+vastar4 maincpu:1501=3e44 maincpu:16b3=3e79 maincpu:21a2=3e2e maincpu:223b=3e63 maincpu:2880=3e18 maincpu:3ba8=3e4d maincpu:3ce5=3e02 maincpu:43f0=3e37
+airwolf maincpu:22e6=3e44 maincpu:22ed=3e79 maincpu:2329=3e2e maincpu:2335=3e63 maincpu:2349=3e18 maincpu:2355=3e4d sub:1781=3e02 sub:17b0=3e37 sub:180d=3e6c sub:183c=3e21 sub:186b=3e56 sub:189a=3e0b sub:191a=3e40 sub:1956=3e75 sub:1997=3e2a sub:19ce=3e5f sub:384c=3e14 sub:38d8=3e49 sub:4386=3e7e sub:439f=3e33 sub:4415=3e68 sub:4ce5=3e1d sub:523f=3e52 sub:5aa0=3e07 sub:6901=3e3c
+airwolfa maincpu:2344=3e44 maincpu:234b=3e79 maincpu:2387=3e2e maincpu:2393=3e63 maincpu:23a7=3e18 maincpu:23b3=3e4d sub:1781=3e02 sub:17b0=3e37 sub:180d=3e6c sub:183c=3e21 sub:186b=3e56 sub:189a=3e0b sub:191a=3e40 sub:1956=3e75 sub:1997=3e2a sub:19ce=3e5f sub:384c=3e14 sub:38d8=3e49 sub:4386=3e7e sub:439f=3e33 sub:4415=3e68 sub:4ce5=3e1d sub:523f=3e52 sub:5aa0=3e07 sub:6901=3e3c
+skywolf maincpu:22b8=3e44 maincpu:22bf=3e79 maincpu:22fb=3e2e maincpu:2307=3e63 maincpu:231b=3e18 maincpu:2327=3e4d sub:1793=3e02 sub:17c2=3e37 sub:181f=3e6c sub:184e=3e21 sub:187d=3e56 sub:18ac=3e0b sub:192c=3e40 sub:1968=3e75 sub:19a9=3e2a sub:19e0=3e5f sub:385e=3e14 sub:38ea=3e49 sub:4398=3e7e sub:43b1=3e33 sub:4427=3e68 sub:4cf7=3e1d sub:5251=3e52 sub:5ab2=3e07 sub:6913=3e3c
+skywolf2 maincpu:22ad=3e44 maincpu:22b4=3e79 maincpu:22f0=3e2e maincpu:22fc=3e63 maincpu:2310=3e18 maincpu:231c=3e4d sub:1793=3e02 sub:17c2=3e37 sub:181f=3e6c sub:184e=3e21 sub:187d=3e56 sub:18ac=3e0b sub:192c=3e40 sub:1968=3e75 sub:19a9=3e2a sub:19e0=3e5f sub:385e=3e14 sub:38ea=3e49 sub:4398=3e7e sub:43b1=3e33 sub:4427=3e68 sub:4cf7=3e1d sub:5251=3e52 sub:5ab2=3e07 sub:6913=3e3c
+skywolf3 sub:1793=3e44 sub:17c2=3e79 sub:181f=3e2e sub:184e=3e63 sub:187d=3e18 sub:18ac=3e4d sub:192c=3e02 sub:1968=3e37 sub:19a9=3e6c sub:19e0=3e21 sub:385e=3e56 sub:38ea=3e0b sub:4398=3e40 sub:43b1=3e75 sub:4427=3e2a sub:4cf7=3e5f sub:5251=3e14 sub:5ab2=3e49 sub:6913=3e7e
+flashgal sub:3af=3e44 sub:b18=3e79 sub:da2=3e2e sub:f7f=3e63 sub:fe0=3e18 sub:138f=3e4d sub:1485=3e02 sub:15c1=3e37 sub:1821=3e6c sub:1a52=3e21 sub:1a6e=3e56 sub:1bd9=3e0b sub:1c38=3e40 sub:1f60=3e75 sub:1fde=3e2a sub:2257=3e5f sub:2592=3e14 sub:2de9=3e49 sub:2e71=3e7e sub:2ec4=3e33 sub:3469=3e68 sub:36d3=3e1d sub:36dd=3e52 sub:37e1=3e07 sub:3b32=3e3c
+flashgalk sub:3af=3e44 sub:b18=3e79 sub:da2=3e2e sub:f7f=3e63 sub:fe0=3e18 sub:138f=3e4d sub:1485=3e02 sub:15c1=3e37 sub:1821=3e6c sub:1a52=3e21 sub:1a6e=3e56 sub:1bd9=3e0b sub:1c38=3e40 sub:1f60=3e75 sub:1fde=3e2a sub:2257=3e5f sub:2592=3e14 sub:2de9=3e49 sub:2e71=3e7e sub:2ec4=3e33 sub:3469=3e68 sub:36d3=3e1d sub:36dd=3e52 sub:37e1=3e07 sub:3b32=3e3c
+gyrodine maincpu:1be2=3e44 maincpu:289c=3e79 maincpu:2b14=3e2e maincpu:2bd1=3e63
+gyrodinet maincpu:1be2=3e44 maincpu:289c=3e79 maincpu:2b14=3e2e maincpu:2bd1=3e63
+buzzard maincpu:1be2=3e44 maincpu:289c=3e79 maincpu:2b14=3e2e maincpu:2bd1=3e63
+99lstwar maincpu:e9d=3e44 sub:b9e=3e79 sub:3b9b=3e2e sub:3d81=3e63 sub:422d=3e18 sub:4561=3e4d sub:4689=3e02 sub:4839=3e37 sub:4963=3e6c sub:5140=3e21
+99lstwara maincpu:e07=3e44 maincpu:3b87=3e79 maincpu:3d6d=3e2e maincpu:512c=3e63 sub:b8a=3e18 sub:3b87=3e4d sub:3d6d=3e02 sub:4219=3e37 sub:454d=3e6c sub:4675=3e21 sub:4825=3e56 sub:494f=3e0b sub:512c=3e40
+99lstwark maincpu:e9d=3e44 sub:b9e=3e79 sub:3b9b=3e2e sub:3d81=3e63 sub:422d=3e18 sub:4561=3e4d sub:4689=3e02 sub:4839=3e37 sub:4963=3e6c sub:5140=3e21
+99lstwarb maincpu:da4=3e44 sub:bc5=3e79 sub:3960=3e2e sub:3fdf=3e63 sub:4310=3e18 sub:4438=3e4d sub:45e5=3e02 sub:470f=3e37 sub:4ece=3e6c
+repulse maincpu:e81=3e44 sub:b9e=3e79 sub:3b9b=3e2e sub:3d81=3e63 sub:422d=3e18 sub:4561=3e4d sub:4689=3e02 sub:4839=3e37 sub:4963=3e6c sub:5140=3e21
+sonofphx maincpu:ec6=3e44 sub:b9e=3e79 sub:3b9b=3e2e sub:3d81=3e63 sub:422d=3e18 sub:4561=3e4d sub:4689=3e02 sub:4839=3e37 sub:4963=3e6c sub:5140=3e21
+moguchan maincpu:1d6e=3e44 maincpu:20df=3e79 maincpu:21a3=3e2e
+percuss maincpu:2bce=3e44 maincpu:30ec=3e79 maincpu:3906=3e2e maincpu:39a7=3e63 maincpu:3bbd=3e18 maincpu:3d82=3e4d maincpu:4044=3e02 maincpu:4171=3e37 maincpu:42b6=3e6c maincpu:42ea=3e21
+zodiack maincpu:16bb=3e44 maincpu:16c9=3e79 maincpu:26ca=3e2e maincpu:27f6=3e63 maincpu:2806=3e18 maincpu:434d=3e4d maincpu:435d=3e02 maincpu:437d=3e37
+ladybug maincpu:489=3e44 maincpu:493=3e79 maincpu:4ab=3e2e maincpu:2ea3=3e63 maincpu:31e7=3e18 maincpu:336b=3e4d maincpu:338c=3e02
+bikkuric maincpu:215=3e44 maincpu:1e80=3e79
+divebomb spritecpu:4803=3e44
