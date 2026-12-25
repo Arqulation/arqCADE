@@ -133,7 +133,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 	if (address >> 12 == COUNTER >> 12) {
 		uint16_t* const word = &board.ram[(address & 0x1FFFF) / 2];
 		if (hw.counts && address == 0xF1015A && data == (uint16_t) (*word + 1) && now < FRAME) {
-			arc68020Wait((unsigned) ((uint64_t) (FRAME - now) * CLOCK / (FRAMES * FRAME)));  // to the next blank
+			arc68020Wait((unsigned) ((uint64_t) (FRAME - now) * CLOCK / (FRAMES * FRAME)) + 4);  // to the next blank, whose interrupt has to come before the comparison behind this
 		}
 		plainPut(word, data, mask);
 	} else if (address == 0xB00012) {

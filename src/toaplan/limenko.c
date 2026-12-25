@@ -126,9 +126,20 @@ static uint16_t* smallAt(uint32_t address) {
 	return hw.hearts && address - DATA_AT < BACKUP ? &kept.backup[(address - DATA_AT) / 2] : NULL;
 }
 
+// Where MAME shortens these programs' waiting by 50 cycles a round: they count the rounds, for their random numbers. For the comparison with it only
+static const struct {
+	uint32_t at, pc;
+} waiting[] = { { 0x6626C, 0x8560 }, { 0x2639C, 0xF538 } };  // spotty, hrthouse
+
 static uint16_t readOther(uint32_t address, uint16_t mask) {
 	const uint16_t* const word = smallAt(address);
 	(void) mask;
+	if (address < RAM) {
+		if (address == waiting[hw.hearts].at && e132Pc() == waiting[hw.hearts].pc) {
+			e132Wait(50);
+		}
+		return ram[address / 2];
+	}
 	return word ? *word : 0;
 }
 
@@ -306,6 +317,10 @@ static bool load(char* problem, size_t size) {
 	hw.half = hw.spotty ? 0x00080000 : 0x80000000;
 	bus.kind = E132_32X, bus.in = in, bus.out = out, bus.acknowledge = taken, bus.readOther = readOther, bus.writeOther = writeOther;
 	e132Map(&bus, 0, RAM - 1, ram, ram);
+	if (arcMameLike && (hw.spotty || hw.hearts)) {
+		uint32_t const page = waiting[hw.hearts].at & ~0xFFFFu;
+		e132Map(&bus, page, page + 0xFFFF, NULL, ram + page / 2);
+	}
 	e132Map(&bus, VIDEO_AT, VIDEO_AT + (VIDEO - 1), board.video, board.video);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.frameRate = FRAMES, arcOutput.aspect = 4.0 / 3.0;
 

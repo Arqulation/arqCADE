@@ -385,8 +385,8 @@ BOARDS = {
 		"size": "320x236",
 		"sizes": {"aoh": "384x224"},
 		"watch": [("work RAM", 0x20000), ("sprites", 0x8800), ("colors", 0x10000)],
-		"places": [0x40000, *SPRITE_LISTS],
-		"machines": dict([(name, [0x10000 * at, *SPRITE_LISTS]) for name, at in {"misncrft": 6, "misncrfta": 6, "coolmini": 12, "coolminii": 12, "mrkicker": 6,
+		"places": [":wram+40000", *SPRITE_LISTS],
+		"machines": dict([(name, [":wram%s+%x" % ("32" if name in ("wyvernwg", "finalgdr", "mrkickera", "yorijori", "aoh") else "", 0x10000 * at), *SPRITE_LISTS]) for name, at in {"misncrft": 6, "misncrfta": 6, "coolmini": 12, "coolminii": 12, "mrkicker": 6,
 			"suplup": 16, "wyvernwg": 10, "finalgdr": 5, "mrkickera": 6, "dquizgo2": 12, "dtfamily": 12, "toyland": 7, "jmpbreaka": 13, "jmpbreak": 8, "poosho": 12,
 			"newxpang": 6, "newxpanga": 0, "worldadv": 12, "mrdig": 13, "solitaire": 5, "aoh": 40, "boonggab": 14, "yorijori": 0}.items()]),
 	},
@@ -406,6 +406,6 @@ BOARDS = {
 	"pasha2": {
 		"size": "384x240",
 		"watch": [("work RAM", 0x20000), ("colors", 0x400)],
-		"places": [0x80000, 0xE0000000],
+		"places": [":wram+80000", 0xE0000000],
 	},
 }
