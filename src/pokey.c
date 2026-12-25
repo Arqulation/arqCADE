@@ -1080,12 +1080,13 @@ void pokeyWire(struct PokeyWiring* w, enum PokeyOut out, double ohms, double far
 // end. One ends at each access of any of them, at each of the machine's timers, and sixty times a frame for the sound. Only
 // for the comparisons (arcMameLike), so it is no part of a state. In cycles from the frame's start.
 static int64_t reached, slice, slices;
+static uint32_t series;            // for arcEvenRandom, over all chips
 
 void pokeyPower(struct Pokey* p, struct PokeySound* s) {
 	memset(p, 0, sizeof(*p));
 	memset(s, 0, sizeof(*s));
 	pokeyReset(p);
-	slice = slices = 0;
+	slice = slices = 0, series = 0;
 	p->skctl = 0, p->shutOff = 16;  // as if held since long ago: a program that lets it go without holding it first has its random numbers all the same
 }
 
@@ -1151,6 +1152,11 @@ void pokeyTo(struct Pokey* p, struct PokeySound* s, const struct PokeyWiring* w,
 }
 
 uint8_t pokeyBoardRead(struct Pokey* p, const struct PokeyWiring* w, unsigned which) {
+	if (arcEvenRandom && (which & 15) == 10) {
+		slice = reached;
+		series = series * 1664525 + 1013904223;
+		return (uint8_t) (series >> 16);
+	}
 	uint8_t const data = (which & 15) == 8 && w->all && p->skctl & 3 ? w->all() : (which & 15) == 10 && arcMameLike && p->skctl & 3 ? slicedRandom(p) : pokeyRead(p, (uint16_t) which);
 	slice = reached;
 	return data;

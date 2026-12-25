@@ -346,6 +346,8 @@ int main(int argc, char** argv) {
 			timed = true;
 		} else if (!strcmp(a, "-mame")) {
 			arcLikeMame(true);
+		} else if (!strcmp(a, "-even")) {
+			arcSameRandom(true);
 		} else if (!strcmp(a, "-press")) {
 			if (!parsePress(argv[++i < argc ? i : argc - 1])) {
 				return usage("-press can't be read");

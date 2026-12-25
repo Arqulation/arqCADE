@@ -36,6 +36,18 @@ local shares = manager.machine.memory.shares
 local sega = { { ":workram", 0x4000 }, { ":tileram", 0x10000 }, { ":textram", 0x1000 }, { ":paletteram", 0x1000 }, { ":sprites", 0x800 } }
 local places = os.getenv("KIT_PLACES") and dofile(os.getenv("KIT_PLACES"))[manager.machine.system.name]  -- (where every set has its own: tools/places.py lists them)
 local device = not places and shares[":mainpcb:tileram"] and ":mainpcb" or ""  -- the X Board is a device in MAME, and has two work RAMs
+if places and places.random then  -- (the nth random number that a program reads is the same as in arqCADE, whatever the time: arcrun's -even)
+	local series, taps = 0, {}
+	arcTaps = taps  -- (or they are collected)
+	for n, place in ipairs(places.random) do
+		local cpu, at = place:match("^(.+)@(%x+)$")
+		at = tonumber(at, 16)
+		taps[n] = manager.machine.devices[cpu].spaces["program"]:install_read_tap(at, at, "random" .. n, function()
+			series = (series * 1664525 + 1013904223) & 0xFFFFFFFF
+			return series >> 16 & 0xFF
+		end)
+	end
+end
 if places then
 	sega = places
 elseif device ~= "" then

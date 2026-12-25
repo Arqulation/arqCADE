@@ -242,6 +242,7 @@ struct ArcBoard {
 extern const struct ArcBoard* const arcBoards[ARC_BOARDS];
 extern int arcMode;
 extern bool arcThreads, arcMameLike;
+extern bool arcEvenRandom;                     // the comparison's: chips give a series that MAME's are made to give too (pokey.c)
 extern unsigned arcCpuPercent;
 extern int arcScreens;
 int64_t arcTime(void);

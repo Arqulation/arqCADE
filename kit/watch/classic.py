@@ -257,6 +257,7 @@ BOARDS = {
 		"watch": [("RAM", 0x200), ("RAM 2", 0x100), ("RAM 3", 0x100), ("vectors", 0x800)],
 		"places": [0, 0x200, 0x300, 0x4000],
 		"machines": {"llander": [(0, 0x100), None, None, 0x4000], "llandert": [(0, 0x100), None, None, 0x4000]},
+		"random": {"": [], "astdelux": [":maincpu@2C0A"]},
 	},
 	"atarivector": {
 		"size": "400x300",
@@ -267,12 +268,14 @@ BOARDS = {
 			"lunarbat": [0, None, 0x2000, None], "spacduel": [0, None, 0x2000, None], "tempest": [0, 0x400, 0x2000, 0x2800],
 			"bradley": [0, 0x400, 0x2000, 0x2800],
 		},
+		"random": {"": [":maincpu@182A"], "redbaron": [":maincpu@181A"], "tempest": [":maincpu@60CA", ":maincpu@60DA"], "bwidow": [":maincpu@600A", ":maincpu@680A"], "bwidowp": [":maincpu@80A", ":maincpu@81A"], "spacduel": [":maincpu@100A", ":maincpu@140A"], "gravitar": [":maincpu@100A", ":maincpu@140A"], "lunarbat": [":maincpu@100A", ":maincpu@140A"]},
 	},
 	"mhavoc": {
 		"size": "400x300",
 		"watch": [("RAM", 0x200), ("bank", 0x600), ("bank 2", 0x600), ("RAM 2", 0x200), ("shared RAM", 0x800), ("vectors", 0x1000), ("second's RAM", 0x800)],
 		"places": [":alpha@0", ":zram0", ":zram1", ":alpha@800", ":alpha@1800", ":alpha@4000", ":gamma@0"],
 		"machines": {"alphaone": [":alpha@0", ":zram0", ":zram1", ":alpha@800", None, ":alpha@4000", None]},
+		"random": {"": [":gamma@2022", ":gamma@202A", ":gamma@2032", ":gamma@203A"], "alphaone": [":alpha@1032", ":alpha@103A"]},
 	},
 	"quantum": {
 		"size": "400x300",
@@ -288,23 +291,27 @@ BOARDS = {
 		"size": "256x231",
 		"watch": [("RAM", 0x4000)],
 		"places": [":videoram"],
+		"random": {"": [":maincpu@400A"]},
 	},
 	"centiped": {
 		"size": "256x240",
 		"watch": [("RAM", 0x400), ("map", 0x3C0), ("sprites", 0x40)],
 		"places": [0, ":videoram", ":spriteram"],
 		"machines": {"bullsdrt": [0x1C00, ":videoram", ":spriteram"]},
+		"random": {"": [":maincpu@100A"], "milliped": [":maincpu@40A", ":maincpu@80A"], "mazeinv": [":maincpu@40A", ":maincpu@80A"], "multiped": [":maincpu@140A", ":maincpu@80A"], "magworm": [], "caterplr": [], "bullsdrt": []},
 	},
 	"ccastles": {
 		"size": "256x232",
 		"watch": [("bitmap", 0x8000), ("RAM", 0x1000)],
 		"places": [":videoram", 0x8000],
 		"machines": {"cloud9": [":videoram", (0x5000, 0x400)]},
+		"random": {"": [":maincpu@980A", ":maincpu@9A0A"], "cloud9": [":maincpu@5A0A", ":maincpu@5B0A"]},
 	},
 	"cloak": {
 		"size": "256x232",
 		"watch": [("RAM", 0x400), ("map", 0x400), ("shared RAM", 0x800), ("sprites", 0x100), ("the other's RAM", 0x7F0)],
 		"places": [0, ":videoram", ":shared_ram", ":spriteram", ":slave@10"],
+		"random": {"": [":maincpu@100A", ":maincpu@180A"]},
 	},
 	"foodf": {
 		"size": "256x224",
@@ -326,6 +333,7 @@ BOARDS = {
 		"size": "296x240",
 		"watch": [("RAM", 0x800), ("background", 0x800), ("palette", 0x800), ("letters and sprites", 0xC00), ("sound RAM", 0x800)],
 		"places": [0, 0x2000, 0x2800, 0x3000, ":audiocpu@0"],
+		"random": {"": [":audiocpu@80A", ":audiocpu@81A", ":audiocpu@82A", ":audiocpu@83A"]},
 	},
 	"atetris": {
 		"size": "336x240",
