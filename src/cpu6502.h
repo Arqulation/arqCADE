@@ -26,7 +26,9 @@ struct Arc6502 {          // part of a board's state
 	struct M6502 cpu;     // (its irq has a bit for each of the board's sources)
 	uint8_t held;         // in reset
 	uint8_t wrote;        // the CPU7's: something was written since the last instruction began
-	uint8_t spare[6];
+	uint8_t irq, nmi;     // the interrupts that there were when it stopped
+	uint8_t inTime;       // one that comes now is taken before its next instruction
+	uint8_t spare[3];
 };
 struct Arc6502Bus {
 	const uint8_t* read[256];  // memory, in pages of 256 bytes; where there is none, the calls below
@@ -45,6 +47,12 @@ void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_
 void arc6502Power(struct Arc6502* p, const struct Arc6502Bus* b);
 void arc6502Reset(struct Arc6502* p, const struct Arc6502Bus* b);
 void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until);  // (may not be called from its own bus)
+// After an interrupt was asked for between two instructions, at a time that the last one had already passed: it is taken now, not after another one
+static inline void arc6502Seen(struct Arc6502* p) {
+	bool const asks = p->cpu.nmi || (p->cpu.irq && !(p->cpu.p & 4));
+	p->cpu.intNow |= asks, p->cpu.intPrev |= asks;
+}
+void arc6502Stop(void);  // called from its bus: it returns after this instruction
 void arc6502Frame(struct Arc6502* p, int64_t cycles);
 void arc6502Loaded(struct Arc6502* p);
 

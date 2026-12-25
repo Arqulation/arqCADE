@@ -252,8 +252,10 @@ static void drawTo(int end) {
 	}
 	drawn = end;
 	if (board.dark) {
-		for (int i = from * WIDTH; i < end * WIDTH; i++) {
-			dots[0][i] = BLACK;
+		for (int y = from; y < end; y++) {
+			for (int x = 0; x < WIDTH; x++) {
+				dots[y][x] = BLACK;
+			}
 		}
 	} else {
 		struct ArcCanvas canvas = { .dots = bodies[0], .width = WIDTH, .height = HEIGHT, .left = 0, .top = from, .right = WIDTH, .bottom = end };

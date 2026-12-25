@@ -1,0 +1,1174 @@
+/* Copyright (c) Aaron Giles, Couriersud, Stephane Humbert, Robbbert, Nicola Salmoria, David Haywood, Tomasz Slanina
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * After the address maps in MAME's galaxian/galaxian.cpp, galaxold.cpp, scobra.cpp, scramble.cpp, scramble_a.cpp, dambustr.cpp, 119.cpp and
+ * galaxian_rockclim.cpp (BSD-3-Clause; dambustr.cpp by Norbert Kehrer, GPL-2.0-or-later). */
+
+#include "galaxianmaps.h"
+
+#include <stddef.h>
+
+typedef const struct GalaxianArea Area;
+
+static Area galaxianMapDiscrete[] = {
+	{ 0x6004, 0x6007, 0x07F8, NONE, 0, LFO, 0 }, { 0x6800, 0x6807, 0x07F8, NONE, 0, NOISE, 0 }, { 0x7800, 0x7800, 0x07FF, NONE, 0, PITCH, 0 },
+};
+static Area galaxianMapBase[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0x0400, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x58FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0x07FF, PORT, 0, NONE, 0 }, { 0x6000, 0x6001, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0x6002, 0x6002, 0x07F8, NONE, 0, LOCK, 0 }, { 0x6003, 0x6003, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6800, 0x6800, 0x07FF, PORT, 1, NONE, 0 },
+	{ 0x7000, 0x7000, 0x07FF, PORT, 2, NONE, 0 }, { 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x7004, 0x7004, 0x07F8, NONE, 0, STARS, 0 },
+	{ 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area galaxian[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN_MAP_BASE, SAME, MAP_GALAXIAN_MAP_BASE },
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN_MAP_DISCRETE, SAME, MAP_GALAXIAN_MAP_DISCRETE },
+};
+static Area galartic[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x6002, 0x6002, 0, NONE, 0, NOTHING, 0 },
+};
+static Area pisces[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x6002, 0x6002, 0x07F8, NONE, 0, TILE_BANK, 0 },
+};
+static Area ladybugg2Opcodes[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x1000, 0x3FFF, 0, ROM, 0x1000, NOTHING, 0 },
+};
+static Area frogg[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x4400, 0x47FF, 0, RAM, 0x400, RAM, 0x400 },
+};
+static Area mandingarf[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x4400, 0x47FF, 0, RAM, 0x400, RAM, 0x400 },
+	{ 0xC000, 0xC7FF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area bmxstunts[] = {
+	{ 0x0000, 0x03FF, 0x0400, RAM, 0, RAM, 0 }, { 0x1000, 0x13FF, 0x0400, VIDEO, 0, VIDEO, 0 }, { 0x1800, 0x18FF, 0x0700, OBJECT, 0, OBJECT, 0 },
+	{ 0x2000, 0x2000, 0x07FF, PORT, 0, NONE, 0 }, { 0x2000, 0x2001, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x2002, 0x2002, 0x07F8, NONE, 0, LOCK, 0 },
+	{ 0x2003, 0x2003, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x2800, 0x2800, 0x07FF, PORT, 1, NONE, 0 }, { 0x3000, 0x3000, 0x07FF, PORT, 7, NONE, 0 },
+	{ 0x3001, 0x3001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x3006, 0x3006, 0x07F8, NONE, 0, FLIP, 1 }, { 0x3007, 0x3007, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0x3800, 0x3800, 0x07FF, WATCHDOG, 0, NONE, 0 }, { 0x8000, 0x8000, 0, NONE, 0, OTHER, IS_SN }, { 0xC000, 0xFFFF, 0, ROM, 0, NOTHING, 0 },
+};
+static Area victoryc[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x7004, 0x7004, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0x8000, 0x87FF, 0, RAM, 0x400, RAM, 0x400 },
+};
+static Area highroll[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x4000, 0x43FF, 0x0400, RAM, 0x400, RAM, 0x400 },
+};
+static Area mooncrstMapDiscrete[] = {
+	{ 0xA004, 0xA007, 0x07F8, NONE, 0, LFO, 0 }, { 0xA800, 0xA807, 0x07F8, NONE, 0, NOISE, 0 }, { 0xB800, 0xB800, 0x07FF, NONE, 0, PITCH, 0 },
+};
+static Area mooncrstMapBase[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x0400, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA000, 0x07FF, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0x07FF, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0x07FF, PORT, 2, NONE, 0 }, { 0xB000, 0xB000, 0x07F8, NONE, 0, ASKS, 0 }, { 0xB004, 0xB004, 0x07F8, NONE, 0, STARS, 0 },
+	{ 0xB006, 0xB006, 0x07F8, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0x07F8, NONE, 0, FLIP, 2 }, { 0xB800, 0xB800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area moonqsrDecryptedOpcodes[] = {
+	{ 0x0000, 0x3FFF, 0, DECODED, 0, NOTHING, 0 },
+};
+static Area mooncrst[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_BASE, SAME, MAP_MOONCRST_MAP_BASE },
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_DISCRETE, SAME, MAP_MOONCRST_MAP_DISCRETE }, { 0xA000, 0xA002, 0x07F8, NONE, 0, TILE_BANK, 0 },
+	{ 0xA003, 0xA003, 0x07F8, NONE, 0, NOTHING, 0 },
+};
+static Area froggermc[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_BASE, SAME, MAP_MOONCRST_MAP_BASE }, { 0x8400, 0x87FF, 0, RAM, 0x400, RAM, 0x400 },
+	{ 0xA003, 0xA003, 0x07F8, NONE, 0, NOTHING, 0 }, { 0xA800, 0xA800, 0x07FF, NONE, 0, LATCH, 0 }, { 0xB001, 0xB001, 0x07F8, NONE, 0, CONTROL, 2 },
+};
+static Area thepitm[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x0000, 0x47FF, 0, ROM, 0, NOTHING, 0 }, { 0xB000, 0xB000, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 }, { 0xB004, 0xB004, 0x07F8, NONE, 0, NOTHING, 0 },
+};
+static Area porter[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x0000, 0x4FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8400, 0x87FF, 0, RAM, 0x400, RAM, 0x400 },
+	{ 0xA002, 0xA002, 0x07F8, NONE, 0, TILE_BANK, 0 },
+};
+static Area skybase[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8400, 0x87FF, 0, RAM, 0x400, RAM, 0x400 },
+	{ 0xA002, 0xA002, 0x07F8, NONE, 0, TILE_BANK, 0 },
+};
+static Area kong[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8400, 0x87FF, 0, RAM, 0x400, RAM, 0x400 },
+};
+static Area scorpnmc[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x4000, 0x47FF, 0, RAM, 0x400, RAM, 0x400 },
+	{ 0x5000, 0x67FF, 0, ROM, 0x5000, NOTHING, 0 }, { 0x8400, 0x87FF, 0, OPEN, 0, NOTHING, 0 }, { 0xB000, 0xB000, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 },
+};
+static Area bongo[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_BASE, SAME, MAP_MOONCRST_MAP_BASE }, { 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 },
+	{ 0xB000, 0xB000, 0x07F8, NONE, 0, NOTHING, 0 }, { 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 }, { 0xB800, 0xB800, 0x07FF, NONE, 0, NOTHING, 0 },
+};
+static Area bongog[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_BONGO, SAME, MAP_BONGO }, { 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_DISCRETE, SAME, MAP_MOONCRST_MAP_DISCRETE },
+	{ 0xB000, 0xB000, 0x07FF, PORT, 5, NONE, 0 },
+};
+static Area bongoIo[] = {
+	{ 0x0000, 0x0001, 0, NONE, 0, PSG_EVEN, 0 }, { 0x0002, 0x0002, 0, PSG, 0, NONE, 0 },
+};
+static Area ckonggMapBase[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x67FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x9BFF, 0, OBJECT, 0, OBJECT, 0 },
+};
+static Area ckongg[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_CKONGG_MAP_BASE, SAME, MAP_CKONGG_MAP_BASE }, { 0x6800, 0x6BFF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0xC000, 0xC000, 0, PORT, 0, NONE, 0 }, { 0xC000, 0xC001, 0, NONE, 0, NOTHING, 0 }, { 0xC002, 0xC002, 0, NONE, 0, LOCK, 0 },
+	{ 0xC003, 0xC003, 0, NONE, 0, NOTHING, 0 }, { 0xC004, 0xC007, 0, NONE, 0, LFO, 0 }, { 0xC400, 0xC400, 0, PORT, 1, NONE, 0 },
+	{ 0xC400, 0xC407, 0, NONE, 0, NOISE, 0 }, { 0xC800, 0xC800, 0, PORT, 2, NONE, 0 }, { 0xC801, 0xC801, 0, NONE, 0, ASKS, 0 },
+	{ 0xC804, 0xC804, 0, NONE, 0, NOTHING, 0 }, { 0xC806, 0xC806, 0, NONE, 0, FLIP, 1 }, { 0xC807, 0xC807, 0, NONE, 0, FLIP, 2 },
+	{ 0xCC00, 0xCC00, 0, WATCHDOG, 0, PITCH, 0 },
+};
+static Area bigkonggx[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_CKONGG, SAME, MAP_CKONGG }, { 0xD400, 0xE3FF, 0, ROM, 0xD400, NOTHING, 0 },
+};
+static Area ckongmc[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_CKONGG_MAP_BASE, SAME, MAP_CKONGG_MAP_BASE },
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_DISCRETE, SAME, MAP_MOONCRST_MAP_DISCRETE }, { 0x6800, 0x6BFF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA001, 0xA002, 0, NONE, 0, NOTHING, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0, PORT, 2, NONE, 0 }, { 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB004, 0xB004, 0, NONE, 0, NOTHING, 0 },
+	{ 0xB006, 0xB006, 0, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 2 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area bagmanmc[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_CKONGG_MAP_BASE, SAME, MAP_CKONGG_MAP_BASE },
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST_MAP_DISCRETE, SAME, MAP_MOONCRST_MAP_DISCRETE }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 },
+	{ 0xA003, 0xA003, 0, NONE, 0, NOTHING, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 }, { 0xB000, 0xB000, 0, PORT, 2, NOTHING, 0 },
+	{ 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB002, 0xB002, 0, NONE, 0, TILE_BANK, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 1 },
+	{ 0xB007, 0xB007, 0, NONE, 0, FLIP, 2 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area bagmanmcIo[] = {
+	{ 0x0008, 0x0009, 0, NONE, 0, NOTHING, 0 },
+};
+static Area fantastc[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8803, 0x8803, 0, NONE, 0, PSG_ADDRESS, 0 },
+	{ 0x8807, 0x8807, 0, PSG, 0, NONE, 0 }, { 0x880B, 0x880B, 0, NONE, 0, PSG_DATA, 0 }, { 0x880C, 0x880C, 0, NONE, 0, PSG_ADDRESS, 1 },
+	{ 0x880D, 0x880D, 0, PSG, 1, NONE, 0 }, { 0x880E, 0x880E, 0, NONE, 0, PSG_DATA, 1 }, { 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x9BFF, 0x0400, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA000, 0x07FF, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0x07FF, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0x07FF, PORT, 2, NONE, 0 }, { 0xB000, 0xB000, 0x07F8, NONE, 0, ASKS, 0 }, { 0xB800, 0xB800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+	{ 0xFFFE, 0xFFFE, 0, OPEN, 0, NOTHING, 0 },
+};
+static Area zigzag[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x2000, 0x2FFF, 0, BANK, 0, NONE, 0 }, { 0x3000, 0x3FFF, 0, BANK, 1, NONE, 0 },
+	{ 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4FFF, 0, NONE, 0, OTHER, IS_ZIGZAG_PSG }, { 0x5000, 0x53FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x58FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0x07FF, PORT, 0, NONE, 0 }, { 0x6000, 0x6001, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0x6003, 0x6003, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6800, 0x6800, 0x07FF, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0x07FF, PORT, 2, NONE, 0 },
+	{ 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x7002, 0x7002, 0x07F8, NONE, 0, OTHER, IS_ZIGZAG_BANKS }, { 0x7004, 0x7004, 0x07F8, NONE, 0, STARS, 0 },
+	{ 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area gmgalax[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 },
+};
+static Area ozon1[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0, OBJECT, 0, OBJECT, 0 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 }, { 0x6802, 0x6802, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6806, 0x6806, 0, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0, NONE, 0, FLIP, 2 }, { 0x8100, 0x8103, 0, PPI, 0, PPI, 0 },
+};
+static Area ozon1Io[] = {
+	{ 0x0000, 0x0001, 0, NONE, 0, PSG_ODD, 0 },
+};
+static Area theend[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6801, 0x6801, 0x07F8, NONE, 0, ASKS, 0 }, { 0x6802, 0x6802, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0x6803, 0x6803, 0x07F8, NONE, 0, BACK, 0 }, { 0x6804, 0x6804, 0x07F8, NONE, 0, STARS, 0 }, { 0x6805, 0x6805, 0x07F8, NONE, 0, NONE, 0 },
+	{ 0x6806, 0x6806, 0x07F8, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0x07FF, WATCHDOG, 0, NONE, 0 },
+	{ 0x8000, 0xFFFF, 0, PPIS, 0, PPIS, 0 },
+};
+static Area namenayo[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x6FFF, 0, ROM, 0x5000, NOTHING, 0 },
+	{ 0xC800, 0xC8FF, 0, OBJECT, 0, OBJECT, 0 }, { 0xD000, 0xD3FF, 0, VIDEO, 0, VIDEO, 0 }, { 0xD800, 0xD800, 0, NONE, 0, NOTHING, 0 },
+	{ 0xE000, 0xE01F, 0, OTHER, IS_ROWS, OTHER, IS_ROWS }, { 0xE801, 0xE801, 0, NONE, 0, ASKS, 0 }, { 0xE806, 0xE806, 0x07F8, NONE, 0, FLIP, 1 },
+	{ 0xE807, 0xE807, 0x07F8, NONE, 0, FLIP, 2 }, { 0xF900, 0xF903, 0, PPI, 0, PPI, 0 }, { 0xFA00, 0xFA03, 0, PPI, 1, PPI, 1 },
+	{ 0xF000, 0xF000, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area froggervd[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_THEEND, SAME, MAP_THEEND }, { 0x7800, 0x7800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area mandinka[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x97FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0, OBJECT, 0, OBJECT, 0 }, { 0xA001, 0xA001, 0, NONE, 0, ASKS, 0 }, { 0xA002, 0xA002, 0, NONE, 0, NOTHING, 0 },
+	{ 0xA003, 0xA003, 0, NONE, 0, BACK, 0 }, { 0xA006, 0xA006, 0, NONE, 0, FLIP, 1 }, { 0xA007, 0xA007, 0, NONE, 0, FLIP, 2 },
+	{ 0xA800, 0xA800, 0, WATCHDOG, 0, NONE, 0 }, { 0xB000, 0xB003, 0, PPI, 0, PPI, 0 }, { 0xB800, 0xB803, 0, PPI, 1, PPI, 1 },
+};
+static Area explorer[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6800, 0x6800, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6801, 0x6801, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0x6802, 0x6802, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6803, 0x6803, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6804, 0x6804, 0x07F8, NONE, 0, NOTHING, 0 },
+	{ 0x6805, 0x6805, 0x07F8, NONE, 0, NONE, 0 }, { 0x6806, 0x6806, 0x07F8, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0x7000, 0x7000, 0x07FF, WATCHDOG, 0, WATCHDOG, 0 }, { 0x8000, 0x8000, 0x0FFC, PORT, 0, NONE, 0 }, { 0x8000, 0x8000, 0x0FFF, NONE, 0, LATCH, 0 },
+	{ 0x8001, 0x8001, 0x0FFC, PORT, 1, NONE, 0 }, { 0x8002, 0x8002, 0x0FFC, PORT, 2, NONE, 0 }, { 0x8003, 0x8003, 0x0FFC, PORT, 3, NONE, 0 },
+	{ 0x9000, 0x9000, 0x0FFF, NONE, 0, CONTROL, 1 },
+};
+static Area astroamb[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x6800, 0x6807, 0, NONE, 0, NOISE, 0 }, { 0x7000, 0x7000, 0, PORT, 2, NONE, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7002, 0x7002, 0, NONE, 0, NOTHING, 0 }, { 0x7003, 0x7003, 0, NONE, 0, BACK, 0 },
+	{ 0x7004, 0x7004, 0, NONE, 0, STARS, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 },
+	{ 0x7800, 0x7800, 0, WATCHDOG, 0, PITCH, 0 },
+};
+static Area scobra[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0x4000, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0x4400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x90FF, 0x4700, OBJECT, 0, OBJECT, 0 }, { 0x9800, 0x9803, 0x47FC, PPI, 0, PPI, 0 }, { 0xA000, 0xA003, 0x47FC, PPI, 1, PPI, 1 },
+	{ 0xA801, 0xA801, 0x47F8, NONE, 0, ASKS, 0 }, { 0xA802, 0xA802, 0x47F8, NONE, 0, NOTHING, 0 }, { 0xA803, 0xA803, 0x47F8, NONE, 0, BACK, 0 },
+	{ 0xA804, 0xA804, 0x47F8, NONE, 0, STARS, 0 }, { 0xA805, 0xA805, 0x47F8, NONE, 0, NONE, 0 }, { 0xA806, 0xA806, 0x47F8, NONE, 0, FLIP, 1 },
+	{ 0xA807, 0xA807, 0x47F8, NONE, 0, FLIP, 2 }, { 0xB000, 0xB000, 0x47FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area mimonkey[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x90FF, 0, OBJECT, 0, OBJECT, 0 }, { 0x9800, 0x9803, 0, PPI, 0, PPI, 0 }, { 0xA000, 0xA003, 0, PPI, 1, PPI, 1 },
+	{ 0xA800, 0xA802, 0, NONE, 0, TILE_BANK, 0 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 }, { 0xA804, 0xA804, 0, NONE, 0, BACK, 0 },
+	{ 0xA806, 0xA806, 0, NONE, 0, FLIP, 1 }, { 0xA807, 0xA807, 0, NONE, 0, FLIP, 2 }, { 0xB000, 0xB000, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0xC000, 0xFFFF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area mimonscr[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0, OBJECT, 0, OBJECT, 0 }, { 0x6800, 0x6802, 0, NONE, 0, TILE_BANK, 0 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 },
+	{ 0x6804, 0x6804, 0, NONE, 0, BACK, 0 }, { 0x6806, 0x6806, 0, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0, NONE, 0, FLIP, 2 },
+	{ 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 }, { 0x8100, 0x8103, 0, PPI, 0, PPI, 0 }, { 0x8200, 0x8203, 0, PPI, 1, PPI, 1 },
+	{ 0xC000, 0xFFFF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area scorpion[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_THEEND, SAME, MAP_THEEND }, { 0x5800, 0x67FF, 0, ROM, 0x5800, NOTHING, 0 },
+};
+static Area ckongs[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_CKONGG_MAP_BASE, SAME, MAP_CKONGG_MAP_BASE }, { 0x6800, 0x6BFF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x7000, 0x7003, 0, PPI, 0, PPI, 0 }, { 0x7800, 0x7803, 0, PPI, 1, PPI, 1 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 },
+	{ 0xA802, 0xA802, 0, NONE, 0, NOTHING, 0 }, { 0xA803, 0xA803, 0, NONE, 0, NOTHING, 0 }, { 0xA805, 0xA805, 0, NONE, 0, NOTHING, 0 },
+	{ 0xA806, 0xA806, 0, NONE, 0, FLIP, 1 }, { 0xA807, 0xA807, 0, NONE, 0, FLIP, 2 }, { 0xB000, 0xB000, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area anteateruk[] = {
+	{ 0x0000, 0x03FF, 0, ROM, 0, NOTHING, 0 }, { 0x0400, 0x0BFF, 0, RAM, 0, RAM, 0 }, { 0x0C00, 0x0FFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x1001, 0x1001, 0x01F8, NONE, 0, ASKS, 0 }, { 0x1002, 0x1002, 0x01F8, NONE, 0, NOTHING, 0 }, { 0x1003, 0x1003, 0x01F8, NONE, 0, BACK, 0 },
+	{ 0x1004, 0x1004, 0x01F8, NONE, 0, STARS, 0 }, { 0x1005, 0x1005, 0x01F8, NONE, 0, NONE, 0 }, { 0x1006, 0x1006, 0x01F8, NONE, 0, FLIP, 1 },
+	{ 0x1007, 0x1007, 0x01F8, NONE, 0, FLIP, 2 }, { 0x1200, 0x12FF, 0x0100, OBJECT, 0, OBJECT, 0 }, { 0x1400, 0x1400, 0x03FF, WATCHDOG, 0, NONE, 0 },
+	{ 0x4000, 0xBFFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0xC000, 0xC003, 0x3EFC, PPI, 1, PPI, 1 }, { 0xC100, 0xC103, 0x3EFC, PPI, 0, PPI, 0 },
+};
+static Area spactrai[] = {
+	{ 0x0000, 0x01FF, 0, ROM, 0, NOTHING, 0 }, { 0x0200, 0x05FF, 0, RAM, 0, RAM, 0 }, { 0x0600, 0x11FF, 0, ROM, 0x600, NOTHING, 0 },
+	{ 0x1200, 0x15FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x1600, 0x4FFF, 0, ROM, 0x1600, NOTHING, 0 }, { 0x6004, 0x6007, 0x07F8, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6807, 0x07F8, NONE, 0, NOISE, 0 }, { 0x7800, 0x7800, 0x07FF, NONE, 0, PITCH, 0 }, { 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0x7004, 0x7004, 0x07F8, NONE, 0, STARS, 0 }, { 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0, PORT, 2, NONE, 0 },
+	{ 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 }, { 0xFE00, 0xFEFF, 0, OBJECT, 0, OBJECT, 0 },
+};
+static Area anteaterg[] = {
+	{ 0x0000, 0x03FF, 0, ROM, 0, NOTHING, 0 }, { 0x0400, 0x0BFF, 0, RAM, 0, RAM, 0 }, { 0x0C00, 0x0FFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x2000, 0x20FF, 0x0300, OBJECT, 0, OBJECT, 0 }, { 0x2400, 0x2403, 0x01FC, PPI, 1, PPI, 1 }, { 0x2601, 0x2601, 0x01F8, NONE, 0, ASKS, 0 },
+	{ 0x2602, 0x2602, 0x01F8, NONE, 0, NOTHING, 0 }, { 0x2603, 0x2603, 0x01F8, NONE, 0, BACK, 0 }, { 0x2604, 0x2604, 0x01F8, NONE, 0, STARS, 0 },
+	{ 0x2605, 0x2605, 0x01F8, NONE, 0, NONE, 0 }, { 0x2606, 0x2606, 0x01F8, NONE, 0, FLIP, 1 }, { 0x2607, 0x2607, 0x01F8, NONE, 0, FLIP, 2 },
+	{ 0x4000, 0x7BFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x7C00, 0x7FFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x8000, 0xBFFF, 0, ROM, 0x8000, NOTHING, 0 },
+	{ 0xF400, 0xF400, 0x01FF, WATCHDOG, 0, NONE, 0 }, { 0xF600, 0xF603, 0x01FC, PPI, 0, PPI, 0 },
+};
+static Area anteatergg[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN_MAP_DISCRETE, SAME, MAP_GALAXIAN_MAP_DISCRETE }, { 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 },
+	{ 0x4000, 0x4FFF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5800, 0x58FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x6000, 0x6000, 0x07FF, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0x07FF, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0x07FF, PORT, 2, NONE, 0 },
+	{ 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x7004, 0x7004, 0x07F8, NONE, 0, STARS, 0 }, { 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 },
+	{ 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area jungsub[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x58FF, 0, OBJECT, 0, OBJECT, 0 }, { 0x5900, 0x5AFF, 0, OPEN, 0, NOTHING, 0 }, { 0x6000, 0x6000, 0x07FF, PORT, 0, NONE, 0 },
+	{ 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6184, 0x6184, 0, NONE, 0, NOTHING, 0 }, { 0x6186, 0x6186, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6800, 0x6800, 0x07FF, PORT, 1, NONE, 0 }, { 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 },
+	{ 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 }, { 0x7800, 0x7800, 0, NONE, 0, NOTHING, 0 },
+};
+static Area jungsubIo[] = {
+	{ 0x0000, 0x0000, 0x000F, NONE, 0, LATCH, 0 },
+};
+static Area frogger[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+	{ 0xA800, 0xABFF, 0x0400, VIDEO, 0, VIDEO, 0 }, { 0xB000, 0xB0FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0xB808, 0xB808, 0x07E3, NONE, 0, ASKS, 0 },
+	{ 0xB80C, 0xB80C, 0x07E3, NONE, 0, FLIP, 2 }, { 0xB810, 0xB810, 0x07E3, NONE, 0, FLIP, 1 }, { 0xB818, 0xB818, 0x07E3, NONE, 0, NOTHING, 0 },
+	{ 0xB81C, 0xB81C, 0x07E3, NONE, 0, NOTHING, 0 }, { 0xC000, 0xFFFF, 0, PPIS, 1, PPIS, 1 },
+};
+static Area turtles[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0x4000, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0x4400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0x4700, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA000, 0x47C7, NONE, 0, BACK, 1 }, { 0xA008, 0xA008, 0x47C7, NONE, 0, ASKS, 0 },
+	{ 0xA010, 0xA010, 0x47C7, NONE, 0, FLIP, 2 }, { 0xA018, 0xA018, 0x47C7, NONE, 0, FLIP, 1 }, { 0xA020, 0xA020, 0x47C7, NONE, 0, BACK, 2 },
+	{ 0xA028, 0xA028, 0x47C7, NONE, 0, BACK, 3 }, { 0xA030, 0xA030, 0x47C7, NONE, 0, NOTHING, 0 }, { 0xA038, 0xA038, 0x47C7, NONE, 0, NOTHING, 0 },
+	{ 0xA800, 0xA800, 0x47FF, WATCHDOG, 0, NONE, 0 }, { 0xB000, 0xB03F, 0x47C0, PPI, 0x40, PPI, 0x40 }, { 0xB800, 0xB83F, 0x47C0, PPI, 0x41, PPI, 0x41 },
+};
+static Area turpinnv[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6800, 0x6800, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6801, 0x6801, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0x6802, 0x6802, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6803, 0x6803, 0x07F8, NONE, 0, BACK, 3 }, { 0x6804, 0x6804, 0x07F8, NONE, 0, BACK, 2 },
+	{ 0x6805, 0x6805, 0x07F8, NONE, 0, BACK, 1 }, { 0x6806, 0x6806, 0x07F8, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0x7000, 0x7000, 0x07FF, WATCHDOG, 0, NONE, 0 }, { 0x8100, 0x8103, 0, PPI, 0, PPI, 0 }, { 0x8200, 0x8203, 0, PPI, 1, PPI, 1 },
+	{ 0xC000, 0xCFFF, 0, ROM, 0x4000, NOTHING, 0 },
+};
+static Area amigo2[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x4000, 0, PORT, 0, LATCH, 0 }, { 0x4001, 0x4001, 0, PORT, 1, NONE, 0 },
+	{ 0x4002, 0x4002, 0, PORT, 2, NONE, 0 }, { 0x4003, 0x4003, 0, PORT, 3, NONE, 0 }, { 0x5000, 0x5000, 0, NONE, 0, CONTROL, 0 },
+	{ 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9000, 0x90FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0xA000, 0xA000, 0, NONE, 0, BACK, 1 }, { 0xA008, 0xA008, 0, NONE, 0, ASKS, 0 }, { 0xA010, 0xA010, 0, NONE, 0, FLIP, 2 },
+	{ 0xA018, 0xA018, 0, NONE, 0, FLIP, 1 }, { 0xA020, 0xA020, 0, NONE, 0, BACK, 2 }, { 0xA028, 0xA028, 0, NONE, 0, BACK, 3 },
+	{ 0xA030, 0xA030, 0, NONE, 0, NOTHING, 0 }, { 0xA038, 0xA038, 0, NONE, 0, NOTHING, 0 }, { 0xA800, 0xA800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area turpins[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA003, 0, PPI, 0, PPI, 0 }, { 0xA030, 0xA030, 0, NONE, 0, NOTHING, 0 },
+	{ 0xA038, 0xA038, 0, NONE, 0, NOTHING, 0 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 }, { 0xA806, 0xA806, 0, NONE, 0, FLIP, 1 },
+	{ 0xA807, 0xA807, 0, NONE, 0, FLIP, 2 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 }, { 0xC000, 0xC003, 0, PPI, 1, PPI, 1 },
+};
+static Area sfx[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6800, 0x6800, 0x07F8, NONE, 0, BACK, 1 }, { 0x6801, 0x6801, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0x6802, 0x6802, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6803, 0x6803, 0x07F8, NONE, 0, BACK, 3 }, { 0x6804, 0x6804, 0x07F8, NONE, 0, STARS, 0 },
+	{ 0x6805, 0x6805, 0x07F8, NONE, 0, BACK, 2 }, { 0x6806, 0x6806, 0x07F8, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0x7000, 0x7FFF, 0, ROM, 0x7000, NOTHING, 0 }, { 0x8000, 0xBFFF, 0, PPIS, 0, PPIS, 0 }, { 0xC000, 0xEFFF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area monsterz[] = {
+	{ 0x0000, 0x37FF, 0, ROM, 0, NOTHING, 0 }, { 0x3800, 0x3FFF, 0, RAM, 0, RAM, 0 }, { 0x4000, 0x47FF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 }, { 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6800, 0x6800, 0x07F8, NONE, 0, BACK, 1 },
+	{ 0x6801, 0x6801, 0x07F8, NONE, 0, ASKS, 0 }, { 0x6802, 0x6802, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x6803, 0x6803, 0x07F8, NONE, 0, BACK, 3 },
+	{ 0x6804, 0x6804, 0x07F8, NONE, 0, STARS, 0 }, { 0x6805, 0x6805, 0x07F8, NONE, 0, BACK, 2 }, { 0x6806, 0x6806, 0x07F8, NONE, 0, FLIP, 1 },
+	{ 0x6807, 0x6807, 0x07F8, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, OPEN, 0, NONE, 0 }, { 0x8000, 0xBFFF, 0, PPIS, 0, PPIS, 0 },
+	{ 0xC000, 0xD7FF, 0, ROM, 0xC000, NOTHING, 0 }, { 0xD800, 0xDFFF, 0, OTHER, IS_SHIFTER1, NONE, 0 },
+};
+static Area jumpbugbrf[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x50FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0x07FF, PORT, 0, NONE, 0 }, { 0x6002, 0x6006, 0x07F8, NONE, 0, TILE_BANK, 0 },
+	{ 0x6800, 0x6800, 0x07FF, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0x07FF, PORT, 2, NONE, 0 }, { 0x7001, 0x7001, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0x7002, 0x7002, 0x07F8, NONE, 0, NOTHING, 0 }, { 0x7004, 0x7004, 0x07F8, NONE, 0, STARS, 0 }, { 0x7006, 0x7006, 0x07F8, NONE, 0, FLIP, 1 },
+	{ 0x7007, 0x7007, 0x07F8, NONE, 0, FLIP, 2 }, { 0x8000, 0xAFFF, 0, ROM, 0x8000, NOTHING, 0 }, { 0xB000, 0xBFFF, 0, GUARD, BY_JUMPBUG, NONE, 0 },
+};
+static Area jumpbug[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_JUMPBUGBRF, SAME, MAP_JUMPBUGBRF }, { 0x5800, 0x5800, 0x00FF, NONE, 0, PSG_DATA, 0 },
+	{ 0x5900, 0x5900, 0x00FF, NONE, 0, PSG_ADDRESS, 0 },
+};
+static Area frogf[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x90FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0xA802, 0xA802, 0x07F1, NONE, 0, FLIP, 1 }, { 0xA804, 0xA804, 0x07F1, NONE, 0, ASKS, 0 },
+	{ 0xA806, 0xA806, 0x07F1, NONE, 0, FLIP, 2 }, { 0xA808, 0xA808, 0x07F1, NONE, 0, NOTHING, 0 }, { 0xA80E, 0xA80E, 0x07F1, NONE, 0, NOTHING, 0 },
+	{ 0xB800, 0xB800, 0x07FF, WATCHDOG, 0, NONE, 0 }, { 0xC000, 0xFFFF, 0, PPIS, 2, PPIS, 2 },
+};
+static Area mshuttle[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA000, 0xA000, 0, NONE, 0, ASKS, 0 },
+	{ 0xA001, 0xA001, 0, NONE, 0, STARS, 0 }, { 0xA002, 0xA002, 0, NONE, 0, FLIP, 3 }, { 0xA004, 0xA004, 0, NONE, 0, OTHER, IS_SAMPLE_START },
+	{ 0xA007, 0xA007, 0, NONE, 0, OTHER, IS_SHUTTLE_PSG }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 }, { 0xA800, 0xA800, 0, NONE, 0, OTHER, IS_SAMPLE_RATE },
+	{ 0xB000, 0xB000, 0, PORT, 2, NONE, 0 }, { 0xB000, 0xB000, 0, NONE, 0, OTHER, IS_SAMPLE_VOLUME }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area mshuttleDecryptedOpcodes[] = {
+	{ 0x0000, 0x7FFF, 0, DECODED, 0, NOTHING, 0 },
+};
+static Area mshuttlePortmap[] = {
+	{ 0x0008, 0x0008, 0, NONE, 0, OTHER, IS_SHUTTLE_ADDRESS }, { 0x0009, 0x0009, 0, NONE, 0, OTHER, IS_SHUTTLE_DATA }, { 0x000C, 0x000C, 0, PSG, 0, NONE, 0 },
+};
+static Area fourplay[] = {
+	{ 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x58FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 },
+	{ 0x7000, 0x7000, 0, PORT, 2, NONE, 0 }, { 0x7800, 0x7FFF, 0, WATCHDOG, 0, NONE, 0 }, { 0x6000, 0x6001, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6002, 0x6002, 0, NONE, 0, NOTHING, 0 }, { 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6807, 0, NONE, 0, NOISE, 0 }, { 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7002, 0x7003, 0, NONE, 0, OTHER, IS_FOURPLAY },
+	{ 0x7004, 0x7004, 0, NONE, 0, STARS, 0 }, { 0x7005, 0x7005, 0, NONE, 0, NOTHING, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 },
+	{ 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 }, { 0x7008, 0x7008, 0, NONE, 0, NOTHING, 0 }, { 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 },
+};
+static Area videight[] = {
+	{ 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x58FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 },
+	{ 0x7000, 0x7000, 0, PORT, 2, NONE, 0 }, { 0x7800, 0x7FFF, 0, WATCHDOG, 0, NONE, 0 }, { 0x6000, 0x6002, 0, NONE, 0, OTHER, IS_VIDEIGHT2 },
+	{ 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 }, { 0x6800, 0x6807, 0, NONE, 0, NOISE, 0 },
+	{ 0x6808, 0x68FF, 0, NONE, 0, NOTHING, 0 }, { 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7002, 0x7005, 0, NONE, 0, OTHER, IS_VIDEIGHT1 },
+	{ 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 }, { 0x7008, 0x7008, 0, NONE, 0, NOTHING, 0 },
+	{ 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 },
+};
+static Area tenspot[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN, SAME, MAP_GALAXIAN }, { 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 },
+	{ 0x6002, 0x6002, 0x07F8, NONE, 0, OTHER, IS_TEN_BANK }, { 0x7000, 0x7000, 0, OTHER, IS_TEN_SWITCHES, NONE, 0 },
+};
+static Area sbhoeiMapDiscrete[] = {
+	{ 0xA000, 0xA000, 0x07F8, NONE, 0, NOISE, 8 }, { 0xA001, 0xA001, 0x07F8, NONE, 0, NOISE, 9 }, { 0xA803, 0xA803, 0x07F8, NONE, 0, NOISE, 0xA },
+	{ 0xA805, 0xA805, 0x07F8, NONE, 0, NOISE, 5 }, { 0xA806, 0xA807, 0x07F8, NONE, 0, NOISE, 6 }, { 0xB800, 0xB800, 0x07FF, NONE, 0, PITCH, 0 },
+};
+static Area sbhoei[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8800, 0x07FF, NONE, 0, OTHER, IS_SBHOEI },
+	{ 0x8800, 0x8800, 0x07FF, OTHER, IS_SBHOEI_BUSY, NONE, 0 }, { 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x98FF, 0x0700, OBJECT, 0, OBJECT, 0 }, { 0xA000, 0xA000, 0x07FF, PORT, 0, NONE, 0 }, { 0xA002, 0xA006, 0x07F8, NONE, 0, TILE_BANK, 0 },
+	{ 0xA800, 0xA800, 0x07FF, PORT, 1, NONE, 0 }, { 0xB000, 0xB000, 0x07FF, PORT, 2, NONE, 0 }, { 0xB000, 0xB000, 0x07F8, NONE, 0, ASKS, 0 },
+	{ 0xB004, 0xB004, 0x07F8, NONE, 0, STARS, 0 }, { 0xB006, 0xB006, 0x07F8, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0x07F8, NONE, 0, FLIP, 2 },
+	{ 0xB800, 0xB800, 0x07FF, WATCHDOG, 0, NONE, 0 }, { 0x0000, 0xFFFF, 0, SAME, MAP_SBHOEI_MAP_DISCRETE, SAME, MAP_SBHOEI_MAP_DISCRETE },
+};
+static Area froggeram[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0, PPIS, 3, PPIS, 3 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 },
+	{ 0x8800, 0x8800, 0, WATCHDOG, 0, NONE, 0 }, { 0xA800, 0xABFF, 0, VIDEO, 0, VIDEO, 0 }, { 0xB000, 0xB0FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0xB801, 0xB801, 0, NONE, 0, ASKS, 0 }, { 0xB802, 0xB802, 0, NONE, 0, NOTHING, 0 }, { 0xB806, 0xB806, 0, NONE, 0, FLIP, 1 },
+	{ 0xB807, 0xB807, 0, NONE, 0, FLIP, 2 },
+};
+static Area guttangt[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x2000, 0x27FF, 0, BANK, 0, NONE, 0 }, { 0x2800, 0x3FFF, 0, ROM, 0x2800, NOTHING, 0 },
+	{ 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5800, 0x58FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x6000, 0x6000, 0, PORT, 0, OTHER, IS_GUTTANGT }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 },
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN_MAP_DISCRETE, SAME, MAP_GALAXIAN_MAP_DISCRETE }, { 0x7000, 0x7000, 0, PORT, 2, NONE, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 },
+	{ 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area guttangts3[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_GALAXIAN_MAP_DISCRETE, SAME, MAP_GALAXIAN_MAP_DISCRETE }, { 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 },
+	{ 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5800, 0x58FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0, PORT, 2, NONE, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 },
+	{ 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 }, { 0x8000, 0x87FF, 0, ROM, 0x4000, NOTHING, 0 },
+};
+static Area froggerSound[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0x1C00, RAM, 0, RAM, 0 }, { 0x6000, 0x6FFF, 0x1000, NONE, 0, FILTER, 0 },
+};
+static Area froggerSoundPortmap[] = {
+	{ 0x0000, 0x00FF, 0, PSGS, 1, PSGS, 1 },
+};
+static Area konamiSound[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x6C00, RAM, 0, RAM, 0 }, { 0x9000, 0x9FFF, 0x6000, NONE, 0, FILTER, 0 },
+};
+static Area konamiSoundPortmap[] = {
+	{ 0x0000, 0x00FF, 0, PSGS, 0, PSGS, 0 },
+};
+static Area monsterzSound[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_KONAMI_SOUND, SAME, MAP_KONAMI_SOUND }, { 0x0000, 0x4FFF, 0, ROM, 0, NOTHING, 0 },
+	{ 0xD000, 0xD000, 0, OTHER, IS_SHIFTER2, NONE, 0 }, { 0xD000, 0xD000, 0, NONE, 0, OTHER, IS_SHIFTER1 },
+};
+static Area monsterzSoundPortmap[] = {
+	{ 0x0000, 0x00FF, 0, PSGS, 0, PSGS, 3 },
+};
+static Area monsterzSample[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_SFX_SAMPLE, SAME, MAP_SFX_SAMPLE }, { 0x4000, 0x5FFF, 0, OPEN, 0, NOTHING, 0 },
+	{ 0x4000, 0x4000, 0, NONE, 0, OTHER, IS_SHIFTER2 },
+};
+static Area checkmanSound[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x2000, 0x23FF, 0, RAM, 0, RAM, 0 },
+};
+static Area checkmanSoundPortmap[] = {
+	{ 0x0003, 0x0003, 0, LATCH, 0, NONE, 0 }, { 0x0004, 0x0005, 0, NONE, 0, PSG_EVEN, 0 }, { 0x0006, 0x0006, 0, PSG, 0, NONE, 0 },
+};
+static Area checkmajSound[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0, RAM, 0, RAM, 0 }, { 0xA000, 0xA001, 0, NONE, 0, PSG_EVEN, 0 },
+	{ 0xA002, 0xA002, 0, PSG, 0, NONE, 0 },
+};
+static Area takeoffSound[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x6C00, RAM, 0, RAM, 0 },
+};
+static Area takeoffSoundPortmap[] = {
+	{ 0x0020, 0x0020, 0, TIMER, 0, NONE, 0 }, { 0x0040, 0x0040, 0, NONE, 0, PSG_ADDRESS, 0 }, { 0x0080, 0x0080, 0, PSG, 0, PSG_DATA, 0 },
+};
+static Area scorpionSound[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_KONAMI_SOUND, SAME, MAP_KONAMI_SOUND }, { 0x3000, 0x3000, 0, OTHER, IS_TALKER, NONE, 0 },
+};
+static Area scorpionSoundPortmap[] = {
+	{ 0x0000, 0x00FF, 0, PSGS, 2, PSGS, 2 },
+};
+static Area turpinsSound[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_KONAMI_SOUND, SAME, MAP_KONAMI_SOUND }, { 0x9000, 0x9000, 0, TIMER, 0, NONE, 0 },
+};
+static Area kingball[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0xB000, 0xB000, 0x07F8, NONE, 0, OTHER, IS_KINGBALL1 },
+	{ 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 }, { 0xB002, 0xB002, 0x07F8, NONE, 0, OTHER, IS_KINGBALL2 },
+	{ 0xB003, 0xB003, 0x07F8, NONE, 0, OTHER, IS_KINGBALL3 }, { 0xB004, 0xB004, 0x07F8, NONE, 0, NOTHING, 0 },
+};
+static Area kingballSound[] = {
+	{ 0x0000, 0x03FF, 0x1C00, RAM, 0, RAM, 0 }, { 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 },
+};
+static Area kingballSoundPortmap[] = {
+	{ 0x0000, 0x0000, 0x00FF, LATCH, 0, OTHER, IS_DAC },
+};
+static Area sfxSample[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x6C00, RAM, 0, RAM, 0 },
+};
+static Area sfxSamplePortmap[] = {
+	{ 0x0000, 0x00FF, 0, OTHER, IS_SFX, OTHER, IS_SFX },
+};
+static Area sbhoeiSound[] = {
+	{ 0x0000, 0x07FF, 0, ROM, 0, NOTHING, 0 },
+};
+static Area sbhoeiSoundIo[] = {
+	{ 0x0000, 0x00FF, 0, BANK, 3, NONE, 0 },
+};
+static Area oldMooncrst[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9400, 0x97FF, 0, VIDEO, 0, NONE, 0 }, { 0x9800, 0x983F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9840, 0x985F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x9860, 0x987F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x9880, 0x98FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 },
+	{ 0xA002, 0xA002, 0, NONE, 0, TILE_BANK, 0 }, { 0xA003, 0xA003, 0, NONE, 0, NOTHING, 0 }, { 0xA004, 0xA007, 0, NONE, 0, LFO, 0 },
+	{ 0xA800, 0xA800, 0, PORT, 1, NONE, 0 }, { 0xA800, 0xA802, 0, NONE, 0, NOISE, 0 }, { 0xA803, 0xA803, 0, NONE, 0, NOISE, 3 },
+	{ 0xA805, 0xA805, 0, NONE, 0, NOISE, 5 }, { 0xA806, 0xA807, 0, NONE, 0, NOISE, 6 }, { 0xB000, 0xB000, 0, PORT, 6, ASKS, 0 },
+	{ 0xB004, 0xB004, 0, NONE, 0, STARS, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 2 },
+	{ 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 }, { 0xB800, 0xB800, 0, NONE, 0, PITCH, 0 },
+};
+static Area oldHustlerb3[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x983F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9840, 0x985F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9860, 0x987F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9880, 0x98FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 2 },
+	{ 0xB007, 0xB007, 0, NONE, 0, FLIP, 1 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0, PORT, 6, NONE, 0 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 }, { 0xA004, 0xA007, 0, NONE, 0, LFO, 0 },
+	{ 0xA800, 0xA802, 0, NONE, 0, NOISE, 0 }, { 0xA803, 0xA803, 0, NONE, 0, NOISE, 3 }, { 0xA805, 0xA805, 0, NONE, 0, NOISE, 5 },
+	{ 0xA806, 0xA807, 0, NONE, 0, NOISE, 6 }, { 0xB800, 0xB800, 0, NONE, 0, PITCH, 0 },
+};
+static Area oldDevilfshv[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5800, 0x583F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5840, 0x585F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x5860, 0x587F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x5880, 0x58FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6802, 0, NONE, 0, NOISE, 0 }, { 0x6803, 0x6803, 0, NONE, 0, NOISE, 3 }, { 0x6805, 0x6805, 0, NONE, 0, NOISE, 5 },
+	{ 0x6806, 0x6807, 0, NONE, 0, NOISE, 6 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x7000, 0x7000, 0, PORT, 6, NONE, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 2 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 1 },
+	{ 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 }, { 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 },
+};
+static Area oldJunglekv[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x983F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9840, 0x985F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9860, 0x987F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9880, 0x98FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0, PORT, 6, ASKS, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 2 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 1 },
+	{ 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area oldDkingjrv[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, BANK, 0, NONE, 0 }, { 0x4800, 0x5FFF, 0, ROM, 0x4800, NOTHING, 0 },
+	{ 0x6000, 0x67FF, 0, BANK, 1, NONE, 0 }, { 0x6800, 0x7FFF, 0, ROM, 0x6800, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 },
+	{ 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9800, 0x983F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9840, 0x985F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x9860, 0x987F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x9880, 0x98FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 },
+	{ 0xA800, 0xA800, 0, PORT, 1, NONE, 0 }, { 0xB000, 0xB000, 0, PORT, 6, ASKS, 0 }, { 0xB001, 0xB001, 0, NONE, 0, OTHER, IS_DKINGJR },
+	{ 0xB006, 0xB006, 0, NONE, 0, FLIP, 2 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 1 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area oldDkingjrvIo[] = {
+	{ 0x0080, 0x0080, 0, NONE, 0, OTHER, IS_BANKS }, { 0x00C0, 0x00C0, 0, NONE, 0, LATCH, 0 },
+};
+static Area oldDkingjrvAudio[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0, RAM, 0, RAM, 0 }, { 0x6000, 0x6000, 0, NONE, 0, OTHER, IS_BANK_1 },
+	{ 0x6001, 0x6001, 0, NONE, 0, OTHER, IS_BANK_0 }, { 0x7800, 0x7800, 0, LATCH, 0, NOTHING, 0 },
+};
+static Area oldDkingjrvAudioIo[] = {
+	{ 0x0080, 0x0080, 0, NONE, 0, PSG_DATA, 0 }, { 0x00C0, 0x00C0, 0, NONE, 0, PSG_ADDRESS, 0 },
+};
+static Area oldDingov[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9800, 0x983F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9840, 0x985F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9860, 0x987F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9880, 0x98FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NONE, 0 },
+	{ 0xB000, 0xB000, 0, PORT, 6, NONE, 0 }, { 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 2 },
+	{ 0xB007, 0xB007, 0, NONE, 0, FLIP, 1 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area oldScramblb[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6000, 0x6001, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 },
+	{ 0x6800, 0x6802, 0, NONE, 0, NOISE, 0 }, { 0x6803, 0x6803, 0, NONE, 0, NOISE, 3 }, { 0x6805, 0x6805, 0, NONE, 0, NOISE, 5 },
+	{ 0x6806, 0x6807, 0, NONE, 0, NOISE, 6 }, { 0x7000, 0x7000, 0, PORT, 2, NONE, 0 }, { 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 },
+	{ 0x7002, 0x7002, 0, NONE, 0, NOTHING, 0 }, { 0x7003, 0x7003, 0, NONE, 0, BACK, 0 }, { 0x7004, 0x7004, 0, NONE, 0, STARS, 0 },
+	{ 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 }, { 0x8102, 0x8102, 0, GUARD, BY_SCRAMBLB1, NONE, 0 }, { 0x8202, 0x8202, 0, GUARD, BY_SCRAMBLB2, NONE, 0 },
+};
+static Area oldScrambCommon[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, NONE, 0, VIDEO, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x5800, 0x5FFF, 0, VALUE, 0x25, NONE, 0 },
+	{ 0x6000, 0x6007, 0, BITS, 0, NONE, 0 }, { 0x6800, 0x6807, 0, BITS, 1, NONE, 0 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 },
+	{ 0x6804, 0x6804, 0, NONE, 0, STARS, 0 }, { 0x6806, 0x6806, 0, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0, NONE, 0, FLIP, 2 },
+	{ 0x7000, 0x7007, 0, WATCHDOG, 0, NONE, 0 }, { 0x7006, 0x7006, 0, NONE, 0, NOTHING, 0 }, { 0x7007, 0x7007, 0, NONE, 0, NOTHING, 0 },
+	{ 0x7800, 0x7807, 0, BITS, 2, NONE, 0 }, { 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 },
+};
+static Area oldScramb2[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_OLD_SCRAMB_COMMON, SAME, MAP_OLD_SCRAMB_COMMON }, { 0x6802, 0x6802, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldScramb3[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_OLD_SCRAMB_COMMON, SAME, MAP_OLD_SCRAMB_COMMON }, { 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldScrambler[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5800, 0x587F, 0, RAM, 0xC00, RAM, 0xC00 }, { 0x5880, 0x58BF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x58C0, 0x58DF, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x58E0, 0x58FF, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 },
+	{ 0x6000, 0x6001, 0, NONE, 0, NOTHING, 0 }, { 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x6800, 0x6802, 0, NONE, 0, NOISE, 0 }, { 0x6803, 0x6803, 0, NONE, 0, NOISE, 3 },
+	{ 0x6805, 0x6805, 0, NONE, 0, NOISE, 5 }, { 0x6806, 0x6807, 0, NONE, 0, NOISE, 6 }, { 0x7000, 0x7000, 0, PORT, 2, ASKS, 0 },
+	{ 0x7002, 0x7002, 0, NONE, 0, NOTHING, 0 }, { 0x7003, 0x7003, 0, NONE, 0, BACK, 0 }, { 0x7004, 0x7004, 0, NONE, 0, STARS, 0 },
+	{ 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 }, { 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 }, { 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0x7800, 0x7800, 0, NONE, 0, PITCH, 0 }, { 0x8202, 0x8202, 0, VALUE, 0xFF, NONE, 0 },
+};
+static Area oldScrambleo[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_OLD_SCRAMBLER, SAME, MAP_OLD_SCRAMBLER }, { 0x7000, 0x7000, 0, NONE, 0, NOTHING, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 },
+};
+static Area old4in1[] = {
+	{ 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x5000, 0x53FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5400, 0x57FF, 0, VIDEO, 0, NONE, 0 }, { 0x5800, 0x583F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5840, 0x585F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5860, 0x587F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5880, 0x58FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 },
+	{ 0x6000, 0x6001, 0, NONE, 0, NOTHING, 0 }, { 0x6003, 0x6003, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6007, 0, NONE, 0, LFO, 0 },
+	{ 0x6800, 0x6800, 0, PORT, 1, NONE, 0 }, { 0x6800, 0x6807, 0, NONE, 0, NOISE, 0 }, { 0x7000, 0x7000, 0, PORT, 6, NONE, 0 },
+	{ 0x7001, 0x7001, 0, NONE, 0, ASKS, 0 }, { 0x7004, 0x7004, 0, NONE, 0, STARS, 0 }, { 0x7006, 0x7006, 0, NONE, 0, FLIP, 1 },
+	{ 0x7007, 0x7007, 0, NONE, 0, FLIP, 2 }, { 0x7800, 0x78FF, 0, WATCHDOG, 0, NONE, 0 }, { 0x7800, 0x78FF, 0, NONE, 0, PITCH, 0 },
+	{ 0x8000, 0x8000, 0, NONE, 0, OTHER, IS_FOURIN1 }, { 0xC000, 0xDFFF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area oldDkongjrm[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, RAM, 0, RAM, 0 }, { 0x7000, 0x7FFF, 0, ROM, 0x7000, NOTHING, 0 },
+	{ 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9800, 0x983F, 0, NONE, 0, OBJECT, 0 }, { 0x9840, 0x987F, 0, NONE, 0, OBJECT, 0x40 },
+	{ 0x98C0, 0x98FF, 0, NONE, 0, OBJECT, 0xC0 }, { 0xA000, 0xA0FF, 0, PORT, 0, NONE, 0 }, { 0xA003, 0xA003, 0, NONE, 0, NOTHING, 0 },
+	{ 0xA800, 0xA8FF, 0, PORT, 1, NONE, 0 }, { 0xA800, 0xA802, 0, NONE, 0, NOISE, 0 }, { 0xA803, 0xA803, 0, NONE, 0, NOISE, 3 },
+	{ 0xA806, 0xA807, 0, NONE, 0, NOISE, 6 }, { 0xB000, 0xB0FF, 0, PORT, 5, NONE, 0 }, { 0xB000, 0xB000, 0, NONE, 0, TILE_BANK, 0 },
+	{ 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB006, 0xB006, 0, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 2 },
+	{ 0xB800, 0xB800, 0, WATCHDOG, 0, PITCH, 0 },
+};
+static Area oldDkongjrmc[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, RAM, 0, RAM, 0 }, { 0x7000, 0x70FF, 0, NONE, 0, OBJECT, 0 },
+	{ 0x7100, 0x71FF, 0, NONE, 0, OBJECT, 0x100 }, { 0x7400, 0x77FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x7800, 0x7800, 0, PORT, 5, NONE, 0 },
+	{ 0x7801, 0x7801, 0, NONE, 0, ASKS, 0 }, { 0x7802, 0x7802, 0, NONE, 0, NOTHING, 0 }, { 0x7804, 0x7804, 0, NONE, 0, TILE_BANK, 0 },
+	{ 0x7806, 0x7806, 0, NONE, 0, FLIP, 1 }, { 0x7807, 0x7807, 0, NONE, 0, FLIP, 2 }, { 0x7D00, 0x7D02, 0x0080, NONE, 0, NOISE, 0 },
+	{ 0x7D03, 0x7D03, 0x0080, NONE, 0, NOISE, 3 }, { 0x7D05, 0x7D05, 0x0080, NONE, 0, NOISE, 5 }, { 0x7D06, 0x7D07, 0x0080, NONE, 0, NOISE, 6 },
+	{ 0x8000, 0x8000, 0, PORT, 0, NONE, 0 }, { 0x8100, 0x8100, 0, PORT, 1, NONE, 0 }, { 0x8103, 0x8103, 0, NONE, 0, NOTHING, 0 },
+	{ 0x8104, 0x8107, 0, NONE, 0, LFO, 0 }, { 0x8200, 0x8200, 0, NONE, 0, PITCH, 0 }, { 0x9000, 0x9FFF, 0, ROM, 0x9000, NOTHING, 0 },
+};
+static Area oldTazzmang[] = {
+	{ 0x0000, 0x5FFF, 0, ROM, 0, NOTHING, 0 }, { 0x7000, 0x7000, 0, PORT, 6, NONE, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 },
+	{ 0x8800, 0x883F, 0, OBJECT, 0, OBJECT, 0 }, { 0x8840, 0x885F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x8860, 0x887F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x8880, 0x8BFF, 0, NONE, 0, NOTHING, 0 }, { 0x9000, 0x93FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9800, 0x9800, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0xA000, 0xA000, 0, PORT, 0, NONE, 0 }, { 0xA7FF, 0xA7FF, 0, PORT, 0, NONE, 0 }, { 0xA800, 0xA800, 0, PORT, 1, NOISE, 0 },
+	{ 0xA803, 0xA803, 0, NONE, 0, NOTHING, 0 }, { 0xA805, 0xA805, 0, NONE, 0, NOISE, 5 }, { 0xA806, 0xA807, 0, NONE, 0, NOISE, 6 },
+	{ 0xB000, 0xB000, 0, PORT, 6, NONE, 0 }, { 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 }, { 0xB004, 0xB004, 0, NONE, 0, STARS, 0 },
+	{ 0xB006, 0xB006, 0, NONE, 0, FLIP, 1 }, { 0xB007, 0xB007, 0, NONE, 0, FLIP, 2 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, PITCH, 0 },
+};
+static Area oldHunchbkg[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1480, 0x14BF, 0x6000, OBJECT, 0, OBJECT, 0 }, { 0x14C0, 0x14FF, 0x6000, NONE, 0, OBJECT, 0x40 },
+	{ 0x1500, 0x1500, 0x6000, PORT, 0, NONE, 0 }, { 0x1500, 0x1501, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1502, 0x1502, 0x6000, NONE, 0, LOCK, 0 },
+	{ 0x1503, 0x1503, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1504, 0x1507, 0x6000, NONE, 0, LFO, 0 }, { 0x1580, 0x1580, 0x6000, PORT, 1, NONE, 0 },
+	{ 0x1580, 0x1587, 0x6000, NONE, 0, NOISE, 0 }, { 0x1600, 0x1600, 0x6000, PORT, 6, NONE, 0 }, { 0x1601, 0x1601, 0x6000, NONE, 0, ASKS, 0 },
+	{ 0x1604, 0x1604, 0x6000, NONE, 0, STARS, 0 }, { 0x1606, 0x1606, 0x6000, NONE, 0, FLIP, 1 }, { 0x1607, 0x1607, 0x6000, NONE, 0, FLIP, 2 },
+	{ 0x1680, 0x1680, 0x6000, WATCHDOG, 0, PITCH, 0 }, { 0x1800, 0x1BFF, 0x6000, NONE, 0, VIDEO, 0 }, { 0x1C00, 0x1FFF, 0x6000, RAM, 0, RAM, 0 },
+	{ 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+};
+static Area oldSpcwarp[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1480, 0x14BF, 0x6000, OBJECT, 0, OBJECT, 0 }, { 0x14C0, 0x14FF, 0x6000, NONE, 0, OBJECT, 0x40 },
+	{ 0x1500, 0x1500, 0x6000, PORT, 0, NONE, 0 }, { 0x1500, 0x1501, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1502, 0x1502, 0x6000, NONE, 0, LOCK, 0 },
+	{ 0x1503, 0x1503, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1504, 0x1507, 0x6000, NONE, 0, LFO, 0 }, { 0x1580, 0x1580, 0x6000, PORT, 1, NONE, 0 },
+	{ 0x1580, 0x1587, 0x6000, NONE, 0, NOISE, 0 }, { 0x1680, 0x1680, 0x6000, WATCHDOG, 0, PITCH, 0 }, { 0x1700, 0x1700, 0x6000, PORT, 6, NONE, 0 },
+	{ 0x1701, 0x1701, 0x6000, NONE, 0, ASKS, 0 }, { 0x1704, 0x1704, 0x6000, NONE, 0, STARS, 0 }, { 0x1706, 0x1706, 0x6000, NONE, 0, FLIP, 1 },
+	{ 0x1707, 0x1707, 0x6000, NONE, 0, FLIP, 2 }, { 0x1800, 0x1BFF, 0x6000, NONE, 0, VIDEO, 0 }, { 0x1C00, 0x1FFF, 0x6000, RAM, 0, RAM, 0 },
+	{ 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+};
+static Area oldHunchbkgData[] = {
+	{ 0x0001, 0x0001, 0, OPEN, 0, NONE, 0 },
+};
+static Area oldSuperbikg[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1480, 0x14BF, 0x6000, OBJECT, 0, OBJECT, 0 }, { 0x14C0, 0x14DF, 0x6000, NONE, 0, OBJECT, 0x40 },
+	{ 0x14E0, 0x14FF, 0x6000, NONE, 0, OBJECT, 0x60 }, { 0x1500, 0x1500, 0x6000, PORT, 0, NONE, 0 }, { 0x1500, 0x1501, 0x6000, NONE, 0, NOTHING, 0 },
+	{ 0x1502, 0x1502, 0x6000, NONE, 0, LOCK, 0 }, { 0x1503, 0x1503, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1504, 0x1507, 0x6000, NONE, 0, LFO, 0 },
+	{ 0x1580, 0x1580, 0x6000, PORT, 1, NONE, 0 }, { 0x1580, 0x1587, 0x6000, NONE, 0, NOISE, 0 }, { 0x1680, 0x1680, 0x6000, WATCHDOG, 0, PITCH, 0 },
+	{ 0x1700, 0x1700, 0x6000, PORT, 6, NOTHING, 0 }, { 0x1701, 0x1701, 0x6000, NONE, 0, ASKS, 0 }, { 0x1706, 0x1706, 0x6000, NONE, 0, FLIP, 1 },
+	{ 0x1707, 0x1707, 0x6000, NONE, 0, FLIP, 2 }, { 0x1800, 0x1BFF, 0x6000, NONE, 0, VIDEO, 0 }, { 0x1C00, 0x1FFF, 0x6000, RAM, 0, RAM, 0 },
+	{ 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+};
+static Area oldSuperbikgIo[] = {
+	{ 0x0000, 0x0000, 0, OTHER, IS_SUPERBIK, NONE, 0 },
+};
+static Area oldSuperbikgData[] = {
+	{ 0x0001, 0x0001, 0, NONE, 0, OTHER, IS_SUPERBIK },
+};
+static Area oldDrivfrcgMain[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1480, 0x14BF, 0x6000, NONE, 0, OBJECT, 0 }, { 0x14C0, 0x14FF, 0x6000, NONE, 0, OBJECT, 0x40 },
+	{ 0x1500, 0x1500, 0x6000, PORT, 0, NONE, 0 }, { 0x1503, 0x1503, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1580, 0x1580, 0x6000, PORT, 1, NONE, 0 },
+	{ 0x1580, 0x1587, 0x6000, NONE, 0, NOISE, 0 }, { 0x1600, 0x1600, 0x6000, PORT, 6, PITCH, 0 }, { 0x1700, 0x1700, 0x6000, PORT, 7, NOTHING, 0 },
+	{ 0x1701, 0x1701, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1704, 0x1707, 0x6000, NONE, 0, LFO, 0 }, { 0x1800, 0x1BFF, 0x6000, NONE, 0, VIDEO, 0 },
+	{ 0x1C00, 0x1FFF, 0x6000, RAM, 0, RAM, 0 }, { 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 },
+	{ 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+};
+static Area oldDrivfrcgIo[] = {
+	{ 0x0000, 0x0000, 0, GUARD, BY_DRIVFRCG, NONE, 0 },
+};
+static Area oldRacknrol[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1400, 0x143F, 0x6000, OBJECT, 0, OBJECT, 0 }, { 0x1440, 0x14BF, 0x6000, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x14C0, 0x14FF, 0x6000, RAM, 0, RAM, 0 }, { 0x1500, 0x1500, 0x6000, PORT, 0, NONE, 0 }, { 0x1580, 0x1580, 0x6000, PORT, 1, NONE, 0 },
+	{ 0x1600, 0x1600, 0x6000, PORT, 6, NONE, 0 }, { 0x1600, 0x1601, 0x6000, NONE, 0, NOTHING, 0 }, { 0x1606, 0x1606, 0x6000, NONE, 0, FLIP, 1 },
+	{ 0x1607, 0x1607, 0x6000, NONE, 0, FLIP, 2 }, { 0x1680, 0x1680, 0x6000, OPEN, 0, NONE, 0 }, { 0x1800, 0x1BFF, 0x6000, NONE, 0, VIDEO, 0 },
+	{ 0x1C00, 0x1FFF, 0x6000, RAM, 0x40, RAM, 0x40 }, { 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 },
+	{ 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+};
+static Area oldRacknrolIo[] = {
+	{ 0x001D, 0x001D, 0, NONE, 0, OTHER, IS_SN }, { 0x0020, 0x003F, 0, NONE, 0, OTHER, IS_COLUMN_BANKS },
+};
+static Area oldHexpoolaIo[] = {
+	{ 0x0000, 0x0000, 0, OPEN, 0, NONE, 0 }, { 0x0020, 0x003F, 0, NONE, 0, OTHER, IS_COLUMN_BANKS },
+};
+static Area oldHexpoolaData[] = {
+	{ 0x0001, 0x0001, 0, GUARD, BY_HEXPOOLA, OTHER, IS_SN },
+};
+static Area oldBullsdrtgData[] = {
+	{ 0x0001, 0x0001, 0, GUARD, BY_BULLSDRT, OTHER, IS_SN },
+};
+static Area oldType1[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x903F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9040, 0x905F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9060, 0x907F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9080, 0x90FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x9800, 0x9803, 0, PPI, 0, PPI, 0 }, { 0xA000, 0xA003, 0, PPI, 1, PPI, 1 },
+	{ 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 }, { 0xA802, 0xA802, 0, NONE, 0, NOTHING, 0 }, { 0xA804, 0xA804, 0, NONE, 0, STARS, 0 },
+	{ 0xA806, 0xA806, 0, NONE, 0, FLIP, 1 }, { 0xA807, 0xA807, 0, NONE, 0, FLIP, 2 }, { 0xB000, 0xB000, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area oldType2[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x883F, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x8840, 0x885F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x8860, 0x887F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x8880, 0x88FF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 }, { 0x9800, 0x9800, 0, WATCHDOG, 0, NONE, 0 }, { 0xA000, 0xA00F, 0, PPI, 0x20, PPI, 0x20 },
+	{ 0xA800, 0xA80F, 0, PPI, 0x21, PPI, 0x21 }, { 0xB000, 0xB000, 0, NONE, 0, STARS, 0 }, { 0xB004, 0xB004, 0, NONE, 0, ASKS, 0 },
+	{ 0xB006, 0xB006, 0, NONE, 0, NOTHING, 0 }, { 0xB008, 0xB008, 0, NONE, 0, NOTHING, 0 }, { 0xB00C, 0xB00C, 0, NONE, 0, FLIP, 2 },
+	{ 0xB00E, 0xB00E, 0, NONE, 0, FLIP, 1 },
+};
+static Area oldTazmani3[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x883F, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x8840, 0x885F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x8860, 0x887F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x8880, 0x88FF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x9000, 0x93FF, 0x0400, VIDEO, 0, VIDEO, 0 }, { 0x9800, 0x9800, 0, WATCHDOG, 0, NONE, 0 }, { 0xA000, 0xA003, 0, PPI, 0, PPI, 0 },
+	{ 0xA800, 0xA803, 0, PPI, 1, PPI, 1 }, { 0xB000, 0xB000, 0, NONE, 0, STARS, 0 }, { 0xB001, 0xB001, 0, NONE, 0, ASKS, 0 },
+	{ 0xB006, 0xB006, 0, NONE, 0, NOTHING, 0 }, { 0xB008, 0xB008, 0, NONE, 0, NOTHING, 0 }, { 0xB00C, 0xB00C, 0, NONE, 0, FLIP, 2 },
+	{ 0xB00E, 0xB00E, 0, NONE, 0, FLIP, 1 },
+};
+static Area oldHustler[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x903F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9040, 0x905F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9060, 0x907F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9080, 0x90FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA802, 0xA802, 0, NONE, 0, FLIP, 1 }, { 0xA804, 0xA804, 0, NONE, 0, ASKS, 0 },
+	{ 0xA806, 0xA806, 0, NONE, 0, FLIP, 2 }, { 0xA80E, 0xA80E, 0, NONE, 0, NOTHING, 0 }, { 0xB800, 0xB800, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0xD000, 0xD01F, 0, PPI, 0x30, PPI, 0x30 }, { 0xE000, 0xE01F, 0, PPI, 0x31, PPI, 0x31 },
+};
+static Area oldHustlerb[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x903F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9040, 0x905F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9060, 0x907F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9080, 0x90FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 }, { 0xA802, 0xA802, 0, NONE, 0, NOTHING, 0 },
+	{ 0xA806, 0xA806, 0, NONE, 0, FLIP, 2 }, { 0xA807, 0xA807, 0, NONE, 0, FLIP, 1 }, { 0xB000, 0xB000, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0xC100, 0xC103, 0, PPI, 0, PPI, 0 }, { 0xC200, 0xC203, 0, PPI, 1, PPI, 1 },
+};
+static Area oldHustlerb6[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4800, 0x4800, 0, PORT, 0, LATCH, 0 }, { 0x4801, 0x4801, 0, PORT, 1, NONE, 0 },
+	{ 0x4803, 0x4803, 0, PORT, 2, NONE, 0 }, { 0x5000, 0x5000, 0, NONE, 0, CONTROL, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 },
+	{ 0x8800, 0x8BFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9000, 0x903F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9040, 0x905F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x9060, 0x907F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x9080, 0x90FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 },
+	{ 0xA802, 0xA802, 0, NONE, 0, FLIP, 1 }, { 0xA806, 0xA806, 0, NONE, 0, FLIP, 2 }, { 0xA808, 0xA808, 0, NONE, 0, NOTHING, 0 },
+	{ 0xB800, 0xB800, 0, VALUE, 0xFF, NONE, 0 },
+};
+static Area oldMimonkeyug[] = {
+	{ 0x0000, 0x47FF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x6000, 0, PORT, 0, NONE, 0 }, { 0x6800, 0x6800, 0, PORT, 1, NONE, 0 },
+	{ 0x7000, 0x7000, 0, PORT, 2, NONE, 0 }, { 0x8000, 0x87FF, 0, RAM, 0, RAM, 0 }, { 0x8800, 0x8BFF, 0x0400, VIDEO, 0, VIDEO, 0 },
+	{ 0x9000, 0x903F, 0, OBJECT, 0, OBJECT, 0 }, { 0x9040, 0x905F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x9060, 0x907F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x9080, 0x90FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xA800, 0xA802, 0, NONE, 0, TILE_BANK, 0 }, { 0xA801, 0xA801, 0, NONE, 0, ASKS, 0 },
+	{ 0xA804, 0xA804, 0, NONE, 0, BACK, 0 }, { 0xA806, 0xA806, 0, NONE, 0, FLIP, 1 }, { 0xA807, 0xA807, 0, NONE, 0, FLIP, 2 },
+	{ 0xB000, 0xB000, 0, WATCHDOG, 0, NONE, 0 }, { 0xC000, 0xFFFF, 0, ROM, 0xC000, NOTHING, 0 },
+};
+static Area oldRescuefe[] = {
+	{ 0x0000, 0x05FF, 0, ROM, 0, NOTHING, 0 }, { 0x0600, 0x0FFF, 0, RAM, 0, RAM, 0 }, { 0x1000, 0x13FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x1400, 0x143F, 0, OBJECT, 0, OBJECT, 0 }, { 0x1440, 0x145F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x1460, 0x147F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x1480, 0x14FF, 0, RAM, 0xA00, RAM, 0xA00 }, { 0x4400, 0x5DFF, 0, ROM, 0x4400, NOTHING, 0 }, { 0x5E00, 0x6BFF, 0, ROM, 0x5E00, NOTHING, 0 },
+	{ 0x8200, 0x93FF, 0, ROM, 0x8200, NOTHING, 0 }, { 0xA600, 0xA6FF, 0, ROM, 0xA600, NOTHING, 0 }, { 0xEA01, 0xEA01, 0, NONE, 0, ASKS, 0 },
+	{ 0xEA93, 0xEA93, 0, NONE, 0, BACK, 0 }, { 0xEA86, 0xEA86, 0, NONE, 0, FLIP, 1 }, { 0xEA87, 0xEA87, 0, NONE, 0, FLIP, 2 },
+	{ 0xC190, 0xC193, 0, PPI, 0, NONE, 0 }, { 0xC160, 0xC163, 0, PPI, 0, NONE, 0 }, { 0xC4AC, 0xC4AF, 0, PPI, 1, NONE, 0 },
+	{ 0xC180, 0xC183, 0, NONE, 0, PPI, 0 }, { 0xC220, 0xC223, 0, NONE, 0, PPI, 1 },
+};
+static Area oldMinefldfe[] = {
+	{ 0x0000, 0x0BFF, 0, ROM, 0, NOTHING, 0 }, { 0x0C00, 0x0C3F, 0, OBJECT, 0, OBJECT, 0 }, { 0x0C40, 0x0C5F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x0C60, 0x0C7F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x0C80, 0x17FF, 0, RAM, 0, RAM, 0 }, { 0x2200, 0x3FFF, 0, ROM, 0x2200, NOTHING, 0 },
+	{ 0x5800, 0x6DFF, 0, ROM, 0x5800, NOTHING, 0 }, { 0x8A00, 0x91FF, 0, ROM, 0x8A00, NOTHING, 0 }, { 0x4200, 0x45FF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x7621, 0x7621, 0, NONE, 0, ASKS, 0 }, { 0x7673, 0x7673, 0, NONE, 0, BACK, 0 }, { 0x7704, 0x7704, 0, NONE, 0, STARS, 0 },
+	{ 0x7616, 0x7616, 0, NONE, 0, FLIP, 1 }, { 0x7617, 0x7617, 0, NONE, 0, FLIP, 2 }, { 0x4C00, 0x4C03, 0x00FC, PPI, 1, PPI, 1 },
+	{ 0x4B00, 0x4B03, 0x00FC, PPI, 0, PPI, 0 }, { 0x1D98, 0x1D98, 0, WATCHDOG, 0, NONE, 0 }, { 0xF802, 0xF802, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldScobraSound[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x0C00, RAM, 0, RAM, 0 }, { 0x9000, 0x9FFF, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldScobraSoundIo[] = {
+	{ 0x0010, 0x0010, 0, NONE, 0, PSG_ADDRESS, 0 }, { 0x0020, 0x0020, 0, PSG, 0, PSG_DATA, 0 }, { 0x0040, 0x0040, 0, NONE, 0, PSG_ADDRESS, 1 },
+	{ 0x0080, 0x0080, 0, PSG, 1, PSG_DATA, 1 },
+};
+static Area oldHustlerSound[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x43FF, 0, RAM, 0, RAM, 0 }, { 0x6000, 0x6FFF, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldHustlerSoundIo[] = {
+	{ 0x0040, 0x0040, 0, PSG, 0, PSG_DATA, 0 }, { 0x0080, 0x0080, 0, NONE, 0, PSG_ADDRESS, 0 },
+};
+static Area oldHustlerbSound[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x6FFF, 0, NONE, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0x0C00, RAM, 0, RAM, 0 },
+};
+static Area oldHustlerbSoundIo[] = {
+	{ 0x0040, 0x0040, 0, NONE, 0, PSG_ADDRESS, 0 }, { 0x0080, 0x0080, 0, PSG, 0, PSG_DATA, 0 },
+};
+static Area oldScramble[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 },
+	{ 0x6802, 0x6802, 0, NONE, 0, NOTHING, 0 }, { 0x6804, 0x6804, 0, NONE, 0, STARS, 0 }, { 0x6806, 0x6806, 0, NONE, 0, FLIP, 1 },
+	{ 0x6807, 0x6807, 0, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 }, { 0x7800, 0x7800, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0x8100, 0x8103, 0, PPI, 0, PPI, 0 }, { 0x8110, 0x8113, 0, PPI, 0, NONE, 0 }, { 0x8200, 0x8203, 0, PPI, 1, PPI, 1 },
+};
+static Area oldMars[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, NONE, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6800, 0x6800, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6801, 0x6801, 0, NONE, 0, STARS, 0 }, { 0x6802, 0x6802, 0, NONE, 0, ASKS, 0 }, { 0x6808, 0x6808, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6809, 0x6809, 0, NONE, 0, FLIP, 1 }, { 0x680B, 0x680B, 0, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0x7000, 0x7000, 0, OPEN, 0, NONE, 0 }, { 0x8100, 0x810F, 0, PPI, 0x50, PPI, 0x50 }, { 0x8200, 0x820F, 0, PPI, 0x51, PPI, 0x51 },
+};
+static Area oldNewsin7[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, NONE, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6800, 0x6800, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6801, 0x6801, 0, NONE, 0, STARS, 0 }, { 0x6808, 0x6808, 0, NONE, 0, NOTHING, 0 }, { 0x6809, 0x6809, 0, NONE, 0, FLIP, 1 },
+	{ 0x680B, 0x680B, 0, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 }, { 0x8200, 0x820F, 0, PPI, 0x51, PPI, 0x51 },
+	{ 0xA000, 0xAFFF, 0, ROM, 0xA000, NOTHING, 0 }, { 0xC100, 0xC10F, 0, PPI, 0x50, PPI, 0x50 },
+};
+static Area oldMrkougar[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6800, 0x6800, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 }, { 0x6808, 0x6808, 0, NONE, 0, NOTHING, 0 }, { 0x6809, 0x6809, 0, NONE, 0, FLIP, 1 },
+	{ 0x680B, 0x680B, 0, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 }, { 0x8100, 0x810F, 0, PPI, 0x50, PPI, 0x50 },
+	{ 0x8200, 0x820F, 0, PPI, 0x51, PPI, 0x51 },
+};
+static Area oldHotshock[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, NONE, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x6000, 0x6000, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6002, 0x6002, 0, NONE, 0, NOTHING, 0 }, { 0x6004, 0x6004, 0, NONE, 0, FLIP, 3 }, { 0x6005, 0x6005, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6006, 0x6006, 0, NONE, 0, TILE_BANK, 0 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 }, { 0x7000, 0x7000, 0, NONE, 0, WATCHDOG, 0 },
+	{ 0x8000, 0x8000, 0, PORT, 0, LATCH, 0 }, { 0x8001, 0x8001, 0, PORT, 1, NONE, 0 }, { 0x8002, 0x8002, 0, PORT, 2, NONE, 0 },
+	{ 0x8003, 0x8003, 0, PORT, 3, NONE, 0 }, { 0x9000, 0x9000, 0, NONE, 0, CONTROL, 1 },
+};
+static Area oldHunchbks[] = {
+	{ 0x0000, 0x0FFF, 0, ROM, 0, NOTHING, 0 }, { 0x1210, 0x1213, 0, PPI, 1, PPI, 1 }, { 0x1400, 0x143F, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x1440, 0x145F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x1460, 0x147F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x1480, 0x14FF, 0, RAM, 0, RAM, 0 },
+	{ 0x1500, 0x1503, 0, PPI, 0, PPI, 0 }, { 0x1606, 0x1606, 0, NONE, 0, FLIP, 1 }, { 0x1607, 0x1607, 0, NONE, 0, FLIP, 2 },
+	{ 0x1680, 0x1680, 0, WATCHDOG, 0, NONE, 0 }, { 0x1780, 0x1780, 0, WATCHDOG, 0, NONE, 0 }, { 0x1800, 0x1BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x1C00, 0x1FFF, 0, RAM, 0x80, RAM, 0x80 }, { 0x2000, 0x2FFF, 0, ROM, 0x2000, NOTHING, 0 }, { 0x3000, 0x3FFF, 0, OTHER, IS_LOWER, OTHER, IS_LOWER },
+	{ 0x4000, 0x4FFF, 0, ROM, 0x4000, NOTHING, 0 }, { 0x5000, 0x5FFF, 0, OTHER, IS_LOWER, OTHER, IS_LOWER }, { 0x6000, 0x6FFF, 0, ROM, 0x6000, NOTHING, 0 },
+	{ 0x7000, 0x7FFF, 0, OTHER, IS_LOWER, OTHER, IS_LOWER },
+};
+static Area oldAd2083[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0x6004, 0x6004, 0, NONE, 0, FLIP, 3 }, { 0x6800, 0x6800, 0, NONE, 0, NOTHING, 0 }, { 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 },
+	{ 0x6802, 0x6802, 0, NONE, 0, NOTHING, 0 }, { 0x6803, 0x6803, 0, NONE, 0, BACK, 3 }, { 0x6805, 0x6805, 0, NONE, 0, NOTHING, 0 },
+	{ 0x6806, 0x6806, 0, NONE, 0, BACK, 1 }, { 0x6807, 0x6807, 0, NONE, 0, BACK, 2 }, { 0x8000, 0x8000, 0, NONE, 0, LATCH, 0 },
+	{ 0x9000, 0x9000, 0, NONE, 0, CONTROL, 1 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 }, { 0x8000, 0x8000, 0, PORT, 0, NONE, 0 },
+	{ 0x8001, 0x8001, 0, PORT, 1, NONE, 0 }, { 0x8002, 0x8002, 0, PORT, 2, NONE, 0 }, { 0x8003, 0x8003, 0, PORT, 3, NONE, 0 },
+	{ 0xA000, 0xDFFF, 0, ROM, 0xA000, NOTHING, 0 }, { 0xE800, 0xEBFF, 0, RAM, 0x800, RAM, 0x800 },
+};
+static Area oldTriplep[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x4000, 0x47FF, 0, RAM, 0, RAM, 0 }, { 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x4C00, 0x4FFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x5000, 0x503F, 0, OBJECT, 0, OBJECT, 0 }, { 0x5040, 0x505F, 0, OBJECT, 0x40, OBJECT, 0x40 },
+	{ 0x5060, 0x507F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x5080, 0x50FF, 0, RAM, 0x800, RAM, 0x800 }, { 0x5800, 0x67FF, 0, ROM, 0x5800, NOTHING, 0 },
+	{ 0x6801, 0x6801, 0, NONE, 0, ASKS, 0 }, { 0x6802, 0x6802, 0, NONE, 0, NOTHING, 0 }, { 0x6804, 0x6804, 0, NONE, 0, STARS, 0 },
+	{ 0x6806, 0x6806, 0, NONE, 0, FLIP, 1 }, { 0x6807, 0x6807, 0, NONE, 0, FLIP, 2 }, { 0x7000, 0x7000, 0, WATCHDOG, 0, NONE, 0 },
+	{ 0x8100, 0x8103, 0, PPI, 0, PPI, 0 },
+};
+static Area oldTriplepIo[] = {
+	{ 0x0000, 0x0001, 0, NONE, 0, PSG_ODD, 0 }, { 0x0001, 0x0001, 0, PSG, 0, NONE, 0 }, { 0x0002, 0x0002, 0, GUARD, BY_TRIPLEP1, NONE, 0 },
+	{ 0x0003, 0x0003, 0, GUARD, BY_TRIPLEP2, NONE, 0 },
+};
+static Area oldHotshockSoundIo[] = {
+	{ 0x0010, 0x0010, 0, NONE, 0, PSG_ADDRESS, 0 }, { 0x0020, 0x0020, 0, PSG, 0, PSG_DATA, 0 }, { 0x0040, 0x0040, 0, PSG, 1, PSG_DATA, 1 },
+	{ 0x0080, 0x0080, 0, NONE, 0, PSG_ADDRESS, 1 },
+};
+static Area oldHunchbksReadport[] = {
+	{ 0x0000, 0x0000, 0, GUARD, BY_HNCHOLMS, NONE, 0 },
+};
+static Area oldHarem[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x2000, 0x27FF, 0, RAM, 0, RAM, 0 }, { 0x4000, 0x403F, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0x4040, 0x405F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0x4060, 0x407F, 0, OBJECT, 0x60, OBJECT, 0x60 }, { 0x4080, 0x47FF, 0, RAM, 0x800, RAM, 0x800 },
+	{ 0x4800, 0x4BFF, 0, VIDEO, 0, VIDEO, 0 }, { 0x4C00, 0x4FFF, 0, VIDEO, 0, VIDEO, 0 },
+	{ 0x5000, 0x5000, 0, OTHER, IS_COLUMN_BANKS, OTHER, IS_COLUMN_BANKS }, { 0x5800, 0x5800, 0, WATCHDOG, 0, ASKS, 0 },
+	{ 0x5801, 0x5801, 0, NONE, 0, OTHER, IS_HAREM_CLK }, { 0x5802, 0x5802, 0, NONE, 0, OTHER, IS_HAREM_BIT },
+	{ 0x5803, 0x5803, 0, NONE, 0, OTHER, IS_HAREM_RST }, { 0x5804, 0x5804, 0, NONE, 0, NOTHING, 0 }, { 0x5805, 0x5805, 0, NONE, 0, TILE_BANK, 0 },
+	{ 0x5806, 0x5806, 0, NONE, 0, FLIP, 1 }, { 0x5807, 0x5807, 0, NONE, 0, FLIP, 2 }, { 0x6100, 0x6103, 0, PPI, 0, PPI, 0 },
+	{ 0x6200, 0x6203, 0, PPI, 1, PPI, 1 }, { 0x8000, 0x9FFF, 0, BANK, 0, NONE, 0 },
+};
+static Area oldDecryptedOpcodes[] = {
+	{ 0x0000, 0x1FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x9FFF, 0, BANK, 2, NONE, 0 },
+};
+static Area oldHaremSound[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x6000, 0x6000, 0, OTHER, IS_TALKER, NONE, 0 }, { 0x8000, 0x83FF, 0, RAM, 0, RAM, 0 },
+	{ 0xA000, 0xAFFF, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldHaremSoundIo[] = {
+	{ 0x0004, 0x0004, 0, NONE, 0, PSG_ADDRESS, 2 }, { 0x0008, 0x0008, 0, PSG, 2, PSG_DATA, 2 }, { 0x0010, 0x0010, 0, NONE, 0, PSG_ADDRESS, 0 },
+	{ 0x0020, 0x0020, 0, PSG, 0, PSG_DATA, 0 }, { 0x0040, 0x0040, 0, NONE, 0, PSG_ADDRESS, 1 }, { 0x0080, 0x0080, 0, PSG, 1, PSG_DATA, 1 },
+};
+static Area oldAd2083Sound[] = {
+	{ 0x0000, 0x2FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0, RAM, 0, RAM, 0 },
+};
+static Area oldAd2083SoundIo[] = {
+	{ 0x0001, 0x0001, 0, NONE, 0, OTHER, IS_SPEECH }, { 0x0010, 0x0010, 0, NONE, 0, PSG_ADDRESS, 0 }, { 0x0020, 0x0020, 0, PSG, 0, PSG_DATA, 0 },
+	{ 0x0040, 0x0040, 0, PSG, 1, PSG_DATA, 1 }, { 0x0080, 0x0080, 0, NONE, 0, PSG_ADDRESS, 1 },
+};
+static Area oldDambustr[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x8000, 0, NONE, 0, OTHER, IS_DAM_COLORS }, { 0x8001, 0x8001, 0, NONE, 0, OTHER, IS_DAM_SPLIT },
+	{ 0xC000, 0xC7FF, 0, RAM, 0, RAM, 0 }, { 0xD000, 0xD3FF, 0, VIDEO, 0, VIDEO, 0 }, { 0xD400, 0xD7FF, 0, VIDEO, 0, NONE, 0 },
+	{ 0xD800, 0xD83F, 0, OBJECT, 0, OBJECT, 0 }, { 0xD840, 0xD85F, 0, OBJECT, 0x40, OBJECT, 0x40 }, { 0xD860, 0xD87F, 0, OBJECT, 0x60, OBJECT, 0x60 },
+	{ 0xD880, 0xD8FF, 0, RAM, 0x800, RAM, 0x800 }, { 0xE000, 0xE000, 0, PORT, 0, NONE, 0 }, { 0xE002, 0xE003, 0, NONE, 0, NOTHING, 0 },
+	{ 0xE004, 0xE007, 0, NONE, 0, LFO, 0 }, { 0xE800, 0xEFFF, 0, PORT, 1, NONE, 0 }, { 0xE800, 0xE802, 0, NONE, 0, NOISE, 0 },
+	{ 0xE803, 0xE803, 0, NONE, 0, NOISE, 3 }, { 0xE804, 0xE804, 0, NONE, 0, NOISE, 5 }, { 0xE805, 0xE805, 0, NONE, 0, NOISE, 5 },
+	{ 0xE806, 0xE807, 0, NONE, 0, NOISE, 6 }, { 0xF000, 0xF7FF, 0, PORT, 5, NONE, 0 }, { 0xF001, 0xF001, 0, NONE, 0, ASKS, 0 },
+	{ 0xF004, 0xF004, 0, NONE, 0, STARS, 0 }, { 0xF006, 0xF006, 0, NONE, 0, FLIP, 1 }, { 0xF007, 0xF007, 0, NONE, 0, FLIP, 2 },
+	{ 0xF800, 0xF800, 0, NONE, 0, PITCH, 0 }, { 0xF800, 0xFFFF, 0, WATCHDOG, 0, NONE, 0 },
+};
+static Area prg[] = {
+	{ 0x0000, 0x7FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0, VIDEO, 0, VIDEO, 0 }, { 0x9000, 0x90FF, 0, OBJECT, 0, OBJECT, 0 },
+	{ 0xA000, 0xA000, 0, NONE, 0, LATCH, 0 }, { 0xB000, 0xB000, 0, PORT, 0, OTHER, IS_K119 }, { 0xB001, 0xB001, 0, PORT, 1, NONE, 0 },
+	{ 0xB002, 0xB002, 0, PORT, 7, NONE, 0 }, { 0xB003, 0xB003, 0, PORT, 8, NONE, 0 }, { 0xE000, 0xEFFF, 0, RAM, 0, RAM, 0 },
+};
+static Area sound[] = {
+	{ 0x0000, 0x3FFF, 0, ROM, 0, NOTHING, 0 }, { 0x8000, 0x83FF, 0, RAM, 0, RAM, 0 },
+};
+static Area soundIo[] = {
+	{ 0x0000, 0x0001, 0, NONE, 0, PSG_ODD, 0 }, { 0x0002, 0x0002, 0, NONE, 0, OTHER, IS_K119_NMI }, { 0x0003, 0x0003, 0, NONE, 0, OTHER, IS_DAC },
+	{ 0x0004, 0x0004, 0, LATCH, 0, OTHER, IS_K119_NMI },
+};
+static Area rockclim[] = {
+	{ 0x0000, 0xFFFF, 0, SAME, MAP_MOONCRST, SAME, MAP_MOONCRST }, { 0x4000, 0x47FF, 0, OTHER, IS_ROCK, OTHER, IS_ROCK },
+	{ 0x4800, 0x4803, 0, NONE, 0, OTHER, IS_ROCK_SCROLL }, { 0x5000, 0x53FF, 0, RAM, 0x400, RAM, 0x400 }, { 0x5800, 0x5800, 0, PORT, 3, NONE, 0 },
+	{ 0x6000, 0x7FFF, 0, ROM, 0x6000, NOTHING, 0 }, { 0x8800, 0x8800, 0, PORT, 4, NONE, 0 },
+};
+static Area nolockMore[] = {
+	{ 0x6002, 0x6002, 0x07F8, NONE, 0, NOTHING, 0 },
+};
+static Area mooncrgxMore[] = {
+	{ 0x6000, 0x6002, 0x07F8, NONE, 0, TILE_BANK, 0 },
+};
+static Area checkmanMore[] = {
+	{ 0xB000, 0xB000, 0x07F8, NONE, 0, NOTHING, 0 }, { 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 },
+};
+static Area commandIoMore[] = {
+	{ 0x0000, 0x0000, 0xFFFF, NONE, 0, OTHER, IS_COMMAND },
+};
+static Area checkmajMore[] = {
+	{ 0x7800, 0x7800, 0x07FF, NONE, 0, OTHER, IS_COMMAND }, { 0x3800, 0x3800, 0, GUARD, BY_CHECKMAJ, NONE, 0 },
+};
+static Area dingoMore[] = {
+	{ 0x7800, 0x7800, 0x07FF, NONE, 0, OTHER, IS_COMMAND }, { 0x3000, 0x3000, 0, VALUE, 0xAA, NONE, 0 }, { 0x3035, 0x3035, 0, VALUE, 0x8C, NONE, 0 },
+};
+static Area dingoeMore[] = {
+	{ 0xB000, 0xB000, 0x07F8, NONE, 0, NOTHING, 0 }, { 0xB001, 0xB001, 0x07F8, NONE, 0, ASKS, 0 }, { 0x3001, 0x3001, 0, VALUE, 0xAA, NONE, 0 },
+};
+static Area mandingaegMore[] = {
+	{ 0x6800, 0x6800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area mandingaMore[] = {
+	{ 0x6800, 0x6800, 0x07FF, WATCHDOG, 0, NONE, 0 }, { 0x7000, 0x7000, 0x07FF, OPEN, 0, NONE, 0 },
+};
+static Area atlantisMore[] = {
+	{ 0x7000, 0x77FF, 0, OPEN, 0, NONE, 0 }, { 0x7800, 0x7800, 0x07FF, WATCHDOG, 0, NONE, 0 },
+};
+static Area oldScobraBlueMore[] = {
+	{ 0xA803, 0xA803, 0, NONE, 0, BACK, 0 },
+};
+static Area oldStratgyxMore[] = {
+	{ 0xB000, 0xB000, 0, NONE, 0, BACK, 2 }, { 0xB002, 0xB002, 0, NONE, 0, BACK, 3 }, { 0xB00A, 0xB00A, 0, NONE, 0, BACK, 1 },
+};
+static Area oldTazmani2More[] = {
+	{ 0xB002, 0xB002, 0, NONE, 0, BACK, 0 },
+};
+static Area oldMarinerMore[] = {
+	{ 0x5800, 0x67FF, 0, ROM, 0x5800, NOTHING, 0 }, { 0x9008, 0x9008, 0, VALUE, 3, NONE, 0 }, { 0xB401, 0xB401, 0, VALUE, 7, NONE, 0 },
+};
+static Area oldDarkplntMore[] = {
+	{ 0xB00A, 0xB00A, 0, NONE, 0, OTHER, IS_SHOT_COLOR },
+};
+static Area oldCavelonMore[] = {
+	{ 0x0000, 0x3FFF, 0, BANK, 0, NONE, 0 }, { 0x8000, 0xFFFF, 0, OTHER, IS_CAVELON, OTHER, IS_CAVELON }, { 0x2000, 0x2000, 0, NONE, 0, NOTHING, 0 },
+	{ 0x3800, 0x3801, 0, NONE, 0, NOTHING, 0 },
+};
+static Area oldNewsin7aMore[] = {
+	{ 0xC200, 0xC20F, 0, PPI, 0x51, PPI, 0x51 },
+};
+
+#define MAP(areas) areas, sizeof(areas) / sizeof(*areas)
+const struct GalaxianMap galaxianMaps[GALAXIAN_MAPS] = {
+	[MAP_GALAXIAN_MAP_DISCRETE] = { MAP(galaxianMapDiscrete), false, 0xFFFF },
+	[MAP_GALAXIAN_MAP_BASE] = { MAP(galaxianMapBase), true, 0xFFFF },
+	[MAP_GALAXIAN] = { MAP(galaxian), true, 0xFFFF },
+	[MAP_GALARTIC] = { MAP(galartic), true, 0xFFFF },
+	[MAP_PISCES] = { MAP(pisces), true, 0xFFFF },
+	[MAP_LADYBUGG2_OPCODES] = { MAP(ladybugg2Opcodes), false, 0xFFFF },
+	[MAP_FROGG] = { MAP(frogg), true, 0xFFFF },
+	[MAP_MANDINGARF] = { MAP(mandingarf), true, 0xFFFF },
+	[MAP_BMXSTUNTS] = { MAP(bmxstunts), false, 0xFFFF },
+	[MAP_VICTORYC] = { MAP(victoryc), true, 0xFFFF },
+	[MAP_HIGHROLL] = { MAP(highroll), true, 0xFFFF },
+	[MAP_MOONCRST_MAP_DISCRETE] = { MAP(mooncrstMapDiscrete), false, 0xFFFF },
+	[MAP_MOONCRST_MAP_BASE] = { MAP(mooncrstMapBase), true, 0xFFFF },
+	[MAP_MOONQSR_DECRYPTED_OPCODES] = { MAP(moonqsrDecryptedOpcodes), false, 0xFFFF },
+	[MAP_MOONCRST] = { MAP(mooncrst), true, 0xFFFF },
+	[MAP_FROGGERMC] = { MAP(froggermc), true, 0xFFFF },
+	[MAP_THEPITM] = { MAP(thepitm), true, 0xFFFF },
+	[MAP_PORTER] = { MAP(porter), true, 0xFFFF },
+	[MAP_SKYBASE] = { MAP(skybase), true, 0xFFFF },
+	[MAP_KONG] = { MAP(kong), true, 0xFFFF },
+	[MAP_SCORPNMC] = { MAP(scorpnmc), true, 0xFFFF },
+	[MAP_BONGO] = { MAP(bongo), true, 0xFFFF },
+	[MAP_BONGOG] = { MAP(bongog), true, 0xFFFF },
+	[MAP_BONGO_IO] = { MAP(bongoIo), false, 0x00FF },
+	[MAP_CKONGG_MAP_BASE] = { MAP(ckonggMapBase), false, 0xFFFF },
+	[MAP_CKONGG] = { MAP(ckongg), false, 0xFFFF },
+	[MAP_BIGKONGGX] = { MAP(bigkonggx), false, 0xFFFF },
+	[MAP_CKONGMC] = { MAP(ckongmc), false, 0xFFFF },
+	[MAP_BAGMANMC] = { MAP(bagmanmc), false, 0xFFFF },
+	[MAP_BAGMANMC_IO] = { MAP(bagmanmcIo), false, 0x00FF },
+	[MAP_FANTASTC] = { MAP(fantastc), true, 0xFFFF },
+	[MAP_ZIGZAG] = { MAP(zigzag), true, 0xFFFF },
+	[MAP_GMGALAX] = { MAP(gmgalax), true, 0xFFFF },
+	[MAP_OZON1] = { MAP(ozon1), false, 0xFFFF },
+	[MAP_OZON1_IO] = { MAP(ozon1Io), false, 0x00FF },
+	[MAP_THEEND] = { MAP(theend), true, 0xFFFF },
+	[MAP_NAMENAYO] = { MAP(namenayo), true, 0xFFFF },
+	[MAP_FROGGERVD] = { MAP(froggervd), true, 0xFFFF },
+	[MAP_MANDINKA] = { MAP(mandinka), true, 0xFFFF },
+	[MAP_EXPLORER] = { MAP(explorer), true, 0xFFFF },
+	[MAP_ASTROAMB] = { MAP(astroamb), true, 0xFFFF },
+	[MAP_SCOBRA] = { MAP(scobra), true, 0xFFFF },
+	[MAP_MIMONKEY] = { MAP(mimonkey), false, 0xFFFF },
+	[MAP_MIMONSCR] = { MAP(mimonscr), false, 0xFFFF },
+	[MAP_SCORPION] = { MAP(scorpion), true, 0xFFFF },
+	[MAP_CKONGS] = { MAP(ckongs), false, 0xFFFF },
+	[MAP_ANTEATERUK] = { MAP(anteateruk), true, 0xFFFF },
+	[MAP_SPACTRAI] = { MAP(spactrai), true, 0xFFFF },
+	[MAP_ANTEATERG] = { MAP(anteaterg), true, 0xFFFF },
+	[MAP_ANTEATERGG] = { MAP(anteatergg), true, 0xFFFF },
+	[MAP_JUNGSUB] = { MAP(jungsub), true, 0xFFFF },
+	[MAP_JUNGSUB_IO] = { MAP(jungsubIo), true, 0x000F },
+	[MAP_FROGGER] = { MAP(frogger), true, 0xFFFF },
+	[MAP_TURTLES] = { MAP(turtles), true, 0xFFFF },
+	[MAP_TURPINNV] = { MAP(turpinnv), true, 0xFFFF },
+	[MAP_AMIGO2] = { MAP(amigo2), false, 0xFFFF },
+	[MAP_TURPINS] = { MAP(turpins), false, 0xFFFF },
+	[MAP_SFX] = { MAP(sfx), false, 0xFFFF },
+	[MAP_MONSTERZ] = { MAP(monsterz), false, 0xFFFF },
+	[MAP_JUMPBUGBRF] = { MAP(jumpbugbrf), true, 0xFFFF },
+	[MAP_JUMPBUG] = { MAP(jumpbug), true, 0xFFFF },
+	[MAP_FROGF] = { MAP(frogf), true, 0xFFFF },
+	[MAP_MSHUTTLE] = { MAP(mshuttle), true, 0xFFFF },
+	[MAP_MSHUTTLE_DECRYPTED_OPCODES] = { MAP(mshuttleDecryptedOpcodes), false, 0xFFFF },
+	[MAP_MSHUTTLE_PORTMAP] = { MAP(mshuttlePortmap), true, 0x000F },
+	[MAP_FOURPLAY] = { MAP(fourplay), false, 0xFFFF },
+	[MAP_VIDEIGHT] = { MAP(videight), false, 0xFFFF },
+	[MAP_TENSPOT] = { MAP(tenspot), true, 0xFFFF },
+	[MAP_SBHOEI_MAP_DISCRETE] = { MAP(sbhoeiMapDiscrete), false, 0xFFFF },
+	[MAP_SBHOEI] = { MAP(sbhoei), true, 0xFFFF },
+	[MAP_FROGGERAM] = { MAP(froggeram), true, 0xFFFF },
+	[MAP_GUTTANGT] = { MAP(guttangt), false, 0xFFFF },
+	[MAP_GUTTANGTS3] = { MAP(guttangts3), false, 0xFFFF },
+	[MAP_FROGGER_SOUND] = { MAP(froggerSound), false, 0x7FFF },
+	[MAP_FROGGER_SOUND_PORTMAP] = { MAP(froggerSoundPortmap), false, 0x00FF },
+	[MAP_KONAMI_SOUND] = { MAP(konamiSound), false, 0xFFFF },
+	[MAP_KONAMI_SOUND_PORTMAP] = { MAP(konamiSoundPortmap), false, 0x00FF },
+	[MAP_MONSTERZ_SOUND] = { MAP(monsterzSound), false, 0xFFFF },
+	[MAP_MONSTERZ_SOUND_PORTMAP] = { MAP(monsterzSoundPortmap), false, 0x00FF },
+	[MAP_MONSTERZ_SAMPLE] = { MAP(monsterzSample), false, 0xFFFF },
+	[MAP_CHECKMAN_SOUND] = { MAP(checkmanSound), true, 0xFFFF },
+	[MAP_CHECKMAN_SOUND_PORTMAP] = { MAP(checkmanSoundPortmap), true, 0x00FF },
+	[MAP_CHECKMAJ_SOUND] = { MAP(checkmajSound), true, 0xFFFF },
+	[MAP_TAKEOFF_SOUND] = { MAP(takeoffSound), false, 0xFFFF },
+	[MAP_TAKEOFF_SOUND_PORTMAP] = { MAP(takeoffSoundPortmap), true, 0x00FF },
+	[MAP_SCORPION_SOUND] = { MAP(scorpionSound), false, 0xFFFF },
+	[MAP_SCORPION_SOUND_PORTMAP] = { MAP(scorpionSoundPortmap), false, 0x00FF },
+	[MAP_TURPINS_SOUND] = { MAP(turpinsSound), false, 0xFFFF },
+	[MAP_KINGBALL] = { MAP(kingball), true, 0xFFFF },
+	[MAP_KINGBALL_SOUND] = { MAP(kingballSound), true, 0x3FFF },
+	[MAP_KINGBALL_SOUND_PORTMAP] = { MAP(kingballSoundPortmap), true, 0x00FF },
+	[MAP_SFX_SAMPLE] = { MAP(sfxSample), false, 0xFFFF },
+	[MAP_SFX_SAMPLE_PORTMAP] = { MAP(sfxSamplePortmap), false, 0x00FF },
+	[MAP_SBHOEI_SOUND] = { MAP(sbhoeiSound), false, 0xFFFF },
+	[MAP_SBHOEI_SOUND_IO] = { MAP(sbhoeiSoundIo), false, 0xFFFF },
+	[MAP_OLD_MOONCRST] = { MAP(oldMooncrst), false, 0xFFFF },
+	[MAP_OLD_HUSTLERB3] = { MAP(oldHustlerb3), true, 0xFFFF },
+	[MAP_OLD_DEVILFSHV] = { MAP(oldDevilfshv), true, 0xFFFF },
+	[MAP_OLD_JUNGLEKV] = { MAP(oldJunglekv), false, 0xFFFF },
+	[MAP_OLD_DKINGJRV] = { MAP(oldDkingjrv), false, 0xFFFF },
+	[MAP_OLD_DKINGJRV_IO] = { MAP(oldDkingjrvIo), false, 0x00FF },
+	[MAP_OLD_DKINGJRV_AUDIO] = { MAP(oldDkingjrvAudio), true, 0xFFFF },
+	[MAP_OLD_DKINGJRV_AUDIO_IO] = { MAP(oldDkingjrvAudioIo), false, 0x00FF },
+	[MAP_OLD_DINGOV] = { MAP(oldDingov), false, 0xFFFF },
+	[MAP_OLD_SCRAMBLB] = { MAP(oldScramblb), false, 0xFFFF },
+	[MAP_OLD_SCRAMB_COMMON] = { MAP(oldScrambCommon), false, 0xFFFF },
+	[MAP_OLD_SCRAMB2] = { MAP(oldScramb2), false, 0xFFFF },
+	[MAP_OLD_SCRAMB3] = { MAP(oldScramb3), false, 0xFFFF },
+	[MAP_OLD_SCRAMBLER] = { MAP(oldScrambler), false, 0xFFFF },
+	[MAP_OLD_SCRAMBLEO] = { MAP(oldScrambleo), false, 0xFFFF },
+	[MAP_OLD_4IN1] = { MAP(old4in1), false, 0xFFFF },
+	[MAP_OLD_DKONGJRM] = { MAP(oldDkongjrm), false, 0xFFFF },
+	[MAP_OLD_DKONGJRMC] = { MAP(oldDkongjrmc), false, 0xFFFF },
+	[MAP_OLD_TAZZMANG] = { MAP(oldTazzmang), false, 0xFFFF },
+	[MAP_OLD_HUNCHBKG] = { MAP(oldHunchbkg), false, 0xFFFF },
+	[MAP_OLD_SPCWARP] = { MAP(oldSpcwarp), false, 0xFFFF },
+	[MAP_OLD_HUNCHBKG_DATA] = { MAP(oldHunchbkgData), false, 0xFFFF },
+	[MAP_OLD_SUPERBIKG] = { MAP(oldSuperbikg), false, 0xFFFF },
+	[MAP_OLD_SUPERBIKG_IO] = { MAP(oldSuperbikgIo), false, 0xFFFF },
+	[MAP_OLD_SUPERBIKG_DATA] = { MAP(oldSuperbikgData), false, 0xFFFF },
+	[MAP_OLD_DRIVFRCG_MAIN] = { MAP(oldDrivfrcgMain), false, 0xFFFF },
+	[MAP_OLD_DRIVFRCG_IO] = { MAP(oldDrivfrcgIo), false, 0xFFFF },
+	[MAP_OLD_RACKNROL] = { MAP(oldRacknrol), false, 0xFFFF },
+	[MAP_OLD_RACKNROL_IO] = { MAP(oldRacknrolIo), false, 0xFFFF },
+	[MAP_OLD_HEXPOOLA_IO] = { MAP(oldHexpoolaIo), false, 0xFFFF },
+	[MAP_OLD_HEXPOOLA_DATA] = { MAP(oldHexpoolaData), false, 0xFFFF },
+	[MAP_OLD_BULLSDRTG_DATA] = { MAP(oldBullsdrtgData), false, 0xFFFF },
+	[MAP_OLD_TYPE1] = { MAP(oldType1), false, 0xFFFF },
+	[MAP_OLD_TYPE2] = { MAP(oldType2), false, 0xFFFF },
+	[MAP_OLD_TAZMANI3] = { MAP(oldTazmani3), false, 0xFFFF },
+	[MAP_OLD_HUSTLER] = { MAP(oldHustler), false, 0xFFFF },
+	[MAP_OLD_HUSTLERB] = { MAP(oldHustlerb), false, 0xFFFF },
+	[MAP_OLD_HUSTLERB6] = { MAP(oldHustlerb6), false, 0xFFFF },
+	[MAP_OLD_MIMONKEYUG] = { MAP(oldMimonkeyug), false, 0xFFFF },
+	[MAP_OLD_RESCUEFE] = { MAP(oldRescuefe), false, 0xFFFF },
+	[MAP_OLD_MINEFLDFE] = { MAP(oldMinefldfe), false, 0xFFFF },
+	[MAP_OLD_SCOBRA_SOUND] = { MAP(oldScobraSound), false, 0xFFFF },
+	[MAP_OLD_SCOBRA_SOUND_IO] = { MAP(oldScobraSoundIo), false, 0x00FF },
+	[MAP_OLD_HUSTLER_SOUND] = { MAP(oldHustlerSound), false, 0xFFFF },
+	[MAP_OLD_HUSTLER_SOUND_IO] = { MAP(oldHustlerSoundIo), false, 0x00FF },
+	[MAP_OLD_HUSTLERB_SOUND] = { MAP(oldHustlerbSound), false, 0xFFFF },
+	[MAP_OLD_HUSTLERB_SOUND_IO] = { MAP(oldHustlerbSoundIo), false, 0x00FF },
+	[MAP_OLD_SCRAMBLE] = { MAP(oldScramble), false, 0xFFFF },
+	[MAP_OLD_SCRAMBLE_SOUND] = { MAP(oldScobraSound), false, 0xFFFF },
+	[MAP_OLD_SCRAMBLE_SOUND_IO] = { MAP(oldScobraSoundIo), false, 0x00FF },
+	[MAP_OLD_MARS] = { MAP(oldMars), false, 0xFFFF },
+	[MAP_OLD_NEWSIN7] = { MAP(oldNewsin7), false, 0xFFFF },
+	[MAP_OLD_MRKOUGAR] = { MAP(oldMrkougar), false, 0xFFFF },
+	[MAP_OLD_HOTSHOCK] = { MAP(oldHotshock), false, 0xFFFF },
+	[MAP_OLD_HUNCHBKS] = { MAP(oldHunchbks), false, 0xFFFF },
+	[MAP_OLD_AD2083] = { MAP(oldAd2083), false, 0xFFFF },
+	[MAP_OLD_TRIPLEP] = { MAP(oldTriplep), false, 0xFFFF },
+	[MAP_OLD_TRIPLEP_IO] = { MAP(oldTriplepIo), false, 0x00FF },
+	[MAP_OLD_HOTSHOCK_SOUND_IO] = { MAP(oldHotshockSoundIo), false, 0x00FF },
+	[MAP_OLD_HUNCHBKS_READPORT] = { MAP(oldHunchbksReadport), false, 0xFFFF },
+	[MAP_OLD_HAREM] = { MAP(oldHarem), false, 0xFFFF },
+	[MAP_OLD_DECRYPTED_OPCODES] = { MAP(oldDecryptedOpcodes), false, 0xFFFF },
+	[MAP_OLD_HAREM_SOUND] = { MAP(oldHaremSound), false, 0xFFFF },
+	[MAP_OLD_HAREM_SOUND_IO] = { MAP(oldHaremSoundIo), false, 0x00FF },
+	[MAP_OLD_AD2083_SOUND] = { MAP(oldAd2083Sound), false, 0xFFFF },
+	[MAP_OLD_AD2083_SOUND_IO] = { MAP(oldAd2083SoundIo), false, 0x00FF },
+	[MAP_OLD_DAMBUSTR] = { MAP(oldDambustr), false, 0xFFFF },
+	[MAP_PRG] = { MAP(prg), false, 0xFFFF },
+	[MAP_SOUND] = { MAP(sound), false, 0xFFFF },
+	[MAP_SOUND_IO] = { MAP(soundIo), false, 0x00FF },
+	[MAP_ROCKCLIM] = { MAP(rockclim), true, 0xFFFF },
+	[MAP_NOLOCK_MORE] = { MAP(nolockMore), false, 0xFFFF },
+	[MAP_MOONCRGX_MORE] = { MAP(mooncrgxMore), false, 0xFFFF },
+	[MAP_CHECKMAN_MORE] = { MAP(checkmanMore), false, 0xFFFF },
+	[MAP_COMMAND_IO_MORE] = { MAP(commandIoMore), false, 0xFFFF },
+	[MAP_CHECKMAJ_MORE] = { MAP(checkmajMore), false, 0xFFFF },
+	[MAP_DINGO_MORE] = { MAP(dingoMore), false, 0xFFFF },
+	[MAP_DINGOE_MORE] = { MAP(dingoeMore), false, 0xFFFF },
+	[MAP_MANDINGAEG_MORE] = { MAP(mandingaegMore), false, 0xFFFF },
+	[MAP_MANDINGA_MORE] = { MAP(mandingaMore), false, 0xFFFF },
+	[MAP_ATLANTIS_MORE] = { MAP(atlantisMore), false, 0xFFFF },
+	[MAP_OLD_SCOBRA_BLUE_MORE] = { MAP(oldScobraBlueMore), false, 0xFFFF },
+	[MAP_OLD_STRATGYX_MORE] = { MAP(oldStratgyxMore), false, 0xFFFF },
+	[MAP_OLD_TAZMANI2_MORE] = { MAP(oldTazmani2More), false, 0xFFFF },
+	[MAP_OLD_MARINER_MORE] = { MAP(oldMarinerMore), false, 0xFFFF },
+	[MAP_OLD_DARKPLNT_MORE] = { MAP(oldDarkplntMore), false, 0xFFFF },
+	[MAP_OLD_CAVELON_MORE] = { MAP(oldCavelonMore), false, 0xFFFF },
+	[MAP_OLD_NEWSIN7A_MORE] = { MAP(oldNewsin7aMore), false, 0xFFFF },
+};
+const char* const galaxianPorts[GALAXIAN_PORTS] = { "IN0", "IN1", "IN2", "IN3", "IN4", "DSW", "DSW0", "DSW1", "DSW2", "SELECT", "SELECT2" };
+
+static Area* find(const struct GalaxianMap* map, uint16_t address, bool writes) {
+	for (unsigned i = map->count; i--; ) {
+		Area* a = &map->areas[i];
+		uint16_t const at = address & (uint16_t) ~a->mirror;
+		if (a->reads == SAME) {
+			a = find(&galaxianMaps[a->from], address, writes);
+			if (a) {
+				return a;
+			}
+		} else if (at >= a->start && at <= a->end && (writes ? a->writes : a->reads) != NONE) {
+			return a;
+		}
+	}
+	return NULL;
+}
+
+const struct GalaxianArea* galaxianArea(const struct GalaxianMap* map, uint16_t address, bool writes) {
+	return find(map, address & map->lines, writes);
+}

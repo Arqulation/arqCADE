@@ -26,7 +26,8 @@ struct ArcSamples {  // a board keeps it in its state, set to zeros before arcSa
 
 // When a board is loaded. The pack is a zip or 7z called so in a folder "samples" beside the games or in the system folder;
 // names are its files' without ".wav", up to a NULL, and sounds are numbered in that order. What isn't there stays silent, and
-// problem says so.
+// problem says so. Where another pack has the same recording under a name of its own, that one's checksum (arcNameCrc of it with
+// the ".wav") may follow after a '#', as eight hexadecimal digits: "shoot#e13bacf9".
 void arcSamplesLoad(const char* pack, const char* const* names, char* problem, size_t size);
 // A sound of the board's own: malloc'd, and freed here when the board goes.
 void arcSamplesOwn(unsigned sound, int16_t* data, uint32_t count, uint32_t rate);

@@ -17,6 +17,7 @@
 #include "../tiles.h"
 #include "deckarn.h"
 #include "decosound.h"
+#include "../slices.h"
 
 enum {
 	BASE_HERTZ = 12000000, TICKS_LINE = 2 * 384, LINES = 272, TICKS_FRAME = LINES * TICKS_LINE, TICKS_BLANK = 32 * TICKS_LINE,
@@ -133,11 +134,16 @@ static void otherWrite(uint16_t address, uint8_t data) {
 
 // --- The 68000's memory ---
 
+static bool isBlank(void) {
+	return !isOver(&board.clock, readCycle68k(), arcMameLike ? MAME_BLANK : TICKS_BLANK, MAME_REFRESH)
+		|| isTherePart(&board.clock, readCycle68k(), board.length, board.rest, MAME_REFRESH, MAME_REFRESH);  // (an instruction may end after the frame)
+}
+
 static uint16_t readOther(uint32_t address, uint16_t mask) {
 	(void) mask;
 	switch (address & 0xFFFFFE) {
 	case 0x0C0000: return (uint16_t) *hw.port[INPUTS];
-	case 0x0C0002: return (uint16_t) ((*hw.port[SYSTEM] & ~0x80u) | (nowTicks() < (arcMameLike ? MAME_BLANK : TICKS_BLANK) ? 0x80 : 0));
+	case 0x0C0002: return (uint16_t) ((*hw.port[SYSTEM] & ~0x80u) | (isBlank() ? 0x80 : 0));
 	case 0x0C0004: return (uint16_t) *hw.port[SWITCHES];
 	case 0x0C0006:
 		guardTo(nowTicks());
@@ -356,7 +362,7 @@ static void frame(void) {
 	uint32_t const step = hw.kind == NO_GUARD ? board.length : SLICE;
 	for (uint32_t t = 0; t < board.length;) {
 		t = t + step < board.length ? t + step : board.length;
-		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, t));
+		arc68kRun(&board.cpu, &bus, cyclesBefore(&board.clock, t, MAME_REFRESH));
 		guardTo(t);
 	}
 	show();

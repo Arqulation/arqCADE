@@ -14,10 +14,10 @@
 #include <string.h>
 
 enum { LIST_LEVEL = 4, BLANK_LEVEL = 5, LIST_TIME = 100 };  // microseconds from the blank until the sprites' list is copied. (MAME's: not measured)
-enum Own { CONTROL_AT = K156_BOARD, GUARD, OKI_BANK_AT };
+enum Own { CONTROL_AT = K156_BOARD, GUARD, OKI_BANK_AT, COPY_TAKES };
 enum { CONTROL };                                           // a register
 enum { CONTROL_SAVE = 0x07, CONTROL_BLANK = 0x20, CONTROL_ROMS = 0x100, CONTROL_LIST = 0x800 };
-enum { WORK = 0x10000, LIST_ENTRY = 0x80, STATUS_COLORS = 0x70, MORE = 1, MORE_TILES = 2 };
+enum { WORK = 0x10000, LIST_ENTRY = 0x80, COPY_LIST = 0x10, STATUS_COLORS = 0x70, MORE = 1, MORE_TILES = 2 };
 
 static struct K053251Order order;                           // made for each picture
 static unsigned colors[K056832_LAYERS];
@@ -46,7 +46,23 @@ static void guardWrite(unsigned at, uint16_t data, uint16_t mask) {
 	}
 }
 
+// moomesabl is a copy with chips of its own. That of its sprites takes the list when the program reads C2F00: an entry every 256 bytes from 190020 on,
+// which ends with a word of zeros. (MAME doesn't know what that word is for, and none of the copy's sprites is seen there.)
+static void copyTakes(void) {
+	const uint16_t* from = k156.ram + COPY_LIST;
+	memset(k16.shown, 0, sizeof(k16.shown));
+	for (unsigned i = 0; i < K053247_SPRITES && *from; i++, from += LIST_ENTRY) {
+		memcpy(k16.shown + K053247_WORDS * i, from, 2 * K053247_WORDS);
+	}
+}
+
 static uint16_t ownRead(unsigned n, unsigned at, uint16_t mask) {
+	if (n == COPY_TAKES) {
+		if (!arcMameLike) {
+			copyTakes();
+		}
+		return 0;
+	}
 	return n == CONTROL_AT ? k16.registers[CONTROL] : k156Read(n, at, mask);
 }
 
@@ -86,15 +102,26 @@ static void line(unsigned line) {
 	}
 }
 
+// The copy's program copies its list in the interrupt of level 4 if the picture's work has been done since the last, and then waits for that of level 5
+// to say that it may go on: so 4 comes first there. (With MAME's order it never copies the list. How long after it the other comes isn't known.)
 static void copyLine(unsigned line) {
-	if (line == k16Hw.time.blank) {
+	if (line != k16Hw.time.blank) {
+		return;
+	}
+	if (arcMameLike) {
 		blank(true, true);
+	} else {
+		if (k16.registers[CONTROL] & CONTROL_LIST) {
+			k16Ask(0, LIST_LEVEL);
+		}
+		k16EventIn(LIST_TIME);
 	}
 }
 
 static void event(void) {
-	if (k16.registers[CONTROL] & CONTROL_LIST) {
-		k16Ask(0, LIST_LEVEL);
+	bool const turned = k16Hw.machine->line == copyLine && !arcMameLike;
+	if (k16.registers[CONTROL] & (turned ? CONTROL_BLANK : CONTROL_LIST)) {
+		k16Ask(0, turned ? BLANK_LEVEL : LIST_LEVEL);
 	}
 }
 
@@ -148,6 +175,19 @@ static bool mooLoad(void) {
 	return chipsLoad((const int8_t[]) { -1, 3, 5, 7 });
 }
 
+// The copy's program takes 2 off the first map's place, and 12 off the others', against the original's.
+static bool copyLoad(void) {
+	return arcMameLike ? mooLoad() : chipsLoad((const int8_t[]) { -3, -9, -7, -5 });
+}
+
+// The copy's sprites have the place that the original's program gives the 053246.
+static void copyReset(void) {
+	static const uint8_t place[] = { 0x00, 0xE0, 0x01, 0xE2 };
+	if (!arcMameLike) {
+		memcpy(k16.packed.registers, place, sizeof(place));
+	}
+}
+
 static bool buckyLoad(void) {
 	bool const good = chipsLoad((const int8_t[]) { -2, 2, 4, 6 });
 	k156Hw.tiles.shares = true;
@@ -164,12 +204,14 @@ static void power(void) {
 // The numbers that both programs give the 053252. (Until they do, MAME has 60 Hz.)
 static const struct K16Time mooTime = { 8000000, 512, 264, K16_BLANK, K16_FIRST, K16_SEEN }, mameTime = { 48000000, 3125, 256, K16_BLANK, K16_FIRST, K16_SEEN };
 
-#define CHIPS_SPOTS \
+#define PICTURE_SPOTS \
 	{ 0x0C0000, 0x0C003F, .what = K16_OWN, .n = K156_SET }, \
-	{ 0x0C2000, 0x0C2007, .what = K16_PACKED_SET, .half = K16_EACH }, \
+	{ 0x0C2000, 0x0C2007, .what = K16_PACKED_SET, .half = K16_EACH }
+#define MIXING_SPOTS \
 	{ 0x0C4000, 0x0C4001, .what = K16_PACKED_ROM, .half = K16_EACH }, \
 	{ 0x0CA000, 0x0CA01F, .what = K16_OWN, .n = K156_MIXER }, \
 	{ 0x0CC000, 0x0CC01F, .what = K16_ORDER, .half = K16_LOW }
+#define CHIPS_SPOTS PICTURE_SPOTS, MIXING_SPOTS
 #define BOARD_SPOTS \
 	{ 0x0D4000, 0x0D4001, .what = K16_ASK }, \
 	{ 0x0D6000, 0x0D601F, .what = K16_BOTH, .half = K16_LOW }
@@ -199,7 +241,9 @@ static const struct K16Spot mooSpots[] = {
 };
 static const struct K16Spot copySpots[] = {
 	{ 0x000000, 0x07FFFF, .what = K16_ROM },
-	CHIPS_SPOTS,
+	PICTURE_SPOTS,
+	{ 0x0C2F00, 0x0C2F01, .what = K16_OWN, .n = COPY_TAKES },
+	MIXING_SPOTS,
 	{ 0x0D6FFC, 0x0D6FFD, .what = K16_OWN, .n = OKI_BANK_AT },
 	{ 0x0D6FFE, 0x0D6FFF, .what = K16_OKI, .half = K16_LOW },
 	PORT_SPOTS,
@@ -230,7 +274,7 @@ static const struct K16Spot buckySpots[] = {
 #define SOUND .sound = &konamiSoundMoo, .roms = { .program = "soundcpu", .adpcm = { "k054539" } }
 static const struct K16Machine machines[] = {
 	{ .name = "moo", COMMON, SOUND, .colors = 2048, .spritesRight = -47, .spots = mooSpots, .load = mooLoad, .power = k156Power, .line = line, .workAt = 0x180000 },
-	{ .name = "moobl", COMMON, .colors = 2048, .spritesRight = -47, .spots = copySpots, .load = mooLoad, .power = k156Power, .line = copyLine,
+	{ .name = "moobl", COMMON, .colors = 2048, .spritesRight = -47, .spots = copySpots, .load = copyLoad, .power = k156Power, .reset = copyReset, .line = copyLine,
 		.sound = &konamiSoundSunsetbl, .roms = { .oki = "oki" }, .workAt = 0x180000 },
 	{ .name = "bucky", COMMON, SOUND, .colors = 4096, .spritesRight = -48, .spots = buckySpots, .load = buckyLoad, .power = power, .line = line, .workAt = 0x080000 },
 };

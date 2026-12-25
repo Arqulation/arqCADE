@@ -7,6 +7,7 @@
 
 #include "psg.h"
 
+#include <math.h>
 #include <string.h>
 
 static const struct PsgWiring* wiring;
@@ -50,6 +51,17 @@ static int64_t wire(unsigned kind, unsigned outputs, int64_t levels, uint32_t oh
 void psgLevelsAt(int32_t levels[32], bool yamaha, uint32_t ohms) {
 	for (unsigned i = 0; i < 32; i++) {
 		levels[i] = kinds[yamaha].level[i] ? (int32_t) (wire(yamaha, 1, nano(kinds[yamaha].level[i]), ohms) >> 15) : 0;
+	}
+}
+
+void psgCurveAt(int32_t levels[32], uint32_t ohms) {
+	// In millionths of an ampere for each volt squared, at each level; and by how much the gate is above the threshold
+	static double const gains[16] = { 0.00076, 0.80536, 1.13106, 1.65952, 2.42261, 3.60536, 5.34893, 8.96871, 10.97202, 19.32370, 29.01935, 38.82026,
+		55.50539, 78.44395, 109.49257, 153.72985 };
+	double const gate = 4.9 - 1.465385778, supply = 5;
+	for (unsigned i = 0; i < 32; i++) {
+		double const half = i < 16 ? 1 / (2 * gains[i] * 1e-6 * ohms) + gate : 0;
+		levels[i] = i < 16 ? (int32_t) ((half - sqrt(half * half - gate * gate)) / supply * 32768 + 0.5) : 0;
 	}
 }
 

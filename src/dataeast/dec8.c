@@ -20,9 +20,10 @@
 #include "bac06.h"
 #include "deckarn.h"
 #include "decosound.h"
+#include "../slices.h"
 
 enum {
-	BASE_HERTZ = 12000000, TICKS_LINE = 2 * 384, LINES = 272, TICKS_FRAME = TICKS_LINE * LINES,
+	BASE_HERTZ = 12000000, DOTS_HERTZ = BASE_HERTZ / 2, TICKS_LINE = 2 * 384, LINES = 272, TICKS_FRAME = TICKS_LINE * LINES,
 	WIDTH = 256, TOP = 8, HEIGHT = 240, BOTTOM = TOP + HEIGHT, TICKS_BLANK = TICKS_LINE * (LINES - HEIGHT),
 	GUARD_HERTZ = 8000000, SLICE = 64,       // (the processors take turns twelve times a line: they wait for each other)
 	MEMORY = 0x4000, BANK = 0x4000, COLORS = 0x400, SPRITE_WORDS = 0x400, NOWHERE = 0xFFFF,
@@ -101,8 +102,8 @@ static uint8_t port(enum Port n) {
 	}
 	// It is read in the fifth cycle of an LDA. (ghostb waits for the blank while the blank interrupts it, and gets on only when the blank
 	// starts within the LDA, before that cycle.)
-	uint64_t const at = arcTicks(&board.clock, running->clock + 4);
-	bool const blank = at < TICKS_BLANK || at >= TICKS_FRAME;
+	int64_t const cycle = running->clock + 4;
+	bool const blank = !isOver(&board.clock, cycle + 1, TICKS_BLANK, DOTS_HERTZ) || isThere(&board.clock, cycle, TICKS_FRAME, DOTS_HERTZ);
 	return (uint8_t) ((data & ~m->blankBit) | (blank != m->blankLow ? m->blankBit : 0));
 }
 
@@ -912,7 +913,7 @@ static void coinsLook(void) {
 }
 
 static void slice(uint64_t ticks) {
-	int64_t const until = arcCycles(&board.clock, ticks);
+	int64_t const until = cyclesBefore(&board.clock, ticks, DOTS_HERTZ);
 	running = &board.main;
 	arc6809Run(&board.main, &busMain, until);
 	if (board.gateAsks) {

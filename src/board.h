@@ -29,9 +29,9 @@ static inline void arcClockSet(struct ArcClock* c, uint64_t hertz, uint64_t base
 static inline void arcClockRate(struct ArcClock* c, uint64_t hertz, uint64_t base) {  // the same while it runs, or for one from a state
 	c->hertz = hertz, c->base = base, c->rest %= base;
 }
-// The cycles from the frame's start to a time
+// The cycles from the frame's start to a time (what the frame before this one had left to do is before that: it is due at once)
 static inline int64_t arcCycles(const struct ArcClock* c, uint64_t ticks) {
-	return (int64_t) ((ticks * c->hertz + c->rest) / c->base);
+	return (int64_t) ticks < 0 ? 0 : (int64_t) ((ticks * c->hertz + c->rest) / c->base);
 }
 // And the other way: the first time at which it has run that many cycles
 static inline uint64_t arcTicks(const struct ArcClock* c, int64_t cycles) {
@@ -68,6 +68,7 @@ struct Arc68kBus {
 	void (*key)(int change);            // an FD1094's key changes; NULL for another processor
 	void (*resets)(void);               // its RESET instruction is about to run, which resets what is around it; may be NULL.
 	                                    // (No processor of this kind may be run or reset from here: arc68kStop, and do it after.)
+	bool isTen;                         // it is an MC68010
 };
 enum { ARC_68K_KEY_RETURN = -1, ARC_68K_KEY_INTERRUPT = -2 };  // or the word its program gave
 struct Arc68k {
@@ -81,7 +82,14 @@ struct Arc68k {
 	uint8_t over;       // by how many cycles its last run came past its end, up to 255
 	uint8_t later;      // the interrupt that came waits for one more instruction
 	uint8_t took;       // the cycles of its last instruction, up to 255
-	uint8_t spare;
+	uint8_t puts;       // beside MAME: what that one has yet to write, after its run's end
+	struct Arc68kPut {
+		uint32_t address;  // with /UDS and /LDS in its two highest bits
+		uint16_t data;
+		uint16_t early;    // the cycles from there to the instruction's end
+	} put[8];
+	uint32_t vectors;   // an MC68010's vector base register, and its two function codes
+	uint8_t codes[2], spares[2];
 };
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write);  // end: its last byte
 // After the last arc68kMap that changes what is read: the program is encrypted apart from data, and reads as these words
@@ -95,6 +103,7 @@ void arc68kByteWrite(struct Arc68kBus* b, uint32_t address, uint8_t data);
 // While one runs, for the board's functions: its time, its IRQ level changed, and its run ended after this
 // instruction.
 int64_t arc68kNow(void);
+uint32_t arc68kPc(void);     // the program counter of the one that runs, as it stands: 8 bytes behind the start of an instruction that reads from a long address
 void arc68kIrq(struct Arc68k* p, int level);
 void arc68kStop(void);
 void arc68kWait(unsigned cycles);  // from what answers a read or a write: the 68000 is kept waiting
@@ -162,6 +171,8 @@ void arcZ80Reset(struct ArcZ80* p);  // from its own bus's `event` too, but none
 void arcZ80Run(struct ArcZ80* p, struct ArcZ80Bus* b, int64_t until);  // may be called from another's bus, never its own
 int64_t arcZ80Now(void);
 uint16_t arcZ80Pc(void);          // where its program is: behind what it has fetched of the instruction that asks
+uint16_t arcZ80Hl(void);          // what its HL holds then
+uint16_t arcZ80Bc(void);          // and its BC
 void arcZ80Wait(int64_t cycles);  // for a board's functions, which it calls: it waits for so long before it goes on
 void arcZ80Stop(void);            // or ends its run after this instruction
 void arcZ80Frame(struct ArcZ80* p, int64_t cycles);
@@ -231,6 +242,7 @@ struct ArcBoard {
 extern const struct ArcBoard* const arcBoards[ARC_BOARDS];
 extern int arcMode;
 extern bool arcThreads, arcMameLike;
+extern bool arcEvenRandom;                     // the comparison's: chips give a series that MAME's are made to give too (pokey.c)
 extern unsigned arcCpuPercent;
 extern int arcScreens;
 int64_t arcTime(void);

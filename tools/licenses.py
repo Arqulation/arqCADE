@@ -46,7 +46,7 @@ def look(name, near, path):
 def said(path):
 	"""What a MAME file says of itself: its license and its holders."""
 	head = open(sys.argv[1] + "/" + path, encoding="utf-8", errors="replace").read(800)
-	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders\s*:\s*(.*)", head).group(1).strip().rstrip(",.")
+	return re.search(r"license\s*:\s*(\S+)", head).group(1), re.search(r"copyright-holders[ \t]*:[ \t]*(.*)", head).group(1).strip().rstrip(",.")
 
 parts, missing = {}, []
 ours = {os.path.basename(p) for p in glob.glob("src/**/*", recursive=True)}
@@ -59,6 +59,8 @@ for path in sorted(glob.glob("src/**/*.[ch]", recursive=True) + glob.glob("src/*
 	if "MAME" in head:
 		for name in re.findall(r"[\w/-]*\w+\.(?:cpp|hxx|ipp|h)\b", head[head.index("MAME"):]):
 			if os.path.basename(name) in ours and os.path.basename(name) not in index:
+				continue
+			if name.startswith("src/") and os.path.exists(name):  # (one of ours by its whole path)
 				continue
 			if "/" not in name and os.path.exists(os.path.join(os.path.dirname(path), name)):  # (a header beside it)
 				continue

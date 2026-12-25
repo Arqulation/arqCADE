@@ -36,6 +36,7 @@ struct KonamiPicture {
 bool konamiPictureLoad(struct KonamiPicture* p, int left, int top, int width, int height);
 bool konamiPictureMixes(struct KonamiPicture* p);  // it is one of a board that mixes
 void konamiPictureFree(struct KonamiPicture* p);
+void konamiPictureUnmark(struct KonamiPicture* p);  // begins a picture whose first layer has a dot everywhere
 void konamiPictureFill(struct KonamiPicture* p, unsigned color);  // and nothing drawn yet
 // Into arcPicture: the colors as they are, under a shadow and under a light (these two may be NULL where nothing casts any)
 void konamiPictureShow(const struct KonamiPicture* p, const uint32_t* colors, const uint32_t* dark, const uint32_t* bright);

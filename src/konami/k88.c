@@ -540,6 +540,7 @@ static void gamesMap(void) {
 
 static bool gamesLoad(void) {
 	arcKept = (struct ArcKept) { k8.ram + 0x1000, 0x800 };
+	memset(arcKept.data, 0, arcKept.size);
 	return true;
 }
 

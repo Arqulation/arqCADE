@@ -22,6 +22,7 @@ struct ArcTiles {
 	uint8_t* dots;
 	uint32_t count;
 	uint8_t width, height;
+	uint8_t planes;              // a dot's bits as they were loaded; 0 where they aren't known
 };
 bool arcTilesLoad(struct ArcTiles* t, const struct ArcMemory* from, const struct ArcLayout* l);  // false if there is no memory for it
 void arcTilesFree(struct ArcTiles* t);

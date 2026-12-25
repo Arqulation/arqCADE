@@ -16,6 +16,7 @@
 #include "decocrypt.h"
 #include "decolines.h"
 #include "decosound.h"
+#include "../slices.h"
 #include "../adc0808.h"
 #include "../c355.h"
 #include "../cpuarm2.h"
@@ -1302,7 +1303,7 @@ static bool load(char* problem, size_t size) {
 	hw.lines = LINES, hw.length = LINES * LINE * TICKS_DOT, hw.blank = (LINES - HEIGHT) * LINE * TICKS_DOT;
 	if (arcMameLike && m->refresh > 0) {
 		double const exact = BASE / m->refresh;
-		hw.lines = MAME_LINES, hw.length = (uint32_t) exact, hw.remainder = (uint64_t) ((exact - hw.length) * 4294967296.0);
+		hw.lines = MAME_LINES, hw.length = (uint32_t) exact, hw.remainder = partOfTick(exact);
 		hw.blank = (uint32_t) m->blank * (BASE / MICRO);
 	}
 	arcOutput.height = HEIGHT;

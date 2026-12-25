@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { PAGE = 0x10000, NEVER = SH2_TS_DISABLED, FAR = 100000000 };
+enum { PAGE = 0x10000, NEVER = SH2_TS_DISABLED, FAR = 100000000, PATIENCE = 3 };
 
 struct ArcSh2Hooks arcSh2Hooks;
 uint8_t arcSh2Kind[1u << 11];
@@ -22,6 +22,12 @@ static uint32_t ramMask;
 static uint16_t nothing[PAGE / 2];
 static int64_t limit;                // how far this run goes
 static int32_t next;                 // and where it has to stop before
+static struct {                      // the last longword that the program wrote into a RAM
+	uint32_t at, value, step;        // step: by how much it was more than what it had written there before
+	int32_t time, length;            // when, and how long after that
+	unsigned rounds, patience;       // how often in a row it was as much more after as long a time, and how often it has to be until somebody looks
+	bool look;
+} turn;
 
 void arcSh2Bytes(struct ArcSh2Bytes* s, bool load, void* data, size_t size) {
 	if ((size_t) (s->end - s->at) < size) {
@@ -121,6 +127,32 @@ static void ramWrite(uint8_t* to, uint32_t at, uint32_t value, unsigned size, bo
 	}
 }
 
+static void plan(void) {
+	int64_t first = limit;
+	first = self->event < first ? self->event : first;
+	first = self->dma < first ? self->dma : first;
+	first = turn.look && turn.time < first ? turn.time : first;
+	next = first < INT32_MIN ? INT32_MIN : (int32_t) first;
+}
+
+// Each longword that the program writes into a RAM: is it perhaps counting the rounds of a loop that waits? (See below, "Waiting".)
+static void counted(uint32_t at, uint32_t value) {
+	int32_t const time = SH7095_mem_timestamp;
+	if (at != turn.at) {
+		turn.rounds = 0;
+	} else {
+		uint32_t const step = value - turn.value;
+		int32_t const length = time - turn.time;
+		turn.rounds = step == turn.step && length == turn.length ? turn.rounds + 1 : 0;
+		turn.step = step, turn.length = length;
+	}
+	turn.at = at, turn.value = value, turn.time = time;
+	if (turn.rounds >= turn.patience && (int64_t) next - time > 8 * (int64_t) turn.length) {
+		turn.look = true;
+		plan();
+	}
+}
+
 // Area 0, where it has 16 bits of the bus. (The core makes two accesses of one of 32 bits.)
 static void low(uint32_t at, uint32_t* data, unsigned size, bool write, int32_t* dma) {
 	spend(at, size, write, dma);
@@ -144,6 +176,9 @@ static void whole(uint32_t at, uint32_t* data, unsigned size, bool write, int32_
 		*data = from ? ne16_rbo_be32(from, at & ~3u) : bus->read(at & ~3u, bitsOf(at, size));
 	} else if (writable[at >> 16]) {
 		ramWrite(writable[at >> 16], at, *data >> (((at & 3) ^ (4 - size)) << 3), size, dma != NULL);
+		if (size == 4 && !dma) {
+			counted(at, *data);
+		}
 	} else if (!from) {
 		bus->write(at & ~3u, *data, bitsOf(at, size));
 	}
@@ -153,13 +188,6 @@ static void whole(uint32_t at, uint32_t* data, unsigned size, bool write, int32_
 
 static uint8_t vector(void) {
 	return (uint8_t) (64 + CPU[0].IRL / 2);
-}
-
-static void plan(void) {
-	int64_t first = limit;
-	first = self->event < first ? self->event : first;
-	first = self->dma < first ? self->dma : first;
-	next = first < INT32_MIN ? INT32_MIN : (int32_t) first;
 }
 
 static void dmaEvent(int32_t at) {
@@ -198,6 +226,8 @@ void arcSh2Map(uint32_t start, void* words, uint32_t size, enum ArcSh2Memory kin
 }
 
 void arcSh2Start(void) {
+	memset(&turn, 0, sizeof(turn));
+	turn.patience = PATIENCE;
 	for (unsigned i = 0; i < 2; i++) {
 		sh2Init(&CPU[i], i, i, vector);
 		sh2SetMD5(&CPU[i], false);
@@ -210,6 +240,225 @@ void arcSh2Start(void) {
 void arcSh2Mode(void) {
 	arcSh2Hooks.timing = arcMameLike ? ARC_SH2_UNTIMED : ARC_SH2_AS_TOLD;
 	sh2JitEnable(arcMode != ARC_MODE_EXACT);
+}
+
+// --- Waiting ---
+
+// Many programs wait for an interrupt in a loop that counts its rounds in the RAM (Psikyo's take their random numbers from the count). Such a round
+// leaves the processor as it was, but for the count and for the time. When it is seen to do that, as many rounds as there is time for before the
+// next event are done at once. What comes of it is the same, to the cycle.
+
+enum { STEPS = 40, TRIES = 3 };
+struct Step {
+	uint16_t word;
+	uint32_t at;  // where a load or store goes
+};
+struct Round {    // the processor where a round begins
+	struct Sh2 cpu;
+	int32_t busTime;
+	uint32_t value;
+};
+
+// The times that move on with the processor, and those that may also have stood still, before the round began
+static const uint16_t times[] = {
+	offsetof(struct Sh2, timestamp), offsetof(struct Sh2, MA_until), offsetof(struct Sh2, MM_until), offsetof(struct Sh2, write_finish_timestamp),
+	offsetof(struct Sh2, divide_finish_timestamp), offsetof(struct Sh2, BSC.sdram_finish_time), offsetof(struct Sh2, BSC.last_mem_time),
+	offsetof(struct Sh2, WB_until[0]), offsetof(struct Sh2, WB_until[1]), offsetof(struct Sh2, WB_until[2]), offsetof(struct Sh2, WB_until[3]),
+	offsetof(struct Sh2, WB_until[4]), offsetof(struct Sh2, WB_until[5]), offsetof(struct Sh2, WB_until[6]), offsetof(struct Sh2, WB_until[7]),
+	offsetof(struct Sh2, WB_until[8]), offsetof(struct Sh2, WB_until[9]), offsetof(struct Sh2, WB_until[10]), offsetof(struct Sh2, WB_until[11]),
+	offsetof(struct Sh2, WB_until[12]), offsetof(struct Sh2, WB_until[13]), offsetof(struct Sh2, WB_until[14]), offsetof(struct Sh2, WB_until[15]),
+};
+enum { TIMES = sizeof(times) / sizeof(times[0]) };
+
+static inline int32_t* timeOf(struct Sh2* c, unsigned i) {
+	return (int32_t*) ((uint8_t*) c + times[i]);
+}
+
+// All of it but the cache's lines, which only an access to the bus would change
+static bool sameCpu(const struct Sh2* a, const struct Sh2* b) {
+	size_t const first = offsetof(struct Sh2, Cache), then = offsetof(struct Sh2, Cache_LRU);
+	return !memcmp(a, b, first) && !memcmp((const uint8_t*) a + then, (const uint8_t*) b + then, offsetof(struct Sh2, which) - then);
+}
+
+static void copyCpu(struct Sh2* to, const struct Sh2* from) {
+	size_t const first = offsetof(struct Sh2, Cache), then = offsetof(struct Sh2, Cache_LRU);
+	memcpy(to, from, first);
+	memcpy((uint8_t*) to + then, (const uint8_t*) from + then, offsetof(struct Sh2, which) - then);
+	to->park_ops = from->park_ops;
+}
+
+// The address of a load or store by registers, of the kinds that such loops are made of
+static uint32_t addressOf(uint16_t word, const struct Sh2* c) {
+	unsigned const n = word >> 8 & 15, m = word >> 4 & 15, d = word & 15;
+	switch (word >> 12) {
+	case 0x1: return c->R[n] + 4 * d;                                       // mov.l Rm,@(disp,Rn)
+	case 0x2: return c->R[n];                                               // mov.l Rm,@Rn
+	case 0x5: return c->R[m] + 4 * d;                                       // mov.l @(disp,Rm),Rn
+	case 0x6: return c->R[m];                                               // mov.x @Rm,Rn
+	case 0x8: return c->R[m] + (d << (n & 1));                              // mov.b, mov.w @(disp,Rm),R0
+	case 0xC: return c->GBR + ((uint32_t) (word & 0xFF) << (n & 3));        // mov.x @(disp,GBR),R0
+	default: return 0;
+	}
+}
+
+// Whether a round that began with the count (or what comes of it by adding) in the registers `held` ends so, too, and does the same whatever the
+// count is: nothing is asked of it, it is no address, and it goes where it came from; and whether all else that is read stays as it is.
+static bool sameSteps(const struct Step* steps, unsigned count, uint32_t held, bool constant) {
+	uint32_t const start = held, place = turn.at;
+	unsigned stores = 0;
+	for (unsigned i = 0; i < count; i++) {
+		uint16_t const w = steps[i].word;
+		unsigned const n = w >> 8 & 15, m = w >> 4 & 15, low = w & 15;
+		uint32_t const N = 1u << n, M = 1u << m, at = steps[i].at & 0x07FFFFFF;
+		unsigned size = 0;       // of a load
+		uint32_t to = N, base = M;
+		switch (w >> 12) {
+		case 0x0:                // nop
+			if (w != 0x0009) return false;
+			break;
+		case 0x1:                // the store
+		case 0x2:
+			if (w >> 12 == 1 || low == 2) {
+				if (at != place || held & N || !(constant || held & M)) return false;
+				stores++;
+			} else if (low < 8 || low > 11 || held & (N | M)) {  // tst, and, xor, or
+				return false;
+			}
+			break;
+		case 0x3:                // cmp
+			if (!(low == 0 || low == 2 || low == 3 || low == 6 || low == 7) || held & (N | M)) return false;
+			break;
+		case 0x4:                // cmp/pz, cmp/pl
+			if ((w & 0xFB) != 0x11 || held & N) return false;
+			break;
+		case 0x5:
+			size = 4;
+			break;
+		case 0x6:
+			if (low < 3) {
+				size = 1u << low;
+			} else if (low == 3) {  // mov Rm,Rn
+				held = held & M ? held | N : held & ~N;
+			} else if (low < 12 || held & M) {
+				return false;
+			} else {             // extu, exts
+				held &= ~N;
+			}
+			break;
+		case 0x7:                // add #imm,Rn
+			break;
+		case 0x8:
+			if (n == 4 || n == 5) {
+				size = 1u << (n & 1), to = 1;
+			} else if (!(n == 8 && !(held & 1)) && (n & 9) != 9) {  // cmp/eq #imm,R0; bt, bf, bt/s, bf/s
+				return false;
+			}
+			break;
+		case 0xA:                // bra
+			break;
+		case 0xC:
+			if (n >= 4 && n <= 6) {
+				size = 1u << (n & 3), to = 1, base = 0;
+			} else if (n < 8 || n > 11 || held & 1) {  // tst, and, xor, or #imm,R0
+				return false;
+			}
+			break;
+		case 0x9:                // mov.w, mov.l @(disp,PC),Rn; mov #imm,Rn
+		case 0xD:
+		case 0xE:
+			held &= ~N;
+			break;
+		default:
+			return false;
+		}
+		if (size) {
+			if (held & base || steps[i].at >> 30 || !plain(at)) {
+				return false;
+			} else if (at == place && size == 4) {
+				held = constant ? held & ~to : held | to;
+			} else if (at + size > place && at < place + 4) {
+				return false;
+			} else {
+				held &= ~to;
+			}
+		}
+	}
+	return stores == 1 && held == start;
+}
+
+// Whether the processor stands where it stood at `from`, but for the time that has gone by and the count, which some registers may have. What moves: the
+// registers, and which of the times.
+static bool sameRound(struct Round* from, struct Sh2* c, const struct Step* steps, unsigned count, uint32_t* held, uint32_t* moving) {
+	int32_t const length = c->timestamp - from->cpu.timestamp, before = from->cpu.timestamp;
+	bool same = length > 0 && c->park_ops - from->cpu.park_ops == 1 && SH7095_mem_timestamp - from->busTime == length &&
+	            c->BSC.last_mem_time - from->cpu.BSC.last_mem_time == length && turn.value - from->value == turn.step && !c->EPending &&
+	            (c->PC >> 16 & 0x7FF) != turn.at >> 16;
+	*held = *moving = 0;
+	for (unsigned i = 0; i < TIMES; i++) {
+		int32_t* const was = timeOf(&from->cpu, i);
+		int32_t const by = *timeOf(c, i) - *was;
+		same = same && (by == length || (!by && *was <= before));
+		*moving |= (uint32_t) (by == length) << i;
+		*was += by;
+	}
+	for (unsigned i = 0; i < 16; i++) {
+		uint32_t const by = c->R[i] - from->cpu.R[i];
+		same = same && (!by || by == turn.step);
+		*held |= (uint32_t) (by != 0) << i;
+		from->cpu.R[i] += by;
+	}
+	return same && sameCpu(&from->cpu, c) && sameSteps(steps, count, *held, !turn.step);
+}
+
+static void skip(struct Sh2* c, int32_t length, uint32_t held, uint32_t moving) {
+	int64_t const bound = next < c->FRT_WDT_NextTS ? next : c->FRT_WDT_NextTS, n = (bound - arcSh2Now()) / length - 2;
+	if (n < 1) {
+		return;
+	}
+	int32_t const by = (int32_t) n * length;
+	uint32_t const more = (uint32_t) n * turn.step;
+	for (unsigned i = 0; i < TIMES; i++) {
+		*timeOf(c, i) += moving >> i & 1 ? by : 0;
+	}
+	for (unsigned i = 0; i < 16; i++) {
+		c->R[i] += held >> i & 1 ? more : 0;
+	}
+	SH7095_mem_timestamp += by, turn.time += by;
+	SH7095_DB += more, turn.value += more;
+	ne16_wbo_be32(writable[turn.at >> 16], turn.at & (PAGE - 1), turn.value);
+	c->park_ops++;  // (to the core's own look at waiting loops: this one has been elsewhere)
+}
+
+// Goes on step by step, a few times round the loop, to see whether a round is like the one before.
+static void wait(void) {
+	static struct Round from;
+	struct Sh2* const c = &CPU[0];
+	uint32_t const place = turn.at;
+	turn.look = false, turn.rounds = 0;
+	plan();
+	sh2JitSettle(c);
+	for (unsigned tries = 0; tries < TRIES; tries++) {
+		struct Step steps[STEPS];
+		unsigned count = 0;
+		copyCpu(&from.cpu, c);
+		from.busTime = SH7095_mem_timestamp, from.value = turn.value;
+		do {
+			if (arcSh2Now() >= next) {
+				return;
+			}
+			uint16_t const word = (uint16_t) c->Pipe_ID;
+			steps[count++] = (struct Step) { word, addressOf(word, c) };
+			sh2StepCpu(c);
+		} while (count < STEPS && c->PC != from.cpu.PC);
+		uint32_t held, moving;
+		int32_t const length = c->timestamp - from.cpu.timestamp;
+		if (count < STEPS && turn.at == place && sameRound(&from, c, steps, count, &held, &moving)) {
+			skip(c, length, held, moving);
+			turn.patience = PATIENCE;
+			return;
+		}
+	}
+	turn.patience = turn.patience < 4096 ? 2 * turn.patience : turn.patience;
 }
 
 // --- Running ---
@@ -249,6 +498,10 @@ void arcSh2Run(struct ArcSh2* p, int64_t until) {
 	int32_t time = CPU[0].timestamp;
 	while (time < until) {
 		time = sh2RunSlice(&next);
+		if (turn.look) {
+			wait();
+			time = (int32_t) arcSh2Now();
+		}
 		if (time >= p->dma) {
 			int32_t const at = p->dma;
 			p->dma = NEVER;

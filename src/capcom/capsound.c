@@ -120,6 +120,11 @@ void capSoundChip(uint64_t ticks, unsigned chip, unsigned port, uint8_t data) {
 	chipWrite(arcCycles(&s->chipClock, ticks), chip, port, data);
 }
 
+uint8_t capSoundVoices(uint64_t ticks) {
+	chipsTo(arcCycles(&s->chipClock, ticks));
+	return oki6295Read(&s->oki);
+}
+
 void capSoundChipsReset(void) {
 	if (opn()) {
 		ym2203Reset(&s->opn[0]);

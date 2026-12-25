@@ -425,8 +425,8 @@ static void power(void) {
 	psgPower(&board.psg);
 	arcSamplesPower(&board.recorded);
 	arcStreamSet(&tones, hw.isCopy ? (double) COPY_HERTZ / COPY_PART / PSG_CLOCKS / PSG_STEPS : (double) SOUND_HERTZ / SOUND_CYCLE / DAC_PART, arcOutput.soundRate,
-		hw.isCopy ? 0.25 : 1.575);
-	arcStreamSet(&recordings, SOUND_RATE, arcOutput.soundRate, 0.5);
+		hw.isCopy ? 0.25 : 0.7875);
+	arcStreamSet(&recordings, SOUND_RATE, arcOutput.soundRate, 0.95);  // (as loud as the circuit above 200 Hz; the recordings have less below)
 	soundSees();
 	board.scroll = (uint8_t) -LIFT;        // (what the latch holds before the program writes to it isn't known; so MAME starts)
 	board.late = arcMameLike;              // (MAME's screens start at a blank that nobody is told of)

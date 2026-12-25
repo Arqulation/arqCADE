@@ -45,7 +45,7 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 			last = place;
 		}
 		uint8_t const dot = cell.dots[mapY % tile * tile + (mapX % tile ^ cell.turnX)];
-		if (dot || solid) {
+		if (dot != w->clear || solid) {
 			dots[i] = (uint16_t) (cell.color + dot), marks[i] |= mark;
 		}
 	}

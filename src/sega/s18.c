@@ -436,7 +436,7 @@ static void mcuWrite(uint16_t address, uint8_t data) {
 	}
 }
 
-static struct Arc8051Bus mcuBus = { NULL, 0, mcuRead, mcuWrite, NULL, NULL };
+static struct Arc8051Bus mcuBus = { .read = mcuRead, .write = mcuWrite };
 
 static void mcuTo(uint64_t ticks) {
 	hw.mcuTime = true;

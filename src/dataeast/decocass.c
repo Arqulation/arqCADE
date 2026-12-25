@@ -17,9 +17,10 @@
 #include "../cpu6502.h"
 #include "../psg.h"
 #include "../upi41.h"
+#include "../slices.h"
 
 enum {
-	BASE = 12000000, MAIN_HERTZ = BASE / 16, SOUND_HERTZ = BASE / 24, PSG_HERTZ = BASE / 8, GUARD_HERTZ = BASE / 30,
+	BASE = 12000000, DOTS_HERTZ = BASE / 2, MAIN_HERTZ = BASE / 16, SOUND_HERTZ = BASE / 24, PSG_HERTZ = BASE / 8, GUARD_HERTZ = BASE / 30,
 	TICKS_LINE = 768, LINES = 272, WIDTH = 256, TOP = 8, HEIGHT = 240, FRAME = TICKS_LINE * LINES, BLANK = TICKS_LINE * (LINES - HEIGHT),
 	NMI_TICKS = 8 * TICKS_LINE, SOUND_RATE = PSG_HERTZ / PSG_CLOCKS / 4,
 	MAIN_RAM = 0x6000, SHAPES = 0x6000, CELLS = 0x400, BACK = 0x800, THING = 0x400, PALETTE = 0x100, SOUND_RAM = 0x1000,
@@ -259,6 +260,11 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, board.main.clock);
 }
 
+static bool isBlank(void) {              // for a port that is just being read: the clock has that cycle in it already
+	int64_t const cycle = board.main.clock - 1;
+	return !isOver(&board.clock, cycle, BLANK, DOTS_HERTZ) || isThere(&board.clock, cycle, FRAME, DOTS_HERTZ);
+}
+
 static unsigned swapped(unsigned bit) {
 	return bit == hw.swap[0] ? hw.swap[1] : bit == hw.swap[1] ? hw.swap[0] : bit;
 }
@@ -385,7 +391,7 @@ static uint8_t mainRead(uint16_t a) {
 	case 0xCC: case 0xCD: case 0xCE: case 0xCF:
 		return board.letterColors[turned(a)];
 	case 0xE3:
-		return a == 0xE300 ? (uint8_t) ((*hw.port[DSW1] & 0x7F) | (nowTicks() < BLANK ? 0x80 : 0)) : a == 0xE301 ? (uint8_t) *hw.port[DSW2] : 0;
+		return a == 0xE300 ? (uint8_t) ((*hw.port[DSW1] & 0x7F) | (isBlank() ? 0x80 : 0)) : a == 0xE301 ? (uint8_t) *hw.port[DSW2] : 0;
 	case 0xE4:
 		return a == 0xE414 ? 0xC0 : 0;
 	case 0xE5:
@@ -849,7 +855,7 @@ static void frame(void) {
 	}
 	board.coins = coins;
 	nmiNext();
-	arc6502Run(&board.main, &bus, arcCycles(&board.clock, FRAME));
+	arc6502Run(&board.main, &bus, cyclesBefore6502(&board.clock, FRAME, DOTS_HERTZ));
 	soundTo(FRAME);
 	guardTo(FRAME);
 	show();

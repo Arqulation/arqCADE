@@ -60,7 +60,7 @@ const uint8_t* k8Rom(uint32_t at, uint32_t size) {
 }
 
 uint64_t k8Now(void) {
-	return arcTicks(&k8.clock, k8.cpu.clock);
+	return arcTicks(&k8.clock, k8.cpu.clock + arcKonamiInto());
 }
 
 uint8_t k8ChipsRead(unsigned n) {

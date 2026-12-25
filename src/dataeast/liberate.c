@@ -17,10 +17,11 @@
 #include "../cpu6502.h"
 #include "../psg.h"
 #include "../tiles.h"
+#include "../slices.h"
 
 enum {
 	BASE = 12000000, MAIN_HERTZ = BASE / 6, SOUND_HERTZ = BASE / 8, TICKS_LINE = 768, LINES = 272, WIDTH = 256, TOP = 8, HEIGHT = 240,
-	MAME_FRAME = BASE / 60, MAME_BLANK = BASE / 1000000 * 529, MAME_NMI = BASE / 960, NMI_TICKS = 16 * TICKS_LINE,
+	MAME_REFRESH = 60, MAME_FRAME = BASE / MAME_REFRESH, MAME_BLANK = BASE / 1000000 * 529, MAME_NMI = BASE / 960, NMI_TICKS = 16 * TICKS_LINE,
 	CYCLES_SAMPLE = 32, SOUND_RATE = SOUND_HERTZ / CYCLES_SAMPLE,
 	LETTERS = 0x400, SPRITE_BYTES = 0x800, MORE = 0x600, HUES = 32, BLACK = HUES, MAP_SIDE = 512, REGISTERS = 16, USER_AT = 0x4000,
 };
@@ -35,7 +36,8 @@ static struct {
 	int64_t nmiAt;                       // in ticks
 	uint8_t ram[0x1000], letters[LETTERS], letterColors[LETTERS], sprites[SPRITE_BYTES], more[MORE + 0x200], soundRam[0x200];
 	uint8_t registers[REGISTERS], latch, ports, coined;  // the last two: the ports are where RAM is, or ROM; a coin has been told of
-	uint8_t spare[5];
+	uint8_t was;                         // the port with the coins a frame ago
+	uint8_t spare[4];
 } board;
 static struct {
 	const uint32_t* port[PORTS];
@@ -93,8 +95,9 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, board.main.clock);
 }
 
-static uint8_t port(enum Port n) {
-	bool const blank = nowTicks() < hw.blank;
+static uint8_t port(enum Port n, bool own) {
+	int64_t const cycle = board.main.clock - !own;  // (it has the read's cycle in it already, but not that of an own port)
+	bool const blank = !isOver(&board.clock, cycle, hw.blank, MAME_REFRESH) || isThere(&board.clock, cycle, hw.frame, MAME_REFRESH);
 	uint8_t const data = (uint8_t) *hw.port[n];
 	return n == IN0 && !hw.plain && !hw.blankAt ? (blank ? 0xFF : 0) : n == IN0 ? (uint8_t) ((data & ~4) | (blank ? 4 : 0))
 		: n == IN2 ? (uint8_t) ((data & 0x7F) | (blank ? 0x80 : 0)) : data;
@@ -102,16 +105,16 @@ static uint8_t port(enum Port n) {
 
 static uint8_t portRead(unsigned at) {
 	static const uint8_t which[5] = { IN1, IN2, IN3, DSW1, DSW2 };
-	return at < sizeof(which) ? port((enum Port) which[at]) : 0xFF;
+	return at < sizeof(which) ? port((enum Port) which[at], false) : 0xFF;
 }
 
 static uint8_t mainRead(uint16_t a) {
 	if (hw.plain) {
-		return a < 0x100 ? a == 0xFE ? port(IN0) : board.ram[a] : a >= 0xF000 && a < 0xF005 ? portRead(a & 15) : hw.program[a];
+		return a < 0x100 ? a == 0xFE ? port(IN0, false) : board.ram[a] : a >= 0xF000 && a < 0xF005 ? portRead(a & 15) : hw.program[a];
 	} else if (a >= 0x8000 && a < 0x8010 && board.ports) {
 		return portRead(a & 15);
 	}
-	return a >= 0x8000 ? hw.blankAt && a == 0xA000 ? port(IN0) : hw.program[a] : 0;
+	return a >= 0x8000 ? hw.blankAt && a == 0xA000 ? port(IN0, false) : hw.program[a] : 0;
 }
 
 static void mainWrite(uint16_t a, uint8_t data) {
@@ -137,7 +140,7 @@ static void windowMap(void) {
 }
 
 static uint8_t mainIn(unsigned which) {
-	return which ? port(TILT) : port(IN0);
+	return port(which ? TILT : IN0, true);
 }
 
 static void mainOut(unsigned which, uint8_t data) {
@@ -372,6 +375,7 @@ static bool load(char* problem, size_t size) {
 
 static void power(void) {
 	memset(&board, 0, sizeof(board));
+	board.was = 0xFF;
 	clocksSet();
 	windowMap();
 	arc6502Power(&board.main, &bus);
@@ -388,13 +392,14 @@ static void power(void) {
 static void frame(void) {
 	enum { COINS = 0x43 };
 	clocksSet();
-	bool const coin = ~*hw.port[IN3] & COINS;
+	bool const coin = ~(arcMameLike ? board.was : *hw.port[IN3]) & COINS;  // (MAME as it is compared here changes its ports after it has looked)
+	board.was = (uint8_t) *hw.port[IN3];
 	if (coin && !board.coined) {
 		board.main.cpu.irq = 1;
 	}
 	board.coined = coin;
 	nmiNext();
-	arc6502Run(&board.main, &bus, arcCycles(&board.clock, hw.frame));
+	arc6502Run(&board.main, &bus, cyclesBefore6502(&board.clock, hw.frame, MAME_REFRESH));
 	soundTo(hw.frame);
 	show();
 

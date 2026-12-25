@@ -13,7 +13,7 @@ static const struct {
 	uint8_t head;        // bits of an instruction up to its last one of address
 	uint8_t cells;       // bits of address that count
 	uint8_t data;        // bits of a cell
-} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 }, { 2 + 9, 8, 8 }, { 2 + 9, 9, 8 } };
+} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 }, { 2 + 9, 8, 8 }, { 2 + 9, 9, 8 }, { 2 + 8, 8, 16 } };
 _Static_assert(offsetof(struct Eeprom66, more) == offsetof(struct Eeprom, data) + 128, "a 93C66's data is in one piece");
 
 void eepromPower(struct Eeprom* e, enum EepromKind kind) {
@@ -30,13 +30,13 @@ static uint8_t* byteAt(struct Eeprom* e, unsigned at) {
 }
 
 static uint16_t cell(struct Eeprom* e, unsigned at) {
-	return e->kind == EEPROM_WORDS ? (uint16_t) (e->data[at * 2] << 8 | e->data[at * 2 + 1]) : *byteAt(e, at);
+	return kinds[e->kind].data == 16 ? (uint16_t) (*byteAt(e, at * 2) << 8 | *byteAt(e, at * 2 + 1)) : *byteAt(e, at);
 }
 
 static void put(struct Eeprom* e, unsigned at, uint16_t value) {
-	if (e->kind == EEPROM_WORDS) {
-		e->data[at * 2] = (uint8_t) (value >> 8);
-		e->data[at * 2 + 1] = (uint8_t) value;
+	if (kinds[e->kind].data == 16) {
+		*byteAt(e, at * 2) = (uint8_t) (value >> 8);
+		*byteAt(e, at * 2 + 1) = (uint8_t) value;
 	} else {
 		*byteAt(e, at) = (uint8_t) value;
 	}
@@ -145,7 +145,7 @@ void eepromLoaded(struct Eeprom* e) {
 	e->busy = e->busy < 0 || e->busy > 100000 ? 0 : e->busy;
 	e->bits &= 31, e->over &= 1;
 	e->outBits = e->outBits > 16 ? 16 : e->outBits;
-	e->kind = e->kind > EEPROM_66_BYTES ? EEPROM_BYTES : e->kind;
+	e->kind = e->kind > EEPROM_66_WORDS ? EEPROM_BYTES : e->kind;
 	e->address &= (uint16_t) ((1u << kinds[e->kind].cells) - 1);
 	e->line = e->line != 0;
 }

@@ -219,7 +219,7 @@ static const struct SmallChip jailbrekChips[] = {
 };
 
 // --- gberet: a Z80 and an SN76489A; mrgoemon has more of a program, in banks ---
-// gberetb, a bootleg of it, has other sprites, and only a scroll for all rows of the middle.
+// gberetb, a bootleg of it, has other sprites, only a scroll for all rows of the middle, and its color PROMs in another way.
 
 enum { GBERETB_SPRITES = 0x100, GBERETB_NMI = 0x8000, GBERETB_CRYSTAL = 20000000 };
 enum { EXTRA = 0xC000, EXTRA_BANK = 0x800 };
@@ -349,8 +349,24 @@ static void gberetbWrite(uint16_t at, uint8_t data) {
 	}
 }
 
+// The copy has the original's colors, but turned over: the palette's sixteens, the numbers in the tables, and the sprites' dots that go into theirs. The
+// characters' table is the last PROM and has dot and color exchanged. (MAME takes the second PROM for the characters, the third for the sprites and
+// all as they are. These two are the sprites' table twice, the outputs' order turned round in one.)
+static const uint8_t* gberetbColors(const uint8_t* from) {
+	enum { SPRITES_AT = 0x20, CHARACTERS_AT = 0x320 };
+	static uint8_t own[0x220];
+	for (unsigned i = 0; i < 0x20; i++) {
+		own[i] = from[i ^ 15];
+	}
+	for (unsigned i = 0; i < 0x100; i++) {
+		own[0x20 + i] = from[CHARACTERS_AT + ((i & 15) << 4 | i >> 4)] ^ 15;
+		own[0x120 + i] = from[SPRITES_AT + (i ^ 15)] ^ 15;
+	}
+	return own;
+}
+
 static bool gberetbLoad(void) {
-	const uint8_t* const from = prom(0x220);
+	const uint8_t* const from = prom(0x420);
 	const uint8_t* const rom = smallRom(MAIN, 0, 0xC000);
 	const struct ArcMemory* const tiles = arcMemory("tiles");
 	const struct ArcMemory* const sprites = arcMemory("sprites");
@@ -367,7 +383,7 @@ static bool gberetbLoad(void) {
 	}
 	arcTilesFree(&hw.tiles);
 	arcTilesFree(&hw.sprites);
-	gberetColors(from);
+	gberetColors(arcMameLike ? from : gberetbColors(from));
 	hw.front = true;
 	smallMap(MAIN, 0x0000, 0xBFFF, rom, NULL);
 	smallMap(MAIN, 0xC000, 0xDFFF, small.ram, small.ram);
@@ -390,6 +406,8 @@ static void gberetbLine(unsigned n) {
 
 static void gberetbShow(struct KonamiPicture* p) {
 	enum { FIRST = 6, LAST = 28, RIGHT = 56 };
+	// Where the original's program writes 240 - y for a sprite, the copy's writes y + 1. (MAME has its sprites a line higher.)
+	int const bottom = arcMameLike ? 240 : 241;
 	uint8_t list[GBERETB_SPRITES];
 	int16_t own[ROWS] = { 0 };
 	for (unsigned i = FIRST; i <= LAST; i++) {
@@ -397,7 +415,7 @@ static void gberetbShow(struct KonamiPicture* p) {
 	}
 	for (unsigned at = 0; at < GBERETB_SPRITES; at += 4) {  // the first is in front
 		const uint8_t* const from = small.ram + OTHER_RAM + 0x100 + sizeof(list) - 4 - at;
-		list[at] = from[0], list[at + 1] = from[3], list[at + 2] = from[2], list[at + 3] = from[1] ? (uint8_t) (240 - from[1]) : 0;
+		list[at] = from[0], list[at + 1] = from[3], list[at + 2] = from[2], list[at + 3] = from[1] ? (uint8_t) (bottom - from[1]) : 0;
 	}
 	gberetDraw(p, list, sizeof(list), own);
 }
