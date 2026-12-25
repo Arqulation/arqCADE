@@ -1,4 +1,4 @@
-/* Copyright (c) Jesus Ramos
+/* Copyright (c) Jesus Ramos, R. Belmont
  * Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
@@ -6,7 +6,8 @@
 // Hitachi's SH7709S, an SH-3, as a board's processor: big-endian, with its cache of 16 KB and what a miss costs on its bus, its timers, its
 // interrupt controller, its DMA controller and its ports. The MMU, the serial ports, the clock and the converters are registers and no more.
 //
-// After Hitachi's SH-3 Programming Manual and the SH7709S's hardware manual; what the bus takes is after MAME's cpu/sh/sh7709s.cpp (BSD-3-Clause).
+// After Hitachi's SH-3 Programming Manual and the SH7709S's hardware manual; what the bus takes is after MAME's cpu/sh/sh7709s.cpp, and
+// what the timers do in the mode for comparing (flat) after its sh4tmu.cpp (BSD-3-Clause).
 //
 // Memory in areas 0 and 3 is longwords in the host's order. Everything else on the bus is asked for by its physical address, of 29 bits.
 
@@ -28,7 +29,7 @@ struct ArcSh3Bus {
 	void (*write)(uint32_t address, uint32_t data, int size);
 	uint8_t (*pins)(unsigned port);      // a port's pins, from outside
 	void (*latch)(unsigned port, uint8_t data);  // the program has written a port's register
-	bool flat;                           // its memories take no time at all, as in older versions of MAME (to be compared with them)
+	bool flat;                           // its memories take no time, its instructions and timers take what they do in MAME: to be compared with its interpreter
 };
 
 struct ArcSh3Timer {

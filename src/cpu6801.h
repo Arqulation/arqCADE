@@ -8,7 +8,8 @@
 // Motorola's 6801 and its family: an 8-bit processor with RAM, four ports, a 16-bit timer and, in most, its program inside. The 6803
 // has no program of its own; the 6801U4 has twice the timer; Hitachi's 63701 is faster and has a few more instructions. Their serial
 // port is there for the program to see but sends nothing: no board here has it wired. The 6802 is the older 6800 with 128 bytes of RAM
-// and nothing else inside: slower, and without the instructions on 16 bits.
+// and nothing else inside: slower, and without the instructions on 16 bits. The NSC8105 that Nichibutsu's boards have is a 6802 whose
+// opcodes have two pairs of their bits swapped, and which knows four more.
 
 #ifndef ARQCADE_CPU6801_H
 #define ARQCADE_CPU6801_H
@@ -16,7 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum Arc6801Kind { ARC_6801, ARC_6803, ARC_6801U4, ARC_63701, ARC_6802 };
+enum Arc6801Kind { ARC_6801, ARC_6803, ARC_6801U4, ARC_63701, ARC_6802, ARC_NSC8105 };
 
 struct Arc6801 {              // part of a board's state
 	int64_t clock;            // in its own cycles, each four of its crystal's
@@ -49,6 +50,7 @@ struct Arc6801Bus {
 	void (*write)(uint16_t address, uint8_t data);
 	uint8_t (*in)(unsigned port);                              // what drives a port's pins; ports count from 0
 	void (*out)(unsigned port, uint8_t data, uint8_t driven);  // what it puts on them (1 where it drives none), and which it drives
+	bool bare;                   // the 6802's RAM is switched off, by its RE pin
 };
 
 void arc6801Power(struct Arc6801* p, const struct Arc6801Bus* b);

@@ -38,6 +38,7 @@ struct Ymz280bVoice {
 struct Ymz280b {                       // part of a board's state
 	struct Ymz280bVoice voice[8];
 	int64_t at;                        // how far it has run
+	uint32_t shares[4];                // where in the ROM each 4 MiB of its memory begin: in order, unless a board has banks and says so
 	uint32_t memoryAt;                 // where the program reads or writes the samples' memory
 	uint8_t memoryPart[2];             // the upper bytes of the next such place
 	uint8_t memoryByte;                // the byte read ahead

@@ -92,8 +92,12 @@ static void soonest(struct Arc6801* p, const struct Arc6801Bus* b) {
 	}
 }
 
+static inline bool plain(const struct Arc6801Bus* b) {  // no timer, no ports, and the 6800's instructions
+	return b->kind == ARC_6802 || b->kind == ARC_NSC8105;
+}
+
 static void aim(struct Arc6801* p, const struct Arc6801Bus* b, bool all) {  // after a register or the counter has changed
-	if (b->kind == ARC_6802) {  // (it has none)
+	if (plain(b)) {  // (it has none)
 		p->due[0] = p->due[1] = p->due[2] = p->due[END] = p->next = INT64_MAX;
 		return;
 	}
@@ -265,12 +269,12 @@ static void registerWrite(struct Arc6801* p, const struct Arc6801Bus* b, unsigne
 // --- Its memory ---
 
 static unsigned registers(const struct Arc6801Bus* b) {
-	return b->kind == ARC_6802 ? 0 : b->kind == ARC_6801U4 ? 0x20 : 0x15;
+	return plain(b) ? 0 : b->kind == ARC_6801U4 ? 0x20 : 0x15;
 }
 
 static uint8_t* ram(struct Arc6801* p, const struct Arc6801Bus* b, uint16_t at) {  // NULL if that isn't there
-	if (b->kind == ARC_6802) {
-		return at < 0x80 ? p->ram + at : NULL;
+	if (plain(b)) {
+		return at < 0x80 && !b->bare ? p->ram + at : NULL;
 	}
 	return at >= (b->kind == ARC_6801U4 || b->kind == ARC_63701 ? 0x40 : 0x80) && at < 0x100 ? p->ram + at - 0x40 : NULL;
 }
@@ -612,7 +616,7 @@ static void work(struct Arc6801* p, const struct Arc6801Bus* b, unsigned op) {
 		if (second) {
 			setBoth(p, readWord(p, b, at));
 			put(p, N | Z | V, signWord(both(p)));
-		} else if (b->kind == ARC_6802) {  // (its C stays, and N and V are the upper halves' by themselves)
+		} else if (plain(b)) {  // (its C stays, and N and V are the upper halves' by themselves)
 			uint16_t const m = readWord(p, b, at);
 			uint8_t const c = p->cc & C;
 			subtract(p, p->x >> 8, m >> 8, 0);
@@ -639,9 +643,39 @@ static void work(struct Arc6801* p, const struct Arc6801Bus* b, unsigned op) {
 	}
 }
 
+// The four that only the NSC8105 has, by what their numbers are when their bits are put back. What they do was guessed from the programs that use
+// them (MAME's).
+static bool rare(struct Arc6801* p, const struct Arc6801Bus* b, unsigned op) {
+	if (op == 0x71 || op == 0x7B) {              // a byte that follows: put at a place by X, or which of the bits there are set
+		uint8_t const byte = next(p, b);
+		uint16_t const at = (uint16_t) (p->x + next(p, b));
+		uint8_t const value = op == 0x71 ? byte : byte & read(p, b, at);
+		if (op == 0x71) {
+			write(p, b, at, value);
+		}
+		put(p, op == 0x71 ? N | Z | V : N | Z | V | C, sign(value));
+		p->clock += 6;
+		return true;
+	}
+	if (op == 0xEC || op == 0xFC) {              // X and a byte that follows, or a word
+		uint16_t const by = op == 0xEC ? next(p, b) : readWord(p, b, nextWord(p, b));
+		p->x = addWord(p, p->x, by);
+		p->clock += op == 0xEC ? 5 : 4;
+		return true;
+	}
+	return false;
+}
+
 static void step(struct Arc6801* p, const struct Arc6801Bus* b) {
-	unsigned const op = next(p, b), row = op >> 4;
-	if (b->kind == ARC_6802 && !cycles[2][op]) {
+	unsigned op = next(p, b);
+	if (b->kind == ARC_NSC8105) {
+		op = (op & 0x3C) | (op << 1 & 0x82) | (op >> 1 & 0x41);
+		if (rare(p, b, op)) {
+			return;
+		}
+	}
+	unsigned const row = op >> 4;
+	if (plain(b) && !cycles[2][op]) {
 		p->pc = (uint16_t) (p->pc + (row < 6 && op != 0x21 ? 0 : row == 7 || row == 0xB || row == 0xF ? 2 : 1));
 		p->clock += 4;
 		return;
@@ -670,7 +704,7 @@ static void step(struct Arc6801* p, const struct Arc6801Bus* b) {
 			write(p, b, at, value);
 		}
 	}
-	p->clock += cycles[b->kind == ARC_63701 ? 1 : b->kind == ARC_6802 ? 2 : 0][op];
+	p->clock += cycles[b->kind == ARC_63701 ? 1 : plain(b) ? 2 : 0][op];
 }
 
 // --- From outside ---

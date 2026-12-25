@@ -15,7 +15,7 @@ static int64_t clock_, until_;
 
 static inline uint8_t busRead(uint16_t address) {
 	const uint8_t* const page = bus->read[address >> 8];
-	return page ? page[address & 255] : bus->readOther(address);
+	return page ? page[address & 255] : bus->readOther ? bus->readOther(address) : 0xFF;
 }
 
 static inline uint8_t busFetch(uint16_t address) {
@@ -36,7 +36,7 @@ static inline void busWrite(uint16_t address, uint8_t data) {
 	uint8_t* const page = bus->write[address >> 8];
 	if (page) {
 		page[address & 255] = data;
-	} else {
+	} else if (bus->writeOther) {
 		bus->writeOther(address, data);
 	}
 }
@@ -153,6 +153,10 @@ uint16_t arcZ80Hl(void) {
 	return cpu.hl.word;
 }
 
+uint16_t arcZ80Bc(void) {
+	return cpu.bc.word;
+}
+
 void arcZ80Stop(void) {
 	until_ = clock_;
 }
@@ -171,5 +175,5 @@ void arcZ80Loaded(struct ArcZ80* p) {
 	z80Loaded();
 	p->cpu = cpu;
 	p->irq = p->irq != 0, p->nmi = p->nmi != 0, p->held = p->held != 0;
-	p->clock = p->clock < 0 || p->clock > 100000 ? 0 : p->clock;
+	p->clock = p->clock < -2 || p->clock > 100000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }

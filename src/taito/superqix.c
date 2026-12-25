@@ -540,7 +540,7 @@ static bool load(char* problem, size_t size) {
 	arcZ80Map(&bus, 0xE000, 0xFFFF, board.ram, board.ram);
 	bankSet();
 	p5Bus = (struct Arc6805Bus) { hw.guard == P5 ? guard->data : NULL, false, p5In, p5Out };
-	i51Bus = (struct Arc8051Bus) { hw.guard > P5 ? guard->data : NULL, 0xFFF, NULL, NULL, i51In, i51Out };
+	i51Bus = (struct Arc8051Bus) { .rom = hw.guard > P5 ? guard->data : NULL, .mask = 0xFFF, .in = i51In, .out = i51Out };
 	chips[0] = (struct PsgWiring) { .tied = hw.area, .steps = STEPS, .in = firstPins };
 	chips[1] = (struct PsgWiring) { .tied = true, .steps = STEPS, .in = secondPins };
 

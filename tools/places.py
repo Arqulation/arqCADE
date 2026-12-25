@@ -21,8 +21,10 @@ from that byte on), several with a "+" between them that follow each other here,
 (":#m_ram" for the driver itself); with a size of its own, as (place, size), the rest counts as zeros. None is a memory that isn't there. "#2x400" is the
 first memory of the whole machine that has 400h parts of two bytes, "#2x400.2" the second: for chips in whose name MAME has a stroke, as "K053244/053245",
 whose items can't be had by their tag.
+"random": {"a set or machine": [":maincpu@100A"]}: where those programs read random numbers, which both emulators then take from one series; "" is for
+all others. A board with it must have all of its machines in it.
 A part whose name begins with "other " isn't what a picture is drawn from, and neither is the first if its name has "RAM" in it.
-"view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens.
+"view" and "gap" are KIT_VIEW and KIT_GAP (kit/realsets.py), for cabinets with several screens; "view" may be {"a set or machine": "its view"}.
 """
 import glob, importlib.util, json, re, subprocess, sys
 
@@ -58,6 +60,10 @@ def places(board, name, machine):
 		place, own = place if isinstance(place, tuple) else (place, size)
 		place = '":none#"' if place is None else '"%s"' % place if isinstance(place, str) else "0x%X" % place
 		out.append("{ %s, 0x%X%s }" % (place, own, ", all = 0x%X" % size if own < size else ""))
+	random = board.get("random", {})
+	random = random.get(name, random.get(machine, random.get("", [])))
+	if random:
+		out.append("random = { %s }" % ", ".join('"%s"' % place for place in random))
 	return "{ %s }" % ", ".join(out)
 
 
@@ -77,4 +83,4 @@ if __name__ == "__main__":
 				out.write('\t["%s"] = %s,\n' % (name, places(watched[board], name, machine)))
 		out.write("}\n")
 	with open(sys.argv[1] + "/parts.json", "w") as out:
-		json.dump({name: {"size": board["size"], "parts": board["watch"]} for name, board in watched.items()}, out)
+		json.dump({name: {"size": board["size"], "parts": board["watch"], "random": "random" in board} for name, board in watched.items()}, out)

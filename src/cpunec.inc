@@ -23,13 +23,15 @@ static void lines(void);
 enum { PAGE = 1 << ARC_NEC_PAGE };
 
 __attribute__((noinline)) static uint16_t otherRead(uint32_t a, uint16_t mask) {
-	uint16_t const data = bus->readOther(a, mask);
+	uint16_t const data = bus->readOther ? bus->readOther(a, mask) : 0xFFFF;
 	lines();
 	return data;
 }
 
 __attribute__((noinline)) static void otherWrite(uint32_t a, uint16_t data, uint16_t mask) {
-	bus->writeOther(a, data, mask);
+	if (bus->writeOther) {
+		bus->writeOther(a, data, mask);
+	}
 	lines();
 }
 
@@ -258,7 +260,7 @@ static void loaded(struct ArcNec* p, struct ArcNecBus* b) {
 	cpu = p->cpu;
 	necLoaded();
 	p->cpu = cpu;
-	p->gap = p->gap < 0x10000 || p->gap >> 40 || p->cut < -p->gap || p->cut >> 40 ? 0 : p->gap;
+	p->gap = p->gap < 0x10000 || p->gap >> 40 || (p->cut >> 40 && p->cut >> 40 != -1) ? 0 : p->gap;
 }
 
 const struct ArcNecCore CORE = { reset, run, now, stop, frame, loaded };

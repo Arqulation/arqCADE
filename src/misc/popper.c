@@ -189,7 +189,7 @@ static void unload(void) {
 }
 
 static bool load(char* problem, size_t size) {
-	static const char* const tags[PORTS] = { "in0", "in1", "dsw1", "dsw2" };
+	static const char* const tags[PORTS] = { "in1", "in0", "dsw2", "dsw1" };  // (as they lie on the bus)
 	static struct ArcLayout const one = { 8, 8, 1, 0x200, 128, { 0 }, { 8, 9, 10, 11, 0, 1, 2, 3 }, { 0, 16, 32, 48, 64, 80, 96, 112 } };
 	static struct ArcLayout const two = { 8, 8, 2, 0x200, 128, { 0, 4 }, { 8, 9, 10, 11, 0, 1, 2, 3 }, { 0, 16, 32, 48, 64, 80, 96, 112 } };
 	static struct ArcLayout const large = { 16, 16, 2, 0x100, 256, { 0, 0x10000 }, { 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7 },

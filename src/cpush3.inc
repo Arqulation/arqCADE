@@ -37,7 +37,7 @@ L(MACL) {
 	int64_t const b = (int32_t) LOAD4(RM);
 	RM += 4;
 	macLong(p, a * b);
-	clock++;
+	TAKES(1, 2);
 	NEXT;
 }
 
@@ -142,38 +142,38 @@ L(SHLD) {
 L(STSL_MACH) address = RN - 4; STORE4(address, p->mach); RN = address; NEXT;
 L(STSL_MACL) address = RN - 4; STORE4(address, p->macl); RN = address; NEXT;
 L(STSL_PR) address = RN - 4; STORE4(address, p->pr); RN = address; NEXT;
-L(STCL_SR) address = RN - 4; STORE4(address, p->sr | t); RN = address; NEXT;
-L(STCL_GBR) address = RN - 4; STORE4(address, p->gbr); RN = address; NEXT;
-L(STCL_VBR) address = RN - 4; STORE4(address, p->vbr); RN = address; NEXT;
+L(STCL_SR) address = RN - 4; STORE4(address, p->sr | t); RN = address; TAKES(0, 1); NEXT;
+L(STCL_GBR) address = RN - 4; STORE4(address, p->gbr); RN = address; TAKES(0, 1); NEXT;
+L(STCL_VBR) address = RN - 4; STORE4(address, p->vbr); RN = address; TAKES(0, 1); NEXT;
 L(STCL_SSR) address = RN - 4; STORE4(address, p->ssr); RN = address; NEXT;
 L(STCL_SPC) address = RN - 4; STORE4(address, p->spc); RN = address; NEXT;
 L(STCL_BANK) address = RN - 4; STORE4(address, p->bank[op >> 4 & 7]); RN = address; clock++; NEXT;
 L(LDSL_MACH) p->mach = LOAD4(RN); RN += 4; NEXT;
 L(LDSL_MACL) p->macl = LOAD4(RN); RN += 4; NEXT;
 L(LDSL_PR) p->pr = LOAD4(RN); RN += 4; NEXT;
-L(LDCL_SR) address = LOAD4(RN); RN += 4; statusSet(p, address); t = address & 1; clock += 6; NEXT;
-L(LDCL_GBR) p->gbr = LOAD4(RN); RN += 4; NEXT;
-L(LDCL_VBR) p->vbr = LOAD4(RN); RN += 4; NEXT;
+L(LDCL_SR) address = LOAD4(RN); RN += 4; statusSet(p, address); t = address & 1; TAKES(6, 2); NEXT;
+L(LDCL_GBR) p->gbr = LOAD4(RN); RN += 4; TAKES(0, 2); NEXT;
+L(LDCL_VBR) p->vbr = LOAD4(RN); RN += 4; TAKES(0, 2); NEXT;
 L(LDCL_SSR) p->ssr = LOAD4(RN); RN += 4; NEXT;
 L(LDCL_SPC) p->spc = LOAD4(RN); RN += 4; NEXT;
 L(LDCL_BANK) p->bank[op >> 4 & 7] = LOAD4(RN); RN += 4; NEXT;
 L(LDS_MACH) p->mach = RN; NEXT;
 L(LDS_MACL) p->macl = RN; NEXT;
 L(LDS_PR) p->pr = RN; NEXT;
-L(LDC_SR) address = RN; statusSet(p, address); t = address & 1; clock += 4; NEXT;
+L(LDC_SR) address = RN; statusSet(p, address); t = address & 1; TAKES(4, 0); NEXT;
 L(LDC_GBR) p->gbr = RN; NEXT;
 L(LDC_VBR) p->vbr = RN; NEXT;
 L(LDC_SSR) p->ssr = RN; NEXT;
 L(LDC_SPC) p->spc = RN; NEXT;
 L(LDC_BANK) p->bank[op >> 4 & 7] = RN; NEXT;
-L(TAS) address = LOAD1(RN); t = !address; STORE1(RN, address | 0x80); clock += 2; NEXT;
+L(TAS) address = LOAD1(RN); t = !address; STORE1(RN, address | 0x80); TAKES(2, 3); NEXT;
 L(MACW) {
 	int32_t const a = (int16_t) LOAD2(RN);
 	RN += 2;
 	int32_t const b = (int16_t) LOAD2(RM);
 	RM += 2;
 	macWord(p, a * b);
-	clock++;
+	TAKES(1, 2);
 	NEXT;
 }
 

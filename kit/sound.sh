@@ -22,8 +22,9 @@ cat > "$work/one.sh" <<'E1'
 set=$1; mkdir -p "$work/$set" && cd "$work/$set" || exit
 presses=; for key in $KEYS; do presses="$presses -press $key"; done
 file=$folder/$set.zip; [ -f "$file" ] || file=$folder/$set.7z
-timeout 600 "$arcrun" -mame -set "$set" -f "$FRAMES" $presses -wav ours.wav "$file" > ours.txt 2>&1 &
-ARC_FRAMES=/dev/null ARC_COUNT=$FRAMES ARC_KEYS=$KEYS ARC_KEYS_LAG=0 timeout 900 "$mame" "$set" -noreadconfig -rompath "$folder" -samplepath "$folder/samples" -homepath "$PWD" \
+timeout -k 10 600 "$arcrun" -mame -set "$set" -f "$FRAMES" $presses -wav ours.wav "$file" > ours.txt 2>&1 &
+"$arcrun" -set "$set" -wires "$file" > wires 2> /dev/null
+KIT_WIRES=$PWD/wires ARC_FRAMES=/dev/null ARC_COUNT=$FRAMES ARC_KEYS=$KEYS ARC_KEYS_LAG=0 timeout -k 10 900 "$mame" "$set" -noreadconfig -rompath "$folder" -samplepath "$folder/samples" -homepath "$PWD" \
 	-video none -sound none -samplerate 48000 -wavwrite "$PWD/mame.wav" -nothrottle -skip_gameinfo \
 	-autoboot_delay 0 -autoboot_script "$here/mameframes.lua" -cfg_directory cfg -nvram_directory nvram > mame.txt 2>&1
 wait

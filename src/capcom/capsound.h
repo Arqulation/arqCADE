@@ -88,6 +88,7 @@ void capSoundIrq(void);
 void capSoundNmi(void);
 void capSoundHold(bool held);             // in reset
 void capSoundChip(uint64_t ticks, unsigned chip, unsigned port, uint8_t data);  // for a board that has the chips on its first Z80
+uint8_t capSoundVoices(uint64_t ticks);  // and which voices an MSM6295 there says are playing
 void capSoundChipsReset(void);
 void capSoundOkiBank(uint32_t bank);      // from its own bus, or right after capSoundTo: Oki6295.bank, from now on
 void capSoundOkiPin7(bool high);          // from there too, for one beside other chips

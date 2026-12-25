@@ -1,0 +1,96 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// Eight dots at once, in a vector that compilers make NEON's or SSE's.
+
+#ifndef ARQCADE_DOTS_H
+#define ARQCADE_DOTS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+typedef uint16_t Dots __attribute__((vector_size(16)));
+
+static inline Dots dotsLoad(const uint16_t* at) {
+	Dots d;
+	memcpy(&d, at, sizeof(d));
+	return d;
+}
+
+static inline void dotsStore(uint16_t* at, Dots d) {
+	memcpy(at, &d, sizeof(d));
+}
+
+// Dots of four bits, the leftmost in the lowest; or the other way round
+static inline Dots dotsOf(uint32_t nibbles, bool flip) {
+	static const Dots places[2] = { { 4096, 256, 16, 1, 4096, 256, 16, 1 }, { 1, 16, 256, 4096, 1, 16, 256, 4096 } };
+	uint64_t const low = (nibbles & 0xFFFF) * UINT64_C(0x0001000100010001), high = (nibbles >> 16) * UINT64_C(0x0001000100010001);
+	uint64_t const four[2] = { flip ? high : low, flip ? low : high };
+	Dots d;
+	memcpy(&d, four, sizeof(d));
+	return d * places[flip] >> 12;
+}
+
+// Eight dots in four bytes, the left one of each two in the upper half, put in that order
+static inline uint32_t dotsInOrder(const uint8_t at[4]) {
+	uint32_t const pairs = at[0] | (uint32_t) at[1] << 8 | (uint32_t) at[2] << 16 | (uint32_t) at[3] << 24;
+	return (pairs >> 4 & 0x0F0F0F0F) | (pairs & 0x0F0F0F0F) << 4;
+}
+
+// Dots that have a byte each
+static inline Dots dotsWide(const uint8_t at[8]) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	Bytes b;
+	memcpy(&b, at, sizeof(b));
+	return __builtin_convertvector(b, Dots);
+}
+
+// The same, the last one first if that is asked for
+static inline Dots dotsTurned(const uint8_t at[8], bool flip) {
+	uint64_t eight;
+	memcpy(&eight, at, sizeof(eight));
+	eight = flip ? __builtin_bswap64(eight) : eight;
+	return dotsWide((const uint8_t*) &eight);
+}
+
+// Sets bits in eight bytes
+static inline void dotsMark(uint8_t to[8], Dots bits) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	Bytes b;
+	memcpy(&b, to, sizeof(b));
+	b |= __builtin_convertvector(bits, Bytes);
+	memcpy(to, &b, sizeof(b));
+}
+
+static inline Dots dotsPick(Dots where, Dots one, Dots other) {
+	return (one & where) | (other & ~where);
+}
+
+// Sixteen dots that have a byte each, over what is there: those of a tile that aren't clear, where nothing of a greater depth is
+static inline void dotsRow(const uint8_t from[16], bool flip, uint16_t color, uint8_t depth, uint16_t* dots, uint8_t* front) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	typedef int8_t Signs __attribute__((vector_size(8)));
+	for (unsigned half = 0; half < 2; half++) {
+		uint64_t eight;
+		memcpy(&eight, from + 8 * (half ^ flip), sizeof(eight));
+		eight = flip ? __builtin_bswap64(eight) : eight;
+		Bytes d, f;
+		memcpy(&d, &eight, sizeof(d)), memcpy(&f, front + 8 * half, sizeof(f));
+		Bytes const seen = (Bytes) (d != 0) & (Bytes) (f <= depth);
+		f = (f & ~seen) | (seen & depth);
+		memcpy(front + 8 * half, &f, sizeof(f));
+		typedef int16_t Wide __attribute__((vector_size(16)));
+		Dots const where = (Dots) __builtin_convertvector((Signs) seen, Wide), over = __builtin_convertvector(d, Dots) + color;
+		dotsStore(dots + 8 * half, (over & where) | (dotsLoad(dots + 8 * half) & ~where));
+	}
+}
+
+// Dots of one color and priority, which is in the upper four bits of `look`, over what is there: where they aren't clear, and no dot of a higher priority is
+static inline Dots dotsOver(Dots dots, uint16_t look, Dots below) {
+	Dots const above = dots | look;
+	return dotsPick((Dots) (dots != 0) & (Dots) (above >= (below & 0xF000)), above, below);
+}
+
+#endif

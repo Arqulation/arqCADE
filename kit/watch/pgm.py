@@ -19,7 +19,63 @@ def pgm(shared=None):
 	return [0x800000, 0x900000, 0x904000, 0x907000, 0xA00000, 0xB00000, shared]
 
 
+def i4100(ram):
+	"""A board with one of Imagetek's chips"""
+	return [ram] + ["|".join(":vdp%s:%s" % (chip, name) for chip in ("", "2", "3")) for name in ("vram_0", "vram_1", "vram_2", "spriteram", "palette", "tiletable", "scrollregs")]
+
+
+def seta(work, colors=":paletteram1", layers=2):
+	"""A board of seta.c: where its program's memory and its colors are, and how many layers it has"""
+	both = [":layer%d" % (i + 1) if i < layers else None for i in (0, 1)]
+	return [work, colors, *both, ":spritegen#m_spritecode", ":spritegen#m_spriteylow", *(one and one + "#m_vctrl" for one in both)]
+
+
+SETA_FEW = (":paletteram1", 0x400)  # 512 colors
+
+
 BOARDS = {
+	"metro": {
+		"size": "320x224",
+		"sizes": {"karatour": "320x240", "sankokushi": "320x240", "gakusai": "320x240", "gakusai2": "320x240", "skyalert": "360x224", "pangpoms": "360x224",
+			"lastfort": "360x224", "lastforg": "360x224", "poitto": "360x224", "vmetal": "304x224", "blzntrnd": "304x224", "gstrik2": "304x224", "dokyusp": "384x224"},
+		"watch": [("work RAM", 0x10000), ("layer 0", 0x20000), ("layer 1", 0x20000), ("layer 2", 0x20000), ("sprites", 0x1000), ("colors", 0x2000), ("tiles", 0x800),
+			("scroll", 0xC)],
+		"places": i4100(0xF00000),
+		"machines": {"lastforg": i4100(0xC00000), "pangpoms": i4100(0xC00000), "skyalert": i4100(0xC00000), "lastfort": i4100(0x400000), "poitto": i4100(0x400000),
+			"dharma": i4100(0x400000), "toride2g": i4100(0x400000), "sankokushi": i4100(0x700000), "pururun": i4100(0x800000), "daitorid": i4100(0x800000),
+			"puzzli": i4100(0x800000), "puzzlia": i4100(0x800000)},
+	},
+	"hyprduel": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x1C000), ("other shared RAM", 0x20000), ("layer 0", 0x20000), ("layer 1", 0x20000), ("layer 2", 0x20000), ("sprites", 0x1000),
+			("colors", 0x2000), ("scroll", 0xC)],
+		"places": [":sharedram3", ":sharedram1", ":vdp:vram_0", ":vdp:vram_1", ":vdp:vram_2", ":vdp:spriteram", ":vdp:palette", ":vdp:scrollregs"],
+	},
+	"fuukifg2": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("maps", 0x8000), ("sprites", 0x2000), ("colors", 0x4000)],
+		"places": [0x400000, 0x500000, 0x600000, 0x700000],
+	},
+	"fuukifg3": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x20000), ("maps", 0x8000), ("sprites", 0x2000), ("colors", 0x4000)],
+		"places": [0x400000, 0x500000, 0x600000, 0x700000],
+	},
+	"rabbit": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x10000), ("maps", 0x10000), ("sprites", 0x4000), ("colors", 0x10000)],
+		"places": [0xFF0000, 0x480000, 0x494000, 0x4A0000],
+	},
+	"ohmygod": {
+		"size": "320x240",
+		"watch": [("work RAM", 0xC000), ("tiles", 0x4000), ("sprites", 0x4000), ("colors", 0x800)],
+		"places": [0x704000, 0x304000, 0x700000, 0x600000],
+	},
+	"patapata": {
+		"size": "480x352",
+		"watch": [("work RAM", 0x10000), ("front", 0x10000), ("back", 0x10000), ("registers", 0x400), ("colors", 0x600)],
+		"places": [0x180000, 0x130000, 0x140000, 0x110000, 0x120000],
+	},
 	"cv1k": {
 		"size": "320x240",
 		"watch": [("part of the work RAM", 0x20000)],
@@ -81,5 +137,55 @@ BOARDS = {
 			"tjumpman": namco(0x500000), "tekkencw": namco(0x600000), "tekkenbs": namco(0x400000), "pacslot": namco(0x600000), "paceight": namco(0x400000),
 			"paccarn": namco(0x500000), "jumbogod": namco(0x600000), "cellage": namco(0x700000),
 		},
+	},
+	"seta": {
+		"size": "384x240",
+		"sizes": {"eightfrc": "384x224", "madshark": "384x224", "utoukond": "384x224", "crazyfgt": "384x224", "extdwnhl": "320x240", "keroppi": "320x240",
+			"orbs": "304x240", "krzybowl": "304x240", "oisipuzl": "320x224", "triplfun": "320x224"},
+		"watch": [("work RAM", 0x10000), ("colors", 0xC00), ("layer 1", 0x4000), ("layer 2", 0x4000), ("sprites", 0x4000), ("places down", 0x300),
+			("layer 1's registers", 6), ("layer 2's registers", 6)],
+		"places": seta(0x200000),
+		"machines": {
+			"atehate": seta(0x900000, SETA_FEW, 0),
+			"daioh": seta(0x100000),
+			"crazyfgt": seta(0x400000),
+			"umanclub": seta(0x200000, (0x300000, 0xC00), 0),
+			**{name: seta(0xF00000, SETA_FEW, 1) for name in ("drgnunit", "stg", "qzkklogy", "qzkklgy2")},
+			**{name: seta(0xF00000, SETA_FEW, 0) for name in ("orbs", "keroppi", "krzybowl", "blockcar")},
+			"pairlove": seta(0xF00000, ":paletteram1", 0),
+			**{name: seta((0xFFC000, 0x4000), SETA_FEW, 0) for name in ("thunderl", "wits", "wiggie", "superbar")},
+			**{name: seta((0xFFC000, 0x4000), None, 1) for name in ("jockeyc", "inttoote")},
+		},
+	},
+	"downtown": {
+		"size": "384x240",
+		"sizes": {"tndrcade": "384x224", "metafox": "384x224", "arbalest": "384x224"},
+		"watch": [("work RAM", 0x10000), ("colors", 0x400), ("layer", 0x4000), ("RAM of both", 0x800), ("sprites", 0x4000), ("places down", 0x300),
+			("layer's registers", 6)],
+		"places": [0xF00000, ":palette", ":tiles", ":sharedram", ":spritegen#m_spritecode", ":spritegen#m_spriteylow", ":tiles#m_vctrl"],
+		"machines": {
+			"tndrcade": [(0xE00000, 0x4000), ":palette", None, ":sharedram", ":spritegen#m_spritecode", ":spritegen#m_spriteylow", None],
+			"calibr50": [0xFF0000, ":palette", ":tiles", None, ":spritegen#m_spritecode", ":spritegen#m_spriteylow", ":tiles#m_vctrl"],
+			"usclssic": [0xFF0000, ":paletteram", ":tiles", None, ":spritegen#m_spritecode", ":spritegen#m_spriteylow", ":tiles#m_vctrl"],
+		},
+	},
+	"kiwame": {
+		"size": "448x240",
+		"watch": [("RAM with a battery", 0x10000), ("colors", 0x400), ("sprites", 0x4000), ("places down", 0x300)],
+		"places": [0x200000, ":palette", ":spritegen#m_spritecode", ":spritegen#m_spriteylow"],
+	},
+	"seta2": {
+		"size": "384x240",
+		"sizes": {"gundamex": "384x224", "grdians": "304x232", "grdiansa": "304x232", "myangel": "376x240", "myangel2": "376x240", "penbros": "320x224",
+			"samshoot": "320x240"},
+		"watch": [("work RAM", 0x10000), ("colors", 0x10000), ("sprites", 0x40000), ("sprite chip", 0x40)],
+		"places": [0x200000, ":palette", ":video:spriteram", ":video:vregs"],
+	},
+	"ssv": {
+		"size": "336x240",
+		"sizes": {"drifto94": "336x238", "keithlcy": "336x238", "gdfs": "338x240", "hypreact": "338x240", "hypreac2": "338x240", "cairblad": "338x240",
+			"sxyreact": "338x240", "stmblade": "352x240", "pastelis": "352x240", "mslider": "352x240", "srmp7": "336x239", "eaglshot": "320x224"},
+		"watch": [("work RAM", 0x10000), ("sprites", 0x40000), ("colors", 0x20000), ("picture chip", 0x80)],
+		"places": [":mainram", ":spriteram", ":palette", ":scroll"],
 	},
 }

@@ -13,7 +13,7 @@ arcrun=$here/arcrun-$(uname -m)
 work=$(mktemp -d) && trap 'rm -rf "$work"' EXIT
 cat > "$work/one.sh" <<'E1'
 set=$(basename "$2"); set=${set%.*}
-said=$(timeout 300 "$1" -set "$set" -mode fast -f 800 -state 600 -statemode exact -press coin@300-306 -press start@400-406 "$2" 2>&1)
+said=$(timeout -k 10 300 "$1" -set "$set" -mode fast -f 800 -state 600 -statemode exact -press coin@300-306 -press start@400-406 "$2" 2>&1)
 case $? in
 	0) echo "$set good" ;;
 	*) echo "$set: $(echo "$said" | grep -E "state|arcrun:" | grep -v "replays the same" | tr '\n' ' ' | cut -c1-420)" ;;

@@ -202,4 +202,205 @@ BOARDS = {
 		"watch": [("work RAM", 0x10000), ("first sprites", 0x800), ("second sprites", 0x800), ("colors", 0x1000), ("letters' map", 0x2000), ("landscape", 0x10000), ("letters", 0x10000)],
 		"places": [0x100000, ":spriteram1", ":spriteram2", ":palette", ":vram_data", ":pixel_data.0", ":pixel_data.1"],
 	},
+	# Technos'
+	"mystston": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x700), ("letters", 0x400), ("their colors", 0x400), ("map", 0x200)],
+		"places": [0, 0x1000, 0x1400, 0x2000],
+		"machines": {
+			"mystston": [0, 0x1000, 0x1400, 0x1800],
+			"ssozumo": [0, 0x2000, 0x2400, 0x3000],
+			"bogeyman": [0, 0x1800, 0x1C00, 0x2000],
+			"dogfgt": [0, None, None, ":bgvideoram"],
+			"tagteam": [0, 0x4800, 0x4C00, None],
+		},
+	},
+	"renegade": {
+		"size": "256x238",
+		"watch": [("work RAM", 0x1800), ("letters", 0x800), ("sprites", 0x200), ("map", 0x800), ("colors", 0x200)],
+		"places": [0, 0x1800, 0x2000, 0x2800, 0x3000],
+	},
+	"xain": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x2000), ("letters", 0x800), ("first map", 0x800), ("second map", 0x800), ("sprites", 0x180), ("colors", 0x400)],
+		"places": [0, 0x2000, 0x2800, 0x3000, 0x3800, ":palette+:palette_ext"],
+	},
+	"ddragon": {
+		"size": "256x240",
+		"watch": [("work RAM", 0x1000), ("letters", 0x800), ("map", 0x800), ("sprites", 0x800), ("colors", 0x180), ("their upper bits", 0x180)],
+		"places": [0, 0x1800, 0x3000, 0x2800, 0x1000, 0x1200],
+		"machines": {
+			"ddragon2": [0, 0x1800, 0x3000, 0x2800, 0x3C00, 0x3E00],
+			**{m: [0, 0x2000, 0x2800, (0x3800, 0x180), ":palette", ":palette_ext"] for m in ("chinagat", "saiyugoub1", "saiyugoub2")},
+		},
+	},
+	"ddragon3": {
+		"size": "320x240", "sizes": {m: "256x240" for m in ("wwfsstar", "wwfsstarb2")},
+		"watch": [("work RAM", 0x4000), ("front", 0x1000), ("map", 0x1000), ("letters", 0x2000), ("sprites", 0x2000), ("colors", 0x4000)],
+		"places": [0x1C0000, 0x80000, 0x82000, None, (":spriteram", 0x1000), (":palette", 0x600)],
+		"machines": {
+			**{m: [0x1C0000, 0x80000, 0x82000, 0xC0000, 0xC2000, ":palette"] for m in ("wwfwfest", "wwfwfstb")},
+			**{m: [0x1C0000, None, 0xC0000, (0x80000, 0x1000), (0x100000, 0x400), (":palette", 0x300)] for m in ("wwfsstar", "wwfsstarb2")},
+		},
+	},
+	"blockout": {
+		"size": "320x240",
+		"watch": [("work RAM", 0xC000), ("second work RAM", 0xC000), ("pictures", 0x40000), ("overlay", 0x8000)],
+		"places": [0x1D4000, 0x1F4000, 0x180000, 0x200000],
+	},
+	"shadfrce": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("maps", 0x4000), ("letters", 0x2000), ("sprites", 0x2000), ("colors", 0x8000)],
+		"places": [0x1F0000, 0x100000, 0x140000, 0x142000, 0x180000],
+	},
+	"vball": {"size": "256x240", "watch": [("work RAM", 0x900), ("map", 0x1000), ("its colors", 0x1000)], "places": [0, 0x2000, 0x3000]},
+	"battlane": {"size": "240x256", "watch": [("work RAM", 0x1000), ("map", 0x800), ("sprites", 0x100)], "places": [0, 0x1000, 0x1800]},
+	"spdodgeb": {"size": "256x240", "watch": [("work RAM", 0x1000), ("sprites", 0x100), ("map", 0x1000)], "places": [0, ":spriteram", 0x2000]},
+	# Tecmo's
+	"tecmo": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x1000), ("text", 0x800), ("front map", 0x400), ("rear map", 0x400), ("sprites", 0x800), ("colors", 0x800)],
+		"places": [0xD000, 0xC800, 0xC400, 0xC000, 0xE000, 0xE800],
+		"machines": {
+			"rygar": [0xC000, 0xD000, 0xD800, 0xDC00, 0xE000, 0xE800],
+			**{m: [0xC000, 0xD000, 0xD800, 0xDC00, 0xE800, 0xE000] for m in ("gemini", "geminib", "backfirtb")},
+		},
+	},
+	"gaiden": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("text", 0x1000), ("front map", 0x2000), ("rear map", 0x2000), ("sprites", 0x2000), ("colors", 0x2000)],
+		"places": [0x60000, 0x70000, 0x72000, 0x74000, 0x76000, 0x78000],
+	},
+	"tehkan": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x1000), ("map", 0x400), ("its colors", 0x400), ("sprites", 0x80), ("colors", 0x200)],
+		"places": [0xC000, 0xD000, 0xD400, 0xE000, 0xE400],
+		"machines": {
+			"bombjack": [0x8000, 0x9000, 0x9400, ":spriteram", (0x9C00, 0x100)],
+			**{m: [0xC000, 0xD000, 0xD400, ":spriteram", (0xDC00, 0x100)] for m in ("calorie", "calorieb")},
+		},
+	},
+	"senjyo": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x1000), ("letters", 0x400), ("their colors", 0x400), ("colors", 0x200), ("third map", 0x800), ("second map", 0x800), ("first map", 0x800)],
+		"places": [0x8000, 0x9000, 0x9400, 0x9C00, 0xA000, 0xA800, 0xB000],
+	},
+	"tehkanwc": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("shared RAM", 0x800), ("letters", 0x400), ("their colors", 0x400), ("colors", 0x800), ("map", 0x800), ("sprites", 0x400)],
+		"places": [0xC000, ":shareram", ":videoram", ":colorram", ":palette+:palette2", ":videoram2", ":spriteram"],
+	},
+	"tecmo16": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("text", 0x1000), ("front map", 0x2000), ("rear map", 0x2000), ("sprites", 0x1000), ("colors", 0x2000), ("other RAM", 0x6000)],
+		"places": [0x100000, 0x110000, 0x120000, 0x122000, 0x130000, 0x140000, (0x124000, 0x1000)],
+		"machines": {"base": [0x100000, 0x110000, (0x120000, 0x1000), (0x121000, 0x1000), 0x130000, 0x140000, 0x122000]},
+	},
+	"tbowl": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x2000), ("front map", 0x2000), ("rear map", 0x2000), ("text", 0x1000), ("shared RAM", 0x400), ("sprites", 0x800), ("colors", 0x1000)],
+		"places": [0x8000, 0xA000, 0xC000, 0xE000, 0xF800, ":spriteram", ":palette"],
+	},
+	"spbactn": {
+		"size": "512x224",
+		"watch": [("work RAM", 0x4000), ("sprites", 0x1000), ("front map", 0x8000), ("rear map", 0x8000), ("colors", 0x2800)],
+		"places": [0x40000, 0x50000, 0x60000, 0x70000, 0x80000],
+	},
+	"wc90": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x2000), ("front map", 0x1000), ("rear map", 0x1000), ("text", 0x1000), ("shared RAM", 0x400), ("sprites", 0x800), ("colors", 0x800)],
+		"places": [0x8000, 0xA000, 0xC000, 0xE000, 0xF800, ":spriteram", ":palette"],
+	},
+	"wc90b": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x2000), ("front map", 0x1000), ("rear map", 0x1000), ("text", 0x1000), ("shared RAM", 0x400), ("sprites", 0x800), ("colors", 0x800)],
+		"places": [0x8000, 0xA000, 0xC000, 0xE000, 0xF800, ":spriteram", ":palette"],
+	},
+	"tecmosys": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("text", 0x4000), ("first map", 0x1000), ("second map", 0x1000), ("third map", 0x1000), ("sprites", 0x10000), ("their colors", 0x8000),
+			("maps' colors", 0x1000)],
+		"places": [0x200000, 0x700000, 0x300000, 0x400000, 0x500000, 0x800000, 0x900000, 0x980000],
+	},
+	# SNK's
+	"snkz80": {
+		"size": "288x216", "sizes": {m: "400x224" for m in ("bermudat", "psychos", "gwar", "gwara", "chopper1", "choppera", "tdfever", "tdfever2")},
+		"watch": [("sprites and work RAM", 0x1800), ("letters", 0x800), ("map", 0x2000), ("front map", 0x800)],
+		"places": [":spriteram", ":tx_videoram", ":bg_videoram", None],
+		"machines": {m: [":spriteram", ":tx_videoram", ":bg_videoram", ":fg_videoram"] for m in ("marvins", "vangrd2", "madcrush")},
+	},
+	"snk68": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("text", 0x1000), ("sprites", 0x8000), ("colors", 0x1000)],
+		"places": [0x40000, 0x100000, 0x200000, 0x400000],
+		"machines": {"searchar": [0x40000, 0x200000, 0x100000, 0x400000]},
+	},
+	"prehisle": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("text", 0x800), ("sprites", 0x800), ("colors", 0x800), ("map", 0x4000)],
+		"places": [0x70000, 0x90000, 0xA0000, 0xD0000, 0xB0000],
+	},
+	"bbusters": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x10000), ("text", 0x1000), ("first sprites", 0x1000), ("colors", 0x1000), ("front map", 0x2000), ("rear map", 0x2000), ("second sprites", 0x1000)],
+		"places": [0x80000, 0x90000, 0xA0000, 0xD0000, 0xB0000, 0xB2000, 0xA8000],
+	},
+	"mechatt": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x10000), ("text", 0x1000), ("sprites", 0x1000), ("colors", 0x800), ("front map", 0x4000), ("rear map", 0x4000)],
+		"places": [0x70000, 0x90000, 0xA0000, 0xD0000, 0xB0000, 0xC0000],
+	},
+	"lasso": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("letters", 0x400), ("their colors", 0x400), ("sprites", 0x100), ("other RAM", 0x800), ("dots", 0x2000)],
+		"places": [(0, 0x400), 0x400, 0x800, (0xC00, 0x80), 0x1000, ":bitmap_ram"],
+		"machines": {
+			"chameleo": [(0, 0x400), 0x400, 0x800, 0x1000, (0xC00, 0x400), None],
+			"wwjgtin": [0, 0x800, 0xC00, 0x1000, None, None],
+			"pinbo": [(0, 0x400), 0x400, 0x800, 0x1000, None, None],
+		},
+	},
+	"mainsnk": {"size": "288x216", "watch": [("work RAM and map", 0x1000), ("sprites", 0x800), ("letters", 0x800)], "places": [0xD800, 0xE800, 0xF000]},
+	"munchmo": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x400), ("sprites' places", 0x400), ("their pictures", 0x400), ("their looks", 0x400), ("map", 0x100), ("letters", 0x80)],
+		"places": [0x8000, 0xA000, 0xA800, 0xB000, 0xB800, 0xBC00],
+	},
+	"midas": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x8000), ("colors", 0x2000), ("sprites and letters", 0x11000)],
+		"places": [0xE08000, 0xA00000, ":spritegen#m_videoram"],
+	},
+	"snk6502": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x400), ("front map", 0x400), ("rear map", 0x400), ("looks", 0x400), ("characters", 0x1000)],
+		"places": [0, 0x400, 0x800, 0xC00, 0x1000],
+	},
+	"miconkit": {"size": "240x208", "watch": [("work RAM", 0x400), ("dots", 0x1000)], "places": [0x4000, 0x7000]},
+	# Alpha Denshi's
+	"alpha68k": {
+		"size": "256x224",
+		"watch": [("shared RAM", 0x4000), ("letters", 0x1000), ("sprites", 0x8000), ("colors", 0x2000), ("sound's RAM", 0x800)],
+		"places": [0x40000, 0x100000, 0x200000, 0x400000, ":audiocpu@8000"],
+		"machines": {m: [(0x40000, 0x1000), 0x100000, 0x200000, (0x400000, 0x1000), ":audiocpu@8000"] for m in ("alpha68k_II", "btlfieldb", "goldmedal")},
+	},
+	"alpha68n": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x4000), ("sprites", 0x4000)],
+		"places": [(0x20000, 0x1000), (0x40000, 0x2000)],
+		"machines": {"paddlema": [0x80000, 0x100000], "tnextspc": [0x70000, 0xA0000]},
+	},
+	"champbas": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x800), ("letters", 0x800), ("other RAM", 0x400), ("sprites", 0x20)],
+		"places": [":mainram", ":vram", None, ":spriteram+:spriteram2"],
+		"machines": {m: [":mainram", ":vram", 0x7C00, ":spriteram+:spriteram2"] for m in ("exctsccr", "exctscc2", "exctsccrb")},
+	},
+	"equites": {
+		"size": "256x208", "sizes": {"splndrbt": "256x192"},
+		"watch": [("work RAM", 0x1000), ("letters", 0x800), ("map", 0x1000), ("sprites", 0x200)],
+		"places": [0x40000, ":fg_videoram", 0xC0000, 0x100000],
+		"machines": {"splndrbt": [0x40000, ":fg_videoram", 0x400000, 0x600000]},
+	},
+	"meijinsn": {"size": "232x224", "watch": [("work RAM", 0x2000), ("dots", 0x8000)], "places": [0x180000, 0x100000]},
 }

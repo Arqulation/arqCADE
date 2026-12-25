@@ -19,6 +19,7 @@
 #include "decocrypt.h"
 #include "decolines.h"
 #include "decosound.h"
+#include "../slices.h"
 #include "../eeprom.h"
 
 #include <stddef.h>
@@ -141,6 +142,7 @@ static struct {
 	uint16_t ace[DECO_ACE_WORDS];
 	uint16_t mailbox[0x800];           // dassault: the RAM between the two 68000s
 	uint32_t rest;                     // what is left of a tick between frames, on MAME's terms, in 1/2^32
+	uint32_t written;                  // when the EEPROM will have written, in ticks from the frame's start
 	uint8_t asks, asksSecond;
 	uint8_t late, frames;
 	uint8_t raster, rasterLine;        // the chip for raster interrupts: its register, and the line
@@ -161,6 +163,7 @@ static struct {
 	uint32_t lines;                    // in a frame
 	uint64_t remainder;                // a frame's part of a tick, in 1/2^32
 	uint32_t ticks;                    // of the present frame
+	bool began;                        // which began a part of a tick later
 	uint16_t ramAt[PLACES];            // where in the RAM each place of the table begins, in blocks of 256 words
 	uint8_t first[ARC_68K_PAGES];      // the first place in the table that touches each page
 } hw;
@@ -175,18 +178,35 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, arc68kNow());
 }
 
-static int32_t microseconds(uint64_t ticks) {
-	return (int32_t) (ticks * MICRO / hw.base);
+static uint64_t mameRate(void) {       // its dots or pictures a second
+	return hw.machine->refresh > 0 ? (uint64_t) hw.machine->refresh : hw.machine->width == WIDE ? 7000000 : 6000000;
 }
 
 static bool blankNow(void) {
-	return nowTicks() < hw.blank;
+	return !isOverPart(&board.clock, readCycle68k(), hw.blank, hw.began, 2, mameRate())
+		|| isTherePart(&board.clock, readCycle68k(), hw.ticks, board.rest != 0, 2, mameRate());  // (an instruction may end after the frame)
+}
+
+// The EEPROM tells how long it takes to write in microseconds, which is too coarse for a program that counts its waits for it. So its own time is only
+// whether it has written what it was told, and board.written says when.
+static int32_t written(uint64_t now) {
+	return now >= board.written;
+}
+
+static void eepromTo(bool select, bool clock, bool in) {
+	enum { DONE = 1 };
+	uint64_t const now = nowTicks();
+	int32_t const before = written(now);
+	eepromSet(&eeprom, select, clock, in, before);
+	if (eeprom.busy > DONE) {
+		board.written = (uint32_t) (now + (uint64_t) (eeprom.busy - before) * hw.base / MICRO), eeprom.busy = DONE;
+	}
 }
 
 // --- The interrupts ---
 
 enum { ASKS_BLANK = 1, ASKS_FIRST = 2, ASKS_SECOND = 4 };  // the latter two at the line that the raster chip was given; or from the mailbox
-enum { RASTER_OFF = 0x02, RASTER_WHICH = 0x10 };
+enum { RASTER_OFF = 0x02, RASTER_FIRST = 0x10 };
 
 static int highest(const uint8_t levels[3], uint8_t asks) {
 	int level = 0;
@@ -222,7 +242,7 @@ static uint8_t rasterRead(unsigned n) {
 	case 3: {
 		uint64_t const now = nowTicks();
 		bool const beside = now * hw.lines % hw.ticks > (uint64_t) hw.ticks * hw.machine->width / (hw.machine->width == WIDE ? WIDE_LINE : NARROW_LINE);
-		return (uint8_t) (0x80 | (board.asks & (ASKS_FIRST | ASKS_SECOND) ? 0x20 : 0) | (board.asks & ASKS_BLANK ? 0x10 : 0) | (now < hw.blank ? 2 : 0) | beside);
+		return (uint8_t) (0x80 | (board.asks & (ASKS_FIRST | ASKS_SECOND) ? 0x20 : 0) | (board.asks & ASKS_BLANK ? 0x10 : 0) | (blankNow() ? 2 : 0) | beside);
 	}
 	default: return 0;
 	}
@@ -285,7 +305,7 @@ static uint16_t portRead(unsigned n) {
 		data = (uint16_t) ((data & ~m->vblank) | (blankNow() ? m->vblank : 0));
 	}
 	if (m->eepromBit && n == m->eepromPort) {
-		data = (uint16_t) ((data & ~m->eepromBit) | (eepromOut(&eeprom, microseconds(nowTicks())) ? m->eepromBit : 0));
+		data = (uint16_t) ((data & ~m->eepromBit) | (eepromOut(&eeprom, written(nowTicks())) ? m->eepromBit : 0));
 	}
 	return data;
 }
@@ -495,7 +515,7 @@ static void mirageWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	switch (address) {
 	case 0x16C000: decoSoundOkiFrom(nowTicks(), EFFECTS, (data & 3u) * OKI_BANK_SIZE); break;
 	case 0x16C002:
-		eepromSet(&eeprom, data & 0x40, data & 0x20, data & 0x10, microseconds(nowTicks()));
+		eepromTo(data & 0x40, data & 0x20, data & 0x10);
 		decoSoundOkiFrom(nowTicks(), MUSIC, (data & 7u) * OKI_BANK_SIZE);
 		break;
 	case 0x16C004: board.keys = data & 0x1F; break;
@@ -506,7 +526,7 @@ static void mirageWrite(uint32_t address, uint16_t data, uint16_t mask) {
 static void dreambalWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	(void) address;
 	if (mask & 0xFF) {
-		eepromSet(&eeprom, data & 4, data & 2, data & 1, microseconds(nowTicks()));
+		eepromTo(data & 4, data & 2, data & 1);
 	}
 }
 
@@ -1202,7 +1222,7 @@ static const struct Machine machines[] = {
 	{ .name = "robocop2", WIDE_BOARD, .ports = { "INPUTS", "SYSTEM", "DSW", "DSW3" }, .vblank = 8, RASTER_CHIP, CNINJA_TILES, CNINJA_FIELDS(bank30, bank30),
 		.places = robocop2Places, .backdrop = 0x200, .line = lineRobocop2, .guard = { false, true, DECO146_STRAIGHT, portRead }, .sound = &cninjaSound },
 	{ .name = "mutantf", WIDE_BOARD, PORTS_PLAIN, .lineLater = true, .levels = { ONE_BLANK }, .colors = PAIRS, .buffered = true, .opposite = true,
-		.guard = { false, false, DECO146_STRAIGHT, portRead }, .places = mutantfPlaces, .sprites = TWO_LISTS, .spriteColors = { 0x100, 1792 }, .backdrop = 0x400,
+		.guard = { false, false, DECO146_STRAIGHT, portRead }, .places = mutantfPlaces, .sprites = TWO_OTHERS, .spriteColors = { 0x100, 1792 }, .backdrop = 0x400,
 		.tiles = { { "chars", SMALL }, { "tiles1", LARGE }, { "tiles2", LARGE }, TWO_SPRITE_CHIPS }, .line = lineMutantf, .sound = &mutantfSound,
 		.fields = { { 0, 1, 0, 0, 0, bank30, { 0, 0 } }, { 0, 1, 0x300, 0x300, 0, bankMutantf, { 0, 0 } }, { 0, 2, 0x200, 0x200, 0, bank30, { 0, 0 } },
 			{ 0, 2, 0x400, 0x400, 0, bank30, { 0, 0 } } },
@@ -1560,7 +1580,7 @@ static bool load(char* problem, size_t size) {
 	hw.lines = LINES, hw.length = LINES * line, hw.blank = (LINES - HEIGHT) * line;
 	if (arcMameLike && m->refresh > 0) {
 		double const exact = hw.base / m->refresh;
-		hw.lines = MAME_LINES, hw.length = (uint32_t) exact, hw.remainder = (uint64_t) ((exact - hw.length) * 4294967296.0);
+		hw.lines = MAME_LINES, hw.length = (uint32_t) exact, hw.remainder = partOfTick(exact);
 		hw.blank = (uint32_t) ((uint64_t) m->blank * hw.base / MICRO);
 	}
 
@@ -1639,7 +1659,7 @@ static void power(void) {
 }
 
 static void runTo(uint64_t ticks) {
-	int64_t const until = arcCycles(&board.clock, ticks);
+	int64_t const until = cyclesBefore(&board.clock, ticks, mameRate());
 	if (!hw.second) {
 		arc68kRun(&board.cpu, &bus, until);
 		return;
@@ -1661,6 +1681,7 @@ static void runTo(uint64_t ticks) {
 static void frame(void) {
 	const struct Machine* const m = hw.machine;
 	uint64_t const rest = board.rest + hw.remainder;
+	hw.began = board.rest != 0;
 	clocksSet();
 	hw.ticks = hw.length + (uint32_t) (rest >> 32), board.rest = (uint32_t) rest;
 	drawn = TOP;
@@ -1677,7 +1698,7 @@ static void frame(void) {
 	for (int line = TOP; m->levels[2] && line < BOTTOM; line++) {
 		runTo((uint64_t) hw.ticks * (unsigned) (line + (int) hw.lines - BOTTOM) / hw.lines);
 		if (board.rasterLine == line && !(board.raster & RASTER_OFF)) {
-			ask(board.asks | (board.raster & RASTER_WHICH ? ASKS_SECOND : ASKS_FIRST));
+			ask(board.asks | (board.raster & RASTER_FIRST ? ASKS_FIRST : ASKS_SECOND));
 		}
 	}
 	runTo(hw.ticks);
@@ -1686,9 +1707,7 @@ static void frame(void) {
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	arcSoundFinish(sums, decoSoundFrame(hw.ticks, sums));
-	if (m->eepromBit) {
-		eepromFrame(&eeprom, microseconds(hw.ticks));
-	}
+	board.written = board.written > hw.ticks ? board.written - hw.ticks : 0;
 	int64_t const cycles = arcClockFrame(&board.clock, hw.ticks);
 	arc68kFrame(&board.cpu, cycles);
 	if (hw.second) {

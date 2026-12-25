@@ -11,7 +11,7 @@
 // The ER5911 holds as much and works the same way, with three differences: two bits more before the address, no instruction to erase a single cell
 // (that code writes, too), and a pin of its own that says whether it is busy, which DO doesn't.
 //
-// The 93C56 and 93C66 are 93C46s with two and four times as much, and two bits of address more, of which the 93C56 leaves the first alone:
+// The 93C56 and 93C66 are 93C46s with two and four times as much, as bytes or as words, and two bits of address more, of which the 93C56 leaves the first alone:
 // a struct Eeprom66, whose chip is what the functions take.
 
 #ifndef ARQCADE_EEPROM_H
@@ -20,7 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum EepromKind { EEPROM_BYTES, EEPROM_WORDS, EEPROM_ER5911, EEPROM_56_BYTES, EEPROM_66_BYTES };  // the 93C46 as either, and the others as bytes
+enum EepromKind { EEPROM_BYTES, EEPROM_WORDS, EEPROM_ER5911, EEPROM_56_BYTES, EEPROM_66_BYTES, EEPROM_66_WORDS };  // the 93C46 as either, then the others
 
 struct Eeprom {
 	uint32_t in;          // the bits taken since the start bit

@@ -30,7 +30,9 @@ enum Tp2Side {      // who works the chips
 	TP2_FIXEIGHT,   // and there too, with switches and an EEPROM of its own
 };
 enum Tp2Chip { TP2_NO_CHIP, TP2_2151, TP2_3812, TP2_280B };
+enum Tp2Parts { TP2_WHOLE, TP2_QUARTERS, TP2_LAST };  // all 256 KiB, each quarter of them, or the last quarter
 struct Tp2Sound {
+	uint32_t ticks;            // the board's, a second, where it hasn't TP2_HERTZ of them
 	enum Tp2Side side;
 	uint32_t hertz;            // that processor's clock
 	enum Tp2Chip chip;
@@ -40,7 +42,7 @@ struct Tp2Sound {
 	uint32_t okiHertz;
 	bool okiFast[2];           // their pin 7
 	double okiGain;
-	bool pieces;               // their samples are switched by quarters
+	enum Tp2Parts parts;       // which of their samples are switched
 	const uint8_t* opcodes;    // what the V25's program's first bytes stand for; NULL for themselves
 	const char* switches[3];   // what the V25 has on its port T and its ports 0 and 1, and ghox's in its memory
 };

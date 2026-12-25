@@ -25,7 +25,7 @@ static const struct Core* running;  // while a run is on
 static uint8_t get(struct Core* c, uint16_t at) {
 	const uint8_t* const page = c->bus->memory.read[at >> 8];
 	c->cycles++;
-	return page ? page[at & 0xFF] : c->bus->memory.readOther(at);
+	return page ? page[at & 0xFF] : c->bus->memory.readOther ? c->bus->memory.readOther(at) : 0xFF;
 }
 
 static void put(struct Core* c, uint16_t at, uint8_t data) {
@@ -33,7 +33,7 @@ static void put(struct Core* c, uint16_t at, uint8_t data) {
 	c->cycles++;
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (c->bus->memory.writeOther) {
 		c->bus->memory.writeOther(at, data);
 	}
 }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 // What MAME's i86.cpp needs of MAME's emu.h, to be built by itself from a MAME source tree for fuzz.cpp. Written for it (and for the like of it
-// for NEC's processors in Arqulators' tests/mame/nec); none of it is MAME's.
+// for NEC's processors in Arqulators' tests/mame/nec), and used for the T-11 as well (../t11); none of it is MAME's.
 #ifndef ARQCADE_TESTS_MAME_I8088_EMU_H
 #define ARQCADE_TESTS_MAME_I8088_EMU_H
 
@@ -97,6 +97,7 @@ struct address_map {
 struct address_map_constructor { template<typename... A> address_map_constructor(A&&...) {} };
 struct address_space_config {
 	int width = 8;
+	bool m_is_octal = false;
 	template<typename... A> address_space_config(const char*, endianness_t, int data, A&&...) : width(data) {}
 	template<typename... A> address_space_config(A&&...) {}
 };
@@ -155,6 +156,10 @@ struct memory_side {
 	u16 read_word(offs_t a) { return of->read_word(a); }
 	void write_byte(offs_t a, u8 data) { of->write_byte(a, data); }
 	void write_word(offs_t a, u16 data) { of->write_word(a, data); }
+	u16 read_word_unaligned(offs_t a) { return of->read_word(a); }
+	void write_word_unaligned(offs_t a, u16 data) { of->write_word(a, data); }
+	u16 lookup_read_word_flags(offs_t) { return 0; }
+	u16 lookup_write_word_flags(offs_t) { return 0; }
 };
 template<int, int, int, endianness_t> struct memory_access {
 	using cache = memory_side;
@@ -208,6 +213,7 @@ struct devcb_read8 {
 	devcb_read8(device_t&, u8 n) : other(n) {}
 	int bind() { return 0; }
 	u8 operator()() { return call ? call() : other; }
+	u8 operator()(offs_t) { return call ? call() : other; }
 };
 struct devcb_write8 {
 	std::function<void(u8)> call;

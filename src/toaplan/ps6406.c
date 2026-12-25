@@ -51,7 +51,7 @@ static inline __attribute__((always_inline)) void put(uint32_t* to, uint8_t pen,
 // A line of a tile, a pen to a byte: false if nothing is on it
 static bool tileLine(uint32_t tile, unsigned line, bool raw, uint8_t* to) {
 	uint32_t const all = tiles->size / (raw ? RAW : PACKED);
-	const uint8_t* const from = tiles->data + (size_t) (tile % all) * (raw ? RAW : PACKED) + line * (raw ? 16 : 8);
+	const uint8_t* const from = tiles->data + (size_t) (tile < all ? tile : tile % all) * (raw ? RAW : PACKED) + line * (raw ? 16 : 8);
 	uint64_t half[2] = { 0, 0 };
 	memcpy(half, from, raw ? 16 : 8);
 	if (!(half[0] | half[1])) {
@@ -105,6 +105,35 @@ static inline __attribute__((always_inline)) void layerDots(const struct Line* l
 	}
 }
 
+// The same where the tiles have their own size
+static inline __attribute__((always_inline)) void plainDots(const struct Line* l, uint32_t* to, enum Way way) {
+	for (unsigned x = 0, at = -l->scroll & 0x1FF, n; x < WIDTH; x += n, at = (at + n) & 0x1FF) {
+		uint8_t dots[16];
+		uint32_t const word = pair(&l->row[2 * (at >> 4)]);
+		const uint32_t* const color = &pens[(word >> 24) * 16];
+		n = 16 - (at & 15) < WIDTH - x ? 16 - (at & 15) : WIDTH - x;
+		if (!tileLine(word & 0x7FFFF, l->line, l->raw, dots)) {
+			continue;
+		}
+		for (unsigned i = 0; i < n; i++) {
+			uint8_t const pen = dots[(at & 15) + i];
+			if (way == WHOLE) {
+				to[x + i] = pen ? color[pen] : to[x + i];
+			} else if (pen) {
+				put(&to[x + i], pen, color[pen], way, l->level);
+			}
+		}
+	}
+}
+
+static inline __attribute__((always_inline)) void layerWay(const struct Line* l, uint32_t* to, enum Way way) {
+	if (l->step == DOT) {
+		plainDots(l, to, way);
+	} else {
+		layerDots(l, to, way);
+	}
+}
+
 static void layerLine(const struct Ps6406* v, unsigned n, unsigned y, uint32_t* to) {
 	unsigned const lines = v->regs[MAPS + n / 2] >> (n & 1 ? 0 : 8) & 0xFF, flags = v->regs[LAYERS_ON] >> (12 - 4 * n) & 15;
 	const uint16_t* const table = &v->ram[(lines & 0x7F) * BANK + 2 * (lines & 0x80 ? y : 0xFC + n)];
@@ -117,11 +146,11 @@ static void layerLine(const struct Ps6406* v, unsigned n, unsigned y, uint32_t* 
 		down & 15, (uint8_t) levelOf(look >> 8), look & 0x8000 ? BY_PEN : MIXED, flags & LAYER_RAW };
 	line.way = line.way == MIXED && line.level == OPAQUE ? WHOLE : line.way;
 	switch (line.way) {
-	case WHOLE: layerDots(&line, to, WHOLE); break;
-	case BY_PEN: layerDots(&line, to, BY_PEN); break;
+	case WHOLE: layerWay(&line, to, WHOLE); break;
+	case BY_PEN: layerWay(&line, to, BY_PEN); break;
 	default:
 		if (line.level) {
-			layerDots(&line, to, MIXED);
+			layerWay(&line, to, MIXED);
 		}
 	}
 }

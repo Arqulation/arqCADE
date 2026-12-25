@@ -10,7 +10,7 @@
 enum { X, Y, LINE_X, LINE_Y, DOT_X, DOT_Y, COARSE, HOW, LEFT, RIGHT, TOP, BOTTOM };  // the registers
 enum { COARSE_LINE = 0x4000, COARSE_DOT = 0x0040, COARSE_TABLE_X = 0x8000, COARSE_TABLE_Y = 0x0080 };
 enum { BY_LINES = 0x0040, WINDOW = 0x0002 };
-enum { FRACTION = 11, TILE = 16 };
+enum { FRACTION = 11 };
 
 struct Walk {
 	uint32_t x, y;                                   // of the picture's left edge, in 2^-FRACTION dots
@@ -21,10 +21,11 @@ static int32_t step(uint16_t word, bool coarse) {
 	return (int16_t) word * (coarse ? 256 : 1);
 }
 
-static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const struct Walk* a, int line, int from, int to, bool solid, uint8_t mark) {
+static inline __attribute__((always_inline)) void walkTiles(const struct K053936Wiring* w, struct KonamiPicture* p, const struct Walk* a, int line, int from, int to, bool solid, uint8_t mark,
+		unsigned tile) {
 	struct K053936Cell cell = { 0 };
 	unsigned last = UINT32_MAX;
-	unsigned const width = w->columns * TILE, height = w->rows * TILE;
+	unsigned const width = w->columns * tile, height = w->rows * tile;
 	uint32_t x = a->x + (uint32_t) from * a->stepX, y = a->y + (uint32_t) from * a->stepY;
 	uint16_t* const dots = p->dots + (size_t) line * (size_t) p->width;
 	uint8_t* const marks = p->marks + (size_t) line * (size_t) p->width;
@@ -38,15 +39,23 @@ static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const s
 		if (w->clips && (mapX < w->fromX || mapX > w->toX || mapY < w->fromY || mapY > w->toY)) {
 			continue;
 		}
-		unsigned const place = mapY / TILE * w->columns + mapX / TILE;
+		unsigned const place = mapY / tile * w->columns + mapX / tile;
 		if (place != last) {
-			w->cell(mapX / TILE, mapY / TILE, &cell);
+			w->cell(mapX / tile, mapY / tile, &cell);
 			last = place;
 		}
-		uint8_t const dot = cell.dots[mapY % TILE * TILE + (mapX % TILE ^ cell.turnX)];
-		if (dot || solid) {
+		uint8_t const dot = cell.dots[mapY % tile * tile + (mapX % tile ^ cell.turnX)];
+		if (dot != w->clear || solid) {
 			dots[i] = (uint16_t) (cell.color + dot), marks[i] |= mark;
 		}
+	}
+}
+
+static void walk(const struct K053936Wiring* w, struct KonamiPicture* p, const struct Walk* a, int line, int from, int to, bool solid, uint8_t mark) {
+	if (w->small) {
+		walkTiles(w, p, a, line, from, to, solid, mark, 8);
+	} else {
+		walkTiles(w, p, a, line, from, to, solid, mark, 16);
 	}
 }
 

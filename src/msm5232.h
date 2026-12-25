@@ -33,6 +33,13 @@ struct Msm5232 {                  // part of a board's state
 void msm5232Power(struct Msm5232* m);
 // The next samples. loud: each group's volume, of 65536. A voice by itself in one octave comes to 1,024 each way.
 void msm5232Run(struct Msm5232* m, unsigned count, const int32_t loud[2], struct ArcStream* s);
+// The same for a board that has them apart, and other capacitors than of 1 microfarad: a volume, of 65536, for each output
+struct Msm5232Loud {
+	int32_t octaves[2][4];        // each group's, from its lowest (16') to its highest (2')
+	int32_t solo[2];              // the last voice's two lowest once more (16', 8'), which sound all the time at a held note's strength
+	int32_t noise;                // the noise by itself: 16,384 each way
+};
+void msm5232RunApart(struct Msm5232* m, unsigned nanofarads, unsigned count, const struct Msm5232Loud* loud, struct ArcStream* s);
 void msm5232Write(struct Msm5232* m, unsigned at, uint8_t data);
 void msm5232Loaded(struct Msm5232* m);
 

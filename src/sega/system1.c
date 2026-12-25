@@ -765,7 +765,7 @@ static bool load(char* problem, size_t size) {
 		arcZ80Map(&soundBus, (uint16_t) at, (uint16_t) (at + SOUND_RAM - 1), board.soundRam, board.soundRam);
 	}
 	if (m->has & (MASTER | TWIN)) {
-		mcuBus = (struct Arc8051Bus) { mcu->data, 0xFFF, mcuRead, mcuWrite, mcuIn, mcuOut };
+		mcuBus = (struct Arc8051Bus) { .rom = mcu->data, .mask = 0xFFF, .read = mcuRead, .write = mcuWrite, .in = mcuIn, .out = mcuOut };
 	}
 
 	arcOutput.width = hw.right - hw.left, arcOutput.height = HEIGHT;

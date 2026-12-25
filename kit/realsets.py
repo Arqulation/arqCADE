@@ -103,14 +103,31 @@ def call(command, seconds, **more):
         return 127, "", str(e)
 
 
-# KIT_VIEW: of a cabinet with some screens, the name of MAME's view that has them side by side; KIT_GAP: the dots it leaves between two
+# KIT_VIEW: of a cabinet with some screens, the name of MAME's view that has them side by side, or "screens" for their own dots, the left one's and the right one's; KIT_GAP: the dots it leaves between two
 # (its picture has to be that much wider for each of them to have its own size)
-VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int(os.environ.get("KIT_GAP", "0")), HEIGHT), "-nosnapbilinear"] if os.environ.get("KIT_VIEW") else ["-snapview", "native"]
+VIEW = ["-snapview", os.environ["KIT_VIEW"], "-snapsize", "%dx%d" % (WIDTH + int(os.environ.get("KIT_GAP", "0")), HEIGHT), "-nosnapbilinear"] if os.environ.get("KIT_VIEW") not in (None, "", "screens") else ["-snapview", "native"]
+
+
+# KIT_KEPT: a folder with what batteries keep at the start: NAME.kept for arcrun's -kept, and NAME/ with MAME's files of the same
+KEPT = os.environ.get("KIT_KEPT", "")
+
+
+# Random numbers from the same series in both (tools/places.py: "random")
+EVEN = ["-even"] if apart.LISTED and apart.LISTED.get("random") else []
+
+
+def battery(name, work):
+    if not os.path.exists("%s/%s.kept" % (KEPT, name)):
+        return []
+    shutil.copy("%s/%s.kept" % (KEPT, name), work + "/battery")
+    return ["-kept", work + "/battery"]
 
 
 def in_mame(name, folder, work, **more):
     os.makedirs(work + "/cfg", exist_ok=True)
     shutil.rmtree(work + "/nvram", ignore_errors=True)  # (of a run before)
+    if KEPT and os.path.isdir("%s/%s" % (KEPT, name)):
+        shutil.copytree("%s/%s" % (KEPT, name), "%s/nvram/%s" % (work, name))
     with open("%s/cfg/%s.cfg" % (work, name), "w") as f:  # (without the marks that MAME draws where a light gun points)
         f.write('<?xml version="1.0"?><mameconfig version="10"><system name="%s"><crosshairs>%s</crosshairs></system></mameconfig>'
                 % (name, "".join('<crosshair player="%d" mode="0" />' % n for n in range(4))))
@@ -118,11 +135,15 @@ def in_mame(name, folder, work, **more):
     # what has one for a file beside the set.)
     with open(work + "/start", "wb") as f:
         f.write(struct.pack("<8sQBB2x12s32s", b"MAMEINP", 946684800, 3, 0, name[:11].encode(), b"") + zlib.compress(b""))
+    if more.get("ARC_KEYS"):  # what MAME has no numbers for, such as a gambling machine's buttons, is pressed by the ones it has in arqCADE
+        with open(work + "/wires", "w") as f:
+            f.write(call([args.arcrun, "-set", name, "-wires", "%s/%s.zip" % (folder, name)], 60)[1])
+        more["KIT_WIRES"] = work + "/wires"
     environment = dict(os.environ, ARC_COUNT=str(args.frames), HOME=work, TZ="UTC0", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", **more)
     return call([mame, name, "-noreadconfig", "-rompath", ";".join([folder] + [p for p in folders if p != folder]), "-samplepath", folder + "/samples", "-homepath", work, "-video", "none", "-sound", "none", "-nothrottle",
                  "-skip_gameinfo", *VIEW, "-norotate", "-noflipx", "-noflipy", "-seconds_to_run", str(args.frames // 30 + 5), "-autoboot_delay", "0",
                  "-autoboot_script", here + "/mameframes.lua", "-cfg_directory", work + "/cfg", "-nvram_directory", work + "/nvram", "-input_directory", work,
-                 "-playback", "start"], 900, env=environment, cwd=work)
+                 "-playback", "start", *os.environ.get("KIT_MAME", "").split()], 900, env=environment, cwd=work)
 
 
 def part(name, path, system, more):
@@ -132,7 +153,7 @@ def part(name, path, system, more):
         kept = {}
         streams = [apart.Stream(work + "/" + n, size, page, page == 0, kept) for n, size, page in
                    (("ours", SIZE, 0), ("mame", SIZE, 0), ("ours.memory", apart.MEMORY, apart.PAGE), ("mame.memory", apart.MEMORY, apart.PAGE))]
-        call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, *PATCHES.get(name, []), path], 600)
+        call([args.arcrun, "-mame", *EVEN, *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", "-memory", work + "/ours.memory", *PRESSED, *PATCHES.get(name, []), *battery(name, work), path], 600)
         _, said, error = in_mame(name, next((p for p in folders if path.startswith(p)), os.path.dirname(path)), work, ARC_FRAMES=work + "/mame", ARC_MEMORY=work + "/mame.memory", **more)
         for stream in streams:
             stream.close()
@@ -178,7 +199,7 @@ def one(job):
     try:
         ours = Watch(work + "/ours")
         system = next((["-system", p] for p in [folder] + folders if os.path.exists(p + "/qsound.zip")), [])
-        code, text, error = call([args.arcrun, "-mame", *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, *PATCHES.get(name, []), path], 600)
+        code, text, error = call([args.arcrun, "-mame", *EVEN, *system, "-set", name, "-f", str(args.frames), "-raw", work + "/ours", *PRESSED, *PATCHES.get(name, []), *battery(name, work), path], 600)
         ours.close()
         if code:
             out["verdict"] = "doesn't load" if code == 1 else "arqCADE stopped (%d)" % code
@@ -188,7 +209,7 @@ def one(job):
         pictures = len(set(ours.crcs))
         out["pictures"] = str(pictures)
         code, text, error = call([args.arcrun, *system, "-set", name, "-mode", "fast", "-f", "1800", "-state", "1500", "-statemode", "exact", "-ppm", work + "/played",
-                                  *(PRESSED or PRESS), *PATCHES.get(name, []), path], 600)
+                                  *(PRESSED or PRESS), *PATCHES.get(name, []), *battery(name, work), path], 600)
         said = [line for line in text.split("\n") if "state" in line and "replays the same" not in line]
         out["state"] = "good" if code == 0 else ("; ".join(said) or error.strip() or "stopped (%d)" % code)[:200]
         played = None
@@ -203,7 +224,9 @@ def one(job):
         theirs, share = None, -1
         # (What is pressed reaches a program in the same frame or the one after, by when in the frame it looks. And one of the two may
         # have started sooner: then it is pressed as much sooner there.)
-        lags = [0, 1, -1][:3 if KEYS else 1] if mame else []
+        # (KIT_LAG says how much where it can't be seen in the pictures.)
+        first = int(os.environ.get("KIT_LAG") or 0)
+        lags = [first, first + 1, first - 1][:3 if KEYS else 1] if mame else []
         while lags:
             lag = lags.pop(0)
             watch, more = Watch("%s/mame%d" % (work, lag)), dict(ARC_KEYS=" ".join(KEYS), ARC_KEYS_LAG=str(lag))
@@ -226,7 +249,7 @@ def one(job):
                 theirs, same, share, best = watch, as_theirs, 100 * sum(as_theirs) / len(as_theirs), more
             if share >= 95:
                 break
-            if KEYS and lag == 0:
+            if KEYS and lag == 0 and not first:
                 started = later(ours.crcs, watch.crcs, min(int(key.split("@")[1].split("-")[0]) for key in KEYS))
                 lags = [n for n in (started, started + 1, started - 1) if n] if started else lags
         if theirs and theirs.crcs:

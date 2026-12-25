@@ -2,6 +2,8 @@ Parts of arqCADE are adapted from these files of MAME 0.289 (https://github.com/
 f34f02505e32c1993c6a782b6814232cbfc74e36), whose authors have given up their rights in them by the Creative Commons deed
 below, version 1.0. The list is made by tools/licenses.py from what each source says of itself.
 
+src/classic/konamifilter.c:
+  src/mame/galaxian/nl_konami.cpp               Copyright Couriersud
 src/misc/driblesound.c:
   src/mame/modelracing/nl_dribling.cpp          Copyright Enzo Lombardi
 src/sega/g80sound.c:
@@ -10,6 +12,8 @@ src/sega/g80sound.c:
   src/mame/sega/nl_spacfury.cpp                 Copyright Aaron Giles
 src/sega/speech.c:
   src/mame/sega/nl_segaspeech.cpp               Copyright Aaron Giles
+src/zaccaria/zacsound.c:
+  src/mame/zaccaria/nl_zac1b11142.cpp           Copyright Vas Crabb, Couriersud
 
 ---- The end of the list ----
 

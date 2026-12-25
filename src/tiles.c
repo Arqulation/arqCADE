@@ -5,6 +5,7 @@
 #include "tiles.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 static unsigned bitAt(const struct ArcMemory* m, uint64_t bit) {
 	return bit >> 3 < m->size ? m->data[bit >> 3] >> (~bit & 7) & 1 : 0;
@@ -12,14 +13,14 @@ static unsigned bitAt(const struct ArcMemory* m, uint64_t bit) {
 
 bool arcTilesLoad(struct ArcTiles* t, const struct ArcMemory* from, const struct ArcLayout* l) {
 	size_t const each = (size_t) l->width * l->height;
-	t->width = l->width, t->height = l->height, t->count = l->count;
-	t->dots = l->count ? malloc(l->count * each) : NULL;
+	t->width = l->width, t->height = l->height, t->count = l->count || !from ? l->count : (uint32_t) ((uint64_t) from->size * 8 / l->step);
+	t->dots = from && t->count ? malloc(t->count * each) : NULL;
 	if (!t->dots) {
 		t->count = 0;
 		return false;
 	}
 	uint8_t* to = t->dots;
-	for (uint32_t n = 0; n < l->count; n++) {
+	for (uint32_t n = 0; n < t->count; n++) {
 		for (unsigned y = 0; y < l->height; y++) {
 			for (unsigned x = 0; x < l->width; x++) {
 				unsigned dot = 0;
@@ -76,10 +77,21 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 	int const left = x < c->left ? c->left - x : 0, right = x + width > c->right ? c->right - x : width;
 	int const top = y < c->top ? c->top - y : 0, bottom = y + height > c->bottom ? c->bottom - y : height;
 	const uint8_t* const from = t->dots + (size_t) (tile % t->count) * (unsigned) (width * height);
+	bool const seeThrough = pens[0] == ARC_CLEAR;
 	for (int j = top; j < bottom; j++) {
 		const uint8_t* const line = from + (flipY ? height - 1 - j : j) * width;
 		uint16_t* const to = c->dots + (y + j) * c->width + x;
-		for (int i = left; i < right; i++) {
+		int i = left;
+		for (; i + 8 <= right; i += 8) {  // (a quick look at eight: many are clear)
+			const uint8_t* const dots = flipX ? line + width - 8 - i : line + i;
+			uint64_t eight;
+			memcpy(&eight, dots, sizeof(eight));
+			for (int k = 0; k < 8 && (eight || !seeThrough); k++) {
+				uint16_t const pen = pens[dots[flipX ? 7 - k : k]];
+				to[i + k] = pen == ARC_CLEAR ? to[i + k] : pen;
+			}
+		}
+		for (; i < right; i++) {
 			uint16_t const pen = pens[line[flipX ? width - 1 - i : i]];
 			to[i] = pen == ARC_CLEAR ? to[i] : pen;
 		}
