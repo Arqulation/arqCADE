@@ -180,7 +180,7 @@ No maker's document was found for any of these, so each of the lists below is wh
 
 - **When two of a machine's parts meet** (`starwars`, `esb`): MAME's lists for the beam part from ours by a dot or so. The first difference is one word that the program has or hasn't cleared yet as the frame ends.
 - **`rolcrush`, `rolcrusha`** finish loading a frame apart from MAME, whose times for the 68EC020 differ from ours.
-- **`gunfight`, `280zzzap`, `lagunar`** (with their kin) are silent: their sounds are circuits that MAME calculates part by part, which arqCADE doesn't do yet.
+- **`gunfight`, `280zzzap`, `lagunar`**, `mario`: their sound circuits are calculated part by part (`mw8080netlists.c`, `mariosound.c`), but each stage by itself. Beside MAME the engines of the two races rise and fall at about a tenth other times, and the noises are a little brighter, for the capacitors are followed by the trapezoidal rule.
 - **`kinst`, `kinst2`**: the R4600 has no caches here, and each access to a ROM costs what MAME gives it. How long a real one takes to load isn't known. Other versions of these two programs are left out: MAME has them as choices of one set.
 - **`funcube`** and its followers: how long the picture's blank is (2.5 ms is MAME's guess), and what the later boards read over I2C: nothing answers there.
 - **`copsnrob`**: where on their way the guns stand at each of the codes.
