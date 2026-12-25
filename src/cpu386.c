@@ -33,6 +33,7 @@ static bool wide, far;                           // operands and addresses of 32
 static unsigned instead;                         // the segment that a prefix names
 static unsigned repeats;                         // F2 or F3
 static struct ArcWait wait_;
+static bool onlyMemory;                          // what the board read just now
 
 static struct {
 	bool reg;
@@ -65,8 +66,9 @@ static inline unsigned width(void) {
 static uint32_t otherGet(uint32_t at, unsigned bytes) {
 	unsigned const shift = (at & 3) * 8;
 	uint32_t const mask = (0xFFFFFFFFu >> (32 - bytes * 8)) << shift;
+	onlyMemory = false;
 	uint32_t const data = bus->readOther ? (bus->readOther(at & ~3u, mask) & mask) >> shift : 0;
-	wait_.busy = true;
+	wait_.busy |= !onlyMemory;
 	return data;
 }
 
@@ -113,7 +115,7 @@ static void put(uint32_t linear, uint32_t data, unsigned bytes) {
 	wait_.busy = true;
 }
 
-static uint8_t fetch(void) {
+static inline uint8_t fetch(void) {
 	uint32_t const at = (p->seg[CS].base + p->eip++) & bus->mask;
 	if (at / ARC386_PAGE != codePage) {
 		codePage = at / ARC386_PAGE, code = bus->read[codePage % ARC386_PAGES];
@@ -1293,6 +1295,10 @@ void arc386Power(struct Arc386* which) {
 
 int64_t arc386Now(void) {
 	return p->clock;
+}
+
+void arc386OnlyMemory(void) {
+	onlyMemory = true;
 }
 
 void arc386Stop(void) {

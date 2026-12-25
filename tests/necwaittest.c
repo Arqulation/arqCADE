@@ -116,6 +116,12 @@ static void begin(uint32_t seed, enum ArcNecKind kind) {
 }
 
 static uint32_t read386(uint32_t at, uint32_t mask) {
+	if (at / ARC386_PAGE == RAM / ARC386_PAGE) {      // RAM in a page with ports
+		uint32_t data;
+		arc386OnlyMemory();
+		memcpy(&data, memory + (at & 0xFFFFC), 4);
+		return data;
+	}
 	uint32_t const data = readOther(at, (uint16_t) (mask | mask >> 16));
 	return data | data << 16;
 }
@@ -140,6 +146,7 @@ static void go386(uint32_t seed, bool runs) {
 	arc386Map(&otherBus, 0, ROM - 1, memory, memory);
 	arc386Map(&otherBus, ROM, 2 * ROM - 1, memory + ROM, NULL);
 	arc386Map(&otherBus, 0xF0000, 0xFFFFF, memory + 0xF0000, NULL);
+	otherBus.read[RAM / ARC386_PAGE] = seed % 2 ? otherBus.read[RAM / ARC386_PAGE] : NULL;  // (with some programs)
 	otherBus.readOther = read386, otherBus.writeOther = write386, otherBus.in = in386, otherBus.out = out386, otherBus.vector = vector;
 	memset(&other, 0, sizeof(other));
 	arc386Power(&other);

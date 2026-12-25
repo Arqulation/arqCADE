@@ -583,7 +583,9 @@ static uint32_t readOther(uint32_t at, uint32_t mask) {
 		soundTo(nowTicks());
 		return (board.fifo[0].count < FIFO) | (has(CARTRIDGE) && board.fifo[1].count != 0) << 1;
 	case 0x6DC: return has(CLOCK) ? ds2404Read(&board.calendar, kept.clock) : 0;
-	default: return at >= PORTS_FROM && at < PORTS_FROM + 0x40 ? 0 : ramGet(at);
+	default:
+		arc386OnlyMemory();
+		return at >= PORTS_FROM && at < PORTS_FROM + 0x40 ? 0 : ramGet(at);
 	}
 }
 
