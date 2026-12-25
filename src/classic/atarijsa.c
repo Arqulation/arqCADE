@@ -476,6 +476,9 @@ void atariJsaAsk(void) {
 void atariJsaReset(int64_t now) {
 	arc6502Reset(&j->cpu, &bus);
 	j->cpu.cpu.irq = 0, j->cpu.cpu.nmi = false;
+	if (isTimed() && arcMameLike) {             // (MAME counts its time anew from each reset of the processor)
+		j->timed = clocks(now) + TIMED;
+	}
 	if (hw.w->kind == ATARI_BADLANDS) {         // (its latches stay as they are)
 		outside = now;
 		controlWrite(now, 0);

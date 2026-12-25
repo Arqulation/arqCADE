@@ -611,6 +611,7 @@ static void hold(bool held) {
 	if (board.sound.held && !held) {
 		arc6502Reset(&board.sound, &soundBus);
 		board.sound.cpu.irq = 0, board.sound.cpu.nmi = false;
+		board.asks = arcMameLike ? ticksOf(hw.now) + ASKS : board.asks;  // (MAME counts its time anew from there)
 	}
 	board.sound.held = held;
 	pinWrite(hw.now, 0);
