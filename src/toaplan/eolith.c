@@ -28,6 +28,7 @@ enum {
 	PLAYER = 12000000 / ARC_8051_DIVIDER, MUSIC = 0x8000, MUSICS = 16,
 	WRITES = 250, STORED = 64, STORES = 200,  // microseconds
 };
+enum { LOOKS = 64 };
 enum { MORE_AT = 0x40000000, SMALL_AT = 0x50000000, VEGA_AT = 0x80000000, PICTURE_AT = 0x90000000 };
 enum Kind { GRADATION, KLONDIKE, VEGA };
 static const struct Machine {
@@ -59,7 +60,7 @@ static struct {
 	uint16_t video[2][PICTURE / 2];
 	uint16_t color[COLORS];
 	uint32_t random;
-	uint32_t looks;                          // more of them get other numbers
+	uint32_t looks;                          // of the port with the AT89C52's answers that still get other bits, in this part of a picture
 	int32_t stores;                          // the AT28C16 is busy until then, in microseconds,
 	uint8_t stored;                          // with this
 	uint8_t buffer, blank, latch, bank;
@@ -130,8 +131,9 @@ static void buffersSet(void) {
 static uint32_t gradationRead(uint32_t address) {
 	switch (address >> 20) {
 	case 0xFC0:
-		// (Two bits that nobody knows, in MAME others at each look. The sets of `asking` wait for them to change at their start; later nobody does,
-		// and there they keep still, so that waiting for the blank can be cut short)
+		// (Bits 8 and 9 are the AT89C52's answers when the program hands it something. Nobody has read that one's program, and MAME gives other bits at
+		// each look, as the programs wait for either of them to change. Here they do so for the first looks of each part of a picture, and then
+		// keep still, so that waiting for the blank can be cut short)
 		if (board.looks && address & 2) {
 			board.looks--, board.random = board.random * 1664525 + 1013904223;
 		} else if (!board.looks) {
@@ -389,7 +391,7 @@ static void power(void) {
 	memset(more, 0, sizeof(more));
 	arcClockSet(&board.clock, (uint64_t) hw.machine->hertz * arcCpuPercent / 100, TICKS);
 	arcClockSet(&board.playerClock, PLAYER, TICKS);
-	board.random = 0x9D14ABD7, board.looks = 4096, board.clear = arcMameLike;
+	board.random = 0x9D14ABD7, board.clear = arcMameLike;
 	buffersSet();
 	eepromPower(&settings.chip, EEPROM_66_BYTES);
 	arc8051Reset(&board.player);
@@ -411,9 +413,9 @@ static void frame(void) {
 	if (m->from) {
 		runTo(m->from * FRAME / LINES);
 	}
-	board.blank = 1;
+	board.blank = 1, board.looks = LOOKS;
 	runTo(m->to * FRAME / LINES);
-	board.blank = 0;
+	board.blank = 0, board.looks = LOOKS;
 	runTo(FRAME);
 	unsigned const n = sideFrame(FRAME, sums);
 	if (m->kind == GRADATION) {
