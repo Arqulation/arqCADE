@@ -100,6 +100,7 @@ static struct {
 	struct NamcoC116 colors;
 	struct NamcoC123 maps;
 	int64_t calls, mixes;          // when the 6809's next interrupt and MAME's sound come
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	struct C148 {
 		uint8_t levels[ASKS], bus;
 		uint8_t asks, holds;       // a bit for each level that is asked for, and for those that end when they are answered
@@ -810,7 +811,7 @@ static void happen(int64_t until) {
 			voicesTo(now());
 			voicesAsk();
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(SECOND, &board.mixedPart);
 		}
 	}
 }
@@ -881,7 +882,8 @@ static void loadedState(void) {
 	arcStreamLoaded(&tones);
 	board.calls = board.calls < 0 || board.calls > CALLS ? CALLS : board.calls;
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
-	board.converted = board.converted < 3 ? board.converted : 0, board.player &= 1, board.soundBank &= 15, board.sent &= 1, board.count &= 7, board.late &= 1;
+	board.mixedPart &= UINT32_MAX;
+	board.converted = board.converted < 3 ? board.converted : 0, board.player &= 1, board.soundBank &= 15, board.sent &= 1, board.late &= 1;
 	soundBankSet();
 }
 
