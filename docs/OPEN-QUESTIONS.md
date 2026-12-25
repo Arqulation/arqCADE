@@ -190,6 +190,7 @@ No maker's document was found for any of these, so each of the lists below is wh
 
 - **The random numbers of a POKEY**: MAME's chip only runs between two of its time slices, so a program may read an old number, or the same one twice. Ours gives the number of the moment. `arcrun -mame` does as MAME.
 - **`funcube2` to `funcube5`**: a masked interrupt stays masked in the ColdFire. MAME lets those from outside through. An I2C transfer ends at once and without an answer, where MAME returns random bits.
+- **`funcube`'s hopper, and its followers'**: a medal that is passing the eye as the motor stops goes on past it. In MAME the eye sees nothing the moment the motor stops, and paying out ends in an "unknown error".
 - **`funcube2` to `funcube5` skip what their programs ask of a small processor** that nobody has read. MAME changes the same places.
 - **Levers without a spring** (`spcenctr`'s height, for one): MAME starts them at one end; here they start halfway, where a pad's stick rests.
 - **The outlines of the NA-1's tiles** (`zelost`): MAME keeps those a tile had when it was last written to a map, so its title lacks the upper and lower edge of its frame. Here an outline counts from the moment it changes.
