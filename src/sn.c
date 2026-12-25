@@ -34,6 +34,9 @@ static unsigned skip(struct Sn76489* c, unsigned most) {
 void snPower(struct Sn* s) {
 	memset(s, 0, sizeof(*s));
 	snTiPower(&s->chip);
+	if (arcMameLike) {                                // (it has the chip hum until its volumes are written; what a real one starts with isn't settled)
+		s->chip.tone[0].volume = s->chip.tone[1].volume = s->chip.tone[2].volume = s->chip.noise.volume = 0;
+	}
 }
 
 void snTo(struct Sn* s, unsigned steps, int64_t step, struct ArcStream* to) {
