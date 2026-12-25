@@ -31,7 +31,9 @@ static struct Step {
 	uint8_t to, toKind, product, productKind;
 	uint8_t op, kind, from;
 	bool skips, adds;
+	bool plain;             // nobody asks for the flags of its sum
 } step[ES5510_STEPS];
+static bool looked;         // `plain` is right for the program as it is
 
 static void decode(const struct Es5510* e, unsigned n) {
 	static const uint8_t kinds[16] = {  // the sum's source and where it goes, and the product's, two bits each
@@ -44,6 +46,7 @@ static void decode(const struct Es5510* e, unsigned n) {
 		{ READ, FROM_DELAY }, { WRITE, FROM_DELAY }, { READ, FROM_A }, { WRITE, FROM_A }, { READ, FROM_B }, { DUMP, FROM_DELAY }, { READ, FROM_IO }, { WRITE, FROM_IO },
 	};
 	uint64_t const word = e->program[n];
+	looked = false;
 	uint8_t const kind = kinds[word >> 8 & 15], a = (uint8_t) (word >> 16), b = (uint8_t) (word >> 24), c = (uint8_t) (word >> 32), op = word >> 12 & 15;
 	bool const delayed = (kind & 3) == DELAY, single = op >= ABS;
 	step[n] = (struct Step) {
@@ -51,6 +54,31 @@ static void decode(const struct Es5510* e, unsigned n) {
 		.d = (uint8_t) (word >> 40), .to = a, .toKind = kind >> 2 & 3, .product = c, .productKind = kind >> 6,
 		.op = op, .kind = cycles[word >> 3 & 7][0], .from = cycles[word >> 3 & 7][1], .skips = word >> 7 & 1, .adds = word >> 6 & 1,
 	};
+}
+
+// Whether something may ask for the flags of step n's sum, which is there from the middle of the next step on, before all of them are set anew
+static bool asked(unsigned n) {
+	if (step[n].skips && step[n].op != CMP) {
+		return false;                           // (it doesn't set them)
+	}
+	for (unsigned k = n + 1; k + 1 < ES5510_STEPS; k++) {
+		const struct Step *const s = &step[k], *const after = &step[k + 1];
+		if (s->op == END || s->a == FLAGS_AT || s->b == FLAGS_AT || after->skips || after->c == FLAGS_AT || after->d == FLAGS_AT) {
+			return true;
+		}
+		if (s->op == MOV || (s->skips && s->op != CMP)) {
+			continue;
+		}
+		return !(s->op <= CMP || s->op == DIFF);  // (the others leave some as they were)
+	}
+	return true;
+}
+
+static void look(void) {
+	for (unsigned n = 0; n < ES5510_STEPS; n++) {
+		step[n].plain = !asked(n);
+	}
+	looked = true;
 }
 
 // --- Its registers ---
@@ -293,6 +321,32 @@ static inline int32_t operate(unsigned op, int32_t a, int32_t b, unsigned* flags
 	return 0;
 }
 
+static inline int32_t most(int64_t v) {
+	return (int32_t) (v > MOST ? MOST : v < -MINUS ? -MINUS : v) & WORD;
+}
+
+// The same without the flags
+static inline int32_t operatePlain(unsigned op, int32_t a, int32_t b) {
+	switch (op) {
+	case ADD: return most((int64_t) extend(a) + extend(b));
+	case SUB: return most((int64_t) extend(a) + extend(negated(b)));
+	case ADDU: return (a + b) & WORD;
+	case SUBU: return (a - b) & WORD;
+	case CMP: return a;
+	case AND: return a & b;
+	case OR: return a | b;
+	case XOR: return a ^ b;
+	case ABS: return b & MINUS ? b ^ WORD : b;
+	case MOV: return b;
+	case ASL2: return most((int64_t) extend(b) * 4);
+	case ASL8: return most((int64_t) extend(b) * 256);
+	case LS15: return b << 15 & MOST;
+	case DIFF: return (MOST - b) & WORD;
+	case ASR: return b >> 1 | (b & MINUS);
+	}
+	return 0;
+}
+
 static inline uint32_t addressOf(const struct Es5510* e, const struct Step* s, int32_t offset) {
 	int32_t at = offset;
 	if (__builtin_expect(s->from == FROM_DELAY, 1)) {
@@ -311,6 +365,10 @@ static inline uint32_t addressOf(const struct Es5510* e, const struct Step* s, i
 static void run(struct Es5510* e) {
 	int32_t* const r = e->r;
 	struct Es5510Ram last = e->ram[0], before = e->ram[1];
+	bool plain = false;
+	if (!looked) {
+		look();
+	}
 	for (unsigned n = 0; n < ES5510_STEPS; n++) {
 		const struct Step* const s = &step[n];
 		// The memory cycle of two instructions ago gives its word, and this one's starts
@@ -343,7 +401,7 @@ static void run(struct Es5510* e) {
 		// The same with the sums
 		if (e->writes) {
 			unsigned flags = e->flags;
-			int32_t const to = operate(e->op, e->a, e->b, &flags);
+			int32_t const to = plain ? operatePlain(e->op, e->a, e->b) : operate(e->op, e->a, e->b, &flags);
 			if (e->op != CMP) {
 				if (e->toKind & REG) {
 					put(e, e->to, to);
@@ -352,12 +410,12 @@ static void run(struct Es5510* e) {
 					putOut(e, to);
 				}
 			}
-			if (e->updates) {
+			if (e->updates && !plain) {
 				e->flags = flags & FLAGS;
 				r[FLAGS_AT] = e->flags << 16;
 			}
 		}
-		e->op = s->op, e->to = s->to, e->toKind = s->toKind;
+		plain = s->plain, e->op = s->op, e->to = s->to, e->toKind = s->toKind;
 		e->writes = !skipped || s->op == CMP, e->updates = !s->skips || s->op == CMP;
 		if (s->op != END) {
 			e->a = r[s->a], e->b = r[s->b];
