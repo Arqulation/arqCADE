@@ -849,7 +849,7 @@ void arc37702Loaded(struct Arc37702* p) {
 		}
 		p->due[n] = p->due[n] == INT64_MAX || (p->due[n] >= 0 && p->due[n] <= FAR) ? p->due[n] : INT64_MAX;
 	}
-	p->level &= 7, p->waits &= 3, p->held = p->held != 0, p->looks = 1, p->likeMame = arcMameLike;
+	p->level &= 7, p->waits &= 3, p->held = p->held != 0, p->looks = p->looks != 0, p->likeMame = arcMameLike;
 	memset(p->spare, 0, sizeof(p->spare));
 	soonest(p);
 }
