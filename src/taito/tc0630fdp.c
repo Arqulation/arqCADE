@@ -7,6 +7,8 @@
 
 #include "tc0630fdp.h"
 
+#include "../simd.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -357,42 +359,62 @@ static bool frontLine(struct Show* s, const struct Line* l, unsigned screen, uin
 // A dot of the picture is a color in front and one behind it, each with a share.
 struct Mix {
 	uint16_t front[WIDTH], back[WIDTH];
-	uint8_t frontShare[WIDTH], backShare[WIDTH];
-	uint8_t level[WIDTH], backLevel[WIDTH];  // how far to the front they are
-	uint8_t how[WIDTH];                      // the front one's way of going over the others
+	uint16_t frontShare[WIDTH], backShare[WIDTH];
+	uint16_t level[WIDTH], backLevel[WIDTH];  // how far to the front they are
+	uint16_t how[WIDTH];                      // the front one's way of going over the others
 };
 enum { OPAQUE = 0, BLEND = 1, BLEND_REVERSED = 2, OPAQUE_SPRITES = 3, NOTHING = 0xFF };
 
+static inline Dots dotsAll(unsigned x) {
+	return (Dots) { 0 } + (uint16_t) x;
+}
+
+static inline bool dotsAny(Dots d) {
+	uint64_t two[2];
+	memcpy(two, &d, sizeof(two));
+	return two[0] | two[1];
+}
+
+static inline void dotsPut(uint16_t* at, Dots where, Dots d) {
+	dotsStore(at, dotsPick(where, d, dotsLoad(at)));
+}
+
 static void mix(struct Mix* restrict m, const uint16_t* restrict dots, const struct Look* look, const uint8_t* share, uint16_t add, int group, int l, int r) {
-	uint8_t const how = (uint8_t) (look->mix >> 14), level = look->mix & 15;
-	uint8_t const other = look->other;
-	for (int x = l; x < r; x++) {
-		uint16_t const dot = dots[x];
-		if (!dot || m->how[x] == how || (group >= 0 && (dot >> 10 & 3) != group)) {  // (nothing goes over its own kind)
+	static const Dots places = { 0, 1, 2, 3, 4, 5, 6, 7 };
+	unsigned const how = look->mix >> 14, level = look->mix & 15;
+	for (int x = l & ~7; x < r; x += 8) {
+		Dots const dot = dotsLoad(dots + x), old = dotsLoad(m->how + x);
+		Dots seen = (Dots) (dot != 0) & (Dots) (old != (uint16_t) how);  // (nothing goes over its own kind)
+		if (group >= 0) {
+			seen &= (Dots) ((dot >> 10 & 3) == (uint16_t) group);
+		}
+		if (x < l) {
+			seen &= (Dots) (places >= (uint16_t) (l - x));
+		}
+		if (r - x < 8) {
+			seen &= (Dots) (places < (uint16_t) (r - x));
+		}
+		if (!dotsAny(seen)) {
 			continue;
 		}
-		unsigned const pair = group < 0 ? other | dot >> 15 : other;
-		uint16_t const color = (uint16_t) ((dot & 0x7FFF) + add);
-		if (level > m->level[x]) {
-			if (how == BLEND || how == BLEND_REVERSED) {
-				uint8_t const part = share[how == BLEND ? 2 + pair : pair];
-				if (!part) {
-					continue;
-				}
-				m->frontShare[x] = part;
-			} else {
-				if (!(share[pair] | share[2 + pair])) {
-					continue;
-				}
-				m->frontShare[x] = share[2 + pair], m->backShare[x] = share[pair];
-				m->backLevel[x] = level, m->back[x] = color;
-			}
-			m->front[x] = color, m->how[x] = how, m->level[x] = level;
-		} else if (level >= m->backLevel[x]) {
-			m->back[x] = level != m->backLevel[x] ? color : 0;  // (two that are as far to the front as each other)
-			m->backLevel[x] = level;
-			m->backShare[x] = share[m->how[x] == BLEND ? pair : 2 + pair];
+		Dots const others = look->other ? dotsAll(0xFFFF) : group < 0 ? (Dots) (dot >= 0x8000) : dotsAll(0);
+		Dots const one = dotsPick(others, dotsAll(share[1]), dotsAll(share[0])), two = dotsPick(others, dotsAll(share[3]), dotsAll(share[2]));
+		Dots const color = (dot & 0x7FFF) + add, nearer = (Dots) (dotsLoad(m->level + x) < (uint16_t) level), behind = dotsLoad(m->backLevel + x);
+		Dots above = seen & nearer;
+		Dots const below = seen & ~nearer & (Dots) (behind <= (uint16_t) level);
+		if (how == BLEND || how == BLEND_REVERSED) {
+			Dots const part = how == BLEND ? two : one;
+			above &= (Dots) (part != 0);
+			dotsPut(m->frontShare + x, above, part);
+		} else {
+			above &= (Dots) ((one | two) != 0);
+			dotsPut(m->frontShare + x, above, two), dotsPut(m->backShare + x, above, one);
+			dotsPut(m->backLevel + x, above, dotsAll(level)), dotsPut(m->back + x, above, color);
 		}
+		dotsPut(m->front + x, above, color), dotsPut(m->how + x, above, dotsAll(how)), dotsPut(m->level + x, above, dotsAll(level));
+		dotsPut(m->back + x, below, color & (Dots) (behind != (uint16_t) level));  // (two that are as far to the front as each other: 0)
+		dotsPut(m->backLevel + x, below, dotsAll(level));
+		dotsPut(m->backShare + x, below, dotsPick((Dots) (old == BLEND), one, two));
 	}
 }
 
@@ -456,9 +478,11 @@ static void colorsMixed(const struct Mix* m, const uint32_t* restrict colors, ui
 }
 
 static void coarse(uint16_t* to, const uint16_t* from, unsigned hold) {  // (from: with its margin)
+	unsigned past = 114 % hold;
 	for (int x = 0; x < WIDTH; x++) {
-		int const count = x + 114 < 432 ? x + 114 : x + 114 - 432;  // (the counter starts again two dots before the end)
-		to[x] = from[MARGIN + x - count % (int) hold];
+		past = x == 432 - 114 ? 0 : past;    // (the counter starts again two dots before the end)
+		to[x] = from[MARGIN + x - (int) past];
+		past = past + 1 == hold ? 0 : past + 1;
 	}
 }
 
@@ -482,10 +506,8 @@ static void mixed(struct Show* s, const struct Line* l, const int32_t* down, uns
 		looks[at] = look, order[at] = (uint8_t) which;
 	}
 	memset(m, 0, sizeof(*m));
-	memset(m->backShare, 8, sizeof(m->backShare));
-	memset(m->how, NOTHING, sizeof(m->how));
 	for (int x = 0; x < WIDTH; x++) {
-		m->back[x] = l->back;
+		m->backShare[x] = 8, m->how[x] = NOTHING, m->back[x] = l->back;
 	}
 	for (unsigned i = 0; i < n; i++) {
 		unsigned const which = order[i];
