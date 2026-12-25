@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "tiles.h"
+#include "simd.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@ static unsigned bitAt(const struct ArcMemory* m, uint64_t bit) {
 bool arcTilesLoad(struct ArcTiles* t, const struct ArcMemory* from, const struct ArcLayout* l) {
 	size_t const each = (size_t) l->width * l->height;
 	t->width = l->width, t->height = l->height, t->count = l->count || !from ? l->count : (uint32_t) ((uint64_t) from->size * 8 / l->step);
+	t->planes = l->planes;
 	t->dots = from && t->count ? malloc(t->count * each) : NULL;
 	if (!t->dots) {
 		t->count = 0;
@@ -36,7 +38,7 @@ bool arcTilesLoad(struct ArcTiles* t, const struct ArcMemory* from, const struct
 
 void arcTilesFree(struct ArcTiles* t) {
 	free(t->dots);
-	*t = (struct ArcTiles) { NULL, 0, 0, 0 };
+	*t = (struct ArcTiles) { 0 };
 }
 
 void arcWires(const struct ArcWire* wires, unsigned count, uint8_t levels[][256]) {
@@ -72,24 +74,101 @@ void arcCanvasStart(struct ArcCanvas* c, uint16_t color) {
 	}
 }
 
+// Pens are mostly numbers that follow each other, the first one perhaps clear: then a dot's color is its number and a sum. SLOPE: that number is what the
+// second pen has less one, and SLOPE_CLEAR: the first is clear.
+enum Pens { ANY, SLOPE, SLOPE_CLEAR };
+static enum Pens kindOf(const uint16_t* pens, unsigned planes) {
+	unsigned const count = 1u << planes;
+	if (!planes || planes > 6 || pens[1] == 0 || pens[1] + count - 2 >= ARC_CLEAR) {
+		return ANY;
+	}
+	uint16_t const start = (uint16_t) (pens[1] - 1);
+	unsigned apart = 0;
+	if (planes < 3) {
+		for (unsigned i = 1; i < count; i++) {
+			apart |= pens[i] ^ (start + i);
+		}
+	} else {
+		static const Dots first = { 0, 1, 2, 3, 4, 5, 6, 7 };
+		Dots all = { 0 };
+		for (unsigned i = 0; i < count; i += 8) {
+			Dots now = dotsLoad(pens + i) ^ (first + (uint16_t) (start + i));
+			now[0] = i ? now[0] : 0;
+			all |= now;
+		}
+		uint64_t half[2];
+		memcpy(half, &all, sizeof(half));
+		apart = (half[0] | half[1]) != 0;
+	}
+	return apart ? ANY : pens[0] == ARC_CLEAR ? SLOPE_CLEAR : pens[0] == start ? SLOPE : ANY;
+}
+
+// Up to sixteen pens of any kind, looked up eight at a time where the processor can
+#ifdef __aarch64__
+#include <arm_neon.h>
+enum { LOOKS_UP = 4 };           // the most bits of a dot
+typedef uint8x16x2_t Table;      // the pens' lower bytes, and their upper ones
+static inline Table tableOf(const uint16_t* pens, unsigned planes) {
+	uint16_t all[16] = { 0 };
+	memcpy(all, pens, sizeof(uint16_t) << planes);
+	return vld2q_u8((const uint8_t*) all);
+}
+static inline Dots tableDots(const Table* t, uint64_t eight) {
+	uint8x8_t const at = vcreate_u8(eight);
+	return (Dots) vcombine_u8(vzip1_u8(vqtbl1_u8(t->val[0], at), vqtbl1_u8(t->val[1], at)), vzip2_u8(vqtbl1_u8(t->val[0], at), vqtbl1_u8(t->val[1], at)));
+}
+#else
+enum { LOOKS_UP = 0 };
+typedef const uint16_t* Table;
+static inline Table tableOf(const uint16_t* pens, unsigned planes) {
+	(void) planes;
+	return pens;
+}
+static inline Dots tableDots(const Table* t, uint64_t eight) {
+	(void) t, (void) eight;
+	return (Dots) { 0 };             // (never asked for: LOOKS_UP)
+}
+#endif
+
 void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const uint16_t* pens, bool flipX, bool flipY, int x, int y) {
 	int const width = t->width, height = t->height;
 	int const left = x < c->left ? c->left - x : 0, right = x + width > c->right ? c->right - x : width;
 	int const top = y < c->top ? c->top - y : 0, bottom = y + height > c->bottom ? c->bottom - y : height;
+	if (left >= right || top >= bottom) {
+		return;
+	}
 	const uint8_t* const from = t->dots + (size_t) (tile % t->count) * (unsigned) (width * height);
-	bool const seeThrough = pens[0] == ARC_CLEAR;
+	bool const seeThrough = pens[0] == ARC_CLEAR, looksUp = t->planes && t->planes <= LOOKS_UP;
+	enum Pens const kind = kindOf(pens, t->planes);
+	uint64_t const beyond = UINT64_C(0x0101010101010101) * (uint8_t) ~((1u << (t->planes < 8 ? t->planes : 8)) - 1);  // (bits that a board has added itself)
+	uint16_t const start = (uint16_t) (pens[1] - 1);
+	Table const table = kind == ANY && looksUp ? tableOf(pens, t->planes) : tableOf(pens, 0);
 	for (int j = top; j < bottom; j++) {
 		const uint8_t* const line = from + (flipY ? height - 1 - j : j) * width;
 		uint16_t* const to = c->dots + (y + j) * c->width + x;
 		int i = left;
-		for (; i + 8 <= right; i += 8) {  // (a quick look at eight: many are clear)
-			const uint8_t* const dots = flipX ? line + width - 8 - i : line + i;
+		for (; i + 8 <= right; i += 8) {
 			uint64_t eight;
-			memcpy(&eight, dots, sizeof(eight));
-			for (int k = 0; k < 8 && (eight || !seeThrough); k++) {
-				uint16_t const pen = pens[dots[flipX ? 7 - k : k]];
-				to[i + k] = pen == ARC_CLEAR ? to[i + k] : pen;
+			memcpy(&eight, flipX ? line + width - 8 - i : line + i, sizeof(eight));
+			if (!eight && seeThrough) {  // (many are clear)
+				continue;
 			}
+			eight = flipX ? __builtin_bswap64(eight) : eight;
+			bool const plain = eight & beyond;
+			if (kind == ANY || plain) {
+				if (looksUp && !plain) {
+					Dots const found = tableDots(&table, eight);
+					dotsStore(to + i, dotsPick((Dots) (found != ARC_CLEAR), found, dotsLoad(to + i)));
+					continue;
+				}
+				uint8_t at[8];
+				memcpy(at, &eight, sizeof(at));
+				Dots const found = { pens[at[0]], pens[at[1]], pens[at[2]], pens[at[3]], pens[at[4]], pens[at[5]], pens[at[6]], pens[at[7]] };
+				dotsStore(to + i, dotsPick((Dots) (found != ARC_CLEAR), found, dotsLoad(to + i)));
+				continue;
+			}
+			Dots const dots = dotsWide((const uint8_t*) &eight), now = dots + start;
+			dotsStore(to + i, kind == SLOPE ? now : dotsPick((Dots) (dots != 0), now, dotsLoad(to + i)));
 		}
 		for (; i < right; i++) {
 			uint16_t const pen = pens[line[flipX ? width - 1 - i : i]];
@@ -117,11 +196,18 @@ void arcMap(struct ArcCanvas* c, const struct ArcTiles* t, unsigned columns, uns
 }
 
 void arcCanvasShow(const struct ArcCanvas* c, int left, int top, const uint32_t* colors) {
-	uint32_t* to = arcPicture;
-	for (int y = 0; y < arcOutput.height; y++) {
+	int const width = arcOutput.width, height = arcOutput.height;
+	uint32_t* restrict to = arcPicture;
+	for (int y = 0; y < height; y++, to += width) {
 		const uint16_t* const from = c->dots + (top + y) * c->width + left;
-		for (int x = 0; x < arcOutput.width; x++) {
-			*to++ = colors[from[x]];
+		int x = 0;
+		for (; x + 4 <= width; x += 4) {  // (four numbers in one read)
+			uint64_t four;
+			memcpy(&four, from + x, sizeof(four));
+			to[x] = colors[four & 0xFFFF], to[x + 1] = colors[four >> 16 & 0xFFFF], to[x + 2] = colors[four >> 32 & 0xFFFF], to[x + 3] = colors[four >> 48];
+		}
+		for (; x < width; x++) {
+			to[x] = colors[from[x]];
 		}
 	}
 }
