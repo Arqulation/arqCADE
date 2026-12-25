@@ -19,9 +19,10 @@
 #include "../sn.h"
 #include "../tiles.h"
 #include "../z80ctc.h"
+#include "../slices.h"
 
 enum {
-	CRYSTAL = 12000000, HERTZ = 4000000, SOUND_HERTZ = 2000000, LINES = 264, TICKS_LINE = 768, TICKS_FRAME = LINES * TICKS_LINE, BLANK = (LINES - 224) * TICKS_LINE,
+	CRYSTAL = 12000000, DOTS_HERTZ = CRYSTAL / 2, HERTZ = 4000000, SOUND_HERTZ = 2000000, LINES = 264, TICKS_LINE = 768, TICKS_FRAME = LINES * TICKS_LINE, BLANK = (LINES - 224) * TICKS_LINE,
 	WIDTH = 256, HEIGHT = 224, TOP = 16, SIDE = 256, MAPS = 3, CHIPS = 3, COLUMNS = 32,
 	RAM = 0x1000, LETTERS = 0x400, MAP = 0x800, OBJECTS = 0x80, PALETTE = 0x200, REGISTERS = 0x40, RADAR = 0x400, SOUND_RAM = 0x400, MORE_RAM = 0x1000, ENCRYPTED = 0x8000,
 	SAMPLE_CLOCKS = 32,         // of the sound's Z80, to a sample
@@ -482,7 +483,7 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= LINES; i++) {
 		uint64_t const to = (uint64_t) i * TICKS_LINE;
-		arcZ80Run(&board.cpu, &bus, arcCycles(&board.clock, to));
+		arcZ80Run(&board.cpu, &bus, cyclesBefore(&board.clock, to, DOTS_HERTZ));
 		soundTo(to);
 	}
 	show();

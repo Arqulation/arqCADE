@@ -481,9 +481,10 @@ static void frame(void) {
 	board.coins = coins, board.started = 1;
 	for (unsigned slice = 1; slice <= SLICES; slice++) {
 		uint64_t const until = ticks * slice / SLICES;
-		arc6502Run(&board.cpus[MAIN], &buses[MAIN], arcCycles(&board.clock, until));
+		int64_t const cycles = arcCycles(&board.clock, until) - arcMameLike;  // (MAME's 6502 looks at its interrupts a cycle earlier)
+		arc6502Run(&board.cpus[MAIN], &buses[MAIN], cycles);
 		if (hw.machine->kind == LASSO) {
-			arc6502Run(&board.cpus[PAINTER], &buses[PAINTER], arcCycles(&board.clock, until));
+			arc6502Run(&board.cpus[PAINTER], &buses[PAINTER], cycles);
 		}
 		soundTo(until);
 	}

@@ -20,6 +20,7 @@
 #include "../ym3526.h"
 #include "../ym3812.h"
 #include "../y8950.h"
+#include "../slices.h"
 
 enum {
 	RATE = 60, BASE = 48000000, TICKS = BASE / RATE, TALL_TOP = 8, MOST_WIDE = 400, MOST_HIGH = 232, HUES = 0x400, PENS = 16, GROUPS = HUES / PENS,
@@ -1125,7 +1126,7 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned slice = 1; slice <= m->slices; slice++) {
 		uint64_t const ticks = (uint64_t) slice * (TICKS / m->slices);
-		int64_t const until = arcCycles(&board.clock, ticks);
+		int64_t const until = cyclesBefore(&board.clock, ticks, RATE);
 		while (board.cpus[0].clock < until || board.cpus[1].clock < until) {  // (each stops where it has woken the other)
 			for (running = 0; running < 2; running++) {
 				arcZ80Run(&board.cpus[running], &buses[running], until);

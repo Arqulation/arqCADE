@@ -17,11 +17,12 @@
 #include "../msm5205.h"
 #include "../tiles.h"
 #include "../ym3812.h"
+#include "../slices.h"
 #include "decosound.h"
 #include "tecmospr.h"
 
 enum {
-	CLOCK = 24000000, HERTZ = 8000000, SOUND_HERTZ = 4000000, TICKS_FRAME = CLOCK / 60, LINES = 256, HEIGHT = 224, TOP = 16, SIDE = 256, WIDE = 2 * SIDE,
+	CLOCK = 24000000, HERTZ = 8000000, SOUND_HERTZ = 4000000, REFRESH = 60, TICKS_FRAME = CLOCK / REFRESH, LINES = 256, HEIGHT = 224, TOP = 16, SIDE = 256, WIDE = 2 * SIDE,
 	RAM = 0x2000, MAP = 0x2000, TEXT = 0x1000, SHARED = 0x400, SUB_RAM = 0x1800, OBJECTS = 0x800, PALETTE = 0x1000, COLORS = 0x400, PENS = 16, GROUPS = 16,
 	BANK = 0x800, BANKED = 0x10000, VOICES = 2, VOICE_TICKS = CLOCK / 8000, VOICE_ROM = 0x10000,
 };
@@ -349,8 +350,8 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= LINES; i++) {
 		uint64_t const to = (uint64_t) TICKS_FRAME * i / LINES;
-		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], arcCycles(&board.clock, to));
-		arcZ80Run(&board.cpu[SUB], &bus[SUB], arcCycles(&board.clock, to));
+		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], cyclesBefore(&board.clock, to, REFRESH));
+		arcZ80Run(&board.cpu[SUB], &bus[SUB], cyclesBefore(&board.clock, to, REFRESH));
 		decoSoundTo(to);
 	}
 	show();

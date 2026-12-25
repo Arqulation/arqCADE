@@ -15,11 +15,12 @@
 
 #include "../msm5205.h"
 #include "../tiles.h"
+#include "../slices.h"
 #include "crossed.h"
 #include "decosound.h"
 
 enum {
-	CLOCK = 12000000, SOUND_HERTZ = 5000000, TICKS_FRAME = CLOCK / 60, LINES = 256, WIDTH = 256, HEIGHT = 224, TOP = 16, SIDE = 256,
+	CLOCK = 12000000, SOUND_HERTZ = 5000000, REFRESH = 60, TICKS_FRAME = CLOCK / REFRESH, LINES = 256, WIDTH = 256, HEIGHT = 224, TOP = 16, SIDE = 256,
 	RAM = 0x2000, MAP = 0x1000, MOVES = 0x1000, SHARED = 0x400, SUB_RAM = 0x1000, OBJECTS = 0x800, PALETTE = 0x800, COLORS = PALETTE / 2, PENS = 16, GROUPS = 32,
 	BANK = 0x800, BANKED = 0x10000, VOICE_TICKS = CLOCK / 4000,
 };
@@ -350,8 +351,8 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= LINES; i++) {
 		uint64_t const to = (uint64_t) TICKS_FRAME * i / LINES;
-		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], arcCycles(&board.clock, to));
-		arcZ80Run(&board.cpu[SUB], &bus[SUB], arcCycles(&board.clock, to));
+		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], cyclesBefore(&board.clock, to, REFRESH));
+		arcZ80Run(&board.cpu[SUB], &bus[SUB], cyclesBefore(&board.clock, to, REFRESH));
 		voiceTo(to);
 		decoSoundTo(to);
 	}

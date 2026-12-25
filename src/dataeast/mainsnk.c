@@ -15,6 +15,7 @@
 
 #include "../psg.h"
 #include "../tiles.h"
+#include "../slices.h"
 
 enum {
 	RATE = 60, BASE = 48000000, TICKS = BASE / RATE, HERTZ = 3360000, SOUND_HERTZ = 4000000, PSG_CYCLES = 16, PSG_STEPS = 5, BEATS_HERTZ = 244,
@@ -280,7 +281,7 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned slice = 1; slice <= SLICES; slice++) {
 		uint64_t const until = (uint64_t) TICKS * slice / SLICES;
-		arcZ80Run(&board.cpu, &bus, arcCycles(&board.clock, until));
+		arcZ80Run(&board.cpu, &bus, cyclesBefore(&board.clock, until, RATE));
 		soundTo(until);
 	}
 	show();

@@ -18,6 +18,7 @@
 #include "../sega/segacrpt.h"
 #include "../tiles.h"
 #include "../z80ctc.h"
+#include "../slices.h"
 
 enum {
 	CRYSTAL = 12000000, HERTZ = 4000000, LINES = 264, TICKS_LINE = 768, TICKS_FRAME = LINES * TICKS_LINE, TICKS_MAME = CRYSTAL / 60,
@@ -599,7 +600,7 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= LINES; i++) {
 		uint64_t const to = (uint64_t) whole * i / LINES;
-		arcZ80Run(&board.cpu, &bus, arcCycles(&board.clock, to));
+		arcZ80Run(&board.cpu, &bus, cyclesBefore(&board.clock, to, hw.machine->mameSixty ? 60 : CRYSTAL / 2));
 		soundTo(to);
 		if (twice && i % (LINES / 2) == 0) {
 			board.sound.irq = 1;

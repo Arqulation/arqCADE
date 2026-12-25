@@ -16,9 +16,10 @@
 #include "../msm5205.h"
 #include "../psg.h"
 #include "../tiles.h"
+#include "../slices.h"
 
 enum {
-	CRYSTAL = 18432000, HERTZ = CRYSTAL / 4, PSG_HERTZ = CRYSTAL / 12, LINES = 264, TICKS_LINE = 384 * 3, TICKS_FRAME = LINES * TICKS_LINE,
+	CRYSTAL = 18432000, DOTS_HERTZ = CRYSTAL / 3, HERTZ = CRYSTAL / 4, PSG_HERTZ = CRYSTAL / 12, LINES = 264, TICKS_LINE = 384 * 3, TICKS_FRAME = LINES * TICKS_LINE,
 	WIDTH = 256, HEIGHT = 224, TOP = 16, SIDE = 256,
 	OWN_RAM = 0x800, SUB_RAM = 0x4800, SHARED = 0x800, LETTERS = 0x400, PALETTE = 0x800, HUES = 0x300, MAP = 0x800, OBJECTS = 0x400, SOUND_RAM = 0x800,
 	PSGS = 2, PSG_STEPS = 4, VOICE_TICKS = CRYSTAL / 8000, VOICE_ROM = 0x8000, GROUPS = 16, PENS = 16,
@@ -390,8 +391,8 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= LINES; i++) {
 		uint64_t const to = (uint64_t) i * TICKS_LINE;
-		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], arcCycles(&board.clock, to));
-		arcZ80Run(&board.cpu[SUB], &bus[SUB], arcCycles(&board.clock, to));
+		arcZ80Run(&board.cpu[MAIN], &bus[MAIN], cyclesBefore(&board.clock, to, DOTS_HERTZ));
+		arcZ80Run(&board.cpu[SUB], &bus[SUB], cyclesBefore(&board.clock, to, DOTS_HERTZ));
 		soundTo(to);
 	}
 	show();
