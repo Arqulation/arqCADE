@@ -689,6 +689,7 @@ static bool load(char* problem, size_t size) {
 	arcWatched[4] = (struct ArcWork) { board.colors, sizeof(board.colors), 0x5000 };
 	if (!hw.isFirst) {
 		arcKept = (struct ArcKept) { board.ram, KEPT };
+		memset(board.ram, 0xFF, KEPT);                       // (as a new battery finds it)
 	}
 	arcStatePart(&board, sizeof(board), loadedState);
 	arcStreamPart(&drum);
