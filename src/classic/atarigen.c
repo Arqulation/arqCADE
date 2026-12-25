@@ -322,7 +322,7 @@ static void lineBegins(void) {
 	if (!line) {
 		atari.drawn = 0;
 	}
-	if (line % ATARI_STRIP == 0 && line < hw.m->height) {
+	if (line % ATARI_STRIP == 0 && line < hw.m->height && !(hw.m->isPlain && arcMameLike)) {
 		atariDrawTo(line);
 	}
 	if (hw.m->every) {

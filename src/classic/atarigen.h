@@ -50,6 +50,7 @@ struct AtariMachine {
 	uint16_t open;                            // what is read where nothing is
 	const struct AtariJsaWiring* sound;       // or NULL
 	unsigned soundLevel;                      // its interrupt
+	bool isPlain;                             // it has no objects: beside MAME its picture is drawn at once, as it is their chip there that asks for strips
 	bool colorsAtOnce;                        // a change of the palette is seen from the strip under way on, instead of in the whole frame
 	uint16_t palette;                         // its words
 	void (*color)(unsigned at, uint32_t* colors);            // word `at` of the palette is another now
