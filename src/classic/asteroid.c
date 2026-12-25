@@ -232,9 +232,9 @@ static void event(int64_t now) {
 			reset();
 		} else if (board.nmi <= at) {
 			board.nmi += NMI;
-			// Not while the test switch is on
-			uint8_t const data = (uint8_t) *hw.in0;
-			if (hw.kind == LLANDER ? data & 0x02 : hw.kind == ASTEROCK ? data & 0x80 : !(data & 0x80)) {
+			// Not while the test switch is on. (asteroidb1 is on a lander's board; MAME takes the vector generator's bit for its switch)
+			uint8_t const data = hw.raw && arcMameLike ? switchesNow() : (uint8_t) *hw.in0;
+			if (hw.kind == LLANDER || (hw.raw && !arcMameLike) ? data & 0x02 : hw.kind == ASTEROCK ? data & 0x80 : !(data & 0x80)) {
 				board.cpu.cpu.nmi = true;
 				arc6502Seen(&board.cpu);
 			}

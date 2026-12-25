@@ -283,7 +283,7 @@ void namcoLoaded(void) {
 	for (unsigned i = 0; i < NAMCO_BUSES; i++) {
 		struct NamcoBus* const b = &n->buses[i];
 		b->high &= 1, b->waits &= 1, b->nmi &= 1;
-		b->half = b->half < 64 ? 64 : b->half;
+		b->half = b->half < 64 && b->at != INT64_MAX ? 64 : b->half;  // (one that never beat has none)
 		b->at = b->at < 0 ? 0 : b->at;
 	}
 }

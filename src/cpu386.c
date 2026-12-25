@@ -8,7 +8,9 @@
 
 #include "cpu386.h"
 #include "board.h"
+#include "waits.h"
 
+#include <stddef.h>
 #include <string.h>
 
 enum { EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI };
@@ -30,6 +32,8 @@ static uint32_t first;                           // EIP of the instruction
 static bool wide, far;                           // operands and addresses of 32 bits
 static unsigned instead;                         // the segment that a prefix names
 static unsigned repeats;                         // F2 or F3
+static struct ArcWait wait_;
+static bool onlyMemory;                          // what the board read just now
 
 static struct {
 	bool reg;
@@ -62,7 +66,10 @@ static inline unsigned width(void) {
 static uint32_t otherGet(uint32_t at, unsigned bytes) {
 	unsigned const shift = (at & 3) * 8;
 	uint32_t const mask = (0xFFFFFFFFu >> (32 - bytes * 8)) << shift;
-	return bus->readOther ? (bus->readOther(at & ~3u, mask) & mask) >> shift : 0;
+	onlyMemory = false;
+	uint32_t const data = bus->readOther ? (bus->readOther(at & ~3u, mask) & mask) >> shift : 0;
+	wait_.busy |= !onlyMemory;
+	return data;
 }
 
 static uint32_t get(uint32_t linear, unsigned bytes) {
@@ -105,9 +112,10 @@ static void put(uint32_t linear, uint32_t data, unsigned bytes) {
 		uint32_t const mask = (0xFFFFFFFFu >> (32 - bytes * 8)) << shift;
 		bus->writeOther(at & ~3u, data << shift & mask, mask);
 	}
+	wait_.busy = true;
 }
 
-static uint8_t fetch(void) {
+static inline uint8_t fetch(void) {
 	uint32_t const at = (p->seg[CS].base + p->eip++) & bus->mask;
 	if (at / ARC386_PAGE != codePage) {
 		codePage = at / ARC386_PAGE, code = bus->read[codePage % ARC386_PAGES];
@@ -115,12 +123,30 @@ static uint8_t fetch(void) {
 	return code ? code[at % ARC386_PAGE] : (uint8_t) otherGet(at, 1);
 }
 
+// Several bytes at once where they are all in the page that instructions are read from now
+static inline const uint8_t* fetchAll(unsigned bytes) {
+	uint32_t const at = (p->seg[CS].base + p->eip) & bus->mask;
+	if (__builtin_expect(at / ARC386_PAGE != codePage || !code || at % ARC386_PAGE + bytes > ARC386_PAGE, 0)) {
+		return NULL;
+	}
+	p->eip += bytes;
+	return code + at % ARC386_PAGE;
+}
+
 static uint16_t fetch16(void) {
+	const uint8_t* const b = fetchAll(2);
+	if (b) {
+		return (uint16_t) (b[0] | b[1] << 8);
+	}
 	unsigned const low = fetch();
 	return (uint16_t) (low | (unsigned) fetch() << 8);
 }
 
 static uint32_t fetch32(void) {
+	const uint8_t* const b = fetchAll(4);
+	if (b) {
+		return b[0] | (uint32_t) b[1] << 8 | (uint32_t) b[2] << 16 | (uint32_t) b[3] << 24;
+	}
 	uint32_t const low = fetch16();
 	return low | (uint32_t) fetch16() << 16;
 }
@@ -526,13 +552,16 @@ static void pointerMove(unsigned n, unsigned bytes) {
 }
 
 static uint32_t portGet(uint16_t port, unsigned bytes) {
-	return bus->in ? bus->in(port, bytes) : 0xFFFFFFFF;
+	uint32_t const data = bus->in ? bus->in(port, bytes) : 0xFFFFFFFF;
+	wait_.busy = true;
+	return data;
 }
 
 static void portPut(uint16_t port, uint32_t data, unsigned bytes) {
 	if (bus->out) {
 		bus->out(port, data, bytes);
 	}
+	wait_.busy = true;
 }
 
 static void string(unsigned op) {
@@ -934,6 +963,10 @@ static void all(bool out) {                      // PUSHA and POPA
 static void bound(void) {
 	unsigned const bytes = width();
 	modrm();
+	if (rm.reg) {
+		refuse(INVALID);
+		return;
+	}
 	int32_t const at = signedOf(regGet(rm.field, bytes), bytes);
 	if (at < signedOf(get(rm.at, bytes), bytes) || at > signedOf(get(rm.at + bytes, bytes), bytes)) {
 		spend(44);
@@ -1264,12 +1297,17 @@ int64_t arc386Now(void) {
 	return p->clock;
 }
 
+void arc386OnlyMemory(void) {
+	onlyMemory = true;
+}
+
 void arc386Stop(void) {
 	end = p->clock;
 }
 
 void arc386Run(struct Arc386* which, struct Arc386Bus* itsBus, int64_t until) {
 	p = which, bus = itsBus, end = until, codePage = UINT32_MAX;
+	arcWaitStart(&wait_);
 	if (p->held) {
 		p->clock = p->clock < end ? end : p->clock;
 		return;
@@ -1279,13 +1317,20 @@ void arc386Run(struct Arc386* which, struct Arc386Bus* itsBus, int64_t until) {
 			unsigned const n = bus->vector ? bus->vector() : 0;
 			spend(INTERRUPT_CLOCKS);
 			interrupt(n, p->eip, false);
+			wait_.busy = true;
 		}
 		if (p->halted) {
 			p->clock = end;
 			break;
 		}
 		p->enabled |= p->later, p->later = 0;
+		uint32_t const from = p->eip;
 		instruction();
+		if (from - p->eip <= ARC_WAIT_NEAR) {
+			size_t const clock = sizeof(p->clock);
+			_Static_assert(offsetof(struct Arc386, clock) == 0 && sizeof(struct Arc386) - sizeof(p->clock) <= ARC_WAIT_CPU, "the clock comes first");
+			p->clock += arcWaitTurn(&wait_, p->eip, (const char*) p + clock, sizeof(*p) - clock, p->clock, end);
+		}
 	}
 }
 

@@ -211,7 +211,7 @@ static bool loadOne(bool hasTwo, bool hasAdc, bool isGuts) {
 	memset(&hw, 0, sizeof(hw));
 	hw.hasTwo = hasTwo, hw.hasAdc = hasAdc, hw.isGuts = isGuts;
 	if (!atariWords(hw.rom, "maincpu", PROGRAM) || (hasTwo && !atariWords(hw.extra, "extra", EXTRA)) || !atariLettersLoad(&hw.letters, "chars", 0) ||
-		!atariPlanesLoad(&hw.tiles, isGuts ? "tiles" : "spr_tiles") || (isGuts && !atariPlanesLoad(&hw.sprites, "sprites"))) {
+		!atariPlanesLoad(&hw.tiles, isGuts ? "tiles" : "spr_tiles", false) || (isGuts && !atariPlanesLoad(&hw.sprites, "sprites", false))) {
 		return false;
 	}
 	atariMoLoad(&hw.objects, isGuts ? &gutsObjects : &objectsWiring, isGuts ? &hw.sprites : &hw.tiles);

@@ -50,6 +50,7 @@ struct AtariMachine {
 	uint16_t open;                            // what is read where nothing is
 	const struct AtariJsaWiring* sound;       // or NULL
 	unsigned soundLevel;                      // its interrupt
+	bool isPlain;                             // it has no objects: beside MAME its picture is drawn at once, as it is their chip there that asks for strips
 	bool colorsAtOnce;                        // a change of the palette is seen from the strip under way on, instead of in the whole frame
 	uint16_t palette;                         // its words
 	void (*color)(unsigned at, uint32_t* colors);            // word `at` of the palette is another now
@@ -108,7 +109,7 @@ void atariPut(uint16_t* to, uint16_t data, uint16_t mask);
 
 // Tiles of 8 x 8 dots with 16 colors: with the four bits of a dot next to one another, or each in a quarter of the ROMs of its own
 bool atariPackedLoad(struct ArcTiles* t, const char* tag);
-bool atariPlanesLoad(struct ArcTiles* t, const char* tag);
+bool atariPlanesLoad(struct ArcTiles* t, const char* tag, bool lastFirst);  // lastFirst: a dot's highest bit is in the last quarter, not in the first
 // A color of five bits each, with one more at the low end that they share
 uint32_t atariColorBright(uint16_t word);         // one of 4 bits each, as bright as the four highest bits say
 uint32_t atariColor(uint16_t word);

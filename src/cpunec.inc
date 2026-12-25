@@ -6,6 +6,7 @@
 // its struct ArcNecCore. The one that runs is kept in `cpu`, where the compiler can reach it directly.
 
 #include "cpunec.h"
+#include "waits.h"
 
 #include "board.h"
 
@@ -19,6 +20,7 @@ static struct ArcNec* self;  // NULL while none of this kind runs
 static struct ArcNecBus* bus;
 static int64_t wanted;       // the time it is to run to
 static void lines(void);
+static uint8_t loud;         // something was written, or the board asked: nec.inc skips the rounds of loops that wait, where nothing was
 
 enum { PAGE = 1 << ARC_NEC_PAGE };
 
@@ -35,6 +37,11 @@ __attribute__((noinline)) static void otherWrite(uint32_t a, uint16_t data, uint
 	lines();
 }
 
+static inline uint8_t* loudNow(void) {  // (always, for tests: arcWaitsRun)
+	loud |= arcWaitsRun;
+	return &loud;
+}
+
 static inline uint8_t read8(uint32_t a) {
 	const uint8_t* const page = bus->read[a >> ARC_NEC_PAGE];
 	if (__builtin_expect(page != NULL, 1)) {
@@ -46,7 +53,7 @@ static inline uint8_t read8(uint32_t a) {
 static inline void write8(uint32_t a, uint8_t data) {
 	uint8_t* const page = bus->write[a >> ARC_NEC_PAGE];
 	if (__builtin_expect(page != NULL, 1)) {
-		page[a & (PAGE - 1)] = data;
+		page[a & (PAGE - 1)] = data, loud = 1;
 	} else {
 		otherWrite(WIDE ? a & ~1u : a, (uint16_t) (data * 0x101), WIDE && (a & 1) ? 0xFF00 : 0x00FF);
 	}
@@ -68,7 +75,7 @@ static inline void write16(uint32_t a, uint16_t data) {
 	uint8_t* const page = bus->write[a >> ARC_NEC_PAGE];
 	if (__builtin_expect(page != NULL && (a & (PAGE - 1)) != PAGE - 1, 1)) {
 		page[a & (PAGE - 1)] = (uint8_t) data;
-		page[(a & (PAGE - 1)) + 1] = (uint8_t) (data >> 8);
+		page[(a & (PAGE - 1)) + 1] = (uint8_t) (data >> 8), loud = 1;
 	} else if (WIDE && !(a & 1)) {
 		otherWrite(a, data, 0xFFFF);
 	} else {
@@ -147,6 +154,7 @@ static uint8_t taken(void) {
 #define NEC_PORT_IN(n) onChipIn(n)
 #define NEC_PORT_OUT(n, data) onChipOut((n), (uint8_t) (data))
 #define NEC_RESUMED (arcMameLike ? 2 : 0)
+#define NEC_LOUD (*loudNow())
 #if NEC_KIND == NEC_V25 || NEC_KIND == NEC_V35
 #define NEC_OPCODES bus->opcodes
 #define NEC_SECURE (bus->opcodes != NULL)
@@ -172,6 +180,7 @@ static void cutsFrame(struct ArcNec* p, int64_t cycles) {
 // The board's functions may have changed the lines, the event or the time to stop at.
 static void lines(void) {
 	struct ArcNec* const p = self;
+	loud = 1;
 	necIrq(p->irq);
 	cpu.poll = !p->polls;
 	if (p->nmi) {
@@ -211,8 +220,7 @@ static void run(struct ArcNec* p, struct ArcNecBus* b, int64_t until) {
 	struct ArcNec* const outer = self;
 	struct ArcNecBus* const outerBus = bus;
 	int64_t const outerWanted = wanted, outerUntil = necUntil;
-	uint32_t const outerCycles = necCycles, outerSpent = necSpent, outerEa = necEa;
-	uint16_t const outerEo = necEo;
+	uint32_t const outerCycles = necCycles, outerSpent = necSpent;
 	if (outer) {
 		outer->cpu = cpu;
 	}
@@ -233,7 +241,7 @@ static void run(struct ArcNec* p, struct ArcNecBus* b, int64_t until) {
 	self = outer;
 	if (outer) {
 		bus = outerBus, cpu = outer->cpu, wanted = outerWanted, necUntil = outerUntil;
-		necCycles = outerCycles, necSpent = outerSpent, necEa = outerEa, necEo = outerEo;
+		necCycles = outerCycles, necSpent = outerSpent;
 	}
 }
 

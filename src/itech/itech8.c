@@ -774,9 +774,9 @@ static bool boardLoad(void) {
 			|| (hw.w->sensors && !smallRom(SUB, 0, 0x800))) {
 		return false;
 	}
-	memset(small.ram, 0xFF, KEPT_SIZE);
+	memset(small.ram, 0xFF, kept);
 	arcKept = (struct ArcKept) { small.ram, kept };
-	arcWatched[0] = (struct ArcWork) { small.ram, kept, 0 };
+	arcWatched[0] = (struct ArcWork) { small.ram, KEPT_SIZE, 0 };
 	arcWatched[1] = (struct ArcWork) { small.ram + OTHER, OTHER_SIZE, 0 };
 	arcWork = (struct ArcWork) { small.ram, kept, hw.w->wide ? 0 : 0x2000 };
 	arcStatePart(&board, sizeof(board), NULL);

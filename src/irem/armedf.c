@@ -24,6 +24,7 @@ enum {
 	EXTRA_HERTZ = 4000000, MCU_HERTZ = 8000000 / ARC_8051_DIVIDER, SLICES = 16,
 	WIDTH_MOST = 320, HEIGHT_MOST = 240, SCREEN = 512, SCREEN_LINES = 256,
 	RAM = 0x6000, LETTERS = 0x1000, LETTERS_AT = 0x8000, MORE_AT = 0xA000, LIST = 0x300, COLORS = 0x800, CLEAR = 15, SHARED = 0x600, TCON = 0x88,
+	HOLDS = 0xD0, IN_IT = 8, MCU_LONGEST = 4000,     // port 1's bits; clocks; cycles
 	MAP_COLUMNS = 64, MAP_ROWS = 32, ASK_AT = 0x400000,
 };
 enum Port { PLAYER_1, PLAYER_2, SWITCHES_1, SWITCHES_2, PORTS };
@@ -72,7 +73,9 @@ static struct {
 	uint8_t letters[LETTERS];                        // and their looks
 	uint8_t extraRam[0x1800];
 	uint8_t split, late;                             // split: terrafb's next byte has the upper bits of both places
-	uint8_t spare[4];
+	uint8_t holds;                                   // the 8751 has the bus, or has asked for it: from stopAt on
+	uint8_t spare[3];
+	int64_t stopAt;
 } board;
 static struct {
 	const struct Machine* machine;
@@ -224,21 +227,52 @@ static void extraTaken(void) {
 	board.extra.irq = 0;
 }
 
-// While the 8751 is busy the 68000's first 4 KiB of RAM go through functions, which let it do first what comes first
-static bool mcuBusy(void) {
-	return board.mcu.int0 && (!board.mcu.was0 || board.mcu.serving || board.mcu.sfr[TCON - 0x80] & 2);
+// The 8751 holds the 68000's bus while it works: it asks for it with bit 4 of its port 1, sees at bit 5 that it has it, and gives it back with bits 6 and 7.
+// So the two never meet in the RAM that both see. The program asks again and again until it finds its answer, and what counts for it is where in
+// that loop it is stopped: asked a second time for the same, the 8751 would forget the coins that it has just seen.
+static void mcuOut(unsigned port, uint8_t data) {
+	if (port == 1) {
+		board.holds = (data & HOLDS) != HOLDS;
+	}
 }
 
-static void sharedMap(void) {
-	uint16_t* const page = mcuBusy() ? NULL : board.ram;
-	arc68kMap(&bus, hw.machine->at, hw.machine->at + 0xFFF, page, page);
+// Up to where it takes the bus, or finds that there is nothing to do
+static void mcuAhead(void) {
+	int64_t const end = board.mcu.clock + MCU_LONGEST;
+	do {
+		arc8051Run(&board.mcu, &mcuBus, board.mcu.clock + 1);
+	} while (!board.holds && board.mcu.clock < end && (board.mcu.serving || board.mcu.sfr[TCON - 0x80] & 2));
+	board.stopAt = board.holds ? (int64_t) arcTicks(&board.mcuClock, board.mcu.clock) : INT64_MAX;
 }
 
-static void mcuTo(uint64_t ticks) {
-	bool const busy = mcuBusy();
-	arc8051Run(&board.mcu, &mcuBus, arcCycles(&board.mcuClock, ticks));
-	if (busy != mcuBusy()) {
-		sharedMap();
+static void mcuAsked(void) {
+	if (board.stopAt == INT64_MAX) {
+		arc8051Run(&board.mcu, &mcuBus, arcCycles(&board.mcuClock, nowTicks()) + 1);  // (it looks at its pins a cycle before it goes by them)
+		board.mcu.int0 = 1, board.mcu.was0 = 0;
+		mcuAhead();
+		arc68kStop();
+	} else {
+		board.mcu.int0 = 1, board.mcu.was0 = 0;
+	}
+}
+
+// The two up to a time. A real 68000 stops in the midst of an instruction, before the access that comes last: hence IN_IT.
+static void bothTo(uint64_t to) {
+	int64_t const end = arcCycles(&board.clock, to);
+	while (board.cpu.clock < end) {
+		int64_t const stop = board.stopAt == INT64_MAX ? INT64_MAX : arcCycles(&board.clock, (uint64_t) (board.stopAt > IN_IT ? board.stopAt - IN_IT : 0));
+		if (board.cpu.clock < stop) {
+			arc68kRun(&board.cpu, &bus, stop < end ? stop : end);
+			continue;
+		}
+		int64_t const longest = board.mcu.clock + MCU_LONGEST;
+		while (board.holds && board.mcu.clock < longest) {
+			arc8051Run(&board.mcu, &mcuBus, board.mcu.clock + 1);
+		}
+		board.holds = 0;
+		int64_t const back = arcCycles(&board.clock, arcTicks(&board.mcuClock, board.mcu.clock));
+		board.cpu.clock = back > board.cpu.clock ? back : board.cpu.clock;
+		mcuAhead();
 	}
 }
 
@@ -272,13 +306,8 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		return (uint16_t) *hw.port[(at - hw.machine->places->ports) / 2];
 	}
 	if (hw.machine->writer == MCU) {
-		mcuTo(nowTicks());
-		if (at < 0x1000) {
-			return board.ram[at / 2];
-		}
 		if (address == ASK_AT) {
-			board.mcu.int0 = 1, board.mcu.was0 = 0;
-			sharedMap();
+			mcuAsked();
 		}
 	}
 	return 0;
@@ -363,9 +392,6 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		if (mask & 0xFF) {
 			board.letters[(at - LETTERS_AT) / 2] = (uint8_t) data;
 		}
-	} else if (at < 0x1000 && m->writer == MCU) {
-		mcuTo(nowTicks());
-		put(&board.ram[at / 2], data, mask);
 	} else if (m->writer == NOBODY && m->places == &apart && moverWrite(address, data, mask)) {
 		return;
 	} else if (at - m->places->registers < 2 * REGISTERS) {
@@ -389,7 +415,8 @@ static void stateLoaded(void) {
 	arcZ80Loaded(&board.extra);
 	arc8051Loaded(&board.mcu);
 	nb1414Loaded(&board.writer);
-	sharedMap();
+	board.holds &= 1;
+	board.stopAt = board.stopAt < -TICKS_FRAME || !board.holds ? INT64_MAX : board.stopAt;
 }
 
 static void unload(void) {
@@ -425,7 +452,7 @@ static bool helpersLoad(void) {
 		arcZ80Map(&extraBus, 0x8000, 0x87FF, board.extraRam + 0x1000, board.extraRam + 0x1000);
 		return true;
 	case MCU:
-		mcuBus = (struct Arc8051Bus) { .rom = mcu ? mcu->data : NULL, .mask = 0xFFF, .read = mcuRead, .write = mcuWrite, .in = mcuIn };
+		mcuBus = (struct Arc8051Bus) { .rom = mcu ? mcu->data : NULL, .mask = 0xFFF, .read = mcuRead, .write = mcuWrite, .in = mcuIn, .out = mcuOut };
 		return mcu && mcu->size >= 0x1000;
 	default: return true;
 	}
@@ -500,7 +527,7 @@ static void power(void) {
 	arcZ80Power(&board.extra);
 	board.extra.vector = 0xFF, board.extra.event = INT64_MAX;
 	arc8051Reset(&board.mcu);
-	sharedMap();
+	board.stopAt = INT64_MAX;
 	ncbSoundPower();
 	arc68kPower(&board.cpu, &bus);
 }
@@ -516,11 +543,13 @@ static void frame(void) {
 	board.late = 0;
 	for (unsigned i = 1; i <= SLICES; i++) {
 		uint64_t const to = (uint64_t) TICKS_FRAME * i / SLICES;
+		if (writer == MCU) {
+			bothTo(to);
+			continue;
+		}
 		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, to));
 		if (writer == EXTRA) {
 			extraTo(to);
-		} else if (writer == MCU) {
-			mcuTo(to);
 		}
 	}
 	draw();
@@ -529,7 +558,11 @@ static void frame(void) {
 	if (writer == EXTRA) {
 		arcZ80Frame(&board.extra, arcClockFrame(&board.extraClock, TICKS_FRAME));
 	} else if (writer == MCU) {
+		if (!board.holds) {
+			arc8051Run(&board.mcu, &mcuBus, arcCycles(&board.mcuClock, TICKS_FRAME));
+		}
 		board.mcu.clock -= arcClockFrame(&board.mcuClock, TICKS_FRAME);
+		board.stopAt -= board.stopAt == INT64_MAX ? 0 : TICKS_FRAME;
 	}
 	ncbSoundFrame(TICKS_FRAME);
 }

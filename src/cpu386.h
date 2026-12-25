@@ -67,6 +67,7 @@ void arc386Reset(struct Arc386* which);
 void arc386Run(struct Arc386* which, struct Arc386Bus* bus, int64_t until);
 int64_t arc386Now(void);                         // the clock of the one that runs, at the start of its instruction
 void arc386Stop(void);                           // ends its run behind this instruction
+void arc386OnlyMemory(void);                     // for readOther: it was memory that only this processor writes, so a loop that reads it may be skipped
 void arc386Frame(struct Arc386* which, int64_t passed);
 void arc386Loaded(struct Arc386* which);
 

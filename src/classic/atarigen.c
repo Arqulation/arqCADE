@@ -286,7 +286,7 @@ uint32_t atariColor(uint16_t word) {
 	}
 	return made;
 }
-bool atariPlanesLoad(struct ArcTiles* t, const char* tag) {
+bool atariPlanesLoad(struct ArcTiles* t, const char* tag, bool lastFirst) {
 	const struct ArcMemory* const from = arcMemory(tag);
 	if (!from || from->size < 4 * 8) {
 		return false;
@@ -294,7 +294,7 @@ bool atariPlanesLoad(struct ArcTiles* t, const char* tag) {
 	uint32_t const quarter = (uint32_t) from->size / 4;
 	struct ArcLayout l = { .width = 8, .height = 8, .planes = 4, .count = quarter / 8, .step = 64 };
 	for (unsigned i = 0; i < 8; i++) {
-		l.plane[i / 2] = i / 2 * quarter * 8;
+		l.plane[i / 2] = (lastFirst ? 3 - i / 2 : i / 2) * quarter * 8;
 		l.x[i] = i, l.y[i] = i * 8;
 	}
 	return arcTilesLoad(t, from, &l);
@@ -322,7 +322,7 @@ static void lineBegins(void) {
 	if (!line) {
 		atari.drawn = 0;
 	}
-	if (line % ATARI_STRIP == 0 && line < hw.m->height) {
+	if (line % ATARI_STRIP == 0 && line < hw.m->height && !(hw.m->isPlain && arcMameLike)) {
 		atariDrawTo(line);
 	}
 	if (hw.m->every) {
