@@ -882,7 +882,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.soundRate = (double) hw.z80Hertz / OPN_STEP;
 	arcOutput.aspect = 4.0 / 3.0;  // (mode() has these for two)
 	arcWork = (struct ArcWork) { (uint8_t*) boards[0].ram, hw.multi ? 0x20000 : 0x10000, 0x200000 };
-	arcWatched[0] = arcWork;
+	arcWatched[0] = (struct ArcWork) { (uint8_t*) boards[0].ram, sizeof(boards[0].ram), 0x200000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) boards[0].video.ram, sizeof(boards[0].video.ram), 0x300000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) boards[0].video.sprites, sizeof(boards[0].video.sprites), 0x400000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) boards[0].video.colors[0], sizeof(boards[0].video.colors[0]), 0x600000 };

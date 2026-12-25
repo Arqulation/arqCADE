@@ -725,10 +725,10 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), hw.harrier ? 0x040000 : 0x20C000 };
 	arcWatched[0] = arcWork;
-	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.tile, hw.harrier ? 0x8000 : 0x4000, hw.harrier ? 0x100000 : 0x400000 };
+	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.tile, 0x8000, hw.harrier ? 0x100000 : 0x400000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.text, sizeof(board.video.text), hw.harrier ? 0x108000 : 0x410000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.color, sizeof(board.video.color), hw.harrier ? 0x110000 : 0xA00000 };
-	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, hw.harrier ? 0x1000 : 0x800, hw.harrier ? 0x130000 : 0x600000 };
+	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.video.sprite, sizeof(board.video.sprite), hw.harrier ? 0x130000 : 0x600000 };
 	arcWatched[5] = (struct ArcWork) { (uint8_t*) board.road.ram, sizeof(board.road.ram), 0 };
 	arcStatePart(&board, sizeof(board), NULL);
 	arcStatePart(&cpu, sizeof(cpu), NULL);
