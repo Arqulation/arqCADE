@@ -21,7 +21,7 @@ static inline uint8_t readAt(struct Lines* l, unsigned bank, unsigned at) {
 	if (page) {
 		return page[at];
 	}
-	return bank == CHIP && at >= CHIP_START && at < CHIP_END ? arc6280CpuHardwareRead(l, &l->chip->cpu, at) : l->bus->readOther(bank << 13 | at);
+	return bank == CHIP && at >= CHIP_START && at < CHIP_END ? arc6280CpuHardwareRead(l, &l->chip->cpu, at) : l->bus->readOther ? l->bus->readOther(bank << 13 | at) : 0xFF;
 }
 
 static inline void writeAt(struct Lines* l, unsigned bank, unsigned at, uint8_t data) {
@@ -30,7 +30,7 @@ static inline void writeAt(struct Lines* l, unsigned bank, unsigned at, uint8_t 
 		page[at] = data;
 	} else if (bank == CHIP && at >= CHIP_START && at < CHIP_END) {
 		arc6280CpuHardwareWrite(l, &l->chip->cpu, at, data);
-	} else {
+	} else if (l->bus->writeOther) {
 		l->bus->writeOther(bank << 13 | at, data);
 	}
 }

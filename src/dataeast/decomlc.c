@@ -12,6 +12,7 @@
 #include "decomlc.h"
 #include "deco146.h"
 #include "decocrypt.h"
+#include "../slices.h"
 #include "../cpuarm2.h"
 #include "../cpush2.h"
 #include "../eeprom.h"
@@ -555,7 +556,7 @@ static bool load(char* problem, size_t size) {
 
 	hw.lines = LINES, hw.length = LINES * TICKS_LINE;
 	if (arcMameLike) {
-		hw.lines = MAME_LINES, hw.length = CRYSTAL / MAME_HERTZ, hw.remainder = ((uint64_t) (CRYSTAL % MAME_HERTZ) << 32) / MAME_HERTZ;
+		hw.lines = MAME_LINES, hw.length = CRYSTAL / MAME_HERTZ, hw.remainder = partOfTick((double) CRYSTAL / MAME_HERTZ);
 	}
 	arcOutput.width = WIDE, arcOutput.height = HEIGHT, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.frameRate = arcMameLike ? MAME_HERTZ : (double) CRYSTAL / hw.length;

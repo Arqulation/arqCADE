@@ -13,7 +13,7 @@
 
 #include "board.h"
 
-enum { K007232_CLOCKS = 128, K007232_REGISTERS = 14 };  // to a sample
+enum { K007232_CLOCKS = 128, K007232_REGISTERS = 14, K007232_PINS = 12 };  // to a sample; the register that sets the eight pins
 
 struct K007232 {           // part of a board's state
 	int64_t at;            // how far it has run

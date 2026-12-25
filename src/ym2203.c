@@ -43,7 +43,7 @@ static int32_t dac(int32_t x) {
 	int shift = 0;
 	for (int32_t const size = x < 0 ? ~x : x; size >> shift >= 0x200; shift++) {
 	}
-	return (x >> shift) * (1 << shift);
+	return x & -(1 << shift);
 }
 
 static void musicTo(struct Ym2203* y, int64_t clock, struct ArcStream* fm, const uint8_t* percent) {
@@ -81,11 +81,14 @@ void ym2203Write(struct Ym2203* y, unsigned port, uint8_t data, int64_t now) {
 		}
 	} else if (y->address < 0x10) {
 		ssgWrite(&y->psg, y->address, data);
+		if (arcMameLike) {  // (Its data sheet has no wait after these, but MAME's is as busy as after the others.)
+			y->busy = now + BUSY / (y->divider + 1);
+		}
 	} else {
 		// (It has none of the family's later registers: no LFO, no DAC and nothing left or right.)
 		if ((y->address >= 0x24 && y->address <= 0x28) || (y->address >= 0x30 && y->address < 0xB4)) {
 			ym2203OpnWriteAddress(&y->fm, y->address);
-			ym2203OpnWriteData(&y->fm, data);
+			ym2203OpnWriteData(&y->fm, y->address == 0x28 ? data & ~0x04 : data);  // (it has three voices: the bit for the YM2608's others means nothing)
 		}
 		y->busy = now + BUSY / (y->divider + 1);
 	}

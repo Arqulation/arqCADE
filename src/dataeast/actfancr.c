@@ -11,6 +11,7 @@
 #include "actfancr.h"
 #include "bac06.h"
 #include "decosound.h"
+#include "../slices.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -92,7 +93,7 @@ static struct {
 	uint16_t sprites[SPRITE_WORDS], shown[SPRITE_WORDS];  // the list, and the copy that is drawn on the boards that make one
 	uint16_t colors[COLORS];
 	uint16_t spares[0x1C0];
-	uint32_t over;                       // what is left of a tick between frames, on MAME's terms
+	uint32_t over, began;                // by what part of a tick MAME's next frame begins later than this one ends, and by what this one began later
 	uint8_t asks, late;
 	uint8_t selected;                    // triothep: which of its inputs the processor's port has
 	uint8_t frames;                      // counted, for the sprites that flicker
@@ -103,6 +104,7 @@ static struct {
 	struct ArcTiles tiles[MAPS + 1];
 	struct Bac06Look look[MAPS];
 	uint32_t blank;                      // how long it is, in ticks
+	uint32_t ticks;                      // of this frame
 } hw;
 static struct Arc68kBus bus;
 static struct Arc6280Bus hucBus;
@@ -132,9 +134,16 @@ static void acknowledgeHuc(unsigned line) {
 	}
 }
 
+static bool isBlank(void) {
+	uint32_t const refresh = hw.machine->refresh;
+	return hw.machine->huc ? nowTicks() < hw.blank || nowTicks() >= hw.ticks : !isOverPart(&board.clock, readCycle68k(), hw.blank, board.began, refresh, refresh)
+		|| isTherePart(&board.clock, readCycle68k(), hw.ticks, board.over, refresh, refresh);  // (an instruction may end after the frame)
+}
+
 static uint8_t systemRead(void) {
 	uint8_t const bit = hw.machine->romSize == 0x80000 ? 0x08 : 0x80;
-	return (uint8_t) ((*hw.port[SYSTEM] & ~(uint32_t) bit) | (nowTicks() < hw.blank ? bit : 0));
+	bool const blank = isBlank();
+	return (uint8_t) ((*hw.port[SYSTEM] & ~(uint32_t) bit) | (blank ? bit : 0));
 }
 
 // --- The memories ---
@@ -174,8 +183,14 @@ static void placeWrite(const struct Where* w, uint32_t address, uint16_t data, u
 
 // stadhero: what the games' dice are, a counter of the dots in a line
 static uint8_t dice(void) {
-	uint64_t const now = nowTicks();
-	return (uint8_t) (arcMameLike ? (now * hw.machine->refresh * 0x10000 + BASE_HERTZ / 2) / BASE_HERTZ % 256 / 2 : now % TICKS_LINE / 2 / 2);
+	enum { DOTS = 0x10000 };
+	if (!arcMameLike) {
+		return (uint8_t) (nowTicks() % TICKS_LINE / 2 / 2);
+	}
+	// (The same of MAME's screen of 256 lines of 256 dots, where the read starts)
+	int64_t const hertz = (int64_t) board.clock.hertz, rest = (int64_t) board.clock.rest;
+	int64_t const since = (readCycle68k() * BASE_HERTZ - rest) * (int64_t) hw.machine->refresh - board.began * hertz;
+	return (uint8_t) (since < 0 ? 0 : since * DOTS / (hertz * BASE_HERTZ) % 256 / 2);
 }
 
 static uint16_t wordRead(uint32_t address, uint16_t mask) {
@@ -306,7 +321,7 @@ static void stateLoaded(void) {
 	}
 	clocksSet();
 	board.clock.rest %= board.clock.base;
-	board.asks &= 1, board.late &= 1, board.over %= hw.machine->refresh;
+	board.asks &= 1, board.late &= 1, board.over %= hw.machine->refresh, board.began %= hw.machine->refresh;
 }
 
 static void unload(void) {
@@ -449,7 +464,7 @@ static void power(void) {
 static void frame(void) {
 	uint32_t const due = BASE_HERTZ + board.over;
 	uint32_t const ticks = arcMameLike ? due / hw.machine->refresh : TICKS_FRAME;
-	board.over = arcMameLike ? due % hw.machine->refresh : 0;
+	board.began = board.over, board.over = arcMameLike ? due % hw.machine->refresh : 0, hw.ticks = ticks;
 	clocksSet();
 	if (!board.late) {
 		ask(true);
@@ -458,10 +473,10 @@ static void frame(void) {
 	if (hw.machine->huc) {
 		arc6280Run(&board.huc, &hucBus, arcCycles(&board.clock, ticks));
 	} else {
-		arc68kRun(&board.cpu, &bus, arcCycles(&board.clock, ticks));
+		arc68kRun(&board.cpu, &bus, cyclesBeforePart(&board.clock, ticks, board.over, hw.machine->refresh, hw.machine->refresh));
 	}
-	board.frames++;
 	show();
+	board.frames++;
 
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	arcSoundFinish(sums, decoSoundFrame(ticks, sums));

@@ -3,151 +3,275 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's machine/6840ptm.cpp (BSD-3-Clause), whose lengths of a period and of a pulse it has. */
+ * After MAME's machine/6840ptm.cpp (BSD-3-Clause). */
 
 #include "ptm6840.h"
 
 #include <string.h>
 
-enum { HELD = 0x01, SELECT = 0x01, EIGHTH = 0x01, INSIDE = 0x02, HALVES = 0x04, KEEPS = 0x10, SINGLE = 0x20, ASKS = 0x40, OUT = 0x80 };  // of the control registers
+#define NEVER INT64_MAX
+enum { HELD = 0x01, PRESCALED = 0x01, FIRST_IS_NEXT = 0x01, OWN_CLOCK = 0x02, BYTES = 0x04, ASKS = 0x40, SHOWS = 0x80 };  // of the control registers
 
-static bool single(const struct Ptm6840* p, unsigned n) {
-	return (p->control[n] & (SINGLE | 0x08)) == SINGLE;
+static bool isPulse(const struct Ptm6840* p, unsigned n) {  // its mode is to do it once
+	unsigned const mode = p->control[n] >> 3 & 7;
+	return mode == 4 || mode == 6;
 }
 
-static bool turns(const struct Ptm6840* p, unsigned n) {  // (the other modes compare what comes to a gate, and give nothing out)
-	return !(p->control[n] & 0x08);
+static int64_t cycleOf(const struct Ptm6840* p, unsigned n, int64_t cycle) {
+	return n == 2 && p->control[2] & PRESCALED ? 8 * cycle : cycle;
 }
 
-static int64_t clocksEach(const struct Ptm6840* p, unsigned n) {
-	return n == 2 && p->control[2] & EIGHTH ? 8 : 1;
-}
-
-// From its latch, until its output changes
-static void start(struct Ptm6840* p, unsigned n, int64_t now) {
-	uint32_t const low = p->latch[n] & 0xFF, high = p->latch[n] >> 8;
-	int64_t steps = p->latch[n] + 1;
-	if (p->control[n] & HALVES) {
-		steps = p->high[n] ? low + 1 : (low + 1) * high;
-	} else if (single(p, n)) {
-		steps = p->high[n] ? p->latch[n] : 1;
+static void look(struct Ptm6840* p) {
+	bool asks = false;
+	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+		asks |= p->status >> n & 1 && p->control[n] & ASKS;
 	}
+	if (asks != p->asks) {
+		p->asks = asks;
+		p->status = (uint8_t) (asks ? p->status | 0x80 : p->status & 0x7F);
+	}
+}
+
+static unsigned countOf(const struct Ptm6840* p, unsigned n, int64_t cycle, int64_t now) {
+	unsigned const low = p->latch[n] & 0xFF, high = p->latch[n] >> 8;
+	if (!(p->runs >> n & 1)) {
+		return p->count[n];
+	}
+	if (p->control[0] & HELD) {
+		return p->control[n] & BYTES ? high * (low + 1) : p->latch[n];
+	}
+	int64_t const left = p->at[n] != NEVER ? p->at[n] - now : p->rest[n];
+	return left == NEVER ? p->count[n] : (unsigned) ((left < 0 ? 0 : left) / cycleOf(p, n, cycle));
+}
+
+static void startAgain(struct Ptm6840* p, unsigned n, int64_t cycle, int64_t now) {
+	unsigned const low = p->latch[n] & 0xFF, high = p->latch[n] >> 8;
+	bool const isHigh = p->high >> n & 1, pulses = isPulse(p, n);
 	p->count[n] = p->latch[n];
-	bool const runs = p->control[n] & INSIDE && !(p->control[0] & HELD);
-	p->due[n] = runs ? now + (steps ? steps : 1) * clocksEach(p, n) : INT64_MAX;
+	int64_t count = (int64_t) p->count[n] + 1;
+	if (p->control[n] & BYTES) {
+		count = isHigh ? low + 1 : (low + 1) * high;
+	} else if (pulses) {
+		count = isHigh ? p->count[n] : 1;
+	}
+	p->at[n] = NEVER;
+	if (!(p->control[n] & OWN_CLOCK)) {
+		p->runs &= (uint8_t) ~(1u << n);
+		return;
+	}
+	p->runs |= (uint8_t) (1u << n);
+	int64_t const length = count * cycleOf(p, n, cycle);
+	if ((!pulses && p->gates >> n & 1) || p->control[0] & HELD) {
+		p->rest[n] = length;
+	} else {
+		p->at[n] = now + length;
+	}
 }
 
-static void change(struct Ptm6840* p, unsigned n) {
-	if (!(p->control[n] & HALVES || single(p, n)) || p->high[n]) {  // a whole period is over
-		p->flags |= (uint8_t) (1 << n), p->seen &= (uint8_t) ~(1 << n);
+static void through(struct Ptm6840* p, unsigned n, int64_t cycle, int64_t now) {  // a counter is
+	bool const pulses = isPulse(p, n);
+	unsigned const bit = 1u << n;
+	if ((!(p->control[n] & BYTES) && !pulses) || p->high & bit) {
+		p->status |= (uint8_t) bit;
+		p->seen &= (uint8_t) ~bit;
+		look(p);
 	}
-	if (turns(p, n)) {
-		p->high[n] ^= 1;
-		p->fired[n] |= single(p, n) && !p->high[n];
+	if (pulses || !(p->control[n] >> 3 & 5)) {
+		p->high ^= (uint8_t) bit;
+		p->fired |= pulses && !(p->high & bit) ? (uint8_t) bit : 0;
 	}
-	start(p, n, p->due[n]);
+	p->runs &= (uint8_t) ~bit;
+	startAgain(p, n, cycle, now);
 }
 
-void ptm6840To(struct Ptm6840* p, int64_t clock) {
-	for (;;) {
-		unsigned first = 0;
-		for (unsigned n = 1; n < 3; n++) {
-			first = p->due[n] < p->due[first] ? n : first;
+static void countDown(struct Ptm6840* p, unsigned n, int64_t cycle, int64_t now) {  // at an edge
+	if (!(p->control[n] & BYTES)) {
+		p->count[n]--;
+		if ((isPulse(p, n) && !(p->high >> n & 1)) || p->count[n] == 0xFFFF) {
+			through(p, n, cycle, now);
 		}
-		if (p->due[first] > clock) {
+		return;
+	}
+	unsigned low = (p->count[n] - 1u) & 0xFF, high = p->count[n] >> 8;
+	if (low == 0xFF) {
+		low = (p->latch[n] & 0xFF) + 1u;
+		high = (high - 1) & 0xFFFF;
+		if (high == 0xFFFF) {
+			through(p, n, cycle, now);
 			return;
 		}
-		change(p, first);
+		if (!high) {
+			high = (p->latch[n] >> 8) + 1u;
+			through(p, n, cycle, now);
+		}
 	}
+	p->count[n] = (uint16_t) ((high << 8) + low);
 }
 
-void ptm6840Write(struct Ptm6840* p, unsigned address, uint8_t data, int64_t now) {
-	unsigned const at = address & 7;
-	if (at < 2) {
-		unsigned const n = at ? 1 : p->control[1] & SELECT ? 0 : 2;
-		uint8_t const changed = data ^ p->control[n];
-		p->control[n] = data;
-		if (!n && changed & HELD) {
-			p->flags = 0, p->seen = data & HELD ? 0 : p->seen;
-			for (unsigned i = 0; i < 3; i++) {
-				p->high[i] = data & HELD ? 0 : p->high[i], p->fired[i] = 0;
-				start(p, i, now);
+void ptm6840Clock(struct Ptm6840* p, unsigned n, bool high, int64_t cycle, int64_t now) {
+	unsigned const bit = 1u << n;
+	if (high == (p->clocks >> n & 1)) {
+		return;
+	}
+	p->clocks ^= (uint8_t) bit;
+	if (high || p->control[n] & OWN_CLOCK || p->control[0] & HELD || (!isPulse(p, n) && p->gates & bit)) {
+		return;
+	}
+	if (n == 2) {
+		if (++p->scale < (p->control[2] & PRESCALED ? 8 : 1)) {
+			return;
+		}
+	}
+	countDown(p, n, cycle, now);
+	p->scale = n == 2 ? 0 : p->scale;
+}
+
+void ptm6840Gate(struct Ptm6840* p, unsigned n, bool high, int64_t cycle, int64_t now) {
+	unsigned const bit = 1u << n;
+	if (!high && p->gates & bit) {
+		if (!(p->control[0] & HELD)) {
+			p->fired &= (uint8_t) ~bit, p->high &= (uint8_t) ~bit;
+			startAgain(p, n, cycle, now);
+		}
+		if (p->rest[n] != NEVER && p->control[n] & OWN_CLOCK) {
+			p->at[n] = now + p->rest[n], p->rest[n] = NEVER;
+		}
+	} else if (high && !(p->gates & bit) && !isPulse(p, n)) {
+		p->rest[n] = p->at[n] == NEVER ? NEVER : p->at[n] - now;
+		p->at[n] = NEVER;
+	}
+	p->gates = (uint8_t) (high ? p->gates | bit : p->gates & ~bit);
+}
+
+static void clockChanged(struct Ptm6840* p, unsigned n, int64_t cycle, int64_t now) {  // from its pin to the chip's own, or back
+	if (p->control[0] & HELD) {
+		return;
+	}
+	unsigned const count = countOf(p, n, cycle, now);
+	if (p->control[n] & OWN_CLOCK) {
+		int64_t const length = count * cycleOf(p, n, cycle);
+		p->runs |= (uint8_t) (1u << n);
+		if (!isPulse(p, n) && p->gates >> n & 1) {
+			p->at[n] = NEVER, p->rest[n] = length;
+		} else {
+			p->at[n] = now + length;
+		}
+		return;
+	}
+	p->count[n] = (uint16_t) count;
+	if (p->control[n] & BYTES && !(p->high >> n & 1) && p->latch[n] >> 8) {
+		unsigned const low = count % (p->latch[n] >> 8);
+		p->count[n] = (uint16_t) (((count - low) / ((p->latch[n] & 0xFFu) + 1) & 0xFF) << 8 | (low & 0xFF));
+	}
+	p->runs &= (uint8_t) ~(1u << n);
+	p->at[n] = NEVER;
+}
+
+static void controlWrite(struct Ptm6840* p, unsigned n, uint8_t data, int64_t cycle, int64_t now) {
+	uint8_t const changes = data ^ p->control[n];
+	p->control[n] = data;
+	if (changes & ASKS) {
+		look(p);
+	}
+	if (!n && changes & HELD) {
+		p->status = p->seen = 0;
+		look(p);
+		if (!(data & HELD)) {
+			p->fired = 0;
+		}
+		for (unsigned i = 0; i < PTM6840_TIMERS; i++) {
+			startAgain(p, i, cycle, now);
+			if (data & HELD) {
+				p->high &= (uint8_t) ~(1u << i);
+			} else if (p->rest[i] != NEVER && p->at[i] == NEVER && p->control[i] & OWN_CLOCK) {
+				p->at[i] = now + p->rest[i], p->rest[i] = NEVER;
 			}
-		} else if (changed & INSIDE && !(p->control[0] & HELD)) {
-			start(p, n, now);  // (it goes on from its latch, not from where it was: no program here does that)
 		}
-	} else if (!(at & 1)) {
-		p->upper = data;
-	} else {
-		unsigned const n = (at - 3) / 2;
-		p->latch[n] = (uint16_t) (p->upper << 8 | data);
-		p->flags &= (uint8_t) ~(1 << n);
-		if (!(p->control[n] & KEEPS) || p->control[0] & HELD) {
-			start(p, n, now);
-		}
+	}
+	if (changes & OWN_CLOCK) {
+		clockChanged(p, n, cycle, now);
 	}
 }
 
-uint8_t ptm6840Read(struct Ptm6840* p, unsigned address, int64_t now) {
-	unsigned const at = address & 7;
-	if (at == 0) {
-		return 0;
-	}
-	if (at == 1) {
-		p->seen |= p->flags;
-		return (uint8_t) (p->flags | (ptm6840Irq(p) ? 0x80 : 0));
+uint8_t ptm6840Read(struct Ptm6840* p, unsigned at, int64_t cycle, int64_t now) {
+	at &= 7;
+	if (at < 2) {
+		p->seen |= at ? p->status & 7 : 0;
+		return at ? p->status : 0;
 	}
 	if (at & 1) {
-		return p->lower;
+		return p->low;
 	}
-	unsigned const n = (at - 2) / 2;
-	uint16_t const count = p->due[n] == INT64_MAX ? p->count[n] : (uint16_t) ((p->due[n] - now) / clocksEach(p, n));
+	unsigned const n = at / 2 - 1, count = countOf(p, n, cycle, now);
 	if (p->seen >> n & 1) {
-		p->flags &= (uint8_t) ~(1 << n);
+		p->status &= (uint8_t) ~(1u << n);
+		look(p);
 	}
-	p->lower = (uint8_t) count;
+	p->low = (uint8_t) count;
 	return (uint8_t) (count >> 8);
 }
 
-bool ptm6840Irq(const struct Ptm6840* p) {
-	bool asks = false;
-	for (unsigned n = 0; n < 3; n++) {
-		asks |= p->flags >> n & 1 && p->control[n] & ASKS;
+void ptm6840Write(struct Ptm6840* p, unsigned at, uint8_t data, int64_t cycle, int64_t now) {
+	at &= 7;
+	if (at < 2) {
+		controlWrite(p, at ? 1 : p->control[1] & FIRST_IS_NEXT ? 0 : 2, data, cycle, now);
+	} else if (!(at & 1)) {
+		p->upper = data;
+	} else {
+		unsigned const n = at / 2 - 1;
+		p->latch[n] = (uint16_t) (p->upper << 8 | data);
+		p->status &= (uint8_t) ~(1u << n);
+		look(p);
+		if (!(p->control[n] & 0x10) || p->control[0] & HELD) {
+			startAgain(p, n, cycle, now);
+		}
 	}
-	return asks;
-}
-
-uint8_t ptm6840Outputs(const struct Ptm6840* p) {
-	unsigned out = 0;
-	for (unsigned n = 0; n < 3; n++) {
-		out |= p->high[n] && p->control[n] & OUT && !p->fired[n] ? 1u << n : 0;
-	}
-	return (uint8_t) out;
 }
 
 int64_t ptm6840Next(const struct Ptm6840* p) {
-	int64_t const first = p->due[0] < p->due[1] ? p->due[0] : p->due[1];
-	return first < p->due[2] ? first : p->due[2];
+	int64_t next = NEVER;
+	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+		next = p->at[n] < next ? p->at[n] : next;
+	}
+	return next;
 }
 
-void ptm6840Frame(struct Ptm6840* p, int64_t clocks) {
-	for (unsigned n = 0; n < 3; n++) {
-		p->due[n] -= p->due[n] == INT64_MAX ? 0 : clocks;
+void ptm6840To(struct Ptm6840* p, int64_t cycle, int64_t now) {
+	for (int64_t next; (next = ptm6840Next(p)) <= now;) {
+		for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+			if (p->at[n] == next) {
+				through(p, n, cycle, next);
+				break;
+			}
+		}
 	}
 }
 
 void ptm6840Reset(struct Ptm6840* p) {
+	uint8_t const gates = p->gates, low = p->low, upper = p->upper;
 	memset(p, 0, sizeof(*p));
+	p->gates = gates, p->low = low, p->upper = upper;
+	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+		p->at[n] = p->rest[n] = NEVER;
+		p->latch[n] = p->count[n] = 0xFFFF;
+	}
 	p->control[0] = HELD;
-	for (unsigned n = 0; n < 3; n++) {
-		p->latch[n] = p->count[n] = 0xFFFF, p->due[n] = INT64_MAX;
+}
+
+bool ptm6840Shows(const struct Ptm6840* p, unsigned n) {
+	return p->control[n] & SHOWS && p->high >> n & 1 && !(p->fired >> n & 1);
+}
+
+void ptm6840Frame(struct Ptm6840* p, int64_t units) {
+	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+		p->at[n] -= p->at[n] == NEVER ? 0 : units;
 	}
 }
 
 void ptm6840Loaded(struct Ptm6840* p) {
-	p->flags &= 7, p->seen &= 7;
-	for (unsigned n = 0; n < 3; n++) {
-		p->high[n] &= 1, p->fired[n] &= 1;
-		p->due[n] = p->due[n] == INT64_MAX || (p->due[n] >= -100000 && p->due[n] < 0x1000000) ? p->due[n] : INT64_MAX;
+	for (unsigned n = 0; n < PTM6840_TIMERS; n++) {
+		p->at[n] = p->at[n] < 0 ? NEVER : p->at[n];
+		p->rest[n] = p->rest[n] < 0 ? NEVER : p->rest[n];
 	}
+	p->scale &= 7, p->asks &= 1;
 }

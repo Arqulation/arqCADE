@@ -471,7 +471,7 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set");
 		return false;
 	}
-	hw.roadBehind = !strcmp(set->init, "init_aburner2") || !strcmp(set->init, "aburner2");
+	hw.roadBehind = !strcmp(set->init, "aburner2");
 	hw.noSix = strstr(set->init, "gprider") != NULL;
 	hw.reversed = strstr(set->init, "loffire") ? 1 << 1 | 1 << 3 : 0;
 	hw.still = hw.second;

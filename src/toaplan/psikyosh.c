@@ -21,6 +21,7 @@
 
 enum {
 	CRYSTAL = 57272727, CYCLE = 40,                       // a tick is a twentieth of the crystal's, a cycle of the SH-2 and of the YMF278B two of those
+	PERCENT = 100,
 	FRAME_60 = 19090909,                                  // (57.272727 MHz / 60 Hz: what all but one were measured to have)
 	FRAME_60_PS4 = 19090900,                              // (as MAME has it: from 57.2727 MHz)
 	FRAME_240 = 443 * 262 * 8 * 20,
@@ -55,7 +56,7 @@ static struct {
 } hw;
 static struct {
 	struct ArcSh2 cpu;
-	struct ArcClock clock;
+	struct ArcClock clock, chips;                         // the SH-2's, and that of the YMF278B and the EEPROM
 	uint16_t ram[RAM / 2];
 	uint8_t blank;                                        // the blank's interrupt waits
 	uint8_t late;
@@ -88,32 +89,42 @@ static void chipTo(int64_t now) {
 	}
 }
 
+// The SH-2's option for its clock leaves the chips beside it as they are.
+static int64_t chipTime(int64_t now) {
+	return arcCycles(&board.chips, arcTicks(&board.clock, now));
+}
+
+static void eventSet(void) {
+	int64_t const at = ymf278bNext(&opl);
+	arcSh2Event(at <= 0 || at == INT64_MAX ? at : arcCycleFrom(&board.clock, (int64_t) arcTicks(&board.chips, at)));
+}
+
 static void event(int64_t now) {
-	chipTo(now);
+	chipTo(chipTime(now));
 	irqSet();
-	arcSh2Event(ymf278bNext(&opl));
+	eventSet();
 }
 
 static uint32_t oplRead(uint32_t at, uint32_t mask) {
 	uint32_t data = 0;
-	int64_t const now = arcSh2Now();
+	int64_t const time = arcSh2Now(), now = chipTime(time);
 	chipTo(now);
 	for (unsigned i = 0, down = 24; i < 4; i++, down -= 8) {
 		data |= mask >> down & 0xFF ? (uint32_t) ymf278bRead(&opl, &hw.waves, (at & 4) + i, now) << down : 0;
 	}
-	event(now);
+	event(time);
 	return data;
 }
 
 static void oplWrite(uint32_t at, uint32_t data, uint32_t mask) {
-	int64_t const now = arcSh2Now();
+	int64_t const time = arcSh2Now(), now = chipTime(time);
 	chipTo(now);
 	for (unsigned i = 0, down = 24; i < 4; i++, down -= 8) {
 		if (mask >> down & 0xFF) {
 			ymf278bWrite(&opl, &hw.waves, (at & 4) + i, (uint8_t) (data >> down), now);
 		}
 	}
-	event(now);
+	event(time);
 }
 
 // --- Ports ---
@@ -123,11 +134,11 @@ static int32_t microseconds(int64_t cycles) {
 }
 
 static bool eepromBit(void) {
-	return eepromOut(&eeprom.chip, microseconds(arcSh2Now()));
+	return eepromOut(&eeprom.chip, microseconds(chipTime(arcSh2Now())));
 }
 
 static void eepromWrite(uint8_t data) {
-	eepromSet(&eeprom.chip, data & 0x80, data & 0x40, data & 0x20, microseconds(arcSh2Now()));
+	eepromSet(&eeprom.chip, data & 0x80, data & 0x40, data & 0x20, microseconds(chipTime(arcSh2Now())));
 }
 
 // A mahjong panel on a board made for levers and buttons: a circuit between them makes two of these of each key, one for the key's row and one for
@@ -307,7 +318,13 @@ static const struct ArcSh2Bus bus = { busRead, busWrite, event, true };
 
 // --- Loading ---
 
+static void clocksSet(void) {
+	arcClockRate(&board.clock, arcCpuPercent, CYCLE * PERCENT);
+	arcClockRate(&board.chips, 1, CYCLE);
+}
+
 static void stateLoaded(void) {
+	clocksSet();
 	arcSh2Loaded(&board.cpu);
 	arcStreamLoaded(&notes);
 	ymf278bLoaded(&opl);
@@ -400,14 +417,14 @@ static void reset(void) {
 	arcSh2Power(&board.cpu);
 	board.blank = 0, board.dog = 0;
 	irqSet();
-	arcSh2Event(ymf278bNext(&opl));
+	eventSet();
 }
 
 static void power(void) {
 	memset(&board, 0, sizeof(board));
 	memset(&video, 0, sizeof(video));
 	memset(&video4, 0, sizeof(video4));
-	board.clock = (struct ArcClock) { .hertz = 1, .base = CYCLE };
+	clocksSet();
 	for (uint8_t i = 0; i < 4; i++) {
 		board.banks[i] = i;
 	}
@@ -445,25 +462,26 @@ static void draw(void) {
 // From one blank to the next. At a blank the picture is made from what the memories hold, with the sprites that were listed at the blank before.
 static void frame(void) {
 	static int32_t sums[2 * ARC_SOUND_MAX];
+	clocksSet();
 	if (board.dog && !--board.dog) {
 		reset();
 	}
 	board.blank = board.late ? board.blank : 1;
 	board.late = 0;
 	irqSet();
-	int64_t const cycles = arcCycles(&board.clock, hw.machine->frame);
+	int64_t const cycles = arcCycles(&board.clock, hw.machine->frame), chips = arcCycles(&board.chips, hw.machine->frame);
 	arcSh2Run(&board.cpu, cycles);
-	chipTo(cycles);
+	chipTo(chips);
 	draw();
 
 	unsigned const n = notes.count - 1;
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
 	arcStreamMix(&notes, sums, n);
 	arcSoundFinish(sums, n);
-	arcClockFrame(&board.clock, hw.machine->frame);
+	arcClockFrame(&board.clock, hw.machine->frame), arcClockFrame(&board.chips, hw.machine->frame);
 	arcSh2Frame(&board.cpu, cycles);
-	ymf278bFrame(&opl, cycles);
-	eepromFrame(&eeprom.chip, microseconds(cycles));
+	ymf278bFrame(&opl, chips);
+	eepromFrame(&eeprom.chip, microseconds(chips));
 }
 
 static void mode(void) {

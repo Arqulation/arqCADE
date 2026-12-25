@@ -23,6 +23,7 @@
 #include "../tiles.h"
 #include "bac06.h"
 #include "decosound.h"
+#include "../slices.h"
 
 enum {
 	BASE_HERTZ = 12000000, TICKS_LINE = 2 * 384, TICKS_MICROSECOND = 12, GUARD_HERTZ = 8000000,
@@ -111,6 +112,21 @@ static uint64_t nowTicks(void) {  // (while it runs)
 	}
 }
 
+static uint64_t mameRate(void) {  // its dots or pictures a second
+	return hw.machine->refresh > 0 ? (uint64_t) hw.machine->refresh : BASE_HERTZ / 2;
+}
+
+// The cycle in which the main processor reads a port: the fifth of a 6809's LDA, of which its clock is the start. A 6502's clock has the read's cycle in
+// it already, except where that is from its own port (exprraid).
+static int64_t readCycle(void) {
+	enum { Z80_READ = 3 };
+	switch (hw.machine->main) {
+	case MAIN_6809: return board.m6809.clock + 4;
+	case MAIN_6502: return board.m6502.clock - (hw.machine->kind != ARC_DECO_CPU16);
+	default: return arcZ80Now() - (arcMameLike ? Z80_READ : 0);  // (MAME takes the data where a read begins, not at its end)
+	}
+}
+
 static void mainMap(unsigned from, unsigned to, const uint8_t* read, uint8_t* write) {
 	switch (hw.machine->main) {
 	case MAIN_6809: arc6809Map(&bus6809, from, to, read, write); break;
@@ -144,10 +160,10 @@ static void mainIrq(bool asks) {
 }
 
 static void mainRun(uint64_t ticks) {
-	int64_t const until = arcCycles(&board.clock, ticks);
+	int64_t const until = cyclesBefore(&board.clock, ticks, mameRate());
 	switch (hw.machine->main) {
 	case MAIN_6809: arc6809Run(&board.m6809, &bus6809, until); break;
-	case MAIN_6502: arc6502Run(&board.m6502, &bus6502, until); break;
+	case MAIN_6502: arc6502Run(&board.m6502, &bus6502, cyclesBefore6502(&board.clock, ticks, mameRate())); break;
 	case MAIN_Z80: arcZ80Run(&board.z80, &busZ80, until); break;
 	default: decoSoundTo(ticks); break;
 	}
@@ -160,13 +176,22 @@ static uint32_t blankTicks(void) {
 	return arcMameLike && m->refresh > 0 ? (uint32_t) m->blank * TICKS_MICROSECOND : (uint32_t) (m->lines - m->height) * TICKS_LINE;
 }
 
+static bool isBlank(void) {
+	const struct Machine* const m = hw.machine;
+	if (m->main == MAIN_SOUND) {        // (the program is the sound's processor's)
+		return !decoSoundIsOver(blankTicks()) || decoSoundSees(board.length);
+	}
+	int64_t const cycle = readCycle();
+	return !isOver(&board.clock, cycle + (hw.machine->main == MAIN_6809), blankTicks(), mameRate()) || isThere(&board.clock, cycle, board.length, mameRate());
+}
+
 static uint8_t port(unsigned n) {
 	const struct Machine* const m = hw.machine;
 	uint8_t const data = (uint8_t) *hw.port[n];
 	if (!m->blankBit || n != m->blankPort) {
 		return data;
 	}
-	bool const blank = nowTicks() < blankTicks();
+	bool const blank = isBlank();
 	return (uint8_t) ((data & ~m->blankBit) | (blank != m->blankLow ? m->blankBit : 0));
 }
 
@@ -584,7 +609,7 @@ static uint8_t shootoutRead(uint16_t a) {
 }
 
 static void shootoutWrite(uint16_t a, uint8_t data) {
-	enum { WAIT = 400 };  // cycles
+	enum { WAIT = 399 };  // cycles, after the write's own
 	switch (a) {
 	case 0x1000: bankTo(&board.bank, data & 15); break;
 	case 0x1001: board.flip = ~data & 1; break;
@@ -762,17 +787,26 @@ static bool pcktgalPictures(void) {
 
 // --- firetrap ---
 
+// A copy without the guard: which coin it is, in two bits that are low then. Its program takes one when any of them falls.
+static uint8_t firetrapCoin(void) {
+	enum { ASKS_WHICH = 0x1188 };          // where the program is when it wants to know that
+	uint8_t const coins = (uint8_t) ~*hw.port[2], which = coins & 0x10 ? 3 : coins & 0x40 ? 2 : coins >> 5 & 1;
+	if (!arcMameLike) {
+		return (uint8_t) ~which;
+	} else if (arcZ80Pc() == ASKS_WHICH) { // (MAME has a coin taken when it is let go)
+		return (uint8_t) ~board.answer;
+	}
+	board.answer = which ? which : board.answer;
+	return which ? 0xFF : 0;
+}
+
 static uint8_t firetrapRead(uint16_t a) {
 	if (a >= 0xF010 && a < 0xF015) {
 		return port(a & 7);
 	} else if (a != 0xF016) {
 		return a >= 0xF800 && a < 0xF900 && !hw.guarded ? hw.program[a] : 0;
-	} else if (hw.guarded) {
-		return board.fromGuard;
 	}
-	// A copy without the guard: which coin it is, in two bits that are low then. Its program takes one when any of them falls.
-	uint8_t const coins = (uint8_t) ~*hw.port[5];
-	return (uint8_t) ~(coins & 0x10 ? 3 : coins & 0x40 ? 2 : coins >> 5 & 1);
+	return hw.guarded ? board.fromGuard : firetrapCoin();
 }
 
 static void firetrapWrite(uint16_t a, uint8_t data) {
@@ -1354,8 +1388,8 @@ static const struct Machine machines[] = {
 	{ .name = "sidepckt", .watched = { 4, 0x0800, 0x1000, 0x1800, 0x2000 }, SIDEPCKT, .tight = true, .guardIn = sidepcktGuardIn, .guardOut = sidepcktGuardOut },
 	{ .name = "sidepcktb", .watched = { 4, 0x0800, 0x1000, 0x1800, 0x2000 }, SIDEPCKT },
 	{ .name = "exprraid", .watched = { 1, 0x0800 }, EXPRRAID, .kind = ARC_DECO_CPU16, .coins = { { 2, 0xC0 }, { 3, 0x40 } } },
-	{ .name = "wexpressb2", .watched = { 1, 0x0800 }, EXPRRAID, .kind = ARC_6502, .coins = { { 3, 0xC0 } }, .turned = 0x3800 },
-	{ .name = "wexpressb3", .watched = { 1, 0x0800 }, EXPRRAID, .kind = ARC_6502, .coins = { { 3, 0xC0 } }, .turned = 0xFFC0 },
+	{ .name = "wexpressb2", .watched = { 1, 0x0800 }, EXPRRAID, .kind = ARC_6502, .coins = { { 2, 0xC0 }, { 3, 0x40 } }, .turned = 0x3800 },
+	{ .name = "wexpressb3", .watched = { 1, 0x0800 }, EXPRRAID, .kind = ARC_6502, .coins = { { 2, 0xC0 }, { 3, 0x40 } }, .turned = 0xFFC0 },
 	{ .name = "shootout", .watched = { 5, 0x0800, 0x1100, 0x1800, 0x2000, 0x2800 }, SHOOTOUT, .main = MAIN_6502, .kind = ARC_DECO_222, .hertz = 2000000, .ram = shootoutRam, .sound = &shootoutSound,
 		.read = shootoutRead, .write = shootoutWrite },
 	{ .name = "shootoutj", .watched = { 5, 0x0800, 0x1100, 0x2000, 0x3000, 0x3800 }, SHOOTOUT, .main = MAIN_SOUND, .hertz = 2000000, .ram = shootoutjRam, .sound = &shootoutjSound },
@@ -1447,6 +1481,7 @@ static bool soundLoad(void) {
 	} else if (size < 0x10000) {
 		return false;
 	}
+	sound.mameRate = m->main == MAIN_SOUND ? (uint32_t) mameRate() : 0;
 	decoSoundLoad(&sound, BASE_HERTZ);
 	return true;
 }
@@ -1577,7 +1612,7 @@ static void coinsLook(void) {
 static void slice(uint64_t ticks) {
 	mainRun(ticks);
 	if (hw.machine->sound == &metlclshSound) {
-		arc6809Run(&board.sub, &busSub, arcCycles(&board.subClock, ticks));
+		arc6809Run(&board.sub, &busSub, cyclesBefore(&board.subClock, ticks, mameRate()));
 	}
 	if (hw.guarded) {
 		arc8051Run(&board.guard, &busGuard, arcCycles(&board.guardClock, ticks));

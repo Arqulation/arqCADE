@@ -88,6 +88,7 @@ void arcSetPanel(bool on);
 void arcSetTime(int64_t seconds);
 // For comparisons with MAME: the board leaves out what MAME's doesn't have (docs/SOURCES.md says what).
 void arcLikeMame(bool on);
+void arcSameRandom(bool on);  // and random numbers come from a series that MAME is made to give too (tools/mameframes.lua)
 
 // Save states. A state of another set, or of another version of arqCADE's state, is refused.
 size_t arcStateSize(void);

@@ -4,6 +4,8 @@ Hardware documentation comes first and MAME second. Code is adapted, never copie
 
 FBNeo's code, SiliconRE's work and anything from leaked schematics were not used.
 
+Which of MAME's files a source is after stands at its own head, and for all of them in `LICENSES/*-MAME.txt`, which `tools/licenses.py` makes from those heads. So the tables below name them only where there is more to say. What is a guess, and what is done another way here on purpose, is in `docs/OPEN-QUESTIONS.md` and, for the makers that aren't in it, in `docs/boards`.
+
 ## This repo
 
 | Piece | Based on | Why, and what is unconfirmed |
@@ -52,6 +54,12 @@ Sega published nothing on these boards. Unless a row says otherwise, everything 
 | `../ppi.c`, `../cpu8051.c` (also the 8751 and 8031 on Taito's boards), `../cxd1095.h`, `../adc0804.h` | Intel's 8255A and MCS-51 sheets, Sony's CXD1095 and National's ADC0804, as known, not opened here | To be checked against the sheets. Pins of the 8255 that nothing drives read high, as in MAME |
 | When power comes on | sega's drivers | A frame here starts at the blank and MAME's at line 0, so a comparison starts 38 lines in. Only the comparisons do this |
 
+| `s16copy.c`: other makers' copies of System 16 and 18 | sega/system16.cpp, system16_v.cpp and sega16sp.cpp | Where the copies' maps scroll, and what their programs write to registers that MAME leaves out, was read from the programs |
+| `isgcard.c`: a System 16B that starts from a card | sega/segas16b_isgsm.cpp | How its port turns, combines and repeats bytes |
+| `system1.c`, `vicdual.c`, `blockade.c`, `dotrikun.c`, `suprloco.c`, `angelkds.c`, `deniam.c`, `zaxxon.c`, `turbo.c`: the boards with a Z80 or an 8080 | The files of the same names, and Sega's encrypted processors as in MAME's machine/segacrpt_device.cpp | Sounds that circuits make are recordings that players bring (`samples.c`), as on MAME |
+| `segag80r.c`, `segag80v.c`, `g80*.c`: the G-80 | sega/segag80r.cpp, segag80v.cpp, segag80_m.cpp, segag80r_v.cpp | |
+| `usb.c`, `speech.c`: the G-80's sound board that has its program sent, and the one that speaks | sega/segausb.cpp and segaspeech.cpp, with General Instrument's SP0250 after MAME's sound/sp0250.cpp | The filters are worked out from their parts |
+
 ## Taito's boards (`src/taito`)
 
 Taito published nothing on these either. Unless a row says otherwise, everything below is from MAME, whose authors read it off boards and out of the programs, and it is unconfirmed but by the sets that run and whose pictures are MAME's. `docs/OPEN-QUESTIONS.md` has what is a guess, and what is done another way here on purpose. The files are in MAME's folder `taito` unless another is named, and `LICENSES` has every one with its authors.
@@ -77,6 +85,39 @@ Taito published nothing on these either. Unless a row says otherwise, everything
 | `gladiatr.c` | gladiatr.cpp | What the first board's four undumped controllers do was worked out here from the programs on both sides of them, beyond what MAME has |
 | `halleys.c` | halleys.cpp | That hits come as interrupts, and which places the chip's objects are held against, was read here from the programs |
 | `qix.c`, `kramkeys.inc` | qix.cpp, qix_m.cpp, qix_v.cpp and qix_a.cpp | The two tables of the scrambled board are MAME's authors' work, and half of each is missing |
+| `gsword.c`, `scyclone.c`, `rollrace.c`, `jollyjgr.c`, `suprridr.c`, `ssrj.c`, `wyvernf0.c`, `cyclemb.c`, `sbowling.c`, `roundup.c`, `crbaloon.c`, `minivadr.c`: the smaller boards of 1980 to 1990 | The files of the same names; `gsword.c`, `rollrace.c` and `cyclemb.c` from other makers' folders | What `gsword`'s controllers do was read from the programs on both sides, beyond what MAME has |
+
+## Capcom's boards before the CPS, copies of the CPS1, and a board beside one (`src/capcom`)
+
+From MAME, and unconfirmed but by the sets that run and whose pictures are MAME's.
+
+| Piece | Based on | Why, and what is unconfirmed |
+|---|---|---|
+| `vulgus.c`, `gng.c`, `lwings.c`, `blktiger.c`, `sidearms.c`, `mitchell.c`, `cbasebal.c`, `tigeroad.c`, `lastduel.c`, `sf.c` | Twenty of MAME's files, for each board has several games' | |
+| `capsound.c`: a Z80 with one or two sound chips and what is wired to it, which all of these have | The same files | |
+| `capvoice.c`: a Z80 without RAM that plays voices on MSM5205s by hand | The same files | |
+| `cpscopy.c`: copies of the CPS1 with objects and registers of their own | capcom/fcrash.cpp, cps1bl_5205.cpp and cps1bl_pic.cpp | The tables of layers that MAME guesses are the same here |
+| `kenseim.c`: the board that makes a cabinet with moles of a CPS1 | capcom/kenseim.cpp | What the wires between the two say is MAME's reading of the program |
+
+## The small makers' boards (`src/misc`), and the other makers'
+
+From MAME, and unconfirmed but by the sets that run and whose pictures are MAME's. So are those in `src/irem`, `src/dataeast`, `src/konami`, `src/toaplan` (with Psikyo's), `src/pgm` (IGS's and Cave's), `src/classic` (1978 to 1986) and `src/alpha`. What goes beyond MAME:
+
+| Piece | Based on | Why, and what is unconfirmed |
+|---|---|---|
+| `misc/driblesound.c`: the football board's sound | The parts and values in the schematic, as MAME's modelracing/nl_dribling.cpp has them, and where that says that it departs from the schematic, the schematic's | The circuits are calculated (`nodal.c`). Nobody has compared them with a board |
+| `irem/drums.c`: the M62's drums | irem/nl_kidniki.cpp, in the same way | |
+| `misc/lockon.c`: a flight cabinet with three V30s | tatsumi/lockon.cpp and lockon_v.cpp | |
+| `misc/indervid.c`: Inder's picture board with a TMS34010 | shared/inder_vid.cpp | How a row that the chip has taken comes to be shown is a guess of MAME's |
+| `misc/pengadvb.c`: a home computer's cartridge on a board | msx/pengadvb.cpp, with Arqulators' TMS9918 | |
+| `misc/xyonix.c`: a board whose 68705 was read out badly | misc/xyonix.cpp | What the 68705 does is done here as the Z80's program shows it |
+| `misc/galgame.c`: a PDP-11 of 1971 with a monitor | misc/galgame.cpp, and the listing that is its program | It runs on a T-11 at 3 MHz, as in MAME. How fast the PDP-11/20 was isn't modeled |
+| `misc/gaelcrpt.c`: Gaelco's cipher for what its programs write into the video memory | gaelco/gaelcrpt.cpp, whose author worked it out from what the programs write | |
+| `misc/gaelco2.c`: Gaelco's boards of 1994 to 1999 | gaelco/gaelco2.cpp, gaelco2_v.cpp and gaelco2_m.cpp | How high its maps are while each line has a scroll of its own is MAME's rule for the cabinets with two monitors. `srollnd`'s chip was never read out: at the six places where its program asks, it gets MAME's zeros |
+| `misc/splash.c`: a board whose pictures are painted dot by dot, and another maker's copies of it | gaelco/splash.cpp and splash_v.cpp | What the guards of `funystrp` and `rebus` do is known only as far as the programs go in MAME, and `ringball`'s cipher only in part |
+| `konami/mixprom.c`: which of a Konami board's pictures is in front | The boards' own priority PROMs, read here line by line | It agrees with MAME's rules, which came from watching the games, nearly everywhere |
+| `classic/resnet.c`: the colors that PROMs and resistors make | video/resnet.cpp's description of the circuits | Worked out as a network of resistors |
+| `discrete/`: circuits as lists of what they do | MAME's sound/disc_*.hxx, whose nodes and formulas these are | 92 of MAME's circuits were run beside it: 83 to the bit, and the 9 others but for numbers that no board gives them |
 
 ## Processors and chips that several boards share
 
@@ -95,6 +136,31 @@ Taito published nothing on these either. Unless a row says otherwise, everything
 | `msm5205.c` | Our own, from OKI's description of its ADPCM and the chip's sheet, as known | What it does when its sum goes past 12 bits |
 | `es5505.c`, `es5510.c`, `mc68681.c` | MAME, sound/es5506.cpp, cpu/es5510 and machine/mc68681.cpp | |
 | `pia.c`: the 6821 | MAME, machine/6821pia.cpp, and Motorola's sheet as known | When CB2 comes back after a write to port B: at CB1's edge by the sheet, and so here |
+| `cpunec.c`: the V20, V30, V33, V25 and V35 for a board | Arqulators' NEC core | |
+| `cpu8088.c` | Intel's manual of the 8086 family, as known, and MAME's cpu/i86/i86.cpp for the timing | `tests/mame/i8088` runs it beside MAME's: 20 million random cases |
+| `cpu8080.c`: the 8080 and 8085 | Intel's manuals, as known; the instructions that they leave out after MAME's cpu/i8085 | |
+| `cpu34010.c`: the TMS34010 and TMS34020 | Texas Instruments' user's guides, as known, and MAME's cpu/tms34010 | `tests/mame/tms34010` runs it beside MAME's, whose slips it lists |
+| `cput11.c`: DEC's T-11 | DEC's user's guide and the PDP-11's instructions, as known, and MAME's cpu/t11 for the timing | `tests/mame/t11` runs it beside MAME's: 18.6 million random cases, all the same |
+| `cpu2650.c` | Signetics' manual, as known, and MAME's cpu/s2650 for the timing | |
+| `cpu6502.c`, `cpu6280.c`, `cpu8048.c`, `cpush2.c`, `cpuarm.c`, `cpuarm9.c` | Arqulators' cores, and arqPCE's HuC6280 | |
+| `cpush3.c`: the SH7709S | MAME's cpu/sh, on what the SH-2 has in common with it | The costs of its memory are MAME's, which calls them experimental |
+| `cpuarm2.c`, `cpukonami.c`, `tms32010.c`, `z180.c`, `pic16c5x.c` | MAME's cpu/arm, m6809/konami, tms320c1x, z180 and pic16c5x, and the makers' manuals, as known, where there are any |The Z180's serial ports and timers aren't there, nor its DMA but from memory to memory: no board here uses them |
+| `crtc6845.c`: a picture whose shape the program sets | Motorola's MC6845 sheet, as known. When a picture ends after its registers have changed: as in MAME, measured there | |
+| `pit8253.c`, `i8257.c`, `z80ctc.c`, `z80dma.c`, `pic8259.c`, `ppi.c`, `adc0808.h`, `upd4701.h` | The makers' sheets, as known, not opened here; the times of `adc0808.h` are MAME's | To be checked against the sheets |
+| `s2636.c`, `c355.c`, `nmk112.h`, `rtc9701.c`, `v3021.c` | MAME's files of these names | |
+| `tispeech.c`, `tms5110.c`: the TMS5100, 5110, 5200, 5220 and M58817 | MAME's sound/tms5110.cpp, tms5110r.hxx and tms5220.cpp | The tables are the chips', as read from their dies |
+| `vlm5030.c`, `digitalker.c`, `sp0250.c`, `cvsd.c`, `sn76477.c`, `tms36xx.c`, `ymz280b.c`, `ymz770.c`, `ics2115.c`, Konami's `k*.c` | MAME's files of these names | What makes the VLM5030's noise isn't known |
+| `ymf262.c`, `ymf278b.c` | ymfm (BSD-3-Clause) | |
+| `ym2151.c`, `ym2413.c`, `ym3812.c`, `y8950.c`, `oki6295.c`: the chips with their clocks for a board | Arqulators' cores | |
+| `rp2a03.c` | arqNES's sound generator, whose times follow TriCNES (MIT) | |
+| `wsg.c`: Namco's three voices | Namco's circuit as MAME's sound/namco.cpp describes it | |
+| `ds5002.c`: Dallas's DS5002FP, an 8051 whose program is in a battery's care | Dallas's User's Guide for its secure microcontrollers, as known, and MAME's cpu/mcs51/ds5002fp.cpp | Which addresses are its own memory follows the guide's rule, all four of the partition's bits; MAME takes one of them. Its cipher isn't there: the programs that were read out are plain |
+| `gae1.c`: the sound in Gaelco's GAE1 and CG-1V | MAME's sound/gaelco.cpp | |
+| `saa1099.c`: Philips' SAA1099 | MAME's sound/saa1099.cpp, whose noise comes from measurements that its source names | |
+| `samples.c`: recorded sounds | Our own. Which recording a board plays when is MAME's | |
+| `vector.c`: a vector monitor | Our own | How bright a point is at which speed of the beam is not modeled |
+| `nodal.c`: circuits by their parts | Our own, by the trapezoidal rule and Newton's method. The transistors' and amplifiers' numbers are the usual ones for their types | |
+| `panel.c`, `letters.c`: a cabinet's lamps as a strip under the picture | Our own | |
 | `dac.c`, `tiles.c` | Our own | |
 | `rp5c01.c`, `adc0808.h` | Ricoh's and National's sheets for the chips, as known | To be checked against the sheets |
 | `eeprom.c`: the 93C46 and its like | See above | Which edge of the clock counts when it comes with the select was found on one of the F3's sets |

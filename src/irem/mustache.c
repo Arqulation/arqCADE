@@ -175,7 +175,7 @@ static bool load(char* problem, size_t size) {
 	const struct ArcMemory *const program = arcMemory("maincpu"), *const proms = arcMemory("proms");
 	if (!program || program->size < 0xC000 || !proms || proms->size < 3 * COLORS || !romsSort() || !t5182Load(SOUND_HERTZ, BASE_HERTZ, 0.5)) {
 		unload();
-		snprintf(problem, size, "ROMs are missing");
+		snprintf(problem, size, "ROMs are missing, of the set or of its sound chip (t5182.zip, which belongs beside the game's zip)");
 		return false;
 	}
 	for (unsigned i = 0; i < COLORS; i++) {

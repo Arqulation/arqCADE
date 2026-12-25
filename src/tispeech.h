@@ -43,7 +43,8 @@ void tiVoiceSpeak(struct TiVoice* v, bool slow);  // from the next frame on
 bool tiVoiceBusy(const struct TiVoice* v);        // it speaks or is about to
 // A sample, as MAME has it from -32768 to 32767. next() is called when the next frame is wanted.
 int16_t tiVoiceSample(struct TiVoice* v, enum TiKind kind, void (*next)(struct TiVoice* v));
-void tiVoiceFrame(struct TiVoice* v, enum TiKind kind, unsigned (*bits)(unsigned count));  // for next(): a frame out of a stream of bits
+// For next(): a frame out of a stream of bits. dry() says that there are no more, and that what is left of the frame stays as it was; it may be NULL
+void tiVoiceFrame(struct TiVoice* v, enum TiKind kind, unsigned (*bits)(unsigned count), bool (*dry)(void));
 void tiVoiceLoaded(struct TiVoice* v, enum TiKind kind);
 
 #endif

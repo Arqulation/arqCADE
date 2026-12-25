@@ -24,14 +24,14 @@ static int64_t limit;                                     // where the running o
 
 static inline unsigned load(const struct Arc8088Bus* b, uint32_t at) {
 	const uint8_t* const page = b->read[(at & SPACE) >> ARC_8088_PAGE];
-	return page ? page[at & WITHIN] : b->readOther(at & SPACE);
+	return page ? page[at & WITHIN] : b->readOther ? b->readOther(at & SPACE) : 0xFF;
 }
 
 static inline void store(const struct Arc8088Bus* b, uint32_t at, unsigned data) {
 	uint8_t* const page = b->write[(at & SPACE) >> ARC_8088_PAGE];
 	if (page) {
 		page[at & WITHIN] = (uint8_t) data;
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(at & SPACE, (uint8_t) data);
 	}
 }

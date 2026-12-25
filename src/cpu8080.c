@@ -18,14 +18,14 @@ enum { NO_TRAP = 2 };
 
 static inline uint8_t load(const struct Arc8080Bus* b, uint16_t at) {
 	const uint8_t* const page = b->read[at >> 8];
-	return page ? page[at & 0xFF] : b->readOther(at);
+	return page ? page[at & 0xFF] : b->readOther ? b->readOther(at) : 0xFF;
 }
 
 static inline void store(const struct Arc8080Bus* b, uint16_t at, uint8_t data) {
 	uint8_t* const page = b->write[at >> 8];
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(at, data);
 	}
 }
@@ -391,13 +391,15 @@ static void jumps(struct Arc8080* p, const struct Arc8080Bus* b, unsigned y) {  
 	case 2: {
 		uint8_t const port = next(p, b);
 		p->clock += 10;
-		b->out(port, p->r[A]);
+		if (b->out) {
+			b->out(port, p->r[A]);
+		}
 		break;
 	}
 	case 3: {
 		uint8_t const port = next(p, b);
 		p->clock += 10;
-		p->r[A] = b->in(port);
+		p->r[A] = b->in ? b->in(port) : 0xFF;
 		break;
 	}
 	case 4: {  // XTHL

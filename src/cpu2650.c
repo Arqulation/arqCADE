@@ -18,14 +18,14 @@ enum { ALWAYS = 3 };
 
 static inline uint8_t load(const struct Arc2650Bus* b, uint16_t at) {
 	const uint8_t* const page = b->read[at >> 8];
-	return page ? page[at & 0xFF] : b->readOther(at);
+	return page ? page[at & 0xFF] : b->readOther ? b->readOther(at) : 0xFF;
 }
 
 static inline void store(const struct Arc2650Bus* b, uint16_t at, uint8_t data) {
 	uint8_t* const page = b->write[at >> 8];
 	if (page) {
 		page[at & 0xFF] = data;
-	} else {
+	} else if (b->writeOther) {
 		b->writeOther(at, data);
 	}
 }

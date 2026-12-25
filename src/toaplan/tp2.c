@@ -10,6 +10,7 @@
 // together, and on some a map of characters in front of it all, each of whose lines shows any line of the map, moved as far as it likes.
 
 #include "tp2.h"
+#include "dots.h"
 #include "gp9001.h"
 #include "tp2keys.h"
 #include "tp2sound.h"
@@ -27,11 +28,13 @@ enum {
 };
 enum Port { DSWA, DSWB, JMPR, IN1, IN2, IN3, IN4, SYS, MISC2, MISC3, MISC4, UNK, IN, SYS_DSW, DSW, PAD1, PAD2, PORTS };
 enum Kind {
-	// Memory that the 68000 has to itself
-	RAM, PALETTE, TEXT, CHARACTERS,
+	// Memory that the 68000 has to itself. (SPARE: more RAM, where the characters are on other boards)
+	RAM, PALETTE, TEXT, CHARACTERS, SPARE, MAPS, PROGRAM,
 	// The rest. n is which of them, or a bit of what is written
 	VIDEO, VIDEO_BACK, BEAM, SWITCHES, COINS, COINS_RUN, COINS_BANK, RUN, CHIP, OKI, OKI_BANK, OKI_BANKS, SHARED, LATCH, REPLY, DONE,
 	PAUSE, SOUND_ROM, CHARACTERS_COPY, TEXT_COPY, OBJECT_BANKS, SWITCHES_TAKEN, TURNED, SAVED,
+	// Those of copies: the GP9001's list and registers as memory, less than 4 KiB of the spare RAM, the shared RAM's first byte, and samples by quarters
+	LIST, SCROLLS, SPARE_PART, SHARED_FIRST, OKI_LAST,
 };
 struct Place {
 	uint32_t first, last;
@@ -48,6 +51,9 @@ struct Machine {
 	uint16_t textAcross, textTurned;
 	bool textPlain;              // a copy's, whose lines are where they are
 	bool live;                   // MAME draws the sprites that are in the list, where those of a blank before have to be
+	bool taken;                  // the GP9001's interrupt is over once the 68000 takes it,
+	bool atBlank;                // and it comes with the picture's blank
+	int16_t moved[2][8];         // where a copy's picture isn't where the GP9001 would have it (Gp9001Rom)
 	const struct Place* places;
 	struct Tp2Sound sound;
 };
@@ -146,6 +152,33 @@ static const struct Place ghoxPlaces[] = {
 	{ 0x140000, 0x14000F, VIDEO, 0 }, { 0x180000, 0x180FFF, SHARED, 0 }, { 0x181000, 0x181001, COINS, 0 }, { 0x18100C, 0x18100D, SWITCHES, JMPR }, { 0 },
 };
 
+// Copies, some of them without a GP9001. (Where their pictures are is as MAME's authors found it by eye.)
+static const struct Place batsugunblPlaces[] = {
+	{ 0x100000, 0x10FFFF, RAM, 0 }, { 0x200004, 0x200005, OKI_LAST, 0 }, { 0x200008, 0x200009, OKI, 0 }, { 0x200010, 0x200011, SWITCHES, IN1 },
+	{ 0x200014, 0x200015, SWITCHES, IN2 }, { 0x200018, 0x200019, SWITCHES, SYS }, { 0x21F004, 0x21F005, SWITCHES, DSWA }, { 0x21F006, 0x21F007, SWITCHES, DSWB },
+	{ 0x21F008, 0x21F009, SWITCHES, JMPR }, { 0x300000, 0x30000F, VIDEO, 0 }, { 0x400000, 0x400FFF, PALETTE, 0 }, { 0x500000, 0x50000F, VIDEO, 1 },
+	{ 0x700000, 0x700001, BEAM, 0 }, { 0 },
+};
+static const struct Place fixeightblPlaces[] = {
+	{ 0x100000, 0x10FFFF, RAM, 0 }, { 0x200000, 0x200001, SWITCHES, IN1 }, { 0x200004, 0x200005, SWITCHES, IN2 }, { 0x200008, 0x200009, SWITCHES, IN3 },
+	{ 0x20000C, 0x20000D, SWITCHES, DSWB }, { 0x200010, 0x200011, SWITCHES, SYS }, { 0x200014, 0x200015, OKI_LAST, 0 }, { 0x200018, 0x200019, OKI, 0 },
+	{ 0x20001C, 0x20001D, SWITCHES, DSWA }, { 0x300000, 0x30000F, VIDEO, 0 }, { 0x400000, 0x400FFF, PALETTE, 0 }, { 0x500000, 0x501FFF, TEXT, 0 },
+	{ 0x700000, 0x700001, BEAM, 0 }, { 0x800000, 0x87FFFF, PROGRAM, 0x80 }, { 0 },
+};
+static const struct Place pipibibsblPlaces[] = {
+	{ 0x080000, 0x082FFF, RAM, 0 }, { 0x083000, 0x0837FF, LIST, 0 }, { 0x083800, 0x083FFF, SPARE_PART, 0 }, { 0x084000, 0x087FFF, SPARE, 1 },
+	{ 0x0C0000, 0x0C0FFF, PALETTE, 0 }, { 0x120000, 0x120FFF, SPARE, 5 }, { 0x180000, 0x182FFF, MAPS, 0 }, { 0x188000, 0x18800F, SCROLLS, 0 },
+	{ 0x190002, 0x190003, SHARED_FIRST, 0 }, { 0x190010, 0x190011, SHARED_FIRST, 0 }, { 0x19C01C, 0x19C01D, COINS, 0 }, { 0x19C020, 0x19C021, SWITCHES, DSWA },
+	{ 0x19C024, 0x19C025, SWITCHES, DSWB }, { 0x19C028, 0x19C029, SWITCHES, JMPR }, { 0x19C02C, 0x19C02D, SWITCHES, SYS }, { 0x19C030, 0x19C031, SWITCHES, IN1 },
+	{ 0x19C034, 0x19C035, SWITCHES, IN2 }, { 0 },
+};
+static const struct Place snowbro2b3Places[] = {
+	{ 0x100000, 0x10FFFF, RAM, 0 }, { 0x404000, 0x404FFF, PALETTE, 0 }, { 0x500000, 0x500003, CHIP, 0 }, { 0x600000, 0x600001, OKI, 0 },
+	{ 0x700004, 0x700005, SWITCHES, DSWA }, { 0x700008, 0x700009, SWITCHES, DSWB }, { 0x70000C, 0x70000D, SWITCHES, IN1 }, { 0x700010, 0x700011, SWITCHES, IN2 },
+	{ 0x700014, 0x700015, SWITCHES, IN3 }, { 0x700018, 0x700019, SWITCHES, IN4 }, { 0x700034, 0x700035, COINS, 0 }, { 0x700040, 0x700041, OKI_BANK, 1 },
+	{ 0xFF0000, 0xFF2FFF, MAPS, 0 }, { 0xFF3000, 0xFF37FF, LIST, 0 }, { 0xFF8000, 0xFF800F, SCROLLS, 0 }, { 0 },
+};
+
 #define FM_8TH(gain) .chip = TP2_2151, .chipHertz = TP2_HERTZ / 8, .chipGain = (gain)
 #define WITH_V25(where, clock, key, t, zero) .side = (where), .hertz = (clock), .opcodes = (key), .switches = { (t), (zero), "JMPR" }
 static const struct Machine machines[] = {
@@ -177,20 +210,30 @@ static const struct Machine machines[] = {
 		.sound = { .side = TP2_MAHOUDAI, .hertz = 4000000, FM_8TH(0.35), .oki = { "oki1" }, .okiHertz = 1000000, .okiFast = { true }, .okiGain = 0.5 } },
 	{ .name = "bgaregga", .hertz = 16000000, .level = 4, .text = TEXT_ROM, .textAcross = 0x1D4, .textTurned = 0x16B, .places = bgareggaPlaces,
 		.sound = { .side = TP2_BGAREGGA, .hertz = 4000000, .chip = TP2_2151, .chipHertz = 4000000, .chipGain = 0.3, .oki = { "oki1" }, .okiHertz = 2000000,
-			.okiFast = { true }, .okiGain = 0.6, .pieces = true } },
+			.okiFast = { true }, .okiGain = 0.6, .parts = TP2_QUARTERS } },
 	{ .name = "bgareggabl", .hertz = 16000000, .level = 4, .text = TEXT_ROM, .textAcross = 4, .textPlain = true, .places = bgareggaPlaces,
 		.sound = { .side = TP2_BGAREGGA, .hertz = 4000000, .chip = TP2_2151, .chipHertz = 4000000, .chipGain = 0.3, .oki = { "oki1" }, .okiHertz = 2000000,
-			.okiFast = { true }, .okiGain = 0.6, .pieces = true } },
+			.okiFast = { true }, .okiGain = 0.6, .parts = TP2_QUARTERS } },
 	{ .name = "batrider", .hertz = 16000000, .level = 2, .soundLevel = 4, .text = TEXT_BYTES, .textAcross = 0x1D4, .textTurned = 0x16B, .live = true,
 		.places = batriderPlaces,
 		.sound = { .side = TP2_BATRIDER, .hertz = 5333333, .chip = TP2_2151, .chipHertz = 4000000, .chipGain = 0.25, .oki = { "oki1", "oki2" }, .okiHertz = 3200000,
-			.okiFast = { true, false }, .okiGain = 0.5, .pieces = true } },
+			.okiFast = { true, false }, .okiGain = 0.5, .parts = TP2_QUARTERS } },
 	{ .name = "bbakraid", .hertz = 16000000, .level = 1, .soundLevel = 2, .text = TEXT_BYTES, .textAcross = 0x1D4, .textTurned = 0x16B, .live = true,
 		.places = bbakraidPlaces, .sound = { .side = TP2_BBAKRAID, .hertz = 5333333, .chip = TP2_280B, .chipHertz = 16934400, .chipGain = 1.0 } },
 	{ .name = "tekipaki", .hertz = 10000000, .level = 4, .places = tekipakiPlaces,
 		.sound = { .side = TP2_TEKIPAKI, .hertz = 5000000, .chip = TP2_3812, .chipHertz = TP2_HERTZ / 8, .chipGain = 1.0 } },
 	{ .name = "ghox", .hertz = 10000000, .level = 4, .places = ghoxPlaces,
 		.sound = { .side = TP2_GHOX, .hertz = 5000000, FM_8TH(0.5), .switches = { "DSWA", "DSWB", "SYS" } } },
+	{ .name = "batsugunbl", .hertz = 16000000, .level = 2, .taken = true, .pair = BY_COLOR, .places = batsugunblPlaces,
+		.moved = { { 0x1D6, 0x1EF, 0x1D8, 0x1EF, 0x1DA, 0x1EF, 0x203, 0x1F6 }, { 0x1D1, 0x1F6, 0x1D3, 0x1F6, 0x1DA, 0x1EF, 0x205, 0x201 } },
+		.sound = { .oki = { "oki" }, .okiHertz = 4000000, .okiGain = 0.5, .parts = TP2_LAST } },
+	{ .name = "fixeightbl", .hertz = 10000000, .level = 2, .taken = true, .text = TEXT_ROM, .textPlain = true, .places = fixeightblPlaces,
+		.moved = { { -26, -15, -22, -15, -18, -15, 0x1D4, 0x1F7 } }, .sound = { .oki = { "oki" }, .okiHertz = 875000, .okiGain = 1.0, .parts = TP2_LAST } },
+	{ .name = "pipibibsbl", .hertz = 12000000, .level = 4, .taken = true, .places = pipibibsblPlaces,  // (450 dots a line, of 28.322 MHz / 4)
+		.moved = { { -0x1F, 0x1EF, -0x1D, 0x1EF, -0x1B, 0x1EF, 0x1D4, 0x1F7 } },
+		.sound = { .ticks = 27189120, .side = TP2_PIPIBIBS, .hertz = 6000000, .chip = TP2_3812, .chipHertz = 3540250, .chipGain = 1.0 } },
+	{ .name = "snowbro2b3", .hertz = 16000000, .level = 2, .taken = true, .atBlank = true, .places = snowbro2b3Places,
+		.moved = { { -0x2E, 0x1F0, -0x2E, 0x1EE, -0x2E, 0x1EF, 0x1E9, 0x1EF } }, .sound = { FM_8TH(0.5), .oki = { "oki" }, .okiHertz = 4000000, .okiGain = 0.5 } },
 };
 
 static struct {
@@ -216,66 +259,70 @@ static struct {
 	unsigned drawn;                         // the lines of this picture that are
 } hw;
 static struct Arc68kBus bus;
-static Gp9001Plane sprites[2];
-static uint16_t picture[GP9001_HEIGHT][GP9001_WIDTH];
+static struct Gp9001Plane sprites[2];
+static uint16_t picture[GP9001_HEIGHT][GP9001_BESIDE + GP9001_WIDTH + GP9001_BESIDE];
 
 // --- The picture ---
 
 // The dots of a line of a character, the leftmost in the lowest four bits
 static uint32_t letterLine(unsigned letter, unsigned y) {
-	uint32_t dots = 0;
-	for (unsigned i = 0; i < 4; i++) {
-		uint8_t pair;
-		if (hw.machine->text == TEXT_ROM) {
-			pair = hw.letters[letter * 32 + y * 4 + i];
-		} else if (hw.machine->text == TEXT_WORDS) {
-			pair = (uint8_t) board.characters[letter * 32 + y * 4 + i];
-		} else {
-			pair = (uint8_t) (board.characters[letter * 16 + y * 2 + i / 2] >> (i & 1 ? 8 : 0));
-		}
-		dots |= (uint32_t) (pair >> 4 | (pair & 15) << 4) << (8 * i);
+	if (hw.machine->text == TEXT_ROM) {
+		return dotsInOrder(&hw.letters[letter * 32 + y * 4]);
 	}
-	return dots;
+	uint8_t pairs[4];
+	for (unsigned i = 0; i < 4; i++) {
+		pairs[i] = (uint8_t) (hw.machine->text == TEXT_WORDS ? board.characters[letter * 32 + y * 4 + i] : board.characters[letter * 16 + y * 2 + i / 2] >> (i & 1 ? 8 : 0));
+	}
+	return dotsInOrder(pairs);
 }
 
-static void textLine(unsigned y, uint16_t to[GP9001_WIDTH]) {
+// (`to` has GP9001_BESIDE dots more at both ends)
+static void textLine(unsigned y, uint16_t* to) {
 	const struct Machine* const m = hw.machine;
 	uint16_t const select = m->textPlain ? (uint16_t) (0x8000 | y) : board.text[TEXT_ROWS + y];
 	// (MAME has the first line's word turn all of them.)
 	bool const turned = !((arcMameLike && !m->textPlain ? board.text[TEXT_ROWS] : select) & 0x8000);
 	unsigned const row = select & 0xFF, shift = board.text[TEXT_SHIFTS + row];
 	unsigned x = turned ? shift - m->textTurned : shift - m->textAcross;  // (turned, it is the last dot of the line that comes first)
-	for (int i = -(int) (x & 7); i < GP9001_WIDTH; i += 8, x += 8) {
+	uint16_t* at = to + (turned ? GP9001_BESIDE + GP9001_WIDTH - 8 + (x & 7) : GP9001_BESIDE - (x & 7));
+	for (unsigned i = 0; i <= GP9001_WIDTH / 8; i++, x += 8, at += turned ? -8 : 8) {
 		uint16_t const place = board.text[(row >> 3) * 64 + (x >> 3 & 63)];
-		uint32_t const dots = letterLine(place & 0x3FF, row & 7);
-		uint16_t const pens = (uint16_t) (TEXT_PENS | place >> 10 << 4);
-		for (int k = i < 0 ? -i : 0; dots && k < 8 && i + k < GP9001_WIDTH; k++) {
-			unsigned const dot = dots >> (4 * k) & 15;
-			if (dot) {
-				to[turned ? GP9001_WIDTH - 1 - i - k : i + k] = (uint16_t) (pens | dot);
-			}
+		uint32_t const line = letterLine(place & 0x3FF, row & 7);
+		if (line) {
+			Dots const dots = dotsOf(line, turned);
+			dotsStore(at, dotsPick((Dots) (dots != 0), dots | (uint16_t) (TEXT_PENS | place >> 10 << 4), dotsLoad(at)));
 		}
+	}
+}
+
+// Two GP9001s: the second's dots are seen where the first has none, or on some boards where its pen's upper bits are the lower ones
+static void pairLine(const uint16_t other[GP9001_WIDTH], uint16_t to[GP9001_WIDTH]) {
+	bool const byColor = hw.machine->pair == BY_COLOR;
+	for (unsigned x = 0; x < GP9001_WIDTH; x += 8) {
+		Dots const first = dotsLoad(to + x), second = dotsLoad(other + x);
+		Dots under = (Dots) ((first & 15) == 0);
+		if (byColor) {
+			under |= (Dots) ((first & 0x780) > (second & 0x780));
+		}
+		dotsStore(to + x, dotsPick(under & (Dots) ((second & 15) != 0), second, first));
 	}
 }
 
 // Draws the picture's lines up to one that isn't among them.
 static void drawTo(unsigned end) {
-	for (; hw.drawn < end; hw.drawn++) {
-		uint16_t* const to = picture[hw.drawn];
-		gp9001Line(&board.video[0], &hw.rom[0], (const uint16_t (*)[GP9001_WIDTH]) sprites[0], hw.drawn, to);
+	for (; hw.drawn < end && hw.drawn < GP9001_HEIGHT; hw.drawn++) {  // (an instruction may write a little past the frame's end)
+		uint16_t* const to = picture[hw.drawn] + GP9001_BESIDE;
+		gp9001Line(&board.video[0], &hw.rom[0], &sprites[0], hw.drawn, to);
 		if (hw.machine->pair != SINGLE) {
 			uint16_t other[GP9001_WIDTH];
-			gp9001Line(&board.video[1], &hw.rom[1], (const uint16_t (*)[GP9001_WIDTH]) sprites[1], hw.drawn, other);
-			for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-				bool const under = !(to[x] & 15) || (hw.machine->pair == BY_COLOR && (to[x] & 0x780) > (other[x] & 0x780));
-				to[x] = under && other[x] & 15 ? other[x] : to[x];
-			}
+			gp9001Line(&board.video[1], &hw.rom[1], &sprites[1], hw.drawn, other);
+			pairLine(other, to);
 		}
-		for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-			to[x] &= GP9001_PENS - 1;
+		for (unsigned x = 0; x < GP9001_WIDTH; x += 8) {
+			dotsStore(to + x, dotsLoad(to + x) & (GP9001_PENS - 1));
 		}
 		if (hw.machine->text) {
-			textLine(hw.drawn, to);
+			textLine(hw.drawn, picture[hw.drawn]);
 		}
 	}
 }
@@ -293,7 +340,7 @@ static void show(void) {
 	uint32_t* to = arcPicture;
 	for (unsigned y = 0; y < GP9001_HEIGHT; y++) {
 		for (unsigned x = 0; x < GP9001_WIDTH; x++) {
-			*to++ = shown[picture[y][x]];
+			*to++ = shown[picture[y][GP9001_BESIDE + x]];
 		}
 	}
 }
@@ -304,6 +351,11 @@ static uint64_t nowTicks(void) {
 	return arcTicks(&board.clock, arc68kNow());
 }
 
+// For the place of the beam, which MAME rounds to the nearest dot
+static uint64_t beamTicks(void) {
+	return nowTicks() + (arcMameLike ? TICKS_DOT / 2 : 0);
+}
+
 static int32_t microseconds(uint64_t ticks) {
 	return (int32_t) (ticks / (TP2_HERTZ / 1000000));
 }
@@ -311,6 +363,13 @@ static int32_t microseconds(uint64_t ticks) {
 static void interrupts(void) {
 	int const video = board.video[0].asks ? hw.machine->level : 0, sound = board.soundAsks ? hw.machine->soundLevel : 0;
 	arc68kIrq(&board.cpu, video > sound ? video : sound);
+}
+
+static void acknowledge(int level) {
+	if (hw.machine->taken && level == hw.machine->level) {
+		board.video[0].asks = 0;
+		interrupts();
+	}
 }
 
 // The line the beam is on, by MAME's count: a frame starts with the blank, which is where the GP9001 asks for its interrupt.
@@ -362,11 +421,11 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	unsigned const at = (address - p->first) >> 1;
 	switch (p->kind) {
 	case VIDEO:
-		return gp9001Read(&board.video[p->n], at >> 1, lineAt(nowTicks()));
+		return gp9001Read(&board.video[p->n], at >> 1, lineAt(beamTicks()));
 	case VIDEO_BACK:
-		return gp9001Read(&board.video[p->n], 3 - (at >> 1), lineAt(nowTicks()));
+		return gp9001Read(&board.video[p->n], 3 - (at >> 1), lineAt(beamTicks()));
 	case BEAM:
-		return gp9001Beam(lineAt(nowTicks()), (unsigned) (nowTicks() % TICKS_LINE) / TICKS_DOT);
+		return gp9001Beam(lineAt(beamTicks()), (unsigned) (beamTicks() % TICKS_LINE) / TICKS_DOT);
 	case SWITCHES:
 		return (uint16_t) *hw.port[p->n];
 	case CHIP:
@@ -387,6 +446,12 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		return address < 0x500060 && tp2SoundPaused();
 	case SOUND_ROM:
 		return tp2SoundRom(at);
+	case LIST:
+		return board.video[0].list[at];
+	case SPARE_PART:
+		return board.characters[at];
+	case SHARED_FIRST:
+		return low ? tp2SharedRead(nowTicks(), 0) : 0;
 	default:
 		return 0;
 	}
@@ -450,6 +515,14 @@ static void byteWrite(const struct Place* p, unsigned at, uint8_t data) {
 	case OBJECT_BANKS:
 		board.objectBank[at] = data & 15;
 		break;
+	case OKI_LAST:
+		if ((data & 7) < 5) {
+			tp2OkiBank(now, 0, data & 7);
+		}
+		break;
+	case SHARED_FIRST:
+		tp2SharedWrite(now, 0, data);
+		break;
 	default:
 		break;
 	}
@@ -470,6 +543,11 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		if (data < p->n) {
 			tp2OkiBank(nowTicks(), 0, (uint8_t) data);
 		}
+	} else if (p->kind == LIST || p->kind == SPARE_PART) {
+		uint16_t* const to = p->kind == LIST ? &board.video[0].list[at] : &board.characters[at];
+		*to = (uint16_t) ((*to & ~mask) | (data & mask));
+	} else if (p->kind == SCROLLS) {
+		board.video[0].scroll[at] = mask == 0xFFFF ? data : board.video[0].scroll[at];
 	} else if (p->kind == DONE) {
 		tp2SoundTo(nowTicks());
 		board.soundAsks = 0;
@@ -502,13 +580,17 @@ static void resets(void) {
 
 // --- Loading ---
 
+static uint32_t ticksOfSecond(void) {
+	return hw.machine->sound.ticks ? hw.machine->sound.ticks : TP2_HERTZ;
+}
+
 static void clocksSet(void) {
-	board.clock.hertz = (uint64_t) hw.machine->hertz * arcCpuPercent / 100, board.clock.base = TP2_HERTZ;
+	board.clock.hertz = (uint64_t) hw.machine->hertz * arcCpuPercent / 100, board.clock.base = ticksOfSecond();
 }
 
 static void stateLoaded(void) {
 	arc68kLoaded(&board.cpu);
-	board.clock.rest %= TP2_HERTZ;
+	board.clock.rest %= ticksOfSecond();
 	clocksSet();
 	gp9001Loaded(&board.video[0]);
 	gp9001Loaded(&board.video[1]);
@@ -525,14 +607,30 @@ static void stateLoaded(void) {
 static void map(void) {
 	for (const struct Place* p = hw.machine->places; p->last; p++) {
 		uint8_t* const memory = p->kind == RAM ? (uint8_t*) board.ram + p->n * 0x1000u : p->kind == PALETTE ? (uint8_t*) board.color
-			: p->kind == TEXT ? (uint8_t*) board.text : p->kind == CHARACTERS ? (uint8_t*) board.characters : NULL;
+			: p->kind == TEXT ? (uint8_t*) board.text : p->kind == CHARACTERS || p->kind == SPARE ? (uint8_t*) board.characters + p->n * 0x1000u
+			: p->kind == MAPS ? (uint8_t*) board.video[0].maps : p->kind == PROGRAM ? arcMemory("maincpu")->data + p->n * 0x1000u : NULL;
 		if (memory) {
-			arc68kMap(&bus, p->first, p->last, memory, memory);
+			arc68kMap(&bus, p->first, p->last, memory, p->kind == PROGRAM ? NULL : memory);
 			continue;
 		}
 		for (unsigned page = p->first >> ARC_68K_PAGE; page <= p->last >> ARC_68K_PAGE; page++) {
 			hw.places[page] = hw.places[page] ? hw.places[page] : (uint8_t) (p - hw.machine->places + 1);
 		}
+	}
+}
+
+// pipibibsbl's program has the bits of each four words in another order
+static void unscramble(uint16_t* words, size_t count) {
+	static const uint8_t from[4][16] = {  // the highest bit first
+		{ 1, 5, 6, 7, 8, 2, 0, 9, 14, 13, 4, 3, 15, 10, 11, 12 }, { 5, 3, 1, 15, 13, 11, 9, 0, 2, 4, 6, 8, 10, 12, 14, 7 },
+		{ 12, 13, 14, 15, 8, 9, 10, 11, 3, 2, 1, 0, 7, 6, 5, 4 }, { 8, 9, 10, 11, 12, 13, 14, 15, 3, 2, 1, 0, 7, 6, 5, 4 },
+	};
+	for (size_t i = 0; i < count; i++) {
+		unsigned out = 0;
+		for (unsigned bit = 0; bit < 16; bit++) {
+			out = out << 1 | (words[i] >> from[i & 3][bit] & 1u);
+		}
+		words[i] = (uint16_t) out;
 	}
 }
 
@@ -549,8 +647,12 @@ static bool memories(void) {
 		gp9001Load(&hw.rom[1], second->data, second->size);
 	}
 	hw.rom[0].banks = m->live ? board.objectBank : NULL;
+	hw.rom[0].moved = m->taken ? m->moved[0] : NULL, hw.rom[1].moved = m->taken ? m->moved[1] : NULL;
 	hw.letters = text ? text->data : NULL;
 	arcWordsToHost(program->data, program->size);
+	if (!strcmp(arcGame.set->init, "pipibibsbl")) {
+		unscramble((uint16_t*) program->data, program->size / 2);
+	}
 	arc68kMap(&bus, 0, program->size - 1, program->data, NULL);
 	return true;
 }
@@ -573,11 +675,11 @@ static bool load(char* problem, size_t size) {
 	if (!tp2SoundLoad(&hw.machine->sound, problem, size)) {
 		return false;
 	}
-	bus.readOther = readOther, bus.writeOther = writeOther, bus.resets = resets;
+	bus.readOther = readOther, bus.writeOther = writeOther, bus.resets = resets, bus.acknowledge = acknowledge;
 	map();
 
 	arcOutput.width = GP9001_WIDTH, arcOutput.height = GP9001_HEIGHT;
-	arcOutput.frameRate = (double) TP2_HERTZ / TICKS_FRAME;
+	arcOutput.frameRate = (double) ticksOfSecond() / TICKS_FRAME;
 	arcOutput.aspect = 4.0 / 3.0;
 	enum Tp2Side const with = hw.machine->sound.side;
 	const struct ArcMemory* const first = arcMemory("eeprom");
@@ -636,7 +738,7 @@ static void runTo(uint64_t from, uint64_t until) {
 // right where it asks for its interrupt; but MAME's blank comes ten lines after that, so that there it asks near the frame's end.
 static void frame(void) {
 	static uint16_t lists[2][GP9001_LIST];
-	uint64_t const asks = arcMameLike ? (uint64_t) (GP9001_LINES + GP9001_BLANK - MAME_BLANK) * TICKS_LINE : 0;
+	uint64_t const asks = arcMameLike && !hw.machine->atBlank ? (uint64_t) (GP9001_LINES + GP9001_BLANK - MAME_BLANK) * TICKS_LINE : 0;
 	unsigned const videos = hw.machine->pair == SINGLE ? 1 : 2;
 	clocksSet();
 	hw.drawn = 0;
@@ -647,7 +749,7 @@ static void frame(void) {
 			memcpy(lists[n], board.video[n].list, sizeof(lists[n]));
 		}
 		if (!arcMameLike) {
-			gp9001Sprites(&board.video[n], &hw.rom[n], lists[n], sprites[n]);
+			gp9001Sprites(&board.video[n], &hw.rom[n], lists[n], &sprites[n]);
 		}
 	}
 	runTo(0, asks);
@@ -658,7 +760,7 @@ static void frame(void) {
 	board.late = 0;
 	runTo(asks, TICKS_FRAME);
 	for (unsigned n = 0; n < videos && arcMameLike; n++) {
-		gp9001Sprites(&board.video[n], &hw.rom[n], hw.machine->live ? board.video[n].list : lists[n], sprites[n]);
+		gp9001Sprites(&board.video[n], &hw.rom[n], hw.machine->live ? board.video[n].list : lists[n], &sprites[n]);
 	}
 	drawTo(GP9001_HEIGHT);
 	show();

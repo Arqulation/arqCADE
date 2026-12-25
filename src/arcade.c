@@ -6,6 +6,7 @@
 
 #include "archive.h"
 #include "board.h"
+#include "strips.h"
 #include "discrete/discrete.h"
 #include "panel.h"
 #include "samples.h"
@@ -29,7 +30,7 @@ struct ArcKept arcKept;
 struct ArcWork arcWork;
 struct ArcWork arcWatched[ARC_WATCHED];
 int arcMode = ARC_MODE_FAST;
-bool arcThreads = true, arcMameLike;
+bool arcThreads = true, arcMameLike, arcEvenRandom;
 unsigned arcCpuPercent = 100;
 int arcScreens;
 
@@ -121,6 +122,7 @@ void arcUnload(void) {
 	arcDiscreteFree();
 	arcVectorFree();
 	arcPanelFree();
+	arcStripsStop();
 	arcGameUnload();
 }
 
@@ -144,6 +146,9 @@ void arcRunFrame(void) {
 void arcSetMode(int mode, bool threads) {
 	arcMode = mode;
 	arcThreads = threads;
+	if (mode != ARC_MODE_FAST || !threads) {
+		arcStripsStop();
+	}
 	if (board) {
 		board->mode();
 	}
@@ -172,6 +177,9 @@ int64_t arcTime(void) {
 
 void arcLikeMame(bool on) {
 	arcMameLike = on;
+}
+void arcSameRandom(bool on) {
+	arcEvenRandom = on;
 }
 
 // A state: this header, then each part as it is, and what the board keeps.

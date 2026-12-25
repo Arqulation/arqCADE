@@ -44,6 +44,7 @@ enum KonamiSoundWhat {
 	KONAMI_S_BOTH,       // the 054321, between the two processors
 	KONAMI_S_OKI,        // the MSM6295
 	KONAMI_S_NMI_ON,     // whether konamiSoundNmi's request gets through
+	KONAMI_S_READY,      // bit 7: a processor whose program is missing could take the number of a sound
 };
 struct KonamiSoundSpot {
 	uint16_t first, last;
@@ -113,9 +114,11 @@ void konamiSoundLatch(unsigned which, uint8_t data);
 void konamiSoundAsk(void);        // the interrupt
 void konamiSoundNmi(void);        // for boards whose picture makes it
 uint8_t konamiSoundMasks(void);   // the last write to KONAMI_S_SPEAK
-void konamiSoundOpm(unsigned n, uint8_t data);  // the YM2151 of a board without a Z80: a write,
+uint32_t konamiSoundOpm(unsigned n, uint8_t data);  // the YM2151 of a board without a Z80: a write. (How many of its clocks a timer has to go that this has
+                                                // started, or 0),
 uint8_t konamiSoundOpmRead(void);
 bool konamiSoundIrq(void);                      // the line of such a board's YM2151, or YMZ280B, now
+void konamiSoundOpmSoon(void);                  // its timers end now if they would within two clocks
 uint64_t konamiSoundIrqNext(void);              // and a time before which it isn't pulled, UINT64_MAX for never
 void konamiSoundYmz(unsigned n, uint8_t data);  // the YMZ280B's two ports
 uint8_t konamiSoundYmzRead(unsigned n);

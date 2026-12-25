@@ -114,10 +114,10 @@ static void draw(void) {
 		}
 	}
 	bodiesDraw(&c);
-	for (unsigned y = 0; y < HEIGHT && !bare; y++) {
-		for (unsigned x = 0; x < WIDTH; x++) {
+	for (unsigned y = 0, i = 0; y < HEIGHT && !bare; y++) {
+		for (unsigned x = 0; x < WIDTH; x++, i++) {
 			if (scenery[y][x] & 0x8000) {
-				dots[y * WIDTH + x] = scenery[y][x] & 0xFF;
+				dots[i] = scenery[y][x] & 0xFF;
 			}
 		}
 	}

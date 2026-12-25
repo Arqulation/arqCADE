@@ -49,11 +49,13 @@ static inline uint32_t turned(uint32_t v, unsigned by) {
 
 static uint32_t otherRead(uint32_t address, uint32_t mask) {
 	changes++;
-	return bus->readOther(address, mask);
+	return bus->readOther ? bus->readOther(address, mask) : 0xFFFFFFFF;
 }
 
 static void otherWrite(uint32_t address, uint32_t data, uint32_t mask) {
-	bus->writeOther(address, data, mask);
+	if (bus->writeOther) {
+		bus->writeOther(address, data, mask);
+	}
 }
 
 static inline uint32_t read32(uint32_t address) {

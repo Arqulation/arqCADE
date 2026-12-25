@@ -205,6 +205,9 @@ static void surpratkMap(void) {
 // Its YM2151 is on the main processor's bus, and the timers' interrupt is that one's FIRQ
 static void musicLook(void) {
 	konamiSoundTo(k8Now());
+	if (arcMameLike) {
+		konamiSoundOpmSoon();
+	}
 	bool const on = konamiSoundIrq();
 	uint64_t const next = on ? UINT64_MAX : konamiSoundIrqNext();
 	k8.cpu.firq = on ? K8_BY_BOARD : 0;
@@ -214,9 +217,12 @@ static void musicLook(void) {
 
 static void musicWrite(unsigned n, uint8_t data) {
 	konamiSoundTo(k8Now());
-	konamiSoundOpm(n, data);
+	uint32_t const left = konamiSoundOpm(n, data);
 	if (n & 1) {
 		musicLook();
+	}
+	if (left && k8.waits && arcMameLike) {      // (there to the very cycle, as its programs show)
+		k8.due = k8.cpu.clock + arcKonamiInto() + (int64_t) ((uint64_t) left * K8_HERTZ / KONAMI_SOUND_HERTZ);
 	}
 }
 

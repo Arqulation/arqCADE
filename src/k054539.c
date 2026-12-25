@@ -150,7 +150,7 @@ void k054539To(struct K054539* k, const struct K054539Wiring* w, int64_t clock, 
 	for (; k->at + K054539_CLOCKS <= clock; k->at += K054539_CLOCKS) {
 		int64_t left = 0, right = 0;
 		if (plays) {
-			left = right = (int64_t) k->ram[k->echoAt] << SCALE;
+			left = right = (int64_t) k->ram[k->echoAt] * (1 << SCALE);
 			k->ram[k->echoAt] = 0;
 			for (unsigned i = 0; i < K054539_VOICES; i++) {
 				if (k->registers[ACTIVE] >> i & 1) {

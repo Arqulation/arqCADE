@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { SPACE = 0x20000, PERIOD = 0x1000, ENDS = 0x80, SILENT = 0x40, LOOPS = 13, PORT = 12 };
+enum { SPACE = 0x20000, PERIOD = 0x1000, ENDS = 0x80, SILENT = 0x40, LOOPS = 13 };
 
 void k007232Power(struct K007232* k) {
 	memset(k, 0, sizeof(*k));
@@ -75,11 +75,11 @@ void k007232Write(struct K007232* k, const struct K007232Wiring* w, unsigned n, 
 		return;
 	}
 	k->registers[n] = data;
-	if (n == PORT) {
+	if (n == K007232_PINS) {
 		if (w->port) {
 			w->port(data);
 		}
-	} else if (n < PORT) {
+	} else if (n < K007232_PINS) {
 		unsigned const voice = n / 6;
 		const uint8_t* const r = k->registers + 6 * voice;
 		if (n % 6 < 2) {

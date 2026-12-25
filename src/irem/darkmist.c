@@ -288,7 +288,7 @@ static bool load(char* problem, size_t size) {
 		|| !tilesLoad(BODY_LAYER, "spr_gfx", bodyLines, 15) || !(hw.rearMap = mapLoad("bg_map", 0x10000, rearLines))
 		|| !(hw.frontMap = mapLoad("fg_map", 0x8000, frontLines)) || !t5182Load(SOUND_HERTZ, BASE_HERTZ, 1.0)) {
 		unload();
-		snprintf(problem, size, "ROMs are missing");
+		snprintf(problem, size, "ROMs are missing, of the set or of its sound chip (t5182.zip, which belongs beside the game's zip)");
 		return false;
 	}
 	hw.program = program->data;

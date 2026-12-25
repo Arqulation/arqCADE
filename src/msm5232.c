@@ -30,11 +30,11 @@ static unsigned bitOf(unsigned pitch) {     // the counter's, for the lowest oct
 	return pitch == 0 || pitch == HIGHEST ? 7 : pitch > 7 * NOTES ? 1 : 7 - (pitch - 1) / NOTES;
 }
 
-// How much of its way a capacitor of 1 microfarad goes in a sample, of 2^32: through so many ohms, of which each step of `slow` halves the
+// How much of its way a capacitor goes in a sample, of 2^32: through so many ohms, of which each step of `slow` halves the
 // time that they are there. (The chip's clock makes the switching: at 2,119,040 Hz the times are those of its data sheet.)
-static uint32_t part(uint32_t ohms, unsigned slow) {
+static uint32_t part(uint32_t ohms, unsigned nanofarads, unsigned slow) {
 	unsigned const halvings = slow & 4 ? slow & 5 : slow;  // (the second bit does nothing beside the third)
-	uint64_t const x = ((uint64_t) MSM5232_SAMPLE << 32) * 100000 / ((uint64_t) ohms * 211904 << halvings);
+	uint64_t const x = ((uint64_t) MSM5232_SAMPLE << 32) * 100000 * 1000 / ((uint64_t) ohms * nanofarads * 211904 << halvings);
 	uint64_t const x2 = x * x >> 32, x3 = x2 * x >> 32;
 	return (uint32_t) (x - x2 / 2 + x3 / 6);
 }
@@ -75,16 +75,16 @@ void msm5232Write(struct Msm5232* m, unsigned at, uint8_t data) {
 	}
 }
 
-// How many of the outputs that are on are high, with each octave's bit at `bits`
-static inline int high(unsigned counter, const uint8_t bits[OCTAVES], unsigned on) {
-	int n = 0;
+// How loud the outputs that are on and high are together, with each octave's bit at `bits`
+static inline int32_t high(unsigned counter, const uint8_t bits[OCTAVES], const int32_t loud[OCTAVES], unsigned on) {
+	int32_t n = 0;
 	for (unsigned o = 0; o < on; o++) {
-		n += counter >> bits[o] & 1;
+		n += counter >> bits[o] & 1 ? loud[o] : 0;
 	}
 	return n;
 }
 
-static int32_t sums[2][ARC_STREAM_MAX];
+static int64_t sums[ARC_STREAM_MAX];
 static uint8_t noisy[ARC_STREAM_MAX][NOISE_PARTS];  // the noise's four bits, in each part of a sample
 
 static void noiseStep(struct Msm5232* m) {
@@ -93,8 +93,7 @@ static void noiseStep(struct Msm5232* m) {
 	m->random = next;
 }
 
-static void noiseRun(struct Msm5232* m, unsigned count) {
-	bool heard = false;
+static void noiseRun(struct Msm5232* m, unsigned count, bool heard) {
 	for (unsigned v = 0; v < MSM5232_VOICES; v++) {
 		heard |= m->voice[v].noise && m->voice[v].does != EMPTY;
 	}
@@ -117,29 +116,32 @@ static void noiseRun(struct Msm5232* m, unsigned count) {
 	}
 }
 
-static void voiceRun(struct Msm5232Voice* v, int32_t* to, unsigned count, uint8_t control, uint32_t attack, uint32_t decay, uint32_t release) {
+static void voiceRun(struct Msm5232Voice* v, unsigned count, uint8_t control, const int32_t octaves[OCTAVES], uint32_t attack, uint32_t decay,
+	uint32_t release) {
 	unsigned const period = periodOf(v->pitch), lowest = bitOf(v->pitch);
 	uint8_t bits[OCTAVES];
+	int32_t loud[OCTAVES], all = 0;
 	unsigned on = 0;
 	for (unsigned o = 0; o < OCTAVES; o++) {  // (from the lowest octave's output to the highest's. The counter has no bits below its first)
 		if (control >> o & 1) {
+			loud[on] = octaves[o], all += octaves[o];
 			bits[on++] = (uint8_t) (v->noise ? OCTAVES - 1 - o : lowest > o ? lowest - o : 0);
 		}
 	}
 	if (v->does == EMPTY || (!v->level && v->does != CHARGES)) {
 		v->does = EMPTY;
 		if (!v->noise) {
-			uint32_t const all = count * HALVES;
-			if (all < v->left) {
-				v->left = (uint16_t) (v->left - all);
+			uint32_t const passed = count * HALVES;
+			if (passed < v->left) {
+				v->left = (uint16_t) (v->left - passed);
 			} else {
-				uint32_t const over = all - v->left;
+				uint32_t const over = passed - v->left;
 				v->counter = (uint8_t) (v->counter + 1 + over / period), v->left = (uint16_t) (period - over % period);
 			}
 		}
 		return;
 	}
-	int now = high(v->counter, bits, on);
+	int32_t now = high(v->counter, bits, loud, on);
 	for (unsigned i = 0; i < count; i++) {
 		if (v->does == CHARGES) {
 			v->level += some(FULL - v->level, attack);
@@ -147,39 +149,62 @@ static void voiceRun(struct Msm5232Voice* v, int32_t* to, unsigned count, uint8_
 		} else {
 			v->level -= some(v->level, v->does == FALLS ? decay : release);
 		}
-		int sum = 0;
+		int32_t sum = 0;
 		if (v->noise) {
 			for (unsigned p = 0; p < NOISE_PARTS; p++) {
-				sum += high(noisy[i][p], bits, on) * (HALVES / NOISE_PARTS);
+				sum += high(noisy[i][p], bits, loud, on) * (HALVES / NOISE_PARTS);
 			}
 		} else {
 			unsigned left = HALVES;
 			while (left >= v->left) {
 				sum += now * v->left, left -= v->left;
 				v->left = (uint16_t) period, v->counter++;
-				now = high(v->counter, bits, on);
+				now = high(v->counter, bits, loud, on);
 			}
 			sum += now * (int) left, v->left = (uint16_t) (v->left - left);
 		}
-		to[i] += (2 * sum - (int) on * HALVES) * (int32_t) (v->level >> 12);
+		sums[i] += (int64_t) (2 * sum - all * HALVES) * (v->level >> 12);
+	}
+}
+
+void msm5232RunApart(struct Msm5232* m, unsigned nanofarads, unsigned count, const struct Msm5232Loud* loud, struct ArcStream* s) {
+	bool const solo = loud->solo[0] || loud->solo[1];
+	struct Msm5232Voice last = m->voice[MSM5232_VOICES - 1];
+	count = count < ARC_STREAM_MAX ? count : ARC_STREAM_MAX;
+	noiseRun(m, count, loud->noise || (solo && last.noise));
+	memset(sums, 0, count * sizeof(sums[0]));
+	for (unsigned g = 0; g < MSM5232_VOICES / GROUP; g++) {
+		uint8_t const falls = m->regs[DECAY + g];
+		uint32_t const attack = part(ATTACK_OHMS, nanofarads, m->regs[ATTACK + g] & 7);
+		uint32_t const decay = part(falls & 8 ? SLOW_OHMS : DECAY_OHMS, nanofarads, falls & 7), release = part(DECAY_OHMS, nanofarads, 0);
+		for (unsigned v = 0; v < GROUP; v++) {
+			voiceRun(&m->voice[g * GROUP + v], count, m->regs[CONTROL + g], loud->octaves[g], attack, decay, release);
+		}
+	}
+	if (solo) {
+		int32_t const octaves[OCTAVES] = { loud->solo[0], loud->solo[1] };
+		last.level = FULL, last.does = CHARGES;
+		voiceRun(&last, count, HOLDS | 3, octaves, 0, 0, 0);
+	}
+	for (unsigned i = 0; i < count; i++) {  // (a voice: half of 2 * HALVES times 2^19, for 1,024)
+		int32_t sound = (int32_t) (sums[i] / ((int64_t) (2 * HALVES) << (8 + 16)));
+		if (loud->noise) {
+			int parts = 0;
+			for (unsigned p = 0; p < NOISE_PARTS; p++) {  // (its bit has changed an odd number of times while it is high)
+				parts += noisy[i][p] & 1 ? 1 : -1;
+			}
+			sound += (int32_t) ((int64_t) parts * loud->noise / (4 * NOISE_PARTS));
+		}
+		arcStreamAdd(s, sound, sound);
 	}
 }
 
 void msm5232Run(struct Msm5232* m, unsigned count, const int32_t loud[2], struct ArcStream* s) {
-	count = count < ARC_STREAM_MAX ? count : ARC_STREAM_MAX;
-	noiseRun(m, count);
-	memset(sums[0], 0, count * sizeof(sums[0][0])), memset(sums[1], 0, count * sizeof(sums[1][0]));
-	for (unsigned g = 0; g < MSM5232_VOICES / GROUP; g++) {
-		uint8_t const falls = m->regs[DECAY + g];
-		uint32_t const attack = part(ATTACK_OHMS, m->regs[ATTACK + g] & 7), decay = part(falls & 8 ? SLOW_OHMS : DECAY_OHMS, falls & 7);
-		for (unsigned v = 0; v < GROUP; v++) {
-			voiceRun(&m->voice[g * GROUP + v], sums[g], count, m->regs[CONTROL + g], attack, decay, part(DECAY_OHMS, 0));
-		}
+	struct Msm5232Loud all = { .noise = 0 };
+	for (unsigned i = 0; i < 2 * OCTAVES; i++) {
+		all.octaves[i / OCTAVES][i % OCTAVES] = loud[i / OCTAVES];
 	}
-	for (unsigned i = 0; i < count; i++) {  // (a voice: half of 2 * HALVES times 2^19, for 1,024)
-		int32_t const sound = (int32_t) (((int64_t) sums[0][i] * loud[0] + (int64_t) sums[1][i] * loud[1]) / ((int64_t) (2 * HALVES) << (8 + 16)));
-		arcStreamAdd(s, sound, sound);
-	}
+	msm5232RunApart(m, 1000, count, &all, s);
 }
 
 void msm5232Loaded(struct Msm5232* m) {

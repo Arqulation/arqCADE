@@ -6,7 +6,7 @@
  * After MAME's vsystem/pspikes.cpp (BSD-3-Clause). */
 
 #include "vssound.h"
-#include "../ym2608.h"
+#include "../opna.h"
 #include "../ym2610.h"
 
 #include <stdlib.h>
@@ -23,13 +23,13 @@ static struct {
 	uint8_t spare[5];
 } sound;
 static struct {                        // a YM2608 instead of the YM2610
-	struct Ym2608 chip;
+	struct Opna chip;
 	int64_t mixAt;                     // up to which of its clocks the sound has gone out
 } older;
 static struct VsSoundWires wires;
 static struct Ym2610Rom samples;
-static struct Ym2608Rom olderSamples;
-static uint8_t drums[YM2608_DRUMS];    // the YM2608's own ROM
+static struct OpnaRom olderSamples;
+static uint8_t drums[OPNA_DRUMS];    // the YM2608's own ROM
 static const uint8_t* bankRom;
 static uint32_t ticksBase;
 static struct ArcZ80Bus bus;
@@ -41,15 +41,15 @@ static int64_t chipClock(int64_t z80) {
 
 static void chipTo(int64_t z80) {
 	if (wires.older) {
-		ym2608To(&older.chip, &olderSamples, chipClock(z80), &fm, &tones);
+		opnaTo(&older.chip, &olderSamples, chipClock(z80), &fm, &tones);
 	} else {
 		ym2610To(&sound.chip, &samples, chipClock(z80), &fm, &tones);
 	}
 }
 
 static void pins(void) {
-	int64_t const next = wires.older ? ym2608Next(&older.chip) : ym2610Next(&sound.chip);
-	sound.cpu.irq = wires.older ? ym2608Irq(&older.chip) : ym2610Irq(&sound.chip);
+	int64_t const next = wires.older ? opnaNext(&older.chip) : ym2610Next(&sound.chip);
+	sound.cpu.irq = wires.older ? opnaIrq(&older.chip) : ym2610Irq(&sound.chip);
 	sound.cpu.event = next == INT64_MAX ? next : (next * wires.hertz - sound.rest + wires.chipHertz - 1) / wires.chipHertz;
 }
 
@@ -78,7 +78,7 @@ static uint8_t portIn(uint16_t port) {
 	if (at < 4) {
 		int64_t const now = chipClock(arcZ80Now());
 		chipTo(arcZ80Now());
-		uint8_t const data = wires.older ? ym2608Read(&older.chip, &olderSamples, at, now) : ym2610Read(&sound.chip, at, now);
+		uint8_t const data = wires.older ? opnaRead(&older.chip, &olderSamples, at, now) : ym2610Read(&sound.chip, at, now);
 		pins();
 		return data;
 	}
@@ -86,7 +86,7 @@ static uint8_t portIn(uint16_t port) {
 }
 
 static void olderWrite(unsigned at, uint8_t data) {
-	ym2608Write(&older.chip, &olderSamples, at, data, chipClock(arcZ80Now()));
+	opnaWrite(&older.chip, &olderSamples, at, data, chipClock(arcZ80Now()));
 	if (at == 1 && older.chip.address == 15) {  // its second port
 		sound.bank = data & (wires.banks - 1);
 		bankSet();
@@ -123,7 +123,7 @@ static void loaded(void) {
 	sound.waits &= 1, sound.bank &= wires.banks - 1;
 	arcZ80Loaded(&sound.cpu);
 	if (wires.older) {
-		ym2608Loaded(&older.chip);
+		opnaLoaded(&older.chip);
 		older.mixAt = older.mixAt < -10000 || older.mixAt > 10000 ? 0 : older.mixAt;
 	} else {
 		ym2610Loaded(&sound.chip);
@@ -136,7 +136,7 @@ static void loaded(void) {
 static void olderLoad(void) {
 	const struct ArcMemory* const rom = arcMemory("ymsnd");
 	uint8_t* const own = arcChipFile("ym2608", 0x23C9E0D8, sizeof(drums));
-	olderSamples = (struct Ym2608Rom) { .drums = own ? drums : NULL };
+	olderSamples = (struct OpnaRom) { .drums = own ? drums : NULL };
 	if (own) {
 		memcpy(drums, own, sizeof(drums));
 		free(own);
@@ -178,10 +178,10 @@ void vsSoundPower(void) {
 	sound.cpu.vector = 0xFF;
 	ym2610Power(&sound.chip, false);
 	memset(&older, 0, sizeof(older));
-	ym2608Power(&older.chip);
+	opnaPower(&older.chip);
 	arcStreamSet(&fm, rate, rate, wires.fm);
 	if (wires.older) {
-		arcStreamSet(&tones, (double) wires.chipHertz / YM2608_PSG, rate, wires.psg);
+		arcStreamSet(&tones, (double) wires.chipHertz / OPNA_PSG, rate, wires.psg);
 	} else {
 		arcStreamSet(&tones, (double) wires.chipHertz / YM2610_PSG, rate, wires.psg * 2 / 3);  // (as MAME has the YM2610)
 	}
@@ -211,8 +211,8 @@ void vsSoundFrame(uint32_t length) {
 	chipTo(arcCycles(&sound.clock, length));
 	unsigned n = fm.count - 1;
 	if (wires.older) {                 // (its samples come more often if the program has set it so)
-		n = (unsigned) ((chipClock(arcCycles(&sound.clock, length)) - older.mixAt) / YM2608_FM);
-		older.mixAt += (int64_t) n * YM2608_FM;
+		n = (unsigned) ((chipClock(arcCycles(&sound.clock, length)) - older.mixAt) / OPNA_FM);
+		older.mixAt += (int64_t) n * OPNA_FM;
 	}
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
 	arcStreamMix(&fm, sums, n);
@@ -225,7 +225,7 @@ void vsSoundFrame(uint32_t length) {
 	sound.rest = (passed * wires.chipHertz + sound.rest) % wires.hertz;
 	arcZ80Frame(&sound.cpu, passed);
 	if (wires.older) {
-		ym2608Frame(&older.chip, theirs);
+		opnaFrame(&older.chip, theirs);
 		older.mixAt -= theirs;
 	} else {
 		ym2610Frame(&sound.chip, theirs);

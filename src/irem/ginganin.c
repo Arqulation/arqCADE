@@ -126,16 +126,16 @@ static int64_t soundNow(void) {
 
 static uint8_t soundRead(uint16_t at) {
 	if (at >= 0x0800 && at < 0x0808) {
-		ptm6840To(&board.counters, soundNow());
-		return ptm6840Read(&board.counters, at, soundNow());
+		ptm6840To(&board.counters, 1, soundNow());
+		return ptm6840Read(&board.counters, at, 1, soundNow());
 	}
 	return at == 0x1800 ? board.latch : 0;
 }
 
 static void soundWrite(uint16_t at, uint8_t data) {
 	if (at >= 0x0800 && at < 0x0808) {
-		ptm6840To(&board.counters, soundNow());
-		ptm6840Write(&board.counters, at, data, soundNow());
+		ptm6840To(&board.counters, 1, soundNow());
+		ptm6840Write(&board.counters, at, data, 1, soundNow());
 		arc6809Stop();                   // (its interrupt can go, or come sooner than was thought)
 	} else if ((at & 0xFFFE) == 0x2000) {
 		chipsTo(soundNow());
@@ -153,8 +153,8 @@ static void soundTo(uint64_t ticks) {
 	while (board.sound.clock < until) {
 		int64_t const next = ptm6840Next(&board.counters);
 		arc6809Run(&board.sound, &soundBus, next < until ? next : until);
-		ptm6840To(&board.counters, board.sound.clock);
-		board.sound.irq = ptm6840Outputs(&board.counters) & 1;
+		ptm6840To(&board.counters, 1, board.sound.clock);
+		board.sound.irq = ptm6840Shows(&board.counters, 0);
 	}
 }
 

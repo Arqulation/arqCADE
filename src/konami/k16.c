@@ -377,7 +377,7 @@ static uint16_t wordRead(const struct K16Spot* s, unsigned at, uint16_t mask) {
 	}
 	case K16_ZOOMED_LIST: return (uint16_t) (k16.zoomed.ram[2 * at] << 8 | k16.zoomed.ram[2 * at + 1]);
 	case K16_TURNED_LINES: return k16.turned.lines[at];
-	case K16_OWN: return m->read(s->n, at, mask);
+	case K16_OWN: return m->read ? m->read(s->n, at, mask) : 0;
 	default: return 0;
 	}
 }
@@ -408,7 +408,11 @@ static void wordWrite(const struct K16Spot* s, unsigned at, uint16_t data, uint1
 		*word = now;
 		break;
 	}
-	case K16_OWN: k16Hw.machine->write(s->n, at, data, mask); break;
+	case K16_OWN:
+		if (k16Hw.machine->write) {
+			k16Hw.machine->write(s->n, at, data, mask);
+		}
+		break;
 	default: break;
 	}
 }
@@ -548,7 +552,7 @@ static bool chipsLoad(const struct K16Machine* m) {
 	h->packed.lineWidth = (m->time ? m->time : &usual)->line, h->packed.list = arcMameLike && !m->ownList ? k16.packed.ram : k16.shown;
 	bool good = !m->tilesRom || k052109Load(&h->tiles, m->tilesRom);
 	good = good && (!m->spritesRom || k051960Load(&h->sprites, m->spritesRom, m->planes));
-	good = good && (!m->zoomedRom || k053245Load(&h->zoomed, m->zoomedRom, NULL)) && (!m->packedRom || k053247Load(&h->packed, m->packedRom));
+	good = good && (!m->zoomedRom || k053245Load(&h->zoomed, m->zoomedRom, arcMameLike ? NULL : m->zoomedLayout)) && (!m->packedRom || k053247Load(&h->packed, m->packedRom));
 	for (unsigned i = 0; i < K16_ZOOMS && good; i++) {
 		h->zoom[i].cell = m->zoom[i], h->zoom[i].bits = 4, h->zoom[i].right = m->zoomRight, h->zoom[i].down = m->zoomDown;
 		good = !m->zoomRom[i] || k051316Load(&h->zoom[i], m->zoomRom[i]);

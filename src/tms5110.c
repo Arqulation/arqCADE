@@ -24,7 +24,7 @@ static unsigned bitsOut(unsigned count) {
 }
 
 static void frame(struct TiVoice* v) {
-	tiVoiceFrame(v, wired->kind, bitsOut);
+	tiVoiceFrame(v, wired->kind, bitsOut, NULL);
 }
 
 void tms5110To(struct Tms5110* t, const struct Tms5110Wiring* w, int64_t sample, struct ArcStream* s) {

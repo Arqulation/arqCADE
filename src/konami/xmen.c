@@ -14,7 +14,7 @@
 #include <string.h>
 
 enum { TILES_LEVEL = 3, LIST_LEVEL = 5 };          // interrupts
-enum Own { CONTROL, FIELD, OKI_BANK_AT, PAGE_0 };  // CONTROL and FIELD are registers, too
+enum Own { CONTROL, FIELD, TUNE, OKI_BANK_AT, PAGE_0 };  // the first three are registers, too
 enum { CONTROL_SAVE_DATA = 0x04, CONTROL_SAVE_CLOCK = 0x08, CONTROL_SAVE_SELECT = 0x10, CONTROL_LIST = 0x20, CONTROL_PAGES = 0x80, CONTROL_SPRITE_ROMS = 0x100,
 	CONTROL_TILE_ROMS = 0x200, CONTROL_ASK = 0x400, CONTROL_SOUND = 0x800 };
 enum { WORK = 0x4000, PAGES = 4, PAGE_WORDS = 0x6000, PAGE_SET = 0x3000 / 2, TILES_ASK = 0x1D00 };
@@ -48,8 +48,8 @@ static void controlWrite(uint16_t data, uint16_t mask) {
 }
 
 static uint16_t ownRead(unsigned n, unsigned at, uint16_t mask) {
-	(void) n, (void) at, (void) mask;
-	return 0;
+	(void) at, (void) mask;
+	return n == TUNE && !arcMameLike ? k16.registers[TUNE] : 0;  // (MAME hasn't got this word of RAM, so that xmenabl's tunes aren't repeated)
 }
 
 static void ownWrite(unsigned n, unsigned at, uint16_t data, uint16_t mask) {
@@ -60,6 +60,8 @@ static void ownWrite(unsigned n, unsigned at, uint16_t data, uint16_t mask) {
 			k16SoundTo();
 			konamiSoundOkiBank((data & 0xFF) + 3);
 		}
+	} else if (n == TUNE) {
+		k16.registers[TUNE] = k16Mixed(k16.registers[TUNE], data, mask);
 	} else {
 		if (at == TILES_ASK - PAGE_SET && (mask & 0xFF)) {  // (this one goes to the chip at once)
 			k052109Write(&k16.tiles, &k16Hw.tiles, TILES_ASK, (uint8_t) data);
@@ -80,6 +82,28 @@ static uint16_t pairPort(unsigned n, uint16_t value) {
 static void line(unsigned line) {
 	if (line == 0 && (k16.registers[CONTROL] & CONTROL_LIST) && k053246Takes(&k16.packed)) {  // the 053246 has copied its list
 		k16Hold(0, LIST_LEVEL, true);
+	}
+}
+
+// xmenabl is a copy whose sprites are made without the 053246. Its program has been given a part that turns the sizes in the list into a mask of 48
+// bits, which it writes in place of three words, and marks the sprite with the bit that says that both directions have the same size. The mask has three
+// bits for each of a block's 16 dots, and as many of them are ones as the dot is drawn times. The list may have 192 sprites, twice as far apart as the
+// chip's. (MAME takes the masks for sizes.)
+static void copyLine(unsigned lineNow) {
+	enum { SPRITES = 192, APART = 2 * K053247_WORDS, FIRST = sizeof(k16.packed.ram) / (2 * APART), SHOWN = 0x8000, MASKED = 0x4000, SAME_SIZE = 0x40 };
+	line(lineNow);
+	if (lineNow != K16_BLANK || arcMameLike) {
+		return;
+	}
+	memset(k16.shown, 0, sizeof(k16.shown));
+	for (unsigned i = 0; i < SPRITES; i++) {
+		uint16_t* const to = k16.shown + K053247_WORDS * i;
+		memcpy(to, i < FIRST ? k16.packed.ram + APART * i : k16.ram + WORK / 2 + APART * (i - FIRST), 2 * K053247_WORDS);
+		if ((to[0] & (SHOWN | MASKED)) == (SHOWN | MASKED)) {
+			unsigned const times = (unsigned) (__builtin_popcount(to[4]) + __builtin_popcount(to[5]) + __builtin_popcount(to[7]));
+			to[0] = times ? to[0] : 0;
+			to[4] = (uint16_t) (times ? 16 * SAME_SIZE / times : 0), to[7] = 0;
+		}
 	}
 }
 
@@ -177,7 +201,8 @@ static void pairLoaded(void) {
 #define FIRST_SPOTS \
 	{ 0x000000, 0x0FFFFF, .what = K16_ROM }, \
 	{ 0x100000, 0x100FFF, .what = K16_PACKED }, \
-	{ 0x101000, 0x101FFF, .what = K16_WORK, .from = WORK }, \
+	{ 0x101000, 0x101FFF, .what = K16_WORK, .from = WORK }
+#define CHIP_SPOTS \
 	{ 0x104000, 0x104FFF, .what = K16_SCREEN }, \
 	{ 0x108000, 0x108001, .what = K16_OWN, .n = CONTROL }, \
 	{ 0x108020, 0x108027, .what = K16_PACKED_SET, .half = K16_EACH }
@@ -193,11 +218,14 @@ static void pairLoaded(void) {
 	{ .what = K16_END }
 static const struct K16Spot xmenSpots[] = {
 	FIRST_SPOTS,
+	CHIP_SPOTS,
 	{ 0x108040, 0x10805F, .what = K16_BOTH, .half = K16_LOW },
 	LAST_SPOTS,
 };
 static const struct K16Spot xmenablSpots[] = {
 	FIRST_SPOTS,
+	{ 0x103FFE, 0x103FFF, .what = K16_OWN, .n = TUNE },
+	CHIP_SPOTS,
 	{ 0x10804C, 0x10804D, .what = K16_OWN, .n = OKI_BANK_AT },
 	{ 0x10804E, 0x10804F, .what = K16_OKI, .half = K16_LOW },
 	LAST_SPOTS,
@@ -233,7 +261,7 @@ static const struct K16Spot xmen6pSpots[] = {
 static const struct K16Machine machines[] = {
 	{ .name = "xmen", CHIPS, .left = 8, .width = 304, .spots = xmenSpots, .port = port, .line = line, .show = show, .sound = &konamiSoundXmen,
 		.roms = { .program = "audiocpu", .adpcm = { "k054539" } } },
-	{ .name = "xmenabl", CHIPS, .left = 8, .width = 304, .spots = xmenablSpots, .port = port, .line = line, .show = show, .sound = &konamiSoundXmenabl,
+	{ .name = "xmenabl", CHIPS, .left = 8, .width = 304, .spots = xmenablSpots, .port = port, .line = copyLine, .show = show, .sound = &konamiSoundXmenabl,
 		.roms = { .oki = "oki" } },
 	{ .name = "xmen6p", CHIPS, .left = 0, .width = 2 * HALF_WIDTH, .spots = xmen6pSpots, .port = pairPort, .line = pairLine, .show = pairShow, .load = pairLoad,
 		.power = pairPower, .loaded = pairLoaded, .sound = &konamiSoundXmen, .roms = { .program = "audiocpu", .adpcm = { "k054539" } } },

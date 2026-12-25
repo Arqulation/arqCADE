@@ -20,6 +20,7 @@
 #include "../tiles.h"
 
 #include "ay8910.h"
+#include "../slices.h"
 #define AY8910_NAME(x) btimeAy##x
 #define AY8910_PORT_IN(s, n) ((void) (s), (void) (n), 0xFF)
 #include "ay8910.inc"
@@ -267,11 +268,16 @@ static void soundTo(uint64_t ticks) {
 
 // --- The main processor's memory ---
 
+static uint64_t mameRate(void) {         // its dots or pictures a second
+	return hw.machine->golf ? 57 : 6000000;
+}
+
 static bool isBlank(void) {
 	enum { GOLF_MAME = 3072 };  // microseconds
 	bool const golf = hw.machine->golf;
 	uint32_t const blank = golf && arcMameLike ? (uint32_t) ((uint64_t) hw.crystal * GOLF_MAME / 1000000) : (hw.lines - (golf ? SIDE : 240)) * hw.line;
-	return nowTicks() < blank;
+	int64_t const cycle = board.main.clock - 1;  // (its clock has the cycle of the read in it already)
+	return !isOver(&board.clock, cycle, blank, mameRate()) || isThere(&board.clock, cycle, hw.lines * hw.line, mameRate());
 }
 
 static uint8_t port(unsigned n) {
@@ -935,7 +941,7 @@ static void frame(void) {
 		} else if (!hw.machine->golf) {
 			nmiLook();
 		}
-		arc6502Run(&board.main, &bus, arcCycles(&board.clock, end));
+		arc6502Run(&board.main, &bus, cyclesBefore6502(&board.clock, end, mameRate()));
 		soundTo(end);
 	}
 	show();

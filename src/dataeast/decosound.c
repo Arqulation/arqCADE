@@ -10,6 +10,8 @@
 #include "../ym2203.h"
 #include "../ym3526.h"
 #include "../ym3812.h"
+#include "fmtimers.h"
+#include "../slices.h"
 #include "msm6295.h"
 #include "opm.h"
 
@@ -41,12 +43,13 @@ static struct {
 	struct ArcZ80 z80;
 	struct Arc6809 m6809;
 	struct ArcClock clock[CLOCKS];
-	struct Ym2203 opn;
+	struct Ym2203 opn[2];
 	struct Ym3526 opl;
 	struct Ym3812 opl2;
 	struct Opm opm;
 	struct Msm6295 oki[DECO_OKIS];
 	struct Msm5205 msm;
+	struct FmTimers opnTimers, oplTimers;  // on MAME's terms, in the mode for comparisons
 	int64_t opmAt, okiAt[DECO_OKIS];  // how far they have run, in their clocks
 	int64_t voiceAt;                  // when the MSM5205 takes its next half byte, in its own
 	uint32_t okiFrom[DECO_OKIS];      // where in its samples an MSM6295 reads from
@@ -66,7 +69,7 @@ static struct Arc6502Bus bus6502;
 static struct Arc6280Bus bus6280;
 static struct ArcZ80Bus busZ80;
 static struct Arc6809Bus bus6809;
-static struct ArcStream fm, psg, opl, opm, oki[DECO_OKIS], voice;
+static struct ArcStream fm[2], psg[2], opl, opm, oki[DECO_OKIS], voice;
 static uint64_t base;
 static bool inside;  // the processor runs, so that a Z80's time is with it
 static bool runs;    // a 6809, just now
@@ -76,6 +79,13 @@ static bool runs;    // a 6809, just now
 static int64_t cpuNow(void) {
 	return set.cpu == DECO_6502 ? side.m6502.clock : set.cpu == DECO_6280 ? side.huc.cpu.clock : set.cpu == DECO_6809 ? side.m6809.clock
 		: inside ? arcZ80Now() : side.z80.clock;
+}
+
+// The cycle in which the access under way begins. (The 6809 runs an instruction as a whole: here its access is taken for the last cycle of a load or a store
+// with a 16-bit address.)
+static int64_t busCycle(void) {
+	enum { ACCESS_6809 = 4, ACCESS_Z80 = 3 };
+	return cpuNow() + (set.cpu == DECO_6502 ? -1 : set.cpu == DECO_6809 ? ACCESS_6809 : set.cpu == DECO_Z80 ? -ACCESS_Z80 : 0);
 }
 
 static uint64_t ticksNow(void) {
@@ -88,8 +98,14 @@ static int64_t chipNow(enum Clocked chip) {
 
 // --- The chips, up to a time ---
 
+static unsigned opns(void) {
+	return !set.opn ? 0 : set.opnTwice ? 2 : 1;
+}
+
 static void opnTo(uint64_t ticks) {
-	ym2203To(&side.opn, arcCycles(&side.clock[OPN], ticks), &fm, &psg);
+	for (unsigned i = 0; i < opns(); i++) {
+		ym2203To(&side.opn[i], arcCycles(&side.clock[OPN], ticks), &fm[i], &psg[i]);
+	}
 }
 
 static void oplTo(uint64_t ticks) {
@@ -142,7 +158,11 @@ static void lines(void) {
 		arc6280Line(&side.huc, HUC6280_IRQ2, chips);
 		break;
 	case DECO_Z80: side.z80.irq = side.asks != 0; break;
-	case DECO_6809: side.m6809.irq = chips, side.m6809.firq = side.asks & ASKS_LATCH; break;
+	case DECO_6809: {
+		uint8_t const latch = side.asks & ASKS_LATCH;
+		side.m6809.irq = set.chipsFast ? latch : chips, side.m6809.firq = set.chipsFast ? chips : latch;
+		break;
+	}
 	case DECO_NOBODY: break;
 	}
 }
@@ -157,6 +177,32 @@ static void nmi(void) {
 	}
 }
 
+// MAME's timers up to a cycle of the processor. Its 6502 looks at its interrupts a cycle after an instruction's start.
+static void timersTo(int64_t cycle) {
+	if (arcMameLike && set.opn) {
+		fmTimersTo(&side.opnTimers, false, &side.clock[CPU], &side.clock[OPN], cycle);
+	}
+	if (arcMameLike && set.opl) {
+		fmTimersTo(&side.oplTimers, true, &side.clock[CPU], &side.clock[OPL], cycle);
+	}
+}
+
+static void timersWrite(struct FmTimers* t, enum Clocked chip, unsigned port, uint8_t data) {
+	if (arcMameLike) {
+		int64_t const now = busCycle();
+		timersTo(now);
+		uint64_t const at = arcTicks(&side.clock[CPU], now + (set.cpu == DECO_6809));  // (a 6809's writes count at their ends)
+		fmTimersWrite(t, chip == OPL, &side.clock[chip], side.clock[CPU].hertz, at, port, data);
+	}
+}
+
+static int64_t timersNext(void) {
+	int64_t const opn = set.opn && set.opnAsks ? fmTimersNext(&side.opnTimers, false, &side.clock[CPU], &side.clock[OPN]) : INT64_MAX;
+	int64_t const opl = set.opl && set.oplAsks ? fmTimersNext(&side.oplTimers, true, &side.clock[CPU], &side.clock[OPL]) : INT64_MAX;
+	int64_t const next = opn < opl ? opn : opl;
+	return next == INT64_MAX ? next : next - (set.cpu == DECO_6502);
+}
+
 static uint64_t earlier(uint64_t a, enum Clocked chip, int64_t clock) {
 	uint64_t const b = clock == INT64_MAX ? UINT64_MAX : arcTicks(&side.clock[chip], clock);
 	return a < b ? a : b;
@@ -166,11 +212,15 @@ static uint64_t earlier(uint64_t a, enum Clocked chip, int64_t clock) {
 static void pins(void) {
 	uint64_t next = UINT64_MAX;
 	uint8_t asks = side.asks & (ASKS_VOICE | ASKS_LATCH);
-	if (set.opn && set.opnAsks) {
-		asks |= ym2203Irq(&side.opn) ? ASKS_OPN : 0;
-		next = earlier(next, OPN, ym2203Next(&side.opn));
+	if (arcMameLike) {
+		asks |= set.opnAsks && fmTimersIrq(&side.opnTimers, false) ? ASKS_OPN : 0;
+		asks |= set.oplAsks && fmTimersIrq(&side.oplTimers, true) ? ASKS_OPL : 0;
 	}
-	if (set.opl && set.oplAsks) {
+	if (!arcMameLike && set.opn && set.opnAsks) {
+		asks |= ym2203Irq(&side.opn[0]) ? ASKS_OPN : 0;
+		next = earlier(next, OPN, ym2203Next(&side.opn[0]));
+	}
+	if (!arcMameLike && set.opl && set.oplAsks) {
 		asks |= (set.opl2 ? ym3812Irq(&side.opl2) : ym3526Irq(&side.opl)) ? ASKS_OPL : 0;
 		next = earlier(next, OPL, set.opl2 ? ym3812Next(&side.opl2) : ym3526Next(&side.opl));
 	}
@@ -187,7 +237,8 @@ static void pins(void) {
 		side.asks = asks;
 		lines();
 	}
-	int64_t const event = next == UINT64_MAX ? INT64_MAX : arcCycles(&side.clock[CPU], next) + 1;
+	int64_t const timers = arcMameLike ? timersNext() : INT64_MAX, others = next == UINT64_MAX ? INT64_MAX : arcCycles(&side.clock[CPU], next) + 1;
+	int64_t const event = timers < others ? timers : others;
 	if (runs && event < side.m6502.event) {
 		arc6809Stop();                 // (it has no event of its own: decoSoundTo runs it from one to the next)
 	}
@@ -239,10 +290,11 @@ static void voiceNext(void) {
 
 static void event(int64_t now) {
 	uint64_t const ticks = arcTicks(&side.clock[CPU], now);
-	if (set.opn && set.opnAsks) {
+	timersTo(now + (set.cpu == DECO_6502));
+	if (!arcMameLike && set.opn && set.opnAsks) {
 		opnTo(ticks);
 	}
-	if (set.opl && set.oplAsks) {
+	if (!arcMameLike && set.opl && set.oplAsks) {
 		oplTo(ticks);
 	}
 	if (set.opm && set.opmAsks) {
@@ -276,7 +328,7 @@ static enum DecoPart partAt(uint32_t address, unsigned* port) {
 // The YM2203's ports, after a write to its register 7 or one of theirs
 static void opnPorts(uint8_t n, uint8_t before) {
 	enum { MODES = 7, PORT_A = 14, OUTPUT_A = 0x40 };
-	const uint8_t* const regs = side.opn.psg.regs;
+	const uint8_t* const regs = side.opn[0].psg.regs;
 	for (unsigned i = 0; i < 2; i++) {
 		bool const out = regs[MODES] & OUTPUT_A << i;
 		if (n == PORT_A + i ? out : n == MODES && (before ^ regs[MODES]) & OUTPUT_A << i) {
@@ -307,14 +359,25 @@ static uint8_t readAt(uint32_t address) {
 	uint8_t data = 0;
 	enum DecoPart const part = partAt(address, &port);
 	switch (part) {
-	case DECO_OPN:
+	case DECO_OPN: case DECO_OPN_2:
 		opnTo(ticksNow());
-		data = ym2203Read(&side.opn, port & 1, chipNow(OPN));
+		data = ym2203Read(&side.opn[part - DECO_OPN], port & 1, chipNow(OPN));
+		if (arcMameLike && !(port & 1) && part == DECO_OPN) {
+			enum { FLAGS = 3 };
+			timersTo(busCycle());
+			data = (uint8_t) ((data & ~FLAGS) | side.opnTimers.flags);
+		}
 		pins();
 		break;
 	case DECO_OPL:
 		oplTo(ticksNow());
 		data = set.opl2 ? ym3812Read(&side.opl2, port & 1) : ym3526Read(&side.opl, port & 1);
+		if (arcMameLike && !(port & 1)) {
+			enum { IRQ = 0x80, FIRST = 0x40, SECOND = 0x20 };
+			timersTo(busCycle());
+			data = (uint8_t) ((data & ~(IRQ | FIRST | SECOND)) | (fmTimersIrq(&side.oplTimers, true) ? IRQ : 0) | (side.oplTimers.flags & 1 ? FIRST : 0)
+				| (side.oplTimers.flags & 2 ? SECOND : 0));
+		}
 		pins();
 		break;
 	case DECO_OPM:
@@ -327,11 +390,8 @@ static uint8_t readAt(uint32_t address) {
 		data = decoOkiRead(&side.oki[part - DECO_OKI]);
 		break;
 	case DECO_LATCH:
-		data = side.latch, side.pending = 0;
-		if (side.asks & ASKS_LATCH) {
-			side.asks &= (uint8_t) ~ASKS_LATCH;
-			lines();
-		}
+		data = side.latch;
+		decoSoundTaken();
 		break;
 	case DECO_WAITS:
 		data = !side.pending;
@@ -349,13 +409,17 @@ static void writeAt(uint32_t address, uint8_t data) {
 	unsigned port = 0;
 	enum DecoPart const part = partAt(address, &port);
 	switch (part) {
-	case DECO_OPN:
+	case DECO_OPN: case DECO_OPN_2:
 		opnTo(ticksNow());
 		{
-			uint8_t const modes = side.opn.psg.regs[7];
-			ym2203Write(&side.opn, port & 1, data, chipNow(OPN));
-			if (set.ports && port & 1) {
-				opnPorts(side.opn.address, modes);
+			struct Ym2203* const opn = &side.opn[part - DECO_OPN];
+			uint8_t const modes = opn->psg.regs[7];
+			ym2203Write(opn, port & 1, data, chipNow(OPN));
+			if (part == DECO_OPN) {
+				timersWrite(&side.opnTimers, OPN, port & 1, data);
+			}
+			if (set.ports && port & 1 && part == DECO_OPN) {
+				opnPorts(opn->address, modes);
 			}
 		}
 		pins();
@@ -367,6 +431,7 @@ static void writeAt(uint32_t address, uint8_t data) {
 		} else {
 			ym3526Write(&side.opl, port & 1, data);
 		}
+		timersWrite(&side.oplTimers, OPL, port & 1, data);
 		pins();
 		break;
 	case DECO_OPM:
@@ -404,11 +469,13 @@ static void write16(uint16_t address, uint8_t data) {
 }
 
 static uint8_t in(uint16_t port) {
-	return set.portsProgram ? set.program[port] : set.read ? set.read(0x10000 | port) : 0;
+	return set.portsProgram ? set.program[port] : set.portMask ? readAt(0x10000u | (port & set.portMask)) : set.read ? set.read(0x10000 | port) : 0;
 }
 
 static void out(uint16_t port, uint8_t data) {
-	if (set.write) {
+	if (set.portMask) {
+		writeAt(0x10000u | (port & set.portMask), data);
+	} else if (set.write) {
 		set.write(0x10000 | port, data);
 	}
 }
@@ -466,8 +533,17 @@ uint64_t decoSoundNow(void) {
 	return ticksNow();
 }
 
+bool decoSoundSees(uint64_t ticks) {
+	return isThere(&side.clock[CPU], busCycle(), ticks, set.mameRate ? set.mameRate : 1);
+}
+
+bool decoSoundIsOver(uint64_t ticks) {
+	return isOver(&side.clock[CPU], busCycle() + (set.cpu == DECO_6809), ticks, set.mameRate ? set.mameRate : 1);
+}
+
 void decoSoundTo(uint64_t ticks) {
-	int64_t const until = arcCycles(&side.clock[CPU], ticks);
+	int64_t const until = set.mameRate && arcMameLike ? cyclesBefore(&side.clock[CPU], ticks, set.mameRate) - (set.cpu == DECO_6502)
+		: arcCycles(&side.clock[CPU], ticks);
 	inside = true;
 	switch (set.cpu) {
 	case DECO_6502: arc6502Run(&side.m6502, &bus6502, until); break;
@@ -499,6 +575,18 @@ void decoSoundLatch(uint64_t ticks, uint8_t data) {
 	side.pending = 1;
 	if (set.latchIrq) {
 		side.asks |= ASKS_LATCH;
+		lines();
+	}
+}
+
+uint8_t decoSoundLatched(void) {
+	return side.latch;
+}
+
+void decoSoundTaken(void) {
+	side.pending = 0;
+	if (side.asks & ASKS_LATCH) {
+		side.asks &= (uint8_t) ~ASKS_LATCH;
 		lines();
 	}
 }
@@ -607,7 +695,11 @@ static void loaded(void) {
 	case DECO_6809: arc6809Loaded(&side.m6809); break;
 	case DECO_NOBODY: break;
 	}
-	ym2203Loaded(&side.opn);
+	for (unsigned i = 0; i < 2; i++) {
+		ym2203Loaded(&side.opn[i]);
+		arcStreamLoaded(&fm[i]);
+		arcStreamLoaded(&psg[i]);
+	}
 	ym3526Loaded(&side.opl);
 	ym3812Loaded(&side.opl2);
 	decoOpmLoaded(&side.opm);
@@ -619,6 +711,8 @@ static void loaded(void) {
 		arcStreamLoaded(&oki[i]);
 	}
 	msm5205Loaded(&side.msm);
+	fmTimersLoaded(&side.opnTimers, &side.clock[OPN]);
+	fmTimersLoaded(&side.oplTimers, &side.clock[OPL]);
 	side.voiceAt = side.voiceAt < -1000 || side.voiceAt > 200000 ? 0 : side.voiceAt;
 	side.rest %= (uint32_t) base;
 	side.pending = side.pending != 0, side.second &= set.voiceKind == DECO_VOICE_LATE ? 3 : 1, side.silent = side.silent != 0, side.voiceAsks = side.voiceAsks != 0;
@@ -626,8 +720,6 @@ static void loaded(void) {
 	for (unsigned i = 0; i < 2 * (DECO_OKIS + 1); i++) {
 		side.level[i / 2][i % 2] = side.level[i / 2][i % 2] > FULL ? FULL : side.level[i / 2][i % 2];
 	}
-	arcStreamLoaded(&fm);
-	arcStreamLoaded(&psg);
 	arcStreamLoaded(&opl);
 	arcStreamLoaded(&opm);
 	arcStreamLoaded(&voice);
@@ -654,9 +746,9 @@ void decoSoundLoad(const struct DecoSound* sound, uint64_t ticksSecond) {
 	case DECO_NOBODY: break;
 	}
 	arcStatePart(&side, sizeof(side), loaded);
-	if (set.opn) {
-		arcStreamPart(&fm);
-		arcStreamPart(&psg);
+	for (unsigned i = 0; i < opns(); i++) {
+		arcStreamPart(&fm[i]);
+		arcStreamPart(&psg[i]);
 	}
 	if (set.opl) {
 		arcStreamPart(&opl);
@@ -680,15 +772,17 @@ void decoSoundPower(void) {
 	double const rate = rateOf();
 	memset(&side, 0, sizeof(side));
 	clocksSet();
-	ym2203Power(&side.opn);
-	side.opn.ssg.sample = (uint8_t) psgClocks();
+	for (unsigned i = 0; i < 2; i++) {
+		ym2203Power(&side.opn[i]);
+		side.opn[i].ssg.sample = (uint8_t) psgClocks();
+		arcStreamSet(&fm[i], (double) set.opn / YM2203_FM, rate, set.fmGain);
+		arcStreamSet(&psg[i], (double) set.opn / psgClocks(), rate, set.psgGain);
+	}
 	ym3526Power(&side.opl);
 	ym3812Power(&side.opl2);
 	decoOpmPower(&side.opm);
 	decoOpmReset(&side.opm);
 	msm5205Reset(&side.msm);
-	arcStreamSet(&fm, (double) set.opn / YM2203_FM, rate, set.fmGain);
-	arcStreamSet(&psg, (double) set.opn / psgClocks(), rate, set.psgGain);
 	arcStreamSet(&opl, (double) set.opl / YM3526_SAMPLE, rate, set.oplGain);
 	arcStreamSet(&opm, (double) set.opm / OPM_CLOCKS, rate, set.opmGain);
 	arcStreamSet(&voice, (double) set.voice / VOICE_CLOCKS, rate, set.voiceGain * 8);
@@ -732,15 +826,15 @@ unsigned decoSoundFrame(uint64_t ticks, int32_t* sums) {
 		}
 	}
 	if (set.opm || set.opn || set.opl) {
-		n = (set.opm ? opm.count : set.opn ? psg.count : opl.count) - 1;
+		n = (set.opm ? opm.count : set.opn ? psg[0].count : opl.count) - 1;
 	} else {
 		uint64_t const due = ticks * PLAIN_RATE + side.rest;
 		n = (unsigned) (due / base), side.rest = (uint32_t) (due % base);
 	}
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
-	if (set.opn) {
-		arcStreamMix(&fm, sums, n);
-		arcStreamMix(&psg, sums, n);
+	for (unsigned i = 0; i < opns(); i++) {
+		arcStreamMix(&fm[i], sums, n);
+		arcStreamMix(&psg[i], sums, n);
 	}
 	if (set.opl) {
 		arcStreamMix(&opl, sums, n);
@@ -768,8 +862,12 @@ unsigned decoSoundFrame(uint64_t ticks, int32_t* sums) {
 	case DECO_6809: side.m6809.clock -= passed[CPU]; break;
 	case DECO_NOBODY: break;
 	}
-	if (set.opn) {
-		ym2203Frame(&side.opn, passed[OPN]);
+	if (arcMameLike) {
+		fmTimersFrame(&side.opnTimers, ticks, passed[OPN]);
+		fmTimersFrame(&side.oplTimers, ticks, passed[OPL]);
+	}
+	for (unsigned i = 0; i < opns(); i++) {
+		ym2203Frame(&side.opn[i], passed[OPN]);
 	}
 	if (set.opl && set.opl2) {
 		ym3812Frame(&side.opl2, passed[OPL]);
