@@ -27,6 +27,7 @@ enum {
 };
 enum { VIDEO = 0x800000, VIDEO_COLORS = 0x840000, VIDEO_REGS = 0x860000, SHARED_AT = 0xC00000, SHARED_SPACE = 2 * SHARED, SUB_SHARED = 0x200000 };
 enum { PIN_BLANK, PIN_LINE, BLANK_LEVEL = 1 };
+enum { MEDAL_FRAMES = 20 };               // from one medal the hopper pays to the next
 #define NEVER INT64_MAX
 
 static struct {
@@ -47,7 +48,8 @@ static struct {
 	uint8_t outputs, touched;
 	uint8_t message[PANEL_BYTES], bits;  // what the panel says, and how many of its bits are out
 	uint8_t replan, late;
-	uint8_t spare[7];
+	uint8_t medal;                    // one is passing the hopper's eye
+	uint8_t spare[6];
 } board;
 static uint16_t memory[0x8000];
 static struct {
@@ -246,7 +248,7 @@ static void subWrite(uint32_t at, uint8_t data) {
 		board.shared[at - SUB_SHARED] = data;
 	}
 }
-static uint8_t coinsRead(void) {  // a coin passes two eyes; the hopper's own sees one every twentieth picture
+static uint8_t coinsRead(void) {  // a coin passes two eyes
 	uint8_t const data = (uint8_t) *hw.switches;
 	uint8_t first = 1, second = 1;
 	if (board.coinFrom) {
@@ -261,7 +263,7 @@ static uint8_t coinsRead(void) {  // a coin passes two eyes; the hopper's own se
 	} else if (!(data & 1)) {
 		board.coinFrom = board.sub.clock;
 	}
-	uint8_t const hopper = !(board.outputs & 1) && !(board.frames % 20);
+	uint8_t const hopper = arcMameLike ? !(board.outputs & 1) && !(board.frames % MEDAL_FRAMES) : board.medal;
 	return (uint8_t) ((data & ~7) | hopper << 2 | second << 1 | first);
 }
 static uint8_t subIn(enum H83007Port n) {
@@ -341,7 +343,7 @@ static void stateLoaded(void) {
 	if (board.bits >= PANEL_BYTES * FRAME_BITS) {    // (all are out)
 		board.bits = PANEL_BYTES * FRAME_BITS, board.bit = NEVER;
 	}
-	board.late &= 1, board.replan = 0;
+	board.late &= 1, board.medal &= 1, board.replan = 0;
 }
 static void unload(void) {
 	memset(&hw, 0, sizeof(hw));
@@ -520,6 +522,7 @@ static void frame(void) {
 	clocksSet();
 	drawn = 0;
 	board.frames++;
+	board.medal = !(board.outputs & 1) && !(board.frames % MEDAL_FRAMES);   // (it goes on past the eye when the motor stops)
 	if (!board.late) {
 		board.blank = TICKS_BLANK;
 		blankSet(true);
