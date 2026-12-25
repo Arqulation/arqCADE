@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
 
 #include "cpush3.h"
+#include "waits.h"
 
+#include <stddef.h>
 #include <string.h>
 
 enum {
@@ -443,6 +445,7 @@ static uint32_t highRead(unsigned at, int size) {
 		uint8_t const pins = portRead((at - PORT_DATA) / 2);
 		return size == 1 ? pins : (uint32_t) pins << 8;
 	}
+	answerUntil = NEVER;                       // these change by the program, or when a run is over: an event, or a pin that the board moves
 	uint32_t const value = get(self->high + at, size);
 	return at == SCSSR2 ? value | SCIF_EMPTY : value;  // (what is sent goes nowhere, at once)
 }
@@ -647,23 +650,29 @@ static inline uint32_t load(struct ArcSh3* p, uint32_t address, int size, uint32
 	return value;
 }
 
-static inline void store(struct ArcSh3* p, uint32_t address, uint32_t data, int size, uint32_t* ram, uint32_t ramSize, int64_t* clock, uint32_t pc) {
+// (whether it changed anything, or may have)
+static inline bool store(struct ArcSh3* p, uint32_t address, uint32_t data, int size, uint32_t* ram, uint32_t ramSize, int64_t* clock, uint32_t pc) {
 	uint32_t const at = (address & PHYSICAL) - SDRAM;
 	if (__builtin_expect(at < ramSize, 1)) {
 		touch(p, address, DIRTY, clock);
+		bool changes;
 		if (size == 4) {
+			changes = ram[at / 4] != data;
 			ram[at / 4] = data;
 		} else if (size == 2) {
 			uint16_t const half = (uint16_t) data;
+			changes = halfAt(ram, at & ~1u) != half;
 			memcpy((uint8_t*) ram + ((at & ~1u) ^ 2), &half, 2);
 		} else {
+			changes = ((const uint8_t*) ram)[at ^ 3] != (uint8_t) data;
 			((uint8_t*) ram)[at ^ 3] = (uint8_t) data;
 		}
-		return;
+		return changes;
 	}
 	now = *clock - bus->flat, p->pc = pc;
 	otherWrite(address, data, size);
 	*clock = now + bus->flat;
+	return true;
 }
 
 #define RN r[op >> 8 & 15]
@@ -671,11 +680,33 @@ static inline void store(struct ArcSh3* p, uint32_t address, uint32_t data, int 
 #define LOAD1(a) load(p, (a), 1, ram, ramSize, &clock, pc)
 #define LOAD2(a) load(p, (a), 2, ram, ramSize, &clock, pc)
 #define LOAD4(a) load(p, (a), 4, ram, ramSize, &clock, pc)
-#define STORE1(a, d) (stored = true, store(p, (a), (d), 1, ram, ramSize, &clock, pc))
-#define STORE2(a, d) (stored = true, store(p, (a), (d), 2, ram, ramSize, &clock, pc))
-#define STORE4(a, d) (stored = true, store(p, (a), (d), 4, ram, ramSize, &clock, pc))
+#define STORE1(a, d) (stored |= store(p, (a), (d), 1, ram, ramSize, &clock, pc))
+#define STORE2(a, d) (stored |= store(p, (a), (d), 2, ram, ramSize, &clock, pc))
+#define STORE4(a, d) (stored |= store(p, (a), (d), 4, ram, ramSize, &clock, pc))
 #define FETCH(a) halfAt(code, (a) - codeFirst)
 #define TAKES(more, inMame) (clock += bus->flat ? (inMame) : (more))  // clocks besides an instruction's one: by the manual, and (flat) as MAME has them
+
+// Which register a loop counts down that does nothing else: NOPs, one DT, and BF or BF/S (with a NOP in its slot) back to its start; or -1. pc: behind the
+// BF, or where the slot is
+static __attribute__((noinline)) int countsDown(const uint32_t* code, uint32_t codeFirst, uint32_t codeSize, uint32_t target, uint32_t pc) {
+	int n = -1;
+	if (target - codeFirst >= codeSize || pc - codeFirst >= codeSize || pc < target + 2) {
+		return -1;
+	}
+	unsigned const back = halfAt(code, pc - 2 - codeFirst);
+	if (back >> 8 != 0x8B && (back >> 8 != 0x8F || halfAt(code, pc - codeFirst) != 0x0009)) {
+		return -1;
+	}
+	for (uint32_t at = target; at < pc - 2; at += 2) {
+		unsigned const op = halfAt(code, at - codeFirst);
+		if ((op & 0xF0FF) == 0x4010 && n < 0) {
+			n = op >> 8 & 15;
+		} else if (op != 0x0009) {
+			return -1;
+		}
+	}
+	return n;
+}
 
 // Runs until stopAt, or something that has to be looked at. It ends only between instructions that lie in different lines of the cache, and at jumps
 // (flat: between any two, but for a jump and its slot).
@@ -693,8 +724,10 @@ static void execute(struct ArcSh3* p) {
 	const uint32_t* code = NULL;         // what instructions lie in, for addresses from codeFirst on
 	uint32_t codeFirst = 0, codeSize = 0, codeLine = 15;  // (codeLine: 0 for uncached code, each of whose instructions is an access of its own)
 	bool stored = true;
-	uint32_t loop = 1, loopT = 0, loopR[16];  // the last short jump back, and what the registers were then, if they are known
-	int64_t loopClock = 0;
+	uint32_t loop = 1, loopT = 0, loopR[16], loopOthers[17];  // the last short jump back, and what the registers were then, if they are known
+	int64_t loopClock = 0, loopOnce = 0;  // when that was, and how long the round before it took
+	int64_t loopBack = 0, loopCharged = 0;  // and what the bus was at
+	uint32_t loopArea = 0, loopRow = 0;
 	bool loopKnown = false;
 	asked = true;
 
@@ -825,21 +858,36 @@ slotIllegal:
 	goto line;
 
 jump:
-	// A short loop that came round with nothing stored, nothing asked of the board that may change, and all registers as they were, will do the
-	// same until something happens: as many whole turns of it are passed over as there is time for.
+	// A short loop that came round with nothing changed in memory, nothing asked of the board that may change, and all registers as they were, will do the
+	// same until something happens: as many whole turns of it are passed over as there is time for, once two of them took as long. (A loop that calls a
+	// function stores the same on the stack each time.) One that only counts a register down is passed over as far as its last turn.
 	if (pc - target <= NEAR) {
 		if (target != loop || stored || asked) {
-			loop = target, loopKnown = stored = asked = false;
+			loop = target, loopKnown = stored = asked = false, loopOnce = 0;
 			steady = NEVER;
 		} else {
-			if (loopKnown && t == loopT && !memcmp(r, loopR, sizeof(loopR))) {
+			_Static_assert(offsetof(struct ArcSh3, t) - offsetof(struct ArcSh3, bank) == sizeof(loopOthers), "every register but R0 to R15 and T");
+			if (loopKnown && t == loopT && !memcmp(p->bank, loopOthers, sizeof(loopOthers)) && !arcWaitsRun) {
 				int64_t const end = steady < stopAt ? steady : stopAt, once = clock - loopClock;
-				if (end > clock) {
-					clock += (end - clock) / once * once;
+				// (the marks of the bus's timing either move along with each round or stay)
+				int64_t const back = p->backUntil - loopBack, charged = p->chargedAt - loopCharged;
+				bool const same = once == loopOnce && (!back || back == once) && (!charged || charged == once) && p->lastArea == loopArea && p->lastRow == loopRow;
+				int64_t turns = once > 0 && same && end > clock ? (end - clock) / once : 0;
+				loopOnce = once;
+				if (turns && memcmp(r, loopR, sizeof(loopR))) {
+					int const n = countsDown(code, codeFirst, codeSize, target, pc);
+					if (n >= 0 && loopR[n] == r[n] + 1) {
+						turns = turns < (int64_t) r[n] - 1 ? turns : (int64_t) r[n] - 1;
+						r[n] -= (uint32_t) turns;
+					} else {
+						turns = 0;
+					}
 				}
+				clock += turns * once, p->backUntil += turns * back, p->chargedAt += turns * charged;
 			}
-			memcpy(loopR, r, sizeof(loopR));
+			memcpy(loopR, r, sizeof(loopR)), memcpy(loopOthers, p->bank, sizeof(loopOthers));
 			loopT = t, loopClock = clock, loopKnown = true;
+			loopBack = p->backUntil, loopCharged = p->chargedAt, loopArea = p->lastArea, loopRow = p->lastRow;
 			steady = NEVER;
 		}
 	}
