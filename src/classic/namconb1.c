@@ -570,6 +570,10 @@ static bool load(char* problem, size_t size) {
 	arcStatePart(objects, sizeof(objects), NULL);
 	arcStreamPart(&voices);
 	memset(board.kept, 0xFF, KEPT);
+	const struct ArcMemory* const first = arcMemory("eeprom");       // (what the guns' boards were delivered with: where the guns point, and the settings)
+	if (first && first->size >= KEPT) {
+		memcpy(board.kept, first->data, KEPT);
+	}
 	return true;
 }
 

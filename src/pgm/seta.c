@@ -396,7 +396,11 @@ static bool memoryMap(const struct SetaArea* a, uint8_t* pageOf) {
 	} else if (a->kind == SETA_PALETTE2) {
 		hw.palette2 = words;
 	} else if (a->kind == SETA_KEPT) {
+		const struct ArcMemory* const first = arcMemory("nvram");    // (what a gun board was delivered with: where its guns point)
 		arcKept = (struct ArcKept) { (uint8_t*) words, n * 2 };
+		if (first && first->size == arcKept.size) {
+			memcpy(words, first->data, first->size);
+		}
 	}
 	return true;
 }

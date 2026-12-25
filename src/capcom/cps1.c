@@ -823,6 +823,10 @@ static bool load(char* problem, size_t size) {
 		if (!hw.clockRam) {
 			return false;
 		}
+		const struct ArcMemory* const first = arcMemory("timekeeper");
+		if (first && first->size == M48T35_SIZE) {
+			memcpy(hw.clockRam, first->data, M48T35_SIZE);
+		}
 		arcKept = (struct ArcKept) { hw.clockRam, M48T35_SIZE };
 		arcStatePart(&calendar, sizeof(calendar), NULL);
 	}
