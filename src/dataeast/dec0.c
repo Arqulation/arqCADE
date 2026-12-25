@@ -550,6 +550,9 @@ static uint32_t four(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint8_t sprites[HEIGHT][WIDTH];
 	uint8_t lines[MAPS][WIDTH];
 	uint32_t colors[COLORS];

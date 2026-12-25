@@ -88,6 +88,9 @@ static void acknowledge(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned i = 0; i < ACROSS * HEIGHT; i++) {
 		unsigned const low = board.dots[i], high = board.dots[HALF + i];
 		uint32_t* const to = arcPicture + i / ACROSS * arcOutput.width + i % ACROSS * 4;

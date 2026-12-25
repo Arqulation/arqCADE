@@ -272,7 +272,11 @@ static void show(void) {
 	enum Look const look = hw.machine->look;
 	if (look == KANEKO) {
 		kanSpritesDraw(&sprites, &hw.sprites, board.list, LIST);
-	} else if (look == COPIED) {
+	}
+	if (arcPictureSkipped) {  // (what the sprites' chip has drawn stays for the next picture)
+		return;
+	}
+	if (look == COPIED) {
 		arcCanvasStart(&canvas, NOTHING);
 		copiedDraw(&canvas);
 	}

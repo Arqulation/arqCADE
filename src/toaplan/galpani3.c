@@ -228,6 +228,9 @@ static const struct Order {
 static void draw(void) {
 	uint32_t ready[CHIPS][CHIP_COLORS + 1];
 	rleDraw(&sprites, &hw.sprites, board.list, SPRITES, board.registers);
+	if (arcPictureSkipped) {  // (what the sprites' chip has drawn stays for the next picture)
+		return;
+	}
 	for (unsigned i = 0; i < CHIPS; i++) {
 		for (unsigned n = 0; n <= CHIP_COLORS; n++) {
 			ready[i][n] = readyOf(&graps[i], n);

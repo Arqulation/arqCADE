@@ -176,6 +176,9 @@ static void draw(void) {
 	for (unsigned i = 0; i < 2; i++) {
 		rleDraw(&sprites[i], &hw.sprites[i], board.taken[i], SPRITES, board.registers[i]);
 	}
+	if (arcPictureSkipped) {  // (what the sprites' chip has drawn stays for the next picture)
+		return;
+	}
 	for (int y = 0; y < HEIGHT; y++) {
 		const uint16_t *const first = rleLine(&sprites[0], y), *const second = rleLine(&sprites[1], y);
 		uint32_t* const out = arcPicture + y * WIDTH;

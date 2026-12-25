@@ -686,7 +686,7 @@ void williamsFrame(int64_t frame) {
 		s.cpu[n].clock -= cycles[n];
 	}
 	for (unsigned i = 0; i < DACS; i++) {
-		if (i == FIRST_DAC || (i == SECOND_DAC ? hw.w.kind == WILLIAMS_NARC : hw.w.kind != WILLIAMS_ADPCM)) {
+		if (i == FIRST_DAC || (i == SECOND_DAC ? hw.w.kind == WILLIAMS_NARC : hw.w.kind != WILLIAMS_ADPCM && !isMusic())) {  // (a music board's words have a time of their own)
 			arcDacFrame(&s.dac[i], cycles[i && hw.cpus > 1]);
 		}
 	}

@@ -152,6 +152,9 @@ static uint32_t hueOf(uint8_t color) {     // two bits of light that all three s
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[PALETTE + 2] = { [RADAR_HUES] = 0xFF0000, [RADAR_HUES + 1] = 0xFFFF00 };
 	struct ArcCanvas canvas = { .dots = dots, .width = SIDE, .height = SIDE, .right = SIDE, .top = TOP, .bottom = TOP + HEIGHT };
 	stripesDraw();

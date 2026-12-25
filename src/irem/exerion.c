@@ -133,6 +133,9 @@ static void lettersDraw(struct ArcCanvas* c) {
 }
 
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	end = end < TOP + HEIGHT ? end : TOP + HEIGHT;
 	if (end <= drawn) {
 		return;

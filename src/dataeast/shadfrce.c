@@ -125,6 +125,9 @@ static void drawTo(unsigned line) {
 
 // The whole picture takes its colors as they are when the blank begins.
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		hues[i] = hue(board.colors[i]);

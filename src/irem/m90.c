@@ -155,6 +155,9 @@ static void copyLines(uint16_t* front, uint16_t* rear, unsigned line) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	int const width = hw.machine->width, height = hw.machine->height;
 	bool const round = turned();
 	uint32_t colors[NUMBER + 1];

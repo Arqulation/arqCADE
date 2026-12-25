@@ -253,6 +253,9 @@ static void spritesDraw(bool turned) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const uint8_t* const r = board.registers;
 	bool const turned = r[7] & TURNED;
 	unsigned const shift = turned ? 0x3F8 : 8;

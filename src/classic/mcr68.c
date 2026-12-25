@@ -453,6 +453,9 @@ static void spritesDraw(unsigned priority) {  // the first in the list are the l
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	void (*const draw)(bool) = hw.m->kind == ZWACKERY ? paintedDraw : tilesDraw;
 	draw(false);
 	spritesDraw(0);

@@ -226,6 +226,9 @@ static void lineDraw(int y) {
 }
 
 static void paint(int from, int to) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[BLACK + 1] = { 0 };
 	for (unsigned i = 0; i <= M72_NUMBER; i++) {
 		const uint8_t* const c = board.colors[i >> 8] + (i & 0xFF) * 2;

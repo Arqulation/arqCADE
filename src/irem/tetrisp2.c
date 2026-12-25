@@ -206,6 +206,9 @@ static void behindSet(uint8_t* behind) {                 // for each priority of
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint8_t behind[16];
 	bool const turned = board.controls[CONTROL] & TURNED;
 	bool const mirrored = turned != (hw.kind == NNDMSEAL);  // (its screen is seen in a mirror)

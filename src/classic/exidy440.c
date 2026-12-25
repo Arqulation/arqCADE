@@ -167,6 +167,9 @@ static void drawTo(unsigned last, int64_t at) {  // the lines up to this one, as
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[256];
 	for (unsigned i = 0; i < 256; i++) {
 		unsigned const word = board.colors[board.colorsOut][2 * i] << 8 | board.colors[board.colorsOut][2 * i + 1];

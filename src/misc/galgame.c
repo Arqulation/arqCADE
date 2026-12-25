@@ -113,6 +113,9 @@ static uint8_t acknowledge(unsigned lines) {
 // --- The picture ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	memset(arcPicture, 0, (size_t) arcOutput.width * SIZE * sizeof(arcPicture[0]));
 	for (unsigned i = 0; i < board.count[0]; i++) {
 		arcPicture[(board.dots[0][i][0] >> 7) * arcOutput.width + (board.dots[0][i][1] >> 7)] = 0xFFFFFF;  // (the monitor lies on its side)

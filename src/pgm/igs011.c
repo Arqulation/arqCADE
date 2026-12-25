@@ -356,6 +356,9 @@ static void rowDraw(uint32_t* to, unsigned y, int whole, const uint8_t* top, con
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t pens[COLORS];
 	uint8_t top[0x100];
 	for (unsigned i = 0; i < COLORS; i++) {

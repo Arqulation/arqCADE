@@ -42,6 +42,9 @@ static struct ArcStream recordings;
 // --- Picture: as it is at the blank ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turned = board.lines & TURNED;
 	for (unsigned y = 0; y < HEIGHT; y++) {
 		unsigned const line = turned ? HEIGHT - 1 - y : y;

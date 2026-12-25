@@ -221,6 +221,9 @@ static struct Arc8048Bus mcuBus = { .lines = 0x7FF, .ram = 0x7F, .in = mcuIn, .o
 // --- Picture ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[0x100];
 	for (unsigned i = 0; i < 0x100; i++) {
 		unsigned const c = board.palette[i], red = c >> 5, green = c >> 2 & 7;

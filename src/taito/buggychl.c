@@ -201,6 +201,9 @@ static void sprites(bool turnX, bool turnY) {  // the last in the list is in fro
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turnX = board.control & 2, turnY = board.control & 1, narrow = board.control & 4, sky = board.control & 8;
 	uint8_t dots[256][8][8];
 	for (unsigned c = 0; c < 256; c++) {

@@ -221,6 +221,9 @@ static void bodiesDraw(void) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS + 1];
 	struct ArcCanvas canvas = { .dots = more, .width = arcOutput.width, .height = arcOutput.height };
 	size_t const count = (size_t) canvas.width * (size_t) canvas.height;

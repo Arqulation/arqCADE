@@ -107,6 +107,9 @@ static void origins(unsigned across[LAYERS], unsigned down[LAYERS]) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	struct ArcCanvas canvas = { .dots = dots, .width = SIDE, .height = SIDE, .right = SIDE, .top = TOP, .bottom = TOP + HEIGHT };
 	void (*const sprites)(struct ArcCanvas*, bool) = hw.league ? leagueSpritesDraw : spritesDraw;
 	unsigned across[LAYERS], down[LAYERS];

@@ -51,6 +51,9 @@ static struct ArcCell cellOf(unsigned column, unsigned row) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t dots[WIDTH * HEIGHT];
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = HEIGHT };
 	arcCanvasStart(&canvas, 0);

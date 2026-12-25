@@ -204,6 +204,9 @@ static void mapLine(unsigned map, unsigned y, uint16_t* to, bool solid) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	unsigned const on = board.video[PLACES / 2 + 1];
 	static uint32_t colors[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {

@@ -110,6 +110,9 @@ static void moreShow(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const struct TecmoMix mixes[2] = {
 		{ .priorityAt = 8, .blendAt = 10, .colorAt = 4, .rear = 0xB00, .front = 0xA00, .text = 0x900, .sprites = 0x800, .rearLit = 0x300, .frontLit = 0x200, .textLit = 0x100,
 			.spritesLit = 0, .spritesThin = 0x1000, .frontThin = 0x1100, .floor = 0xB00, .floorLit = 0x300 },

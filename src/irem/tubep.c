@@ -170,6 +170,9 @@ static void roadLine(unsigned line, uint16_t* to) {
 }
 
 static void lineDraw(unsigned line) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint16_t dots[WIDTH];
 	bool const turned = board.outs & OUT_TURNED;  // (MAME leaves the picture as it is)
 	uint32_t* const to = arcPicture + (turned ? HEIGHT - 1 - (line - TOP) : line - TOP) * WIDTH;
@@ -411,7 +414,7 @@ static void stateLoaded(void) {
 	}
 	if (hw.road) {
 		arcDacLoaded(&board.dac, STEPS), msm5205Loaded(&board.voice), arcStreamLoaded(&spoken);
-		board.edge = board.edge > 0 && board.edge <= TICKS_FRAME ? board.edge : 48 * VOICE_TICKS;
+		board.edge = board.edge >= 0 && board.edge <= TICKS_FRAME ? board.edge : 48 * VOICE_TICKS;
 	}
 	board.painter.held = 0;
 	voiceNext();

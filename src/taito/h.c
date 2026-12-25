@@ -231,6 +231,9 @@ static uint32_t five(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	static uint16_t picture[TC0080_HEIGHT][TC0080_WIDTH];
 	static uint32_t shown[COLORS];

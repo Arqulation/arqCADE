@@ -403,6 +403,9 @@ static void layersLine(int line, int textLineAt, uint16_t* dots, uint8_t* front)
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t sprites[SIDE_Y][WIDTH];
 	uint32_t colors[COLORS + 1];
 	bool const turn = turned();

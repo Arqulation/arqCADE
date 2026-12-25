@@ -98,6 +98,9 @@ static void acknowledge(void) {
 }
 
 static void draw(unsigned y) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* const to = arcPicture + (y - hw.top) * SIDE;
 	const struct Sheet* sheet = hw.sheets;
 	for (unsigned across = SIDE; across--;) {

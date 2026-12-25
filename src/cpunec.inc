@@ -253,10 +253,13 @@ static void stop(void) {
 	wanted = cpu.clock;
 }
 
+enum { LONG_AGO = -1000000 };
+
 static void frame(struct ArcNec* p, int64_t cycles) {
 	p->cpu.clock -= cycles;
 	for (unsigned i = 0; ON_CHIP && i < NEC_TIMERS; i++) {
-		p->cpu.at[i] -= p->cpu.at[i] == INT64_MAX ? 0 : cycles;
+		int64_t const at = p->cpu.at[i] == INT64_MAX ? INT64_MAX : p->cpu.at[i] - cycles;
+		p->cpu.at[i] = at < LONG_AGO ? LONG_AGO : at;  // (as long ago as that only on a chip that is held)
 	}
 	if (arcMameLike) {
 		cutsFrame(p, cycles);
@@ -267,6 +270,9 @@ static void loaded(struct ArcNec* p, struct ArcNecBus* b) {
 	bus = b;
 	cpu = p->cpu;
 	necLoaded();
+	for (unsigned i = 0; ON_CHIP && i < NEC_TIMERS; i++) {  // (one that was due as the frame ended asks in the next)
+		cpu.at[i] = p->cpu.at[i] < LONG_AGO ? 0 : p->cpu.at[i];
+	}
 	p->cpu = cpu;
 	p->gap = p->gap < 0x10000 || p->gap >> 40 || (p->cut >> 40 && p->cut >> 40 != -1) ? 0 : p->gap;
 }

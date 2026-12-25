@@ -82,6 +82,9 @@ static void bodiesDraw(struct ArcCanvas* c, const uint8_t* list, unsigned bytes,
 }
 
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	end = end < HEIGHT ? end : HEIGHT;
 	if (end <= drawn) {
 		return;

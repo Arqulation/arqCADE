@@ -94,6 +94,9 @@ static void drawTo(unsigned last) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[8];
 	for (unsigned i = 0; i < 8; i++) {
 		unsigned const c = board.colors[i];

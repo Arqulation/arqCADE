@@ -309,6 +309,9 @@ static void sprite(uint16_t* over, const uint8_t* s) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t over[HEIGHT * SIDE];
 	memset(over, 0, sizeof(over));
 	for (unsigned i = SPRITES_SIZE / 4; i-- > 0;) {

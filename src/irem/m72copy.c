@@ -188,6 +188,9 @@ static uint32_t color(unsigned n) {
 }
 
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static void (*const draw[KINDS])(struct ArcCanvas* c) = { bodiesTon, bodiesModular, bodiesHharry };
 	int const from = drawn, width = hw.copy->width;
 	end = end < HEIGHT ? end : HEIGHT;

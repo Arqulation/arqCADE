@@ -273,6 +273,9 @@ static uint32_t four(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint8_t sprites[HEIGHT][WIDTH];
 	static uint32_t hues[MAPS + 1][256];  // of each map and the sprites, by a dot as the chips give it
 	const struct Machine* const m = hw.machine;

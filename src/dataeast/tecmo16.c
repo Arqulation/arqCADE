@@ -108,6 +108,9 @@ static void spritesDraw(const uint16_t* s) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const struct TecmoMix mix = { .priorityAt = 10, .blendAt = 9, .colorAt = 4, .lowest = true, .rear = 0x300, .front = 0x200, .text = 0x100, .sprites = 0,
 		.rearLit = 0x700, .frontLit = 0x600, .textLit = 0x500, .spritesLit = 0x400, .spritesThin = 0x800, .frontThin = 0x900, .floor = 0x300, .floorLit = 0x700 };
 	static uint32_t hues[COLORS];

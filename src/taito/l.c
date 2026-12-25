@@ -577,6 +577,9 @@ static uint32_t five(unsigned high, unsigned low) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t picture[TC0090_HEIGHT][TC0090_WIDTH];
 	uint32_t shown[TC0090_COLORS + 1];
 	for (unsigned i = 0; i < TC0090_COLORS; i++) {

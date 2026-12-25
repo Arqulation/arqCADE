@@ -422,6 +422,9 @@ static void power(void) {
 // --- The picture ---
 
 static void line(unsigned y) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint8_t over[WIDTH + 16];  // (from 8 dots before the picture's first)
 	uint16_t dots[WIDTH];
 	unsigned const row = board.turnY ? 255 - y : y, half = board.colors * 256u;

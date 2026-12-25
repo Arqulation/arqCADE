@@ -599,6 +599,9 @@ static void srdarwinSprites(bool flipped) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	bool const cobra = m->kind == COBRACOM, chips = m->map == NOWHERE;
 	bool const flipped = m->kind == OSCAR || cobra ? bac06Flipped(&board.chip[0]) : board.flip;

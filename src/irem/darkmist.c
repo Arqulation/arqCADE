@@ -94,6 +94,9 @@ static void bodiesDraw(struct ArcCanvas* c) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = HEIGHT };
 	uint32_t colors[COLORS + 1];
 	for (unsigned i = 0; i < COLORS; i++) {

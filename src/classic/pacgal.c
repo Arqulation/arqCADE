@@ -122,6 +122,9 @@ static void spritesDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	memset(dots, 0, sizeof(dots));
 	if (board.stars & 0x20) {
 		starsDraw();

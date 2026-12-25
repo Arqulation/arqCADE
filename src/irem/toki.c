@@ -134,6 +134,9 @@ static void drawTo(int end) {
 }
 
 static void pictureShow(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const c = board.ram[PALETTE / 2 + i];

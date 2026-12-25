@@ -74,6 +74,9 @@ static void subTo(uint64_t ticks) {
 
 // Four dots to a byte, whose lower bits are in its lower half. Each picture's PROM gives three bits of color, and the two are joined
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	end = end < HEIGHT ? end : HEIGHT;
 	if (end <= drawn) {
 		return;

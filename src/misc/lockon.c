@@ -495,6 +495,9 @@ static void lamp(void) {                           // the lamp in the cabinet th
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	struct ArcCanvas canvas = { .dots = hw.picture, .width = WIDTH, .height = HEIGHT, .right = WIDTH, .bottom = HEIGHT };
 	uint32_t colors[COLORS];
 	buffer();

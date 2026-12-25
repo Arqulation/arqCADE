@@ -343,6 +343,9 @@ static void sprite(const uint8_t* s, unsigned code, int x, int y, uint8_t rank, 
 
 static void show(void) {
 	// From the back to the front, by scene
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const uint8_t orders[4][13] = {
 		{ BACK + 3, SPRITES_OF + 6, FRONT + 3, BACK + 2, FRONT + 2, BACK + 1, SPRITES_OF + 3, FRONT + 1, SPRITES_OF + 0, SPRITES_OF + 2, BACK + 0, SPRITES_OF + 1, FRONT + 0 },
 		{ BACK + 3, FRONT + 3, SPRITES_OF + 3, SPRITES_OF + 2, BACK + 2, BACK + 1, SPRITES_OF + 1, FRONT + 1, FRONT + 2, SPRITES_OF + 0, BACK + 0, FRONT + 0, KINDS },

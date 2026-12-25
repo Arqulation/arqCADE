@@ -181,6 +181,9 @@ static void lettersDraw(unsigned line, uint32_t* to) {
 
 // The lines that are over at a time, with the colors that they have then
 static void linesTo(uint64_t ticks) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	unsigned const lines = (unsigned) (ticks / TICKS_LINE), last = lines < BLANK_LINES ? 0 : lines - BLANK_LINES;
 	for (; drawn < last && drawn < HEIGHT; drawn++) {
 		uint32_t* const to = arcPicture + drawn * WIDTH;

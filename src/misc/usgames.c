@@ -95,6 +95,9 @@ static void writeOther(uint16_t at, uint8_t data) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	struct Crtc6845Picture picture;
 	memset(arcPicture, 0, WIDTH * HEIGHT * sizeof(*arcPicture));
 	if (!crtc6845Picture(&board.crtc, &picture)) {

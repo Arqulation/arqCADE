@@ -78,6 +78,9 @@ static uint32_t hue(uint32_t c) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t hues[COLORS];
 	uint32_t const front = hue(board.front);
 	for (unsigned i = 0; i < COLORS; i++) {

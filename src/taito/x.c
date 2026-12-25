@@ -264,6 +264,9 @@ static uint32_t five(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t picture[X1001_HEIGHT][X1001_WIDTH];
 	static uint32_t shown[COLORS];
 	for (int y = hw.rom.top; y < hw.rom.bottom; y++) {

@@ -209,6 +209,9 @@ static uint16_t dots[WIDTH * WIDTH], pens[HUES / 4][4], seen[HUES / 4][4];
 static struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = WIDTH };
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const uint8_t* const letters = board.ram + (hw.versus ? 0x1000 : 0x2000);
 	const uint8_t* const s = board.ram + (hw.versus ? 0x1800 : 0x2A00);
 	int const moveX = hw.versus ? 0 : -8, moveY = hw.versus ? 0 : 7;

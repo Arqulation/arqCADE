@@ -244,6 +244,9 @@ static void drawTo(unsigned line) {
 }
 
 static void drawColors(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t rgb[2 * S16_COLORS], other[2][64];
 	s16Colors(board.video.color, S16_COLORS, rgb);
 	// What the VDP's own converter puts out, as measured on one: plain, and in a shadow

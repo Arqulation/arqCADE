@@ -499,6 +499,9 @@ static void power(void) {
 }
 
 static void drawLine(unsigned line) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	cps2VideoLine(&video, &sprites, line, board.gfxRam, hw.gfx, hw.gfxSize, arcPicture + (line - CPSVIDEO_FIRST) * CPSVIDEO_WIDTH);
 }
 

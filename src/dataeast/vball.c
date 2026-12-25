@@ -64,6 +64,9 @@ static unsigned scrollNow(void) {
 }
 
 static void lineDraw(unsigned line) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turned = !(board.high & 1);
 	unsigned const y = turned ? 255 - line : line, down = (board.bank & 0x40u) << 2 | board.scrollDown;
 	unsigned across = scrollNow() + 4;

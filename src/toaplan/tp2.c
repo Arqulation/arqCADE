@@ -332,6 +332,9 @@ static uint32_t five(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t shown[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const c = board.color[i];

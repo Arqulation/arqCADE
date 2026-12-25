@@ -1382,6 +1382,9 @@ static void spritesDraw(int top, int bottom) {
 
 // The picture from where it was drawn to up to a line
 static void drawTo(int bottom) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	int const to = bottom < BOTTOM ? bottom : BOTTOM;
 	if (to <= drawn) {
 		return;

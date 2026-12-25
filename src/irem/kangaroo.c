@@ -56,6 +56,9 @@ static uint64_t nowTicks(void) {
 // --- Drawing ---
 
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t const shown[8] = { 0x000000, 0x0000FF, 0x00FF00, 0x00FFFF, 0xFF0000, 0xFF00FF, 0xFFFF00, 0xFFFFFF };
 	end = end < HEIGHT ? end : HEIGHT;
 	const uint8_t* const r = board.registers;

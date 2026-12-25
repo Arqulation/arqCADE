@@ -146,6 +146,9 @@ static void spritesDraw(struct ArcCanvas* c) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	enum { SHOWN = 0x10 };
 	static uint32_t hues[PALETTE / 2];
 	enum Kind const kind = hw.machine->kind;

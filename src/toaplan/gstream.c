@@ -249,6 +249,9 @@ static void spriteDraw(const uint16_t* s, int right, int down, bool direct) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	if (hw.machine->kind == MOSAIC) {
 		for (unsigned y = 0; y < hw.machine->height; y++) {
 			for (unsigned x = 0; x < WIDTH; x++) {

@@ -88,6 +88,9 @@ static void unpack(uint32_t tile, uint8_t to[256]) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const c = board.palette[i], green = c >> 10 & 31, blue = c >> 5 & 31, red = c & 31;

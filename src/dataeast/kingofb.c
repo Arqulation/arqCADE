@@ -211,6 +211,9 @@ static void lettersDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	arcCanvasStart(&canvas, 0);
 	backDraw();
 	spritesDraw();

@@ -72,6 +72,9 @@ static uint32_t colorOf(unsigned pen) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	enum { SIZE = 256 };
 	static uint16_t dots[SIZE * WIDTH];
 	struct ArcCanvas c = { .dots = dots, .width = WIDTH, .height = SIZE };

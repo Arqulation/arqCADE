@@ -281,6 +281,9 @@ static void twinPicksSet(uint8_t (*picks)[8]) {
 }
 
 static void sideDraw(unsigned s, unsigned left) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint8_t picks[16][8];
 	for (unsigned y = 0; y < hw.down; y++) {
 		memset(bodies[y], 0, hw.across * 2u), memset(maps[y], 0, hw.across * 2u), memset(has[y], 0, hw.across);

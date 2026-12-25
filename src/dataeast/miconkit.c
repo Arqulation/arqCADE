@@ -150,6 +150,9 @@ static void power(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned y = 0; y < HEIGHT; y++) {
 		const uint8_t* const line = board.bitmap + (size_t) ((y + TOP) / 2) * LINE_BYTES;
 		for (unsigned x = 0; x < WIDTH; x++) {

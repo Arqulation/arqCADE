@@ -30,7 +30,7 @@ static inline void dogFrame(struct Dog* d, uint32_t ticks) {
 
 static inline void dogLoaded(struct Dog* d, uint32_t ticksOfSecond) {
 	int64_t const most = DOG_SECONDS * (int64_t) ticksOfSecond;
-	d->bites = d->bites == INT64_MAX || (d->bites >= 0 && d->bites <= most) ? d->bites : most;
+	d->bites = d->bites == INT64_MAX || (d->bites >= 0 && d->bites <= most + ticksOfSecond) ? d->bites : most;
 }
 
 #endif

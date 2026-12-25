@@ -503,6 +503,9 @@ static void fieldDraw(unsigned field, bool turned, int y, uint32_t* out) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turned = !hw.machine->backwards && board.control[0] & 0x80;
 	unsigned const mask = hw.machine->maps == TILE_FIRST ? 31 : 15;
 	huesMake();

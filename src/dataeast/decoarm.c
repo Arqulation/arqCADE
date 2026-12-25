@@ -1073,6 +1073,9 @@ static void huesMake(void) {
 }
 
 static void drawTo(int bottom) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	int const to = bottom < BOTTOM ? bottom : BOTTOM;
 	if (to <= drawn) {

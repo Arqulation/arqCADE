@@ -236,6 +236,9 @@ static void drawNow(void) {
 }
 
 static void drawColors(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t rgb[2 * COLORS];
 	s16Colors(board.color, COLORS, rgb);
 	for (unsigned i = 0; i < S16_WIDTH * S16_HEIGHT; i++) {

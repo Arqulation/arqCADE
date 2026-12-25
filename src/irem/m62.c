@@ -216,6 +216,9 @@ static void drawSprites(struct ArcCanvas* c, bool turned, bool above) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turned = (board.flip ^ ~*hw.port[SWITCHES2]) & FLIP;
 	struct ArcCanvas c = { .dots = dots, .width = arcOutput.width, .height = HEIGHT };
 	arcCanvasStart(&c, 0);

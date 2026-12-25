@@ -166,6 +166,9 @@ static void bodyDraw(const uint16_t* s) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	unsigned const count = (unsigned) m->width * m->height, across = m->order == BY_COLUMNS ? 0 : SCREEN - 128;
 	static uint32_t colors[COLORS];

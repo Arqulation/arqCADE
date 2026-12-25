@@ -94,6 +94,9 @@ static uint16_t mixed(uint16_t dot, uint16_t sprite) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[COLORS];
 	static struct ArcCell (*const cells[LAYERS])(unsigned, unsigned) = { textCell, frontCell, rearCell };
 	const struct ArcTiles* const tiles[LAYERS] = { &hw.text, &hw.front, &hw.rear };

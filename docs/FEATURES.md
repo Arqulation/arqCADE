@@ -13,8 +13,8 @@ for us). "Here" is this tree; what is marked untested was written that day.
 | Dials, trackballs, pedals, second sticks | yes | yes | yes, with a mouse for each player (untested beyond the first) |
 | Mahjong panels | keyboard | not documented | keyboard, or a cursor along the keys on a pad, with buttons for the calls (tried in 4 games) |
 | DIP switches as options, test and service switches | its own menu | yes | yes |
-| Save states, rewind | yes, by game | yes | yes, the same every time |
-| Run-ahead, preemptive frames, netplay | not documented | yes | run-ahead of two frames, also with a second instance, shows the right picture in RetroArch 1.22.2 (8 games); preemptive frames ran without input only; netplay kept in step for 2,500 frames (3 games, checked every 30 frames); hidden frames are not drawn on Taito F3, System 32, PGM, CV1000, Seibu SPI and Neo Geo, and are on the other boards |
+| Save states, rewind | yes, by game | yes | yes; 313 games of 144 board files went on from one as without it, to the byte (tests/skiptest.c) |
+| Run-ahead, preemptive frames, netplay | not documented | yes | run-ahead of two frames, also with a second instance, shows the right picture in RetroArch 1.22.2 (8 games); preemptive frames ran without input only; netplay kept in step for 2,500 frames (3 games, checked every 30 frames); hidden frames are not drawn on Neo Geo and 153 board files (tests/skiptest.c), and are on some 50 others |
 | High scores by hiscore.dat | a plugin | yes | yes, in any memory the main processor writes to: 143 of 157 games of as many boards found theirs and had it back |
 | Cheats from the frontend | its own | yes, and its own | yes, in any memory the main processor writes to |
 | Main processor's clock | yes | yes | 25 to 400% |

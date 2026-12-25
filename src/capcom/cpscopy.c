@@ -624,6 +624,9 @@ static void capcomList(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static struct CpsVideo shown;
 	const struct Machine* const m = hw.machine;
 	if (hw.config.objects) {                                 // (as MAME does with it)
@@ -657,6 +660,9 @@ static void show(void) {
 
 // The one with a CPS-A, whose lines are drawn as they go by
 static void linesRun(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned i = 0; i < CPSVIDEO_LINES; i++) {
 		unsigned const line = (CPSVIDEO_VBLANK + i) % CPSVIDEO_LINES;
 		bool const seen = line >= CPSVIDEO_FIRST && line < CPSVIDEO_VBLANK;

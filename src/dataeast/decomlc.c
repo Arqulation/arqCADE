@@ -429,6 +429,9 @@ static void lineDraw(int y, uint32_t* out) {  // the nearest block first
 }
 
 static void drawTo(int bottom) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	int const to = bottom < BOTTOM ? bottom : BOTTOM;
 	if (to > drawn && huesOld) {
 		for (unsigned i = 0; i < COLORS; i++) {

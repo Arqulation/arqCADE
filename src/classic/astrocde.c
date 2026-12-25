@@ -90,6 +90,9 @@ static int64_t lineAt(unsigned line) {               // where in a frame a line 
 // --- The picture ---
 
 static void lineDraw(unsigned y) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* const to = &arcPicture[y * WIDTH];
 	unsigned const row = (y + LINES - TOP) % LINES;
 	bool const isSeen = row < board.seen;

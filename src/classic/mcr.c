@@ -553,6 +553,9 @@ static void lettersDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	if (hw.m->family == SCROLLS) {
 		scrolledDraw();
 		spritesLater();

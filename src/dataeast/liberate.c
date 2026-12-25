@@ -204,6 +204,9 @@ static void lanesDraw(uint8_t behind) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint8_t const how = board.registers[HOW];
 	arcCanvasStart(&canvas, BLACK);
 	if (!(how & NO_BACK)) {

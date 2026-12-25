@@ -149,6 +149,9 @@ static void rearDraw(int from, int to) {
 }
 
 static void paint(int from, int to) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[512];
 	for (unsigned i = 0; i < 512; i++) {
 		const uint8_t* const c = board.colors + (i >> 8) * 0x400 + (i & 0xFF);

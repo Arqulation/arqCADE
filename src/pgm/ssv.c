@@ -225,6 +225,9 @@ static void pictureTo(int line) {
 }
 
 static void pictureShow(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const uint32_t* const shades = (const uint32_t*) (const void*) colors;
 	for (unsigned y = 0; y < hw.is->height; y++) {
 		uint32_t* const to = arcPicture + (size_t) y * hw.is->width;

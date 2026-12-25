@@ -657,6 +657,9 @@ static void darken(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	flipped = board.flip && (*hw.port[DSW1] & 0x40);
 	memset(dots, 8, sizeof(dots));
 	memset(covered, 0, sizeof(covered));

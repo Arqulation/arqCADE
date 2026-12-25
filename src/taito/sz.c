@@ -719,6 +719,9 @@ static void stacked(const uint8_t* order) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	int const top = m->top;
 	uint16_t const all = tc0480Order(&big);

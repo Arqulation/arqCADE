@@ -170,6 +170,9 @@ static void bodiesDraw(struct ArcCanvas* c) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t dots[DOTS], bodies[DOTS];
 	static uint8_t picture[DOTS];
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = HEIGHT }, bodyCanvas = { .dots = bodies, .width = WIDTH, .height = HEIGHT };

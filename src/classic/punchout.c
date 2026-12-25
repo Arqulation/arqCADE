@@ -133,6 +133,9 @@ static void secondShow(uint8_t* out) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint8_t screens[2][SIDE * TALL];
 	const uint8_t* const r = board.ram;
 	mapShow(screens[0], &hw.tiles[0], r + (hw.isArm ? UPPER : VIDEO), 32, NULL, -1);

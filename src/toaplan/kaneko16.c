@@ -391,6 +391,9 @@ static void highLine(int y, uint32_t* out) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	enum { NOTHING = 0xFFFF };
 	const struct Machine* const m = hw.machine;
 	for (int y = 0; y < m->height; y++) {

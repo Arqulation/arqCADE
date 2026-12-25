@@ -199,6 +199,9 @@ static void drawTo(int line) {                               // with it; nothing
 	hw.drawn = until;
 }
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const uint8_t parts[16] = { 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, 15, 15 };
 	uint32_t colors[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
@@ -711,7 +714,7 @@ static void stateLoaded(void) {
 	board.commandWaits &= 1, board.answerWaits &= 1, board.topWaits &= 1, board.late &= 1, board.scan = 0;
 	board.blankAsks &= 1, board.stripAsks &= 1, board.answerAsks &= 1, board.readAsks &= 1;
 	board.asks = board.asks < 0 || board.asks > ASKS ? 0 : board.asks;
-	board.dog = board.dog < 0 || board.dog > PATIENCE ? PATIENCE : board.dog;
+	board.dog = board.dog < 0 || board.dog > PATIENCE + FRAME ? PATIENCE : board.dog;
 	board.place = board.place < 0 || board.place >= TURN ? 0 : board.place;
 	linesSet();
 	banksSet();

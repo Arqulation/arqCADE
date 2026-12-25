@@ -94,6 +94,9 @@ static void spritesDraw(struct ArcCanvas* c) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	enum { NOTHING = 0x100 };
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDE, .height = SIDE };
 	arcCanvasStart(&canvas, NOTHING);

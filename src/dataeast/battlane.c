@@ -83,6 +83,9 @@ static uint32_t hue(uint16_t c) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t hues[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		hues[i] = hue(board.colors[i]);

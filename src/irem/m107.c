@@ -218,6 +218,9 @@ static void lineDraw(int y) {
 }
 
 static void paint(int from, int to) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const round = turned();
 	for (int y = from; y < to; y++) {
 		uint32_t* const line = arcPicture + (round ? HEIGHT - 1 - y : y) * WIDTH;

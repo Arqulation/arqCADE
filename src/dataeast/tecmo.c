@@ -140,6 +140,9 @@ static void drawTo(unsigned line) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		uint8_t const blue = board.palette[2 * i] & 15, two = board.palette[2 * i + 1];

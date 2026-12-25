@@ -56,6 +56,9 @@ static uint64_t nowTicks(void) {
 // --- Drawing ---
 
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const uint32_t* const colors = hw.colors[board.colors >> 3];
 	for (end = end < HEIGHT ? end : HEIGHT; drawn < end; drawn++) {
 		int const y = TOP + drawn;

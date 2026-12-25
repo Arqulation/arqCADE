@@ -87,6 +87,9 @@ static void bodiesDraw(struct ArcCanvas* c, unsigned which, const struct ArcTile
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t dots[WIDTH * HEIGHT];
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = HEIGHT };
 	arcCanvasStart(&canvas, board.ground);

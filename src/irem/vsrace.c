@@ -180,6 +180,9 @@ static void copyBodiesDraw(struct ArcCanvas* c) {        // f1gpbl's: a list tha
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[COLORS];
 	int const top = hw.machine->top, bottom = top + hw.machine->height;
 	struct ArcCanvas canvas = { dots, WIDTH, LINES, 0, top, WIDTH, bottom };

@@ -148,6 +148,9 @@ static void partDraw(enum Tiles part) {
 
 // The whole picture takes its colors as they are when the blank begins.
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	uint32_t hues[COLORS];
 	unsigned const count = m->base[LETTERS] || !m->front || !m->letters ? 0x300 : COLORS;

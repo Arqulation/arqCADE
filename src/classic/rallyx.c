@@ -148,6 +148,9 @@ static void shotsDraw(bool again, uint32_t* colors) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[WIDTH * HEIGHT];
 	mapsDraw();
 	shotsDraw(false, colors);

@@ -151,6 +151,9 @@ static void bodiesDraw(void) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS + 1];
 	bool const crtc = hw.machine->kind == RAIDENB;
 	const uint16_t* const c = board.scrolls;

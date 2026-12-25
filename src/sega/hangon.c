@@ -283,6 +283,9 @@ static void drawNow(void) {
 }
 
 static void drawColors(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t rgb[4 * COLORS];
 	if (hw.harrier) {
 		s16Colors(board.video.color, COLORS, rgb);

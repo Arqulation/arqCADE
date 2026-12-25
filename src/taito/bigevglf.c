@@ -206,6 +206,9 @@ static void secondAcknowledge(void) {
 // --- The picture ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		uint8_t const low = board.colors[i], high = board.colors[COLORS + i];

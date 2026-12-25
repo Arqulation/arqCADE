@@ -245,6 +245,9 @@ static void canvasesStart(uint16_t color) {
 
 // The letters over the sprites over the rest. hiding: which dots of the rest hide a sprite that is LOW; over: the others are over the letters too
 static void compose(uint16_t hiding, bool over, bool flipped) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* to = arcPicture;
 	unsigned const turn = flipped ? 0xFF : 0;
 	for (int y = 0; y < arcOutput.height; y++) {

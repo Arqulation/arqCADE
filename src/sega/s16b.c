@@ -415,6 +415,9 @@ static void drawNow(void) {
 }
 
 static void drawColors(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t rgb[2 * COLORS_MORE];
 	unsigned const count = hw.graphics.deep ? COLORS_MORE : S16_COLORS;
 	const uint16_t* const from = hw.graphics.deep ? board.ram + COLORS_AT / 2 : board.video.color;

@@ -229,6 +229,9 @@ static void colorsMake(void) {
 	colorsGood = true;
 }
 static void show(int top, int bottom) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	colorsMake();
 	for (int i = top * canvas.width; i < bottom * canvas.width; i++) {
 		arcPicture[i] = colors[canvas.dots[i] & (ATARI_COLORS - 1)];

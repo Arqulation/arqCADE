@@ -124,6 +124,9 @@ static uint32_t colorOf(unsigned at, unsigned x, unsigned y) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned at = TOP * 32; at < RAM; at++) {
 		unsigned const y = at / 32;
 		uint32_t* const to = arcPicture + (y - TOP) * arcOutput.width + at % 32 * 8;

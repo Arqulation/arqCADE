@@ -251,6 +251,9 @@ static void spritesDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	if (board.latch[PICTURE_OFF]) {
 		memset(arcPicture, 0, WIDTH * HEIGHT * sizeof(arcPicture[0]));
 		return;

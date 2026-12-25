@@ -396,6 +396,9 @@ static void spritesDraw(uint16_t* to) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t sprites[WIDE * HIGH];
 	static uint16_t rows[LAYERS][WIDE];
 	static uint32_t colors[COLORS];

@@ -229,6 +229,9 @@ static void lineDraw(int y) {
 }
 
 static void paint(int from, int to) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (int y = from; y < to; y++) {
 		for (int x = 0; x < WIDTH; x++) {
 			arcPicture[y * WIDTH + x] = hues[dots[y][x]];

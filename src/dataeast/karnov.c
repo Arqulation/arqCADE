@@ -214,6 +214,9 @@ static struct ArcCell letterCell(unsigned column, unsigned row) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint8_t over[HEIGHT][DECKARN_WIDTH];
 	unsigned const turn = board.scroll[ACROSS] & 0x8000 ? 0xFF : 0;  // (the whole is upside down then, the sprites by their own chip)
 	arcCanvasStart(&back, 0);

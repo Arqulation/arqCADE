@@ -149,6 +149,9 @@ static void lettersPut(int y, uint32_t* out) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	unsigned const less = arcMameLike;  // (MAME leaves out the landscape's last line, and each half's last column)
 	for (unsigned i = 0; i < COLOR_WORDS / 2; i++) {
 		uint16_t const* const c = board.colors + 2 * i;

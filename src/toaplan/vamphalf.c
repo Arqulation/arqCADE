@@ -404,6 +404,9 @@ static void colorsMake(void) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Screen* const screen = hw.machine->screen;
 	int const top = screen->top + (board.turned ? 4 : 0), high = screen->height;
 	memset(shown, 0, sizeof(shown));

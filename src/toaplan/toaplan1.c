@@ -190,6 +190,9 @@ static uint32_t shown(uint16_t c) {
 
 // The rows as far as `end`, as the registers are now
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[2][COLORS];
 	if (drawn >= end) {
 		return;

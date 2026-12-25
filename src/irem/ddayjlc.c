@@ -101,6 +101,9 @@ static void lettersDraw(struct ArcCanvas* c, int from, int to, bool solid) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	int const edge = arcMameLike ? 17 : 16;              // (how many dots of the letters are solid on both sides: MAME counts one more)
 	struct ArcCanvas c = { dots, WIDTH, LINES, 0, TOP, WIDTH, TOP + HEIGHT };
 	arcCanvasStart(&c, GROUND);

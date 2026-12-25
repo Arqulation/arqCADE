@@ -340,6 +340,9 @@ static void photoDraw(void) {                 // (its first dot is at its sevent
 }
 
 static void photoShow(const uint32_t* hues) { // the picture with the photo in it
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* to = arcPicture;
 	for (int y = canvas.top; y < canvas.bottom; y++) {
 		for (int x = canvas.left; x < canvas.right; x++) {

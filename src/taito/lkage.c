@@ -321,6 +321,9 @@ static void sprites(void) {  // the first in the list is in front, and keeps the
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	const uint8_t* const r = board.registers;
 	memset(over, 0, sizeof(over));

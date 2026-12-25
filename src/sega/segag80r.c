@@ -109,6 +109,9 @@ static void ground(unsigned y, uint8_t* to) {
 }
 
 static void lineShow(unsigned y) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t* const to = arcPicture + y * arcOutput.width;
 	for (unsigned x = 0; x < WIDTH; x++) {
 		unsigned const pen = dots[y][x];

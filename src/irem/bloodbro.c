@@ -165,6 +165,9 @@ static void copysBodiesDraw(void) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS + 1];
 	const struct Machine* const m = hw.machine;
 	unsigned const count = m->width * (unsigned) HEIGHT, off = hw.kind == WESTSTRY ? 0 : board.crtc[OFF];

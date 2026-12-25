@@ -281,6 +281,9 @@ static void spritesDraw(unsigned bytes, unsigned banks, unsigned right) {  // wh
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const table = hw.machine->table && port(DSW2) & hw.machine->table;
 	unsigned const turn = board.turned != table ? WIDTH - 1 : 0;
 	uint32_t* to = arcPicture;

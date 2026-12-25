@@ -99,6 +99,9 @@ static void acknowledge(void) {
 // --- The picture ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t dots[WIDTH * HEIGHT];
 	uint32_t colors[COLORS];
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = HEIGHT };

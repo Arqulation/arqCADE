@@ -170,6 +170,9 @@ static void bodiesDraw(unsigned from, unsigned to) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned y = 0; y < LINES; y++) {
 		for (unsigned x = 0; x < WIDTH; x++) {
 			dots[y][x] = hw.machine->behind;

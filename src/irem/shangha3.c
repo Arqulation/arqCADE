@@ -169,6 +169,9 @@ static void listDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t hues[2 * COLORS];
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const c = board.palette[i];

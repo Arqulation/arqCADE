@@ -167,6 +167,9 @@ static uint32_t colorOf(uint16_t x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (int y = 0; y < HEIGHT; y++) {
 		uint16_t dots[WIDTH] = { 0 };
 		uint8_t front[WIDTH] = { 0 };

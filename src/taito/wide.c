@@ -564,6 +564,9 @@ static void oldText(int y, uint16_t* line) {
 }
 
 static void oldShow(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	int const top = hw.machine->top, bottom = top + hw.machine->height;
 	static uint32_t shown[COLORS];
 	memset(over, 0, sizeof(over));
@@ -583,6 +586,9 @@ static void oldShow(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const struct Machine* const m = hw.machine;
 	int const top = m->top, bottom = top + m->height, width = m->width;
 	for (unsigned s = 0; s < m->screens; s++) {

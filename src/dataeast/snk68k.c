@@ -129,6 +129,9 @@ static struct ArcCell landscape(unsigned column, unsigned row) {
 }
 
 static void coloredShow(void) {  // 4 bits for each color
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[HUES];
 	for (unsigned i = 0; i < hw.machine->hues; i++) {
 		uint32_t const v = board.hues[i];

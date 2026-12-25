@@ -99,6 +99,9 @@ static void mapDraw(unsigned l) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	memset(dots, 0, sizeof(dots));
 	mapDraw(0);
 	jalBodies(dots[0], TOP, TOP + HEIGHT, board.work + 0x4000, &hw.bodies, 0, 7);

@@ -57,6 +57,9 @@ static uint64_t now(void) {
 // --- Picture: as it is at the blank ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned y = 0; y < HEIGHT; y++) {
 		for (unsigned x = 0; x < WIDTH; x++) {
 			unsigned const u = board.turned ? WIDTH - 1 - x : x, v = board.turned ? HEIGHT - 1 - y : y;

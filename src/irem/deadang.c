@@ -120,6 +120,9 @@ static void bodyDraw(const uint16_t* s) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS + 1];
 	struct ArcCanvas canvas = { .dots = more, .width = WIDTH, .height = HEIGHT };
 	unsigned const off = board.scrolls[SWITCHES];

@@ -277,6 +277,9 @@ static void windowLine(uint16_t* to, int line) {
 }
 
 static void pictureDraw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS];
 	uint16_t dots[WIDTH];
 	for (unsigned i = 0; i < COLORS; i++) {  // (green, red, blue)

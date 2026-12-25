@@ -112,6 +112,9 @@ static void out(uint16_t port, uint8_t data) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[COLORS];
 	if (!(arcPpiPins(&board.ppi, 2, 0xFF) & 0x20)) {  // (while the program makes a new screen)
 		memset(arcPicture, 0, WIDE * HIGH * sizeof(arcPicture[0]));

@@ -245,6 +245,9 @@ static void drawYard(struct ArcCanvas* c, bool turned) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static void (*const how[])(struct ArcCanvas*, bool) = { drawMoon, drawMoon, drawRace, drawRace, drawRace, drawAngel, drawYard };
 	bool const turned = (is(ALPHA) ? board.flip : board.flip ^ ~*hw.port[SWITCHES2]) & FLIP;
 	struct ArcCanvas c = { .dots = dots, .width = arcOutput.width, .height = arcOutput.height };

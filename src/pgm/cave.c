@@ -494,6 +494,9 @@ static void spritesDraw(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint32_t colors[COLORS];
 	const struct Machine* const m = hw.machine;
 	unsigned order[LAYERS], layers = 0;

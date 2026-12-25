@@ -103,6 +103,9 @@ static void pictureTo(int line) {
 	}
 }
 static void pictureShow(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	unsigned const first = hw.later ? 0 : 1;
 	for (unsigned y = 0; y < HEIGHT; y++) {
 		for (unsigned x = 0; x < WIDTH; x++) {

@@ -110,6 +110,9 @@ static uint32_t shown(uint16_t c) {
 
 // The rows as far as `end`, as the registers are now
 static void drawTo(int end) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const turned = board.latch[0] & TURNED;
 	uint32_t colors[COLORS];
 	if (drawn >= end) {

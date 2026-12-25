@@ -118,6 +118,9 @@ static void taken(unsigned line) {
 // --- The picture ---
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	uint32_t colors[COLORS];
 	const uint16_t *const behind = back[!board.written], *const before = front[!board.written];
 	for (unsigned i = 0; i < COLORS; i++) {

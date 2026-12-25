@@ -160,7 +160,7 @@ void exidyCvsdLoaded(struct ExidyCvsd* c) {
 	for (unsigned i = 0; i < CVSD_VOICES; i++) {
 		struct ExidyVoice* const v = &c->voices[i];
 		v->level = v->level < -64ll * ONE || v->level > 64ll * ONE ? 0 : v->level;
-		v->slope = v->slope < FLATTEST || v->slope > STEEPEST ? FLATTEST : v->slope;
+		v->slope = v->slope < 0 || v->slope > STEEPEST ? FLATTEST : v->slope;  // (0 before its first sound)
 		v->from &= 0x3FFFF, v->total &= 0x7FFFF;
 		v->at &= 0xFFFFF, v->left &= 0xFFFFF;
 		v->address &= 0x1FFFF, v->counter &= 0xFFFF, v->firstAddress &= 0xFFFF, v->firstCounter &= 0xFFFF;

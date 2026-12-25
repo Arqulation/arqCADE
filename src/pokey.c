@@ -1180,6 +1180,6 @@ void pokeyBoardFrame(struct PokeySound* s, int64_t cycles) {
 void pokeyBoardLoaded(struct Pokey* p, struct PokeySound* s) {
 	pokeyLoaded(p);
 	slice = -1;
-	s->at = 0;
+	s->at = s->at < -100000 || s->at > 100000 ? 0 : s->at;  // (a frame may end a little before or behind it)
 	s->have %= POKEY_SAMPLE;
 }

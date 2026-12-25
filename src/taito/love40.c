@@ -207,6 +207,9 @@ static void sprites(const uint8_t* list, const uint8_t* end) {  // the last in t
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const uint16_t paints[4] = { 0x000, 0x1E3, 0x16C, 0x1EC };
 	bool const turned = board.control & 1;
 	unsigned const half = board.control & 8 ? 0x200 : 0;

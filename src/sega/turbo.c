@@ -276,6 +276,9 @@ static void linesTo(uint64_t ticks) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	bool const mirror = hw.kind == SEA && !arcMameLike;  // (this one is looked at in a mirror)
 	for (unsigned y = 0; y < HEIGHT; y++) {
 		uint32_t* const to = arcPicture + y * WIDTH;

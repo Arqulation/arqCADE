@@ -166,6 +166,9 @@ static void happen(int64_t now) {
 // --- The board ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	const uint16_t* from = (const uint16_t*) (const void*) &ram[(board.written[PICTURE] & 4 ? SECOND_PAGE : FIRST_PAGE) / 4];
 	for (unsigned i = 0; i < WIDTH * HEIGHT; i++) {
 		uint32_t const r = *from & 31, g = *from >> 5 & 31, b = *from >> 10 & 31;

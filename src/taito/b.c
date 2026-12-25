@@ -456,6 +456,9 @@ static uint32_t five(unsigned x) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static uint16_t picture[TC0180_HEIGHT][TC0180_WIDTH];
 	static uint32_t shown[COLORS_ALL];
 	tc0180Draw(&board.video, &hw.rom, hw.dots ? &dots : NULL, picture);

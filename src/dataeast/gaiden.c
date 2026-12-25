@@ -185,6 +185,9 @@ static const uint32_t* huesNow(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	static const struct TecmoMix mix = { .priorityAt = 10, .blendAt = 9, .colorAt = 4, .lowest = true, .rear = 0x300, .front = 0x200, .text = 0x100, .sprites = 0,
 		.rearLit = 0x700, .frontLit = 0x600, .textLit = 0x500, .spritesLit = 0x400, .spritesThin = 0x800, .frontThin = 0xA00, .floor = 0x200, .floorLit = 0x600 };
 	enum { MASK = 0x3FFF };

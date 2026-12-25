@@ -154,6 +154,9 @@ static void writeOther(uint16_t at, uint8_t data) {
 // --- The picture ---
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	struct Crtc6845Picture p;
 	bool const fine = crtc6845Picture(&board.crtc, &p), turned = board.flipped && arcMameLike;  // (it isn't turned round for the second player here)
 	for (unsigned y = 0; y < HEIGHT; y++) {

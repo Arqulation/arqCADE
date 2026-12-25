@@ -826,6 +826,9 @@ static uint32_t hue(const uint8_t* at) {
 }
 
 static void tile(unsigned code, unsigned color, bool flipX, bool flipY, int x, int y) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	if (board.turned) {
 		x = 248 - x, y = 248 - y, flipX = !flipX, flipY = !flipY;
 	}
@@ -885,6 +888,9 @@ static void objects(void) {
 }
 
 static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned i = 0; i < COLORS; i++) {
 		hues[i] = hue(board.color + 2 * i);
 	}

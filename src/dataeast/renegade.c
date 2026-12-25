@@ -242,6 +242,9 @@ static void spritesDraw(void) {
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	enum { MORE = 0x100, LINES_UP = 10 };
 	uint32_t hues[HUES];
 	for (unsigned i = 0; i < HUES; i++) {

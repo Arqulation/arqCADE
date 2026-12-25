@@ -133,6 +133,9 @@ static void pictureTo(int line) {
 }
 
 static void pictureShow(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	for (unsigned y = 0; y < hw.is->height; y++) {
 		uint32_t* const to = arcPicture + (size_t) y * hw.is->width;
 		for (unsigned x = 0; x < hw.is->width; x++) {
