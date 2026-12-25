@@ -190,6 +190,8 @@ No maker's document was found for any of these, so each of the lists below is wh
 - **The random numbers of a POKEY**: MAME's chip only runs between two of its time slices, so a program may read an old number, or the same one twice. Ours gives the number of the moment. `arcrun -mame` does as MAME.
 - **`funcube2` to `funcube5`**: a masked interrupt stays masked in the ColdFire. MAME lets those from outside through. An I2C transfer ends at once and without an answer, where MAME returns random bits.
 - **`funcube2` to `funcube5` skip what their programs ask of a small processor** that nobody has read. MAME changes the same places.
+- **The clocks of `cloak`**: two processors that wait for each other through shared memory. MAME marks both speeds as guesses, and lets either run ahead by up to a millisecond. Three of its versions are the same here as there, the others part by under one dot in forty; `jedi`, which has two processors as well, by at most one in fourteen.
+- **Levers without a spring** (`spcenctr`'s height, for one): MAME starts them at one end; here they start halfway, where a pad's stick rests.
 
 ## Processors, and circuits that are calculated
 
