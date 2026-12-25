@@ -298,7 +298,7 @@ static void pictureDraw(void) {
 			}
 		}
 		for (unsigned i = 0; i < WIDTH; i++) {
-			to[i] = colors[dots[i]];
+			to[i] = dots[i] ? colors[dots[i]] : 0;  // (black where nothing is: every map begins at 2000)
 		}
 	}
 }
