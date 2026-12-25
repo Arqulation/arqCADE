@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "waits.h"
 
 enum { FROM_PORT_0 = 0x67, FROM_PORT_1 = 0x4B, TO_PORT_0 = 0x8F };  // the CPU16's opcodes that do something
 
@@ -20,10 +21,18 @@ struct Lines {
 	bool taken;  // the instruction under way is an interrupt
 };
 
+static struct ArcWait wait_;
+
+static uint8_t otherRead(struct Lines* l, uint16_t at) {
+	uint8_t const data = l->bus->readOther ? l->bus->readOther(at) : 0xFF;
+	wait_.busy = true;
+	return data;
+}
+
 static inline uint8_t readAt(struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
 	l->chip->clock++;
-	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
+	return page ? page[at & 0xFF] : otherRead(l, at);
 }
 
 static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
@@ -35,6 +44,7 @@ static inline void writeAt(struct Lines* l, uint16_t at, uint8_t data) {
 	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
+	wait_.busy = true;
 }
 
 static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
@@ -56,6 +66,7 @@ static inline uint8_t opcodeAt(struct Lines* l, uint16_t at) {
 }
 
 static inline uint8_t vectorAt(struct Lines* l, uint16_t at) {
+	wait_.busy = true;
 	if (at == 0xFFFE && l->taken && l->bus->acknowledge) {
 		l->bus->acknowledge();
 	}
@@ -106,6 +117,7 @@ static bool own(struct Lines* l) {
 	}
 	arc6502CpuFetch(l, c, c->pc++);
 	uint8_t const operand = arc6502CpuRead(l, c, c->pc++);
+	wait_.busy = true;
 	if (opcode == TO_PORT_0) {
 		if (l->bus->out) {
 			l->bus->out(0, operand);
@@ -142,26 +154,33 @@ void arc6502Run(struct Arc6502* p, const struct Arc6502Bus* b, int64_t until) {
 	struct Lines lines = { b, p, false };
 	int64_t const outer = until_;
 	until_ = until;
+	arcWaitStart(&wait_);
 	goesOn(p);
 	while (p->clock < until_) {
 		if (p->clock >= p->event) {
 			stopped(p, isInTime(p, p->event));
 			b->event(p->clock);
 			goesOn(p);
+			wait_.busy = true;
 		}
 		if (p->held) {
 			p->clock = p->event < until ? (p->event > p->clock ? p->event : p->clock + 1) : until;
 			continue;
 		}
 		lines.taken = p->cpu.intPrev && !p->cpu.jammed;
+		uint16_t const from = p->cpu.pc;
 		if (b->kind == ARC_65C02) {
 			arc65C02CpuStep(&lines, &p->cpu);
 		} else if (b->kind != ARC_DECO_CPU16 || lines.taken || !own(&lines)) {
 			arc6502CpuStep(&lines, &p->cpu);
 		}
+		if ((uint16_t) (from - p->cpu.pc) <= ARC_WAIT_NEAR) {
+			p->clock += arcWaitTurn(&wait_, p->cpu.pc, &p->cpu, sizeof(p->cpu), p->clock, p->event < until_ ? p->event : until_);
+		}
 	}
 	stopped(p, isInTime(p, until));
 	until_ = outer;
+	arcWaitStart(&wait_);
 }
 
 void arc6502Stop(void) {

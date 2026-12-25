@@ -9,7 +9,9 @@
 // without; rounding looks at the sum, not at the product alone, for the half that goes to the even number; and IDLE waits for an interrupt.
 
 #include "cpu2105.h"
+#include "waits.h"
 
+#include <stddef.h>
 #include <string.h>
 
 enum { Z = 1, N = 2, V = 4, C = 8, S = 16, Q = 32, MV = 64, SS = 128 };  // ASTAT
@@ -87,6 +89,9 @@ static void loopPop(void) {
 	}
 }
 
+static struct ArcWait wait_;
+static bool goesBack;  // by a jump, not by a loop of its own: those count
+
 static void modeSet(unsigned mode) {
 	unsigned const changed = cpu->mstat ^ mode;
 	cpu->mstat = (uint8_t) mode;
@@ -96,6 +101,7 @@ static void modeSet(unsigned mode) {
 	}
 	if (changed & TIMER && bus->timer) {
 		bus->timer(mode & TIMER);
+		wait_.busy = true;
 	}
 }
 
@@ -157,9 +163,21 @@ static inline bool holds(unsigned what) {
 
 // --- Memory ---
 
+static uint16_t otherRead(unsigned at) {
+	uint16_t const data = bus->readOther((uint16_t) at);
+	wait_.busy = true;
+	return data;
+}
+
+static uint32_t otherProgram(unsigned at) {
+	uint32_t const data = bus->programRead ? bus->programRead((uint16_t) at) : 0;
+	wait_.busy = true;
+	return data;
+}
+
 static inline uint16_t dataRead(unsigned at) {
 	unsigned const page = at >> ARC_2105_PAGE, n = at & ((1 << ARC_2105_PAGE) - 1);
-	return bus->shared[page] ? (uint16_t) (bus->shared[page][n] >> 8) : bus->read[page] ? bus->read[page][n] : bus->readOther((uint16_t) at);
+	return bus->shared[page] ? (uint16_t) (bus->shared[page][n] >> 8) : bus->read[page] ? bus->read[page][n] : otherRead(at);
 }
 
 static inline void dataWrite(unsigned at, uint16_t data) {
@@ -172,11 +190,12 @@ static inline void dataWrite(unsigned at, uint16_t data) {
 	} else {
 		bus->writeOther((uint16_t) at, data);
 	}
+	wait_.busy = true;
 }
 
 static inline uint32_t programRead(unsigned at) {
 	const uint32_t* const page = bus->program[at >> ARC_2105_PAGE];
-	return page ? page[at & ((1 << ARC_2105_PAGE) - 1)] : bus->programRead ? bus->programRead((uint16_t) at) : 0;
+	return page ? page[at & ((1 << ARC_2105_PAGE) - 1)] : otherProgram(at);
 }
 
 static void programWrite(unsigned at, uint32_t data) {
@@ -186,6 +205,7 @@ static void programWrite(unsigned at, uint32_t data) {
 	} else if (bus->programWrite) {
 		bus->programWrite((uint16_t) at, data);
 	}
+	wait_.busy = true;
 }
 
 static inline void indexStep(unsigned n, unsigned by) {
@@ -348,6 +368,7 @@ static void regSet(unsigned group, unsigned n, uint16_t data) {
 	case 9: case 11:
 		if (bus->sent) {
 			bus->sent(n == 11, data);
+			wait_.busy = true;
 		}
 		break;
 	case 12: {                                         // interrupts taken back, and made
@@ -667,6 +688,7 @@ static void one(void) {
 					pcPush(cpu->pc);
 				}
 				cpu->pc = op >> 4 & WORDS;
+				goesBack = at - cpu->pc <= ARC_WAIT_NEAR;
 				if (cpu->pc == at && !(op & 0x40000) && from != NOT_CE) {  // it waits for an interrupt
 					cpu->clock = until_ - 1;
 				}
@@ -749,6 +771,7 @@ void arc2105Run(struct Arc2105* p, const struct Arc2105Bus* b, int64_t until) {
 		return;
 	}
 	cpu = p, bus = b, until_ = until;
+	arcWaitStart(&wait_), goesBack = false;
 	interruptsLook();
 	while (cpu->clock < until_) {
 		if (cpu->idle) {
@@ -757,6 +780,12 @@ void arc2105Run(struct Arc2105* p, const struct Arc2105Bus* b, int64_t until) {
 		}
 		one();
 		cpu->clock++;
+		if (goesBack) {
+			size_t const clock = sizeof(cpu->clock);
+			_Static_assert(offsetof(struct Arc2105, clock) == 0 && sizeof(struct Arc2105) - sizeof(cpu->clock) <= ARC_WAIT_CPU, "the clock comes first");
+			goesBack = false;
+			cpu->clock += arcWaitTurn(&wait_, cpu->pc, (const char*) cpu + clock, sizeof(*cpu) - clock, cpu->clock, until_);
+		}
 	}
 }
 
