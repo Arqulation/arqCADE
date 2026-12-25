@@ -216,3 +216,4 @@ No maker's document was found for any of these, so each of the lists below is wh
 - The older CPS-B chips' register places come from MAME's table. The study (its versions page) only says that they are fixed in each version.
 - A set whose driver is GPL-2.0-only or GPL-3 needs a decision before its board is written. None so far is. Some of Taito's are GPL-2.0-or-later and one chip is LGPL-2.1-or-later, which go with this repo's own.
 - The V25's table and the two tables of `krame` are work of MAME's authors, not something read out of a chip.
+- **The outlines of the NA-1's tiles** (`zelost`): MAME keeps those a tile had when it was last written to a map, so its title lacks the upper and lower edge of its frame. Here an outline counts from the moment it changes.
