@@ -84,7 +84,7 @@ static void acknowledge(int level) {
 // row. It fills the maps' upper or lower halves.
 static void copierRuns(void) {
 	uint32_t at = (board.copier[0] & 0xFFFFF) << 1;
-	unsigned const first = board.copier[1] >> 16 & 0xFF, map = board.copier[2] >> 13 & (MAPS - 1), half = ~board.copier[2] & 1;
+	unsigned const first = board.copier[1] >> 16 & 0xFF, map = board.copier[2] >> 13 & (MAPS - 1), half = board.copier[2] & 1;
 	unsigned row = board.copier[1] & 0xFF, column = first;
 	while (at < PICTURE_ROM - 0x400) {
 		unsigned const count = hw.pictures[at], order = hw.pictures[at + 1];

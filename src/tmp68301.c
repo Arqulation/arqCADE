@@ -268,7 +268,7 @@ static bool isPort(const struct Tmp68301* t) {  // sixteen lines that the progra
 uint16_t tmp68301Read(struct Tmp68301* t, const struct Tmp68301Port* port, uint32_t at, int64_t now) {
 	unsigned const word = at >> 1 & 0x1FF;
 	if (word == PORT_DATA && isPort(t) && t->regs[DIRECTION] != 0xFFFF) {
-		return (uint16_t) ((t->regs[PORT_DATA] & t->regs[DIRECTION]) | ((port->in ? port->in() : 0) & ~t->regs[DIRECTION]));
+		return (uint16_t) ((t->regs[PORT_DATA] & t->regs[DIRECTION]) | ((port->in ? port->in() : 0xFFFF) & ~t->regs[DIRECTION]));
 	} else if (word >= SERIAL && word < SERIAL + 3 * SERIAL_STEP && word % SERIAL_STEP == DATA) {
 		return receive(t, (word - SERIAL) / SERIAL_STEP);
 	} else if (word >= TIMERS && word < TIMERS + 3 * TIMER_STEP && word % TIMER_STEP == COUNT) {

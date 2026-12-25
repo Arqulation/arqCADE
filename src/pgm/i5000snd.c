@@ -128,7 +128,7 @@ void i5000sndLoaded(struct I5000Snd* s, const struct I5000Rom* rom) {
 		msm5205Loaded(&s->voice[v].adpcm);
 		s->voice[v].place &= rom->words - 1;
 		s->voice[v].bit &= 15, s->voice[v].playing &= 1;
-		s->voice[v].bits = s->voice[v].bits == 3 ? 3 : 4;
+		s->voice[v].bits = s->voice[v].bits == 3 ? 3 : s->voice[v].bits || s->voice[v].playing ? 4 : 0;  // (0: it was never started)
 	}
 	s->at = 0;
 }
