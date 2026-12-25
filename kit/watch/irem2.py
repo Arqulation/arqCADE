@@ -123,6 +123,7 @@ BOARDS = {
 	},
 	"nova2001": {
 		"size": "256x192", "watch": [("work RAM", 0x800), ("rear map", 0x800), ("sprites", 0x800)], "places": [0xE000, ":bg_videoram", ":spriteram"],
+		"machines": {"pkunwar": [0xC000, ":bg_videoram", ":spriteram"]},
 	},
 	"pipedrm": {
 		"size": "352x240", "watch": [("work RAM", 0x2000), ("palette", 0x1000)], "places": [0x8000, 0xC000],

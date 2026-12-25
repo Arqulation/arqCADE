@@ -464,7 +464,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) HERTZ / TICKS_FRAME, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.soundRate = (double) HERTZ / hw.machine->stepTicks / steps;
-	arcWork = arcWatched[0] = (struct ArcWork) { board.work, WORK, 0xE000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { board.work, WORK, is(PENGUIN) ? 0xC000 : 0xE000 };
 	arcWatched[1] = (struct ArcWork) { board.back, VIDEO, 0 };
 	arcWatched[2] = (struct ArcWork) { board.sprites, SPRITES, 0 };
 	arcStatePart(&board, sizeof(board), stateLoaded);
