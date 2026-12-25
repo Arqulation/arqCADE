@@ -13,7 +13,7 @@ F2 System's, SemiCom's, Omega System's and others' boards of 1999 to 2002 (`vamp
 - **`boonggab`**: how its seven photo sensors follow each other when the figure is hit. One of them at a time is taken, which says how far it went.
 - **Eolith's blank**: how long its bit is there. 22 of 262 lines are taken, from the picture's end on.
 - **Eolith's register at FC400000**: what bit 8 does. `puzzlekg` sets it.
-- **`hidnc2k`**: two bits of the port at FC000000, for which MAME takes random numbers.
+- **The gradation boards' AT89C52** (`landbrka`, `landbrkb`, `hidctch2`, `hidnc2k`): what bits 8 and 9 of the port at FC000000 say. They seem to be its answers when the program hands it a byte. Its program isn't read out, another set's runs in its place, and the two bits change by chance, as in MAME.
 - **`klondkp`** draws two pictures in turn. The first one is always shown, as in MAME.
 - **`pasha2`**: its music. An AT89C52 plays it on an Atmel DREAM, of which nobody knows enough. It is silent here, as in MAME.
 - **`yorijori`** doesn't work in MAME, and not here either.
