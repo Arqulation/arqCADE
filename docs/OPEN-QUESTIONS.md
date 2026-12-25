@@ -174,6 +174,23 @@ No maker's document was found for any of these, so each of the lists below is wh
 - **`carjmbre`** (81.1%), `pengadvb` (83.6%): MAME's way to draw, as above.
 - **`eswatbl2`** (70.4%): tiles that MAME should have drawn anew.
 
+## The classics, with the later boards of Atari, Namco and Midway
+
+### Guesses that a real board, or a video of one, would settle
+
+- **When two of a machine's parts meet** (`starwars`, `esb`): MAME's lists for the beam part from ours by a dot or so. The first difference is one word that the program has or hasn't cleared yet as the frame ends.
+- **`rolcrush`, `rolcrusha`** finish loading a frame apart from MAME, whose times for the 68EC020 differ from ours.
+- **`gunfight`, `280zzzap`, `lagunar`** (with their kin) are silent: their sounds are circuits that MAME calculates part by part, which arqCADE doesn't do yet.
+- **`kinst`, `kinst2`**: the R4600 has no caches here, and each access to a ROM costs what MAME gives it. How long a real one takes to load isn't known. Other versions of these two programs are left out: MAME has them as choices of one set.
+- **`funcube`** and its followers: how long the picture's blank is (2.5 ms is MAME's guess), and what the later boards read over I2C: nothing answers there.
+- **`copsnrob`**: where on their way the guns stand at each of the codes.
+
+### On purpose not as MAME has it
+
+- **The random numbers of a POKEY**: MAME's chip only runs between two of its time slices, so a program may read an old number, or the same one twice. Ours gives the number of the moment. `arcrun -mame` does as MAME.
+- **`funcube2` to `funcube5`**: a masked interrupt stays masked in the ColdFire. MAME lets those from outside through. An I2C transfer ends at once and without an answer, where MAME returns random bits.
+- **`funcube2` to `funcube5` skip what their programs ask of a small processor** that nobody has read. MAME changes the same places.
+
 ## Processors, and circuits that are calculated
 
 - **8088** (`cpu8088.c`): as in MAME, whole words, the queue and an interrupt's entry cost no more than Intel's table for the 8086 says, which is too fast for an 8088. Otherwise than in MAME: XOR of a register into memory takes 16 cycles, not 9; opcode 82 has a carry; "less than" doesn't look at the zero flag; IMUL's flags say whether the upper half is needed; the overflow flag after a shift by CL is the last step's; HLT wakes for an interrupt that already waits.
