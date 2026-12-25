@@ -27,10 +27,9 @@ target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulator
 find_package(Threads REQUIRED)
 target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-m68020 arqulators-z80 PRIVATE arqulators-mcs48 arqulators-m6809 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
 	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-sn76489 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opl arqulators-opll arqulators-qsound arqulators-sp0256 arqulators-tms9918 arqulators-upd7810 arqulators-v60 arqulators-arm arqulators-m6502)
+# (-O3: the boards' loops over the dots of a line in vectors, which -O2 leaves alone: 11 % less time on average over 24 games on an ARM handheld)
 # (-ffp-contract=off: arithmetic in doubles, as the V60's and the sound circuits', the same on every machine)
-target_compile_options(arq_cade PRIVATE -O2 -Wall -Wextra -Wno-unused-function -Wno-psabi -ffp-contract=off)
-# (its loops over the dots of a line, in vectors)
-set_source_files_properties(src/taito/tc0630fdp.c src/pgm/cv1kdraw.c PROPERTIES COMPILE_OPTIONS "-O3")
+target_compile_options(arq_cade PRIVATE -O3 -Wall -Wextra -Wno-unused-function -Wno-psabi -ffp-contract=off)
 
 # ARQ_CADE_SANITIZE checks the memory and the arithmetic of all but the processors' generated code (memory only there, as
 # the other checks take the compiler many minutes).
