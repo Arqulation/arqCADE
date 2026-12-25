@@ -6,6 +6,7 @@
 // board was asked and when have to be the same. The Z80 has a test of its own (z80waittest.c).
 
 #include "board.h"
+#include "cpu2105.h"
 #include "cpu6502.h"
 #include "cpu6809.h"
 #include "waits.h"
@@ -152,8 +153,87 @@ static void go(uint32_t seed, bool isBig, bool runs) {
 	}
 }
 
+// The ADSP-2105, whose memories are of words
+static uint32_t words[0x4000], startWords[0x4000];
+static uint16_t data_[0x4000];
+static struct Arc2105 dsp;
+static struct Arc2105Bus dspBus;
+
+static uint16_t readDsp(uint16_t at) {
+	note(1u << 20 | at | (uint64_t) dsp.clock << 24);
+	if (next() % 9 == 0) {
+		arc2105Irq(&dsp, ARC_2105_IRQ2, next() % 2);
+	}
+	return (uint16_t) (next() % 5 ? 0 : next());
+}
+static void writeDsp(uint16_t at, uint16_t data) {
+	note(2u << 20 | at | (uint64_t) data << 48 | (uint64_t) dsp.clock << 24);
+	if (next() % 30 == 0) {
+		arc2105Stop();
+	}
+}
+static void sent(unsigned port, uint16_t data) {
+	note(3u << 20 | port | (uint64_t) data << 48 | (uint64_t) dsp.clock << 24);
+}
+static void timer(bool on) {
+	note(4u << 20 | on | (uint64_t) dsp.clock << 24);
+}
+
+static void dspProgram(void) {
+	for (unsigned at = 0; at < 0x4000;) {
+		if (roll(5) == 0 && at < 0x3FF0) {
+			unsigned const from = at;
+			startWords[at++] = 0x800000 | (roll(6) ? 0x2000 + roll(4) : 0x3000) << 4 | roll(16);  // a register from data memory,
+			for (unsigned i = roll(3); i; i--) {
+				startWords[at++] = 0x200000 | roll(0x100000);                                    // something calculated,
+			}
+			startWords[at++] = 0x180000 | from << 4 | roll(16);                                 // and back, if
+		} else {
+			startWords[at++] = roll(0x1000000);
+		}
+	}
+}
+
+static void goDsp(uint32_t seed, bool runs) {
+	arcWaitsRun = runs;
+	memcpy(words, startWords, sizeof(words));
+	memset(data_, 0, sizeof(data_));
+	memset(&dspBus, 0, sizeof(dspBus));
+	for (unsigned page = 0; page < ARC_2105_PAGES; page++) {
+		size_t const at = (size_t) page << ARC_2105_PAGE;
+		dspBus.program[page] = words + at;
+		dspBus.read[page] = at < 0x3000 ? data_ + at : NULL, dspBus.write[page] = at < 0x3000 ? data_ + at : NULL;
+	}
+	dspBus.readOther = readDsp, dspBus.writeOther = writeDsp, dspBus.sent = sent, dspBus.timer = timer;
+	noise = seed, asked = 0, rolled = seed;
+	arc2105Power(&dsp);
+	int64_t until = 0;
+	for (unsigned i = 0; i < 5 * RUNS; i++) {
+		until += 1 + roll(RUN / 5 / RUNS);
+		arc2105Run(&dsp, &dspBus, until);
+		data_[0x2000 + roll(4)] = (uint16_t) (roll(3) ? roll(65536) : 0);
+		arc2105Irq(&dsp, (enum Arc2105Line) roll(6), roll(2));
+	}
+}
+
 int main(void) {
 	unsigned apart = 0;
+	for (unsigned n = 0; n < PROGRAMS && apart < 5; n++) {
+		static uint32_t left[0x4000];
+		static uint16_t leftData[0x4000];
+		rolled = n * 7919 + 5;
+		dspProgram();
+		uint32_t const seed = roll(1u << 20);
+		goDsp(seed, true);
+		struct Arc2105 const one = dsp;
+		uint64_t const is = asked;
+		memcpy(left, words, sizeof(left)), memcpy(leftData, data_, sizeof(leftData));
+		goDsp(seed, false);
+		if (memcmp(&one, &dsp, sizeof(one)) || is != asked || memcmp(left, words, sizeof(left)) || memcmp(leftData, data_, sizeof(leftData))) {
+			printf("ADSP-2105, program %u: parts from the one that was run\n", n);
+			apart++;
+		}
+	}
 	for (unsigned big = 0; big < 2; big++) {
 		for (unsigned n = 0; n < PROGRAMS && apart < 5; n++) {
 			static uint8_t left[65536];

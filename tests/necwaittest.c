@@ -2,9 +2,10 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// The V20's, V30's and V33's loops that wait, skipped (by nec.inc) and run: random programs that are full of them, both ways. Registers, clock, memory, and what the board was asked and when have to be the same.
+// The V20's, V30's, V33's and 386's loops that wait, skipped and run: random programs that are full of them, both ways. Registers, clock, memory, and what the board was asked and when have to be the same.
 
 #include "board.h"
+#include "cpu386.h"
 #include "cpunec.h"
 #include "waits.h"
 
@@ -22,6 +23,9 @@ static unsigned roll(unsigned below) {
 static uint8_t memory[1 << 20], start[2 * ROM];
 static struct ArcNec chip;
 static struct ArcNecBus bus;
+static struct Arc386 other;     // the 386, and whether it is the one that runs
+static struct Arc386Bus otherBus;
+static bool is386;
 static uint64_t asked;
 static uint32_t noise;
 static unsigned every;
@@ -31,12 +35,13 @@ static unsigned next(void) {
 	return noise >> 12;
 }
 static void note(uint64_t what) {
-	asked = (asked ^ what ^ (uint64_t) arcNecNow() << 24) * UINT64_C(0x9E3779B97F4A7C15);
+	asked = (asked ^ what ^ (uint64_t) (is386 ? arc386Now() : arcNecNow()) << 24) * UINT64_C(0x9E3779B97F4A7C15);
 	asked ^= asked >> 29;
 }
 static uint16_t readOther(uint32_t address, uint16_t mask) {
 	note(UINT64_C(1) << 60 | address | (uint64_t) mask << 40);
 	chip.irq = next() % 9 == 0 ? !chip.irq : chip.irq;
+	other.irq = chip.irq;
 	return (uint16_t) (next() % 5 ? 0 : next());
 }
 static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
@@ -52,7 +57,7 @@ static void out(uint16_t port, uint16_t data, uint16_t mask) {
 }
 static uint8_t vector(void) {
 	note(UINT64_C(5) << 60);
-	chip.irq = 0;
+	chip.irq = other.irq = 0;
 	return 0x20;
 }
 static void event(int64_t now) {
@@ -110,6 +115,44 @@ static void begin(uint32_t seed, enum ArcNecKind kind) {
 	chip.event = 100;
 }
 
+static uint32_t read386(uint32_t at, uint32_t mask) {
+	uint32_t const data = readOther(at, (uint16_t) (mask | mask >> 16));
+	return data | data << 16;
+}
+static void write386(uint32_t at, uint32_t data, uint32_t mask) {
+	note(UINT64_C(7) << 60 | at | (uint64_t) (data & mask) << 28);
+	if (next() % 30 == 0) {
+		arc386Stop();
+	}
+}
+static uint32_t in386(uint16_t port, unsigned bytes) {
+	return in(port, (uint16_t) bytes) * 0x10001u;
+}
+static void out386(uint16_t port, uint32_t data, unsigned bytes) {
+	out(port, (uint16_t) data, (uint16_t) (bytes == 1 ? 0xFF : 0xFFFF));
+}
+
+static void go386(uint32_t seed, bool runs) {
+	begin(seed, ARC_V30);
+	arcWaitsRun = runs, is386 = true, rolled = seed;
+	memset(&otherBus, 0, sizeof(otherBus));
+	otherBus.mask = 0xFFFFF;
+	arc386Map(&otherBus, 0, ROM - 1, memory, memory);
+	arc386Map(&otherBus, ROM, 2 * ROM - 1, memory + ROM, NULL);
+	arc386Map(&otherBus, 0xF0000, 0xFFFFF, memory + 0xF0000, NULL);
+	otherBus.readOther = read386, otherBus.writeOther = write386, otherBus.in = in386, otherBus.out = out386, otherBus.vector = vector;
+	memset(&other, 0, sizeof(other));
+	arc386Power(&other);
+	int64_t until = 0;
+	for (unsigned i = 0; i < 6 * RUNS; i++) {
+		until += 1 + roll(RUN / 6 / RUNS);
+		arc386Run(&other, &otherBus, until);
+		memory[RAM + 2 * roll(4)] = (uint8_t) (roll(3) ? roll(256) : 0);
+		other.irq = chip.irq = roll(3) == 0;
+	}
+	is386 = false;
+}
+
 static void go(uint32_t seed, enum ArcNecKind kind, bool runs) {
 	arcWaitsRun = runs;
 	begin(seed, kind);
@@ -138,6 +181,22 @@ int main(void) {
 		if (memcmp(&one, &chip, sizeof(one)) || is != asked || memcmp(left, memory, sizeof(left))) {
 			printf("program %u, kind %u: clock %lld and %lld, IP %04X and %04X, asked %s\n", n, n % 3, (long long) one.cpu.clock, (long long) chip.cpu.clock,
 				one.cpu.ip, chip.cpu.ip, is == asked ? "the same" : "otherwise");
+			apart++;
+		}
+	}
+	for (unsigned n = 0; n < PROGRAMS && apart < 5; n++) {
+		static uint8_t left[sizeof(memory)];
+		rolled = n * 7919 + 3;
+		program();
+		uint32_t const seed = roll(1u << 20);
+		go386(seed, true);
+		struct Arc386 const one = other;
+		uint64_t const is = asked;
+		memcpy(left, memory, sizeof(left));
+		go386(seed, false);
+		if (memcmp(&one, &other, sizeof(one)) || is != asked || memcmp(left, memory, sizeof(left))) {
+			printf("program %u, 386: clock %lld and %lld, EIP %04X and %04X, asked %s\n", n, (long long) one.clock, (long long) other.clock, one.eip, other.eip,
+				is == asked ? "the same" : "otherwise");
 			apart++;
 		}
 	}
