@@ -423,8 +423,8 @@ static void stateLoaded(void) {
 	board.plane.at = 0;
 	board.plane.crash &= 15, board.plane.shot &= 0x7FFF, board.plane.squeal &= 0x7FFF;
 	board.second &= 1, board.late &= 1;
-	board.wake = board.wake < 0 || board.wake > 2 * WAKE ? WAKE : board.wake;
-	board.dog = board.dog < 0 || !hw.m->patience ? NEVER : board.dog;
+	board.wake = board.wake < -WAKE || board.wake > 2 * WAKE ? WAKE : board.wake;
+	board.dog = board.dog < -WAKE || !hw.m->patience ? NEVER : board.dog;
 	eventSet();
 }
 

@@ -472,7 +472,7 @@ static void stateLoaded(void) {
 	riotLoaded(&board.riot);
 	slapsticLoaded(&board.guard);
 	board.step &= 0x3FF, board.block &= 0x1FF;
-	board.wake = board.wake < 0 || board.wake > 2 * WAKE ? WAKE : board.wake;
+	board.wake = board.wake < -WAKE || board.wake > 2 * WAKE ? WAKE : board.wake;
 	board.shifted = board.shifted < -8 || board.shifted > FRAME ? 0 : board.shifted, board.shifter &= 0x7FFFFF;
 	board.soundAsked &= 1, board.mainAsked &= 1, board.bank &= 1, board.mathRuns &= 1, board.late &= 1;
 	banksSet();

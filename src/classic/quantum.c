@@ -174,7 +174,7 @@ static void stateLoaded(void) {
 	for (unsigned n = 0; n < 2; n++) {
 		pokeyBoardLoaded(&board.pokey[n], &board.pokeySound[n]);
 	}
-	board.wake = board.wake < 0 || board.wake > 2 * WAKE ? WAKE : board.wake;
+	board.wake = board.wake < -WAKE || board.wake > 2 * WAKE ? WAKE : board.wake;
 	board.late &= 1;
 }
 

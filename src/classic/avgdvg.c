@@ -527,8 +527,8 @@ void avgLoaded(struct Avg* v) {
 		}
 		v->count -= windows & 1;
 	}
-	v->runs = v->runs < 0 ? 0 : v->runs;
-	v->halts = v->halts < 0 ? 0 : v->halts;
+	v->runs = v->runs < -65536 ? 0 : v->runs;    // (a step may be left from the frame before)
+	v->halts = v->halts < -65536 ? 0 : v->halts;
 	v->sp &= 15, v->state &= 31, v->halt &= 1, v->done &= 1, v->map &= 3, v->op &= 15, v->shift &= 7, v->color &= 15;
 	v->dx &= 0x1FFF, v->dy &= 0x1FFF;
 }
