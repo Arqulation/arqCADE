@@ -396,8 +396,9 @@ static void every(int part, int of, char** names, int count) {
 			free(state), free(before);
 			ran++;
 		} else {
-			// Known: boards that aren't written yet, a set whose program isn't whole anywhere, and one that needs a chip's ROM beside it
-			static const char* const reasons[] = { "has no board for this set", "can't run this set yet", "never read out", "needs its own ROM" };
+			// Known: boards that aren't written yet, a set whose program isn't whole anywhere, and those that need a chip's ROM or a hard disk beside them
+			static const char* const reasons[] = { "has no board for this set", "can't run this set yet", "never read out", "needs its own ROM",
+				"the program inside the chip", "isn't a hard disk's image" };
 			bool right = false;
 			for (size_t k = 0; k < sizeof(reasons) / sizeof(reasons[0]); k++) {
 				right |= strstr(problem, reasons[k]) != NULL;
