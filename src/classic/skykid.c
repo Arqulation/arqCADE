@@ -285,7 +285,7 @@ static void shapesShow(struct ArcCanvas* to, unsigned colors) {
 static struct ArcCell cellOf(unsigned column, unsigned row) {   // skykid's map
 	const uint8_t* const at = &board.ram[row << 6 | column];
 	uint8_t const how = at[0x800];
-	return (struct ArcCell) { at[0] | (how & 1u) << 8, hw.pens[1][how >> 1 | (how & 1) << 6], false, false };
+	return (struct ArcCell) { at[0] | (how & 1u) << 8, hw.pens[1][(how >> 1 & 63) | (how & 1) << 6], false, false };
 }
 
 static struct ArcCell backOf(unsigned column, unsigned row) {   // pacland's map behind
@@ -559,8 +559,9 @@ static uint32_t wired(unsigned red, unsigned green, unsigned blue) {      // fou
 
 static void colorsLoad(const uint8_t* p) {
 	if (hw.kind == BARADUKE) {
+		static const uint8_t levels[16] = { 0, 14, 31, 46, 67, 81, 98, 112, 143, 157, 174, 188, 209, 224, 241, 255 };  // (2200, 1000, 470 and 220 ohms)
 		for (unsigned i = 0; i < COLORS; i++) {
-			hw.colors[i] = wired(p[i | 0x800] & 15, p[i] & 15, p[i] >> 4);
+			hw.colors[i] = (uint32_t) levels[p[i | 0x800] & 15] << 16 | (uint32_t) levels[p[i] & 15] << 8 | levels[p[i] >> 4];
 			hw.pens[0][i >> 2][i & 3] = (i & 3) == 3 ? ARC_CLEAR : (uint16_t) i;
 		}
 		return;
