@@ -12,6 +12,7 @@
 #ifndef ARQCADE_S16VIDEO_H
 #define ARQCADE_S16VIDEO_H
 
+#include "../simd.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -73,5 +74,22 @@ void s16aText(const struct S16Video* v, const struct S16Rom* rom, unsigned y, ui
 const uint16_t* s16Dots(unsigned y);  // bits 0-3 the dot, 4-9 the palette, 10-11 the priority (and 12-15 the Y Board's); 0xFFFF for none
 // arcPicture from color numbers: from count on in a shadow, 0xFFFF for black
 void s16Show(const uint16_t* picture, const uint16_t* color, unsigned count);
+
+// Sprites' dots over a line's layers, each where its priority (two bits from `shift` on) is above what is in `over`: as own | (dot & mask), or, where
+// (dot & darkMask) is darkIs, the color that is there `dark` further on. 0xFFFF is no dot.
+static inline void s16Over(const uint16_t* dots, const uint8_t* over, uint16_t shift, uint16_t darkMask, uint16_t darkIs, uint16_t dark, uint16_t own, uint16_t mask,
+	uint16_t* o) {
+	typedef int16_t Signed __attribute__((vector_size(16)));
+	for (unsigned x = 0; x < S16_WIDTH; x += 8) {
+		uint64_t look[2];
+		memcpy(look, dots + x, sizeof(look));
+		if ((look[0] & look[1]) == UINT64_MAX) {
+			continue;
+		}
+		Dots const dot = dotsLoad(dots + x), below = dotsLoad(o + x), level = (1 + (dot >> shift & 1)) * (1 + 3 * (dot >> shift >> 1 & 1));
+		Dots const where = (Dots) (dot != 0xFFFF) & (Dots) ((Signed) level > (Signed) dotsWide(over + x));
+		dotsStore(o + x, dotsPick(where, dotsPick((Dots) ((dot & darkMask) == darkIs), below + dark, (dot & mask) | own), below));
+	}
+}
 
 #endif

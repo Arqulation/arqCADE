@@ -14,6 +14,7 @@
 #include "s24.h"
 #include "s16cipher.h"
 #include "s24video.h"
+#include "../strips.h"
 #include "s5296.h"
 
 #include "opm.h"
@@ -172,9 +173,16 @@ static void timerStart(uint8_t old, int64_t now) {
 	arc68kStop();
 }
 
+static void drawLines(int top, int bottom) {
+	s24Lines(&board.video, hw.drawn + (unsigned) top, hw.drawn + (unsigned) bottom, hw.picture);
+}
+
 static void drawTo(unsigned line) {
 	line = line > S24_HEIGHT ? S24_HEIGHT : line;
-	if (hw.drawn < line) {
+	if (line == S24_HEIGHT && !hw.drawn) {
+		arcStrips(drawLines, S24_HEIGHT);
+		hw.drawn = line;
+	} else if (hw.drawn < line) {
 		s24Lines(&board.video, hw.drawn, line, hw.picture);
 		hw.drawn = line;
 	}

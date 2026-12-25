@@ -255,12 +255,7 @@ static void drawLine(unsigned y, uint16_t* o) {
 	} else {
 		// (A line of the first 8255 says whether a sprite's last color darkens or lights what is behind it.)
 		uint16_t const other = board.portB & 0x40 ? COLORS : 2 * COLORS;
-		for (unsigned x = 0; x < S16_WIDTH; x++) {
-			uint16_t const dot = dots[x];
-			if (dot != SCALER_NONE && 1u << (dot >> 10 & 3) > over[x]) {
-				o[x] = (dot & 0x3F0) == 0x3F0 ? o[x] + other : 0x400 | (dot & 0x3FF);
-			}
-		}
+		s16Over(dots, over, 10, 0x3F0, 0x3F0, other, 0x400, 0x3FF, o);
 	}
 }
 

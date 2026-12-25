@@ -6,6 +6,8 @@
  * After MAME's sega/segas32_v.cpp (BSD-3-Clause). */
 
 #include "s32video.h"
+#include "../simd.h"
+#include "../strips.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -423,7 +425,7 @@ static bool zoomLine(const struct Layer* l, const struct S32Graphics* g, unsigne
 	if (hidden(&l->windows, line, width)) {
 		return false;
 	}
-	static uint16_t room[WRAP + 32];
+	uint16_t room[WRAP + 32];
 	uint16_t* from = room;
 	uint32_t const y = l->y + line * l->stepY;
 	bool const back = (int32_t) l->stepX < 0;
@@ -527,7 +529,8 @@ struct Mixed {              // a layer as the mixer has it
 	uint8_t layer, place, shift, offset;
 };
 struct Mixer {
-	struct Mixed order[16][LAYERS];  // from the front to the back, for each of the sprites' groups
+	struct Mixed order[LAYERS];      // from the front to the back, without the sprites
+	struct Mixed sprites[16];        // each of their groups
 	int offsets[3][3];               // what is added to red, green and blue
 	unsigned groups, groupShift, groupMask;
 	unsigned spriteMask, shadowDot, shadowBit;
@@ -568,7 +571,7 @@ static void mixerSet(const uint16_t* m, unsigned enabled, struct Mixer* x) {
 	x->shadowBit = sprites & 4 ? 0x8000 : 0;
 	x->blend = blending >> 8 & 7;
 
-	struct Mixed sorted[LAYERS];
+	struct Mixed* const sorted = x->order;
 	unsigned count = 0;
 	for (unsigned i = TEXT; i <= DOTS; i++) {
 		unsigned const place = m[0x20 / 2 + i], how = m[0x30 / 2 + i];
@@ -593,122 +596,209 @@ static void mixerSet(const uint16_t* m, unsigned enabled, struct Mixer* x) {
 	}
 	for (unsigned group = 0; group < x->groups; group++) {
 		unsigned const own = m[grouping[sprites & 15].more | group];
-		struct Mixed const s = {
+		x->sprites[group] = (struct Mixed) {
 			.layer = SPRITES, .place = (uint8_t) ((own & 15) << 3 | 7), .colors = (uint16_t) (((sprites & 3) == 3 ? sprites : own) & 0xF0) << 6, .shift = own >> 8 & 3,
 			.offset = offsetOf(m, flags >> 6 & 1, sprites >> 15 & 1),
 		};
-		struct Mixed* to = x->order[group];
-		bool in = false;
-		for (unsigned i = 0; i < count; i++) {
-			if (!in && s.place > sorted[i].place) {
-				*to++ = s;
-				in = true;
-			}
-			*to++ = sorted[i];
-		}
 	}
 }
 
-// The first of the layers from one on that has a dot here
-static inline const struct Mixed* find(const struct Mixer* x, const struct Mixed* m, const uint16_t* const lines[LAYERS], int at, unsigned sprite, unsigned* dot, unsigned* shadow) {
-	for (;; m++) {
-		if (m->layer != SPRITES) {
-			*dot = lines[m->layer][at] & 0x1FFF;
-			if (*dot || m->layer == BACKGROUND) {
-				return m;
+typedef int16_t Signed __attribute__((vector_size(16)));
+
+static inline Dots places(const struct Mixed* m, Dots dots) {
+	return (m->colors + (dots >> m->shift & 0xFFF0) + (dots & 15)) & (S32_COLORS - 1);
+}
+
+static inline Dots all(unsigned value) {
+	return (Dots) { 0 } + (uint16_t) value;
+}
+
+// Where one number is greater than the other; none is above 32767
+static inline Dots above(Dots a, Dots b) {
+	return (Dots) ((Signed) a > (Signed) b);
+}
+
+static inline Dots looked(const uint16_t* colors, Dots at) {
+	uint16_t n[8], c[8];
+	dotsStore(n, at);
+	for (unsigned i = 0; i < 8; i++) {
+		c[i] = colors[n[i]];
+	}
+	return dotsLoad(c);
+}
+
+// What is seen at each dot of eight, or what is behind it
+struct Seen {
+	Dots color;          // the number of its color
+	Dots look;           // how far to the front it is, above the two bits that say which of the numbers are added to its colors
+	Dots over;           // the layers that it blends with, and above them its own bit
+	Dots overSprites;    // the sprites' groups that it blends with
+};
+
+static inline void seenPut(struct Seen* to, Dots where, const struct Seen* one, bool blending) {
+	to->color = dotsPick(where, one->color, to->color), to->look = dotsPick(where, one->look, to->look);
+	if (blending) {
+		to->over = dotsPick(where, one->over, to->over), to->overSprites = dotsPick(where, one->overSprites, to->overSprites);
+	}
+}
+
+static inline struct Seen seenOf(const struct Mixed* m) {
+	return (struct Seen) { all(0), all((unsigned) m->place << 2 | m->offset), all(1u << (m->layer + 8) | m->over), all(m->overSprites) };
+}
+
+// Red, green or blue of a color, with what is added to it
+static inline Signed part(const struct Mixer* x, Dots color, Dots look, unsigned n) {
+	Dots const first = (Dots) ((look & 3) == 0) & all((unsigned) x->offsets[0][n]), second = (Dots) ((look & 3) == 1) & all((unsigned) x->offsets[1][n]);
+	return (Signed) ((color >> (uint16_t) (5 * n) & 31) + (first | second));
+}
+
+static inline Dots bright(Signed c) {
+	Dots const some = (Dots) c & (Dots) (c > 0);
+	return dotsPick(above(some, all(31)), all(31), some);
+}
+
+struct Line {  // a layer's
+	const uint16_t* dots;
+	const struct Mixed* layer;
+	struct Seen seen;
+};
+
+static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x, const uint16_t* colors, const struct Line* lines, unsigned count,
+	const uint16_t* sprites, bool blending, bool adding, int width, uint32_t* out) {
+	for (int i = 0; i < width; i += 8) {
+		struct Seen first = lines[count - 1].seen, second = first;
+		for (unsigned n = count - 1; n-- > 0;) {
+			Dots const dots = dotsLoad(lines[n].dots + i) & 0x1FFF, where = (Dots) (dots != 0);
+			struct Seen one = lines[n].seen;
+			one.color = places(lines[n].layer, dots);
+			if (blending) {
+				seenPut(&second, where, &first, true);
 			}
-		} else {
-			*shadow = ~sprite & x->shadowBit;
-			if ((sprite & 0x7FFF) != 0x7FFF) {
-				*dot = sprite & x->spriteMask;
-				if ((*dot & 0x7FFE) != x->shadowDot) {
-					return m;
+			seenPut(&first, where, &one, blending);
+		}
+		Dots shadow = all(0), group = all(0);
+		uint64_t look[2];
+		memcpy(look, sprites + i, sizeof(look));
+		bool const some = (look[0] & look[1]) != UINT64_MAX;
+		if (some) {
+			Dots const seen = dotsLoad(sprites + i), dots = seen & (uint16_t) x->spriteMask;
+			struct Seen one = { .over = all(1u << (SPRITES + 8)), .overSprites = all(0) };
+			uint16_t groups[8], place[8], color[8], bit[8];
+			dotsStore(groups, seen >> (uint16_t) x->groupShift & (uint16_t) x->groupMask);
+			dotsStore(color, dots);
+			for (unsigned k = 0; k < 8; k++) {
+				const struct Mixed* const m = &x->sprites[groups[k]];
+				place[k] = (uint16_t) (m->place << 2 | m->offset), bit[k] = (uint16_t) (1u << groups[k]);
+				color[k] = (uint16_t) ((m->colors + (color[k] >> m->shift & 0xFFF0) + (color[k] & 15)) & (S32_COLORS - 1));
+			}
+			one.look = dotsLoad(place), one.color = dotsLoad(color), group = dotsLoad(bit);
+			Dots const there = (Dots) ((seen & 0x7FFF) != 0x7FFF), dark = there & (Dots) ((dots & 0x7FFE) == (uint16_t) x->shadowDot);
+			Dots const front = there & ~dark & above(one.look, first.look);
+			if (blending) {
+				Dots const behind = there & ~dark & ~front & above(one.look, second.look);
+				seenPut(&second, behind, &one, true);
+				seenPut(&second, front, &first, true);
+			}
+			seenPut(&first, front, &one, blending);
+			// (what the mixer comes past, or stops at, on its way back)
+			Dots const last = blending ? dotsPick((Dots) ((first.over & 0xFF) != 0), second.look, first.look) : first.look;
+			shadow = ~above(last, one.look) & dotsPick(dark, all(1), ~seen & (uint16_t) x->shadowBit);
+			shadow = (Dots) (shadow != 0);
+		}
+		Dots const color = looked(colors, first.color);
+		Signed c[3];
+		for (unsigned n = 0; n < 3; n++) {
+			c[n] = part(x, color, adding ? first.look : all(2), n);
+		}
+		if (blending) {
+			Dots const both = (Dots) ((first.over & second.over >> 8) != 0) & ((Dots) (second.over >> 8 != 1u << SPRITES) | (Dots) ((first.overSprites & group) != 0));
+			memcpy(look, &both, sizeof(look));
+			if (look[0] | look[1]) {
+				Dots const under = looked(colors, second.color);
+				int16_t const most = (int16_t) (7 - x->blend), rest = (int16_t) (x->blend + 1);
+				for (unsigned n = 0; n < 3; n++) {
+					Signed const sum = (c[n] * most + part(x, under, adding ? second.look : all(2), n) * rest) >> 3;
+					c[n] = (Signed) dotsPick(both, (Dots) sum, (Dots) c[n]);
 				}
-				*shadow = 1;
 			}
 		}
+		Dots shown[3];
+		for (unsigned n = 0; n < 3; n++) {
+			Signed const one = some ? (Signed) dotsPick(shadow, (Dots) (c[n] >> 1), (Dots) c[n]) : c[n];
+			shown[n] = adding ? bright(one) : (Dots) one;
+		}
+		uint16_t low[8], high[8];
+		dotsStore(low, shown[1] << 11 | shown[2] << 3), dotsStore(high, shown[0] << 3 | shown[1] >> 5);
+		for (unsigned k = 0; k < 8; k++) {
+			out[i + (int) k] = low[k] | (uint32_t) high[k] << 16;
+		}
 	}
-}
-
-static inline int bright(int c) {
-	return c < 0 ? 0 : c > 31 ? 31 : c;
 }
 
 static void mixLine(const struct Mixer* x, const uint16_t* colors, const uint16_t* const lines[LAYERS], unsigned there, bool flip, int width, uint32_t* out) {
 	// Without the layers that have nothing on this line
-	struct Mixed order[16][LAYERS];
-	for (unsigned group = 0; group < x->groups; group++) {
-		const struct Mixed* from = x->order[group];
-		struct Mixed* to = order[group];
-		do {
-			if (there >> from->layer & 1) {
-				*to++ = *from;
-			}
-		} while (from++->layer != BACKGROUND);
+	struct Line own[LAYERS];
+	unsigned count = 0;
+	bool blending = false, adding = false;
+	for (const struct Mixed* m = x->order;; m++) {
+		if (there >> m->layer & 1) {
+			own[count++] = (struct Line) { lines[m->layer], m, seenOf(m) };
+			blending |= m->over != 0;
+		}
+		if (m->layer == BACKGROUND) {
+			break;
+		}
 	}
-	const uint16_t* const sprites = lines[SPRITES];
-	for (int i = 0; i < width; i++) {
-		unsigned const sprite = sprites[flip ? width - 1 - i : i], group = sprite >> x->groupShift & x->groupMask;
-		unsigned dot = 0, shadow = 0;
-		const struct Mixed* const first = find(x, order[group], lines, i, sprite, &dot, &shadow);
-		unsigned const color = colors[(first->colors + (dot >> first->shift & 0xFFF0) + (dot & 15)) & (S32_COLORS - 1)];
-		const int* add = x->offsets[first->offset];
-		int r = (int) (color & 31) + add[0], g = (int) (color >> 5 & 31) + add[1], b = (int) (color >> 10 & 31) + add[2];
-		if (first->over) {
-			const struct Mixed* const second = find(x, first + 1, lines, i, sprite, &dot, &shadow);
-			if ((first->over >> second->layer & 1) && (second->layer != SPRITES || (first->overSprites >> group & 1))) {
-				unsigned const under = colors[(second->colors + (dot >> second->shift & 0xFFF0) + (dot & 15)) & (S32_COLORS - 1)];
-				int const most = 7 - x->blend, rest = x->blend + 1;
-				add = x->offsets[second->offset];
-				r = (r * most + ((int) (under & 31) + add[0]) * rest) >> 3;
-				g = (g * most + ((int) (under >> 5 & 31) + add[1]) * rest) >> 3;
-				b = (b * most + ((int) (under >> 10 & 31) + add[2]) * rest) >> 3;
-			}
+	own[count - 1].seen.color = places(own[count - 1].layer, dotsLoad(lines[BACKGROUND]) & 0x1FFF);  // (which has one color in the whole line)
+	for (unsigned n = 0; n < 6; n++) {
+		adding |= x->offsets[n / 3][n % 3] != 0;
+	}
+	uint16_t turned[S32_WIDTH];
+	const uint16_t* sprites = lines[SPRITES];
+	if (flip) {
+		for (int i = 0; i < width; i++) {
+			turned[i] = sprites[width - 1 - i];
 		}
-		if (shadow) {
-			r >>= 1, g >>= 1, b >>= 1;
-		}
-		out[i] = (uint32_t) bright(r) << 19 | (uint32_t) bright(g) << 11 | (uint32_t) bright(b) << 3;
+		sprites = turned;
+	}
+	if (blending) {
+		mixDots(x, colors, own, count, sprites, true, true, width, out);
+	} else if (adding) {
+		mixDots(x, colors, own, count, sprites, false, true, width, out);
+	} else {
+		mixDots(x, colors, own, count, sprites, false, false, width, out);
 	}
 }
 
-void s32Draw(const struct S32Video* v, const struct S32Graphics* g, unsigned first, unsigned end, uint32_t* out, unsigned pitch) {
-	int const width = (int) s32Width(v);
-	unsigned const mode = REG(0x1FF00), off = REG(0x1FF02), off2 = REG(0x1FF8E), back = REG(0x1FF5E);
-	unsigned enabled = 0;
-	enabled |= (unsigned) (!(off & 0x10) && !(off2 & 1)) << TEXT;
-	for (unsigned n = 0; n < 4; n++) {
-		enabled |= (unsigned) (!(off >> n & 1) && !(off2 >> (n + 1) & 1) && (n < 2 || !(mode >> (10 + n) & 1))) << (ZOOM0 + n);
-	}
-	enabled |= (unsigned) (!(off & 0x20) && !(off2 & 0x20)) << DOTS;
+// What the lines of a picture are drawn from
+static struct {
+	const struct S32Video* v;
+	const struct S32Graphics* g;
+	uint32_t* out;
+	unsigned first, end, pitch, enabled;
+	int width;
+	bool any;
+	struct Layer layers[4];
+	struct Windows dots;
+	struct Mixer mixers[S32_SCREENS];
+} drawn;
 
-	static struct Layer layers[4];
-	static struct Windows dots;
-	static struct Mixer mixers[S32_SCREENS];
-	bool any = false;
-	for (unsigned s = first; s < end; s++) {
-		if (v->shown[s]) {
-			mixerSet(v->mixer[s], enabled, &mixers[s]);
-			any = true;
-		}
-	}
-	for (unsigned n = 0; any && n < 4; n++) {
-		if (enabled >> (ZOOM0 + n) & 1) {
-			layerSet(v, g, n, width, &layers[n]);
-		}
-	}
-	if (any && (enabled >> DOTS & 1)) {
-		windows(v, off & 0x8000, off & 0x400, 0x10, width, &dots);
-	}
-	for (unsigned y = 0; y < S32_HEIGHT; y++) {
+static void drawLines(int top, int bottom) {
+	const struct S32Video* const v = drawn.v;
+	const struct S32Graphics* const g = drawn.g;
+	unsigned const first = drawn.first, end = drawn.end, enabled = drawn.enabled, pitch = drawn.pitch, back = REG(0x1FF5E);
+	uint32_t* const out = drawn.out;
+	int const width = drawn.width;
+	bool const any = drawn.any;
+	for (unsigned y = (unsigned) top; y < (unsigned) bottom; y++) {
 		uint16_t made[DOTS + 1][S32_WIDTH], ground[S32_WIDTH];
 		const uint16_t* lines[LAYERS];
 		unsigned there = 1u << SPRITES | 1u << BACKGROUND;
 		for (unsigned i = TEXT; any && i <= DOTS; i++) {
 			lines[i] = made[i];
 			if (enabled >> i & 1) {
-				bool const some = i == TEXT ? textLine(v, y, width, made[i]) : i == DOTS ? dotsLine(v, &dots, y, width, made[i])
-					: i <= ZOOM1 ? zoomLine(&layers[i - ZOOM0], g, y, width, made[i]) : rowsLine(&layers[i - ZOOM0], g, y, width, made[i]);
+				bool const some = i == TEXT ? textLine(v, y, width, made[i]) : i == DOTS ? dotsLine(v, &drawn.dots, y, width, made[i])
+					: i <= ZOOM1 ? zoomLine(&drawn.layers[i - ZOOM0], g, y, width, made[i]) : rowsLine(&drawn.layers[i - ZOOM0], g, y, width, made[i]);
 				there |= (unsigned) some << i;
 			}
 		}
@@ -725,7 +815,36 @@ void s32Draw(const struct S32Video* v, const struct S32Graphics* g, unsigned fir
 				continue;
 			}
 			lines[SPRITES] = v->dots[s][v->front][spriteLine];
-			mixLine(&mixers[s], v->colors[s], lines, there, v->latched[2] & 1, width, to);
+			mixLine(&drawn.mixers[s], v->colors[s], lines, there, v->latched[2] & 1, width, to);
 		}
 	}
+}
+
+void s32Draw(const struct S32Video* v, const struct S32Graphics* g, unsigned first, unsigned end, uint32_t* out, unsigned pitch) {
+	int const width = (int) s32Width(v);
+	unsigned const mode = REG(0x1FF00), off = REG(0x1FF02), off2 = REG(0x1FF8E);
+	unsigned enabled = 0;
+	enabled |= (unsigned) (!(off & 0x10) && !(off2 & 1)) << TEXT;
+	for (unsigned n = 0; n < 4; n++) {
+		enabled |= (unsigned) (!(off >> n & 1) && !(off2 >> (n + 1) & 1) && (n < 2 || !(mode >> (10 + n) & 1))) << (ZOOM0 + n);
+	}
+	enabled |= (unsigned) (!(off & 0x20) && !(off2 & 0x20)) << DOTS;
+
+	bool any = false;
+	for (unsigned s = first; s < end; s++) {
+		if (v->shown[s]) {
+			mixerSet(v->mixer[s], enabled, &drawn.mixers[s]);
+			any = true;
+		}
+	}
+	for (unsigned n = 0; any && n < 4; n++) {
+		if (enabled >> (ZOOM0 + n) & 1) {
+			layerSet(v, g, n, width, &drawn.layers[n]);
+		}
+	}
+	if (any && (enabled >> DOTS & 1)) {
+		windows(v, off & 0x8000, off & 0x400, 0x10, width, &drawn.dots);
+	}
+	drawn.v = v, drawn.g = g, drawn.out = out, drawn.first = first, drawn.end = end, drawn.pitch = pitch, drawn.enabled = enabled, drawn.width = width, drawn.any = any;
+	arcStrips(drawLines, S32_HEIGHT);
 }

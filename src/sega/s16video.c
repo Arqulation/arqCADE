@@ -111,10 +111,27 @@ void s16Sprites(struct S16Video* v, const struct S16Rom* rom) {
 
 // --- Layers ---
 
+// (Hardly any code is past the ROM's end, and a division takes as long as all the rest.)
+static inline const uint8_t* tileRow(const struct S16Rom* rom, uint32_t code, unsigned y) {
+	return rom->tiles + (size_t) (code < rom->tileCount ? code : code % rom->tileCount) * 64 + y * 8;
+}
+
+// Eight dots of a tile over what is there, and a mark where they aren't its color 0. solid: that is seen too.
+static inline void tileDots(const uint8_t* from, uint16_t look, uint8_t mark, bool solid, uint16_t* out, uint8_t* over) {
+	uint64_t any;
+	memcpy(&any, from, sizeof(any));
+	if (!any && !solid) {
+		return;
+	}
+	Dots const dot = dotsWide(from), where = (Dots) (dot != 0);
+	dotsStore(out, solid ? dot | look : dotsPick(where, dot | look, dotsLoad(out)));
+	dotsMark(over, where & mark);
+}
+
 static const uint8_t* row(const struct S16Video* v, const struct S16Rom* rom, uint16_t word, unsigned y) {
 	unsigned const shift = rom->bankShift;
 	uint32_t const code = (uint32_t) v->tileBank[(word & 0x1FFF) >> shift] << shift | (word & ((1u << shift) - 1));
-	return rom->tiles + (size_t) (code % rom->tileCount) * 64 + y * 8;
+	return tileRow(rom, code, y);
 }
 
 // A layer's dots of one line: the back one covers everything, and what isn't its color 0 has a higher priority
@@ -141,7 +158,13 @@ void s16Layer(const struct S16Video* v, const struct S16Rom* rom, unsigned which
 			unsigned const room = 16 - ((x + 8) & 15);
 			count = count < room ? count : room;
 		}
-		for (count = count < S16_WIDTH - x ? count : S16_WIDTH - x; count; count--, x++, i++) {
+		count = count < S16_WIDTH - x ? count : S16_WIDTH - x;
+		if (count == 8) {
+			tileDots(from, look, mark, solid, out + x, over + x);
+			x += 8;
+			continue;
+		}
+		for (; count; count--, x++, i++) {
 			if (from[i]) {
 				out[x] = look | from[i];
 				over[x] |= mark;
@@ -156,26 +179,16 @@ void s16Text(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uin
 	for (unsigned x = 0; x < S16_WIDTH; x += 8) {
 		uint16_t const word = v->text[(y / 8) * 64 + 24 + x / 8];
 		uint32_t const code = (uint32_t) v->tileBank[0] << rom->bankShift | (word & (rom->shortCodes ? 0xFF : 0x1FF));
-		const uint8_t* const from = rom->tiles + (size_t) (code % rom->tileCount) * 64 + (y & 7) * 8;
+		const uint8_t* const from = tileRow(rom, code, y & 7);
 		uint16_t const look = (uint16_t) (rom->colors | (word >> (rom->shortCodes ? 8 : 9) & 7) << (rom->deep ? 4 : 3));
-		for (unsigned i = 0; i < 8; i++) {
-			if (from[i]) {
-				out[x + i] = look | from[i];
-				over[x + i] |= word & 0x8000 ? 8 : low;
-			}
-		}
+		tileDots(from, look, word & 0x8000 ? 8 : low, false, out + x, over + x);
 	}
 }
 
 // The sprites over a line's layers, and the line turned round for a picture that is
 static void mix(const struct S16Video* v, bool deep, unsigned y, const uint8_t* over, uint16_t* o) {
 	uint16_t const own = deep ? 0x800 : 0x400, dark = deep ? 2 * S16_COLORS : S16_COLORS;
-	for (unsigned x = 0; x < S16_WIDTH; x++) {
-		uint16_t const dot = dots[y][x];
-		if (dot != EMPTY && 1u << (dot >> 10 & 3) > over[x]) {
-			o[x] = (dot & 0x3F0) == 0x3F0 ? o[x] + dark : own | (dot & 0x3FF);
-		}
-	}
+	s16Over(dots[y], over, 10, 0x3F0, 0x3F0, dark, own, 0x3FF, o);
 	for (unsigned x = 0; v->flip && x < S16_WIDTH / 2; x++) {
 		uint16_t const t = o[x];
 		o[x] = o[S16_WIDTH - 1 - x], o[S16_WIDTH - 1 - x] = t;
@@ -281,14 +294,20 @@ void s16aLayer(const struct S16Video* v, const struct S16Rom* rom, unsigned whic
 		unsigned const page = pages >> (4 * ((vx >> 9 ^ 1) + (vy >> 8 & 1) * 2)) & (rom->fourPages ? 3 : 7);
 		uint16_t const word = v->tile[page << 11 | (vy & 0xFF) >> 3 << 6 | (vx & 0x1FF) >> 3];
 		uint32_t const code = (word >> 1 & 0x1000) | (word & 0xFFF);
-		const uint8_t* const from = rom->tiles + (size_t) (code % rom->tileCount) * 64 + (vy & 7) * 8;
+		const uint8_t* const from = tileRow(rom, code, vy & 7);
 		uint16_t const look = (uint16_t) ((word >> 5 & 0x7F) << 3);
 		uint8_t const mark = marks[word >> 12 & 1];
 		unsigned i = vx & 7, count = 8 - i;
 		if (v->columns) {
 			count = count < 16 - (x & 15) ? count : 16 - (x & 15);
 		}
-		for (count = count < S16_WIDTH - x ? count : S16_WIDTH - x; count; count--, x++, i++) {
+		count = count < S16_WIDTH - x ? count : S16_WIDTH - x;
+		if (count == 8) {
+			tileDots(from, look, mark, solid, out + x, over + x);
+			x += 8;
+			continue;
+		}
+		for (; count; count--, x++, i++) {
 			if (from[i]) {
 				out[x] = look | from[i];
 				over[x] |= mark;
@@ -302,13 +321,8 @@ void s16aLayer(const struct S16Video* v, const struct S16Rom* rom, unsigned whic
 void s16aText(const struct S16Video* v, const struct S16Rom* rom, unsigned y, uint8_t low, uint16_t* out, uint8_t* over) {
 	for (unsigned x = 0; x < S16_WIDTH; x += 8) {
 		uint16_t const word = v->text[(y / 8) * 64 + 24 + x / 8];
-		const uint8_t* const from = rom->tiles + (size_t) ((word & 0xFFu) % rom->tileCount) * 64 + (y & 7) * 8;
-		for (unsigned i = 0; i < 8; i++) {
-			if (from[i]) {
-				out[x + i] = (uint16_t) ((word >> 8 & 7) << 3 | from[i]);
-				over[x + i] |= word & 0x800 ? 8 : low;
-			}
-		}
+		const uint8_t* const from = tileRow(rom, word & 0xFFu, y & 7);
+		tileDots(from, (uint16_t) ((word >> 8 & 7) << 3), word & 0x800 ? 8 : low, false, out + x, over + x);
 	}
 }
 
@@ -337,6 +351,17 @@ const uint16_t* s16Dots(unsigned y) {
 }
 
 void s16Colors(const uint16_t* color, unsigned count, uint32_t* rgb) {
+	// (Most pictures have the colors of the one before.)
+	static uint16_t before[0x2000];
+	static const uint32_t* made;
+	static unsigned size;
+	if (made == rgb && size == count && !memcmp(before, color, count * sizeof(*color))) {
+		return;
+	}
+	made = count <= 0x2000 ? rgb : NULL, size = count;
+	if (made) {
+		memcpy(before, color, count * sizeof(*color));
+	}
 	static uint8_t level[3][32];
 	if (!level[0][31]) {
 		static const double ohms[6] = { 3900, 2000, 1000, 500, 250, 470 };
