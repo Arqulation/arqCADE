@@ -24,6 +24,7 @@ enum {
 	LINE = 192, LINES = 264,             // the hardware's frame, as far as is known: MAME has rounder rates
 	SOUND_HERTZ = 14318181 / 4, HELPER_HERTZ = TICKS / 8 / ALPHA8201_CLOCKS,
 	NMI_TICKS = TICKS / 4000, IRQ_TICKS = TICKS / 75,  // of exctsccr's sound: the second is a guess, and is the music's tempo
+	PATIENCE = 16,                     // blanks that the watchdog waits
 	RATE = 48000, PSG_STEPS = 4, DAC_TICKS = TICKS / RATE, PSGS = 4, DACS = 2,
 };
 enum Port { P1, P2, SWITCHES, SYSTEM, PORTS };
@@ -502,13 +503,27 @@ static unsigned soundFrame(int32_t* sums) {
 	return n;
 }
 
+// What the watchdog does. The memories keep what they hold.
+static void restart(void) {
+	arcZ80Reset(&board.cpu);
+	arcZ80Reset(&board.sound);
+	board.lines = board.blanks = board.cpu.irq = 0, board.turned = 1;
+	if (hw.machine->helper) {
+		helperTo(0);
+		alpha8201Go(&board.helper, false);
+		alpha8201Bus(&board.helper, false);
+	}
+}
+
 // From one blank's start to the next
 static void frame(void) {
 	static int32_t sums[2 * ARC_SOUND_MAX];
 	uint64_t const rest = (uint64_t) board.rest + hw.part;
 	hw.ticks = hw.length + (uint32_t) (rest >> 32), board.rest = (uint32_t) rest;
 	clocksSet();
-	board.blanks = (uint8_t) ((board.blanks + 1) & 15);
+	if (++board.blanks >= PATIENCE) {
+		restart();
+	}
 	board.cpu.irq |= board.lines & INTERRUPT;
 	arcZ80Run(&board.cpu, &bus, arcCycles(&board.clock, hw.ticks));
 	soundTo(hw.ticks);
