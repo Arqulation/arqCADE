@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Sega's boards of before 1987 (tools/places.py says what each line means)"""
 
+MULTI = ("sega_multi32", "sega_multi32_6p", "sega_multi32_analog")
+PAIRS = ("sega_system32_dual_direct", "sega_system32_dual_direct_upd7725")
+
 BOARDS = {
 	"system1": {
 		"size": "512x224", "sizes": {m: "479x224" for m in ("starjack", "mrviking", "wmatch", "spatter", "spattera")},
@@ -29,6 +32,30 @@ BOARDS = {
 	"sys16b": {  # (but for the boards with more work RAM, more colors or more objects: system16c, lockonph and fpointbl)
 		"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x1000), ("objects", 0x800)],
 		"places": [0xFFC000, 0x400000, 0x410000, 0x840000, 0x440000],
+	},
+	"sys16a": {"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x8000), ("text", 0x1000), ("colors", 0x1000), ("objects", 0x800)],
+		"places": [":nvram", ":tileram", ":textram", ":paletteram", ":sprites"]},
+	"sys18": {"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x1000), ("objects", 0x800)],
+		"places": [":workram", ":tileram", ":textram", ":paletteram", ":sprites"]},
+	"outrun": {
+		"size": "320x224", "watch": [("work RAM", 0x8000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x2000), ("other objects", 0x1000), ("other road", 0x1000), ("objects as drawn", 0x1000)],
+		"places": [":workram", ":tileram", ":textram", ":paletteram", ":sprites", ":segaic16road:roadram", ":sprites#m_buffer"],
+	},
+	"hangon": {"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x8000), ("text", 0x1000), ("colors", 0x1000), ("objects", 0x1000), ("road", 0x1000)],
+		"places": [":workram", ":tileram", ":textram", ":paletteram", ":sprites", ":segaic16road:roadram"]},
+	"xboard": {
+		"size": "320x224", "watch": [("work RAM", 0x8000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x4000), ("objects", 0x1000)],
+		"places": [":mainpcb:backup1+:mainpcb:backup2", ":mainpcb:tileram", ":mainpcb:textram", ":mainpcb:paletteram", ":mainpcb:sprites"],
+	},
+	"yboard": {"size": "320x224", "watch": [("shared RAM", 0x10000), ("objects", 0x10000), ("turning", 0x800), ("colors", 0x4000), ("front objects", 0x1000)],
+		"places": [":shareram", ":ysprites", ":rotateram", ":paletteram", ":bsprites"]},
+	"sys24": {"size": "496x384", "watch": [("work RAM", 0x40000), ("other processor's RAM", 0x40000), ("maps", 0x10000), ("colors", 0x4000), ("objects", 0x40000)],
+		"places": [0x080000, 0xF00000, 0x200000, 0x400000, 0x600000]},
+	"sys32": {  # (its picture is 320 or 416 dots wide; two cabinets' and Multi 32's are side by side)
+		"size": "416x224", "sizes": {m: "832x224" for m in MULTI + PAIRS}, "view": {m: "screens" for m in MULTI + PAIRS},
+		"watch": [("work RAM", 0x20000), ("maps", 0x20000), ("objects", 0x20000), ("colors", 0x8000)],
+		"places": [(":mainpcb:workram", 0x10000), ":mainpcb:videoram", ":mainpcb:spriteram", ":mainpcb:paletteram.0"],
+		"machines": {m: [":mainpcb:maincpu@200000", ":mainpcb:videoram", ":mainpcb:spriteram", ":mainpcb:paletteram.0"] for m in MULTI},
 	},
 	"s16copy": {
 		"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x10000), ("text", 0x1000), ("objects", 0x1000), ("colors", 0x1000), ("maps as shown", 0x2000), ("sound's RAM", 0x800),

@@ -96,6 +96,7 @@ void scalerChip(uint16_t* sprite, unsigned words, const struct ScalerRom* rom, i
 		int const down = s[4] & 0x8000 ? 1 : -1, across = s[4] & 0x2000 ? 1 : -1;
 		bool const backward = !(s[4] & 0x4000);
 		unsigned const tall = (s[3] & 0x7FF) < 0x40 ? 0x40 : s[3] & 0x7FF, wide = (s[4] & 0x7FF) < 0x40 ? 0x40 : s[4] & 0x7FF;
+		unsigned const whole = 0x1000 / wide, left8 = 0x1000 % wide;
 		unsigned const look = (xboard ? s[6] & 0xFFu : s[5] & 0x7Fu) << 4 | (s[3] >> 12 & 7u) << 12;
 		// (From where a place is one to the right of the picture is a guess of MAME's, which two games bound.)
 		int const start = (s[2] & 0x1FF) + ((s[2] & 0x1FF) < 0x80 && across < 0 ? 0x200 : 0) - left;
@@ -103,6 +104,7 @@ void scalerChip(uint16_t* sprite, unsigned words, const struct ScalerRom* rom, i
 		unsigned rows = 0;
 		for (int line = 0, y = top; line < height; line++, y += down) {
 			if ((unsigned) y < SCALER_HEIGHT) {
+				uint16_t* const row = dots[y];
 				unsigned part = 0;
 				uint16_t at = place;
 				bool last = false;
@@ -110,12 +112,27 @@ void scalerChip(uint16_t* sprite, unsigned words, const struct ScalerRom* rom, i
 					uint32_t const group = eight(data + (size_t) at * 4);
 					at = (uint16_t) (backward ? at - 1 : at + 1);
 					last = (backward ? group >> 24 & 15 : group >> 4 & 15) == 15;  // (the last but one of the eight)
-					for (unsigned i = 0; i < 8; i++) {
-						unsigned const dot = group >> 4 * (backward ? i : 7 - i) & 15;
-						for (; part < 0x200; part += wide, x += across) {
-							put(dots[y], x, look, dot);
+					// Eight dots are 1000h of `part`, and as many dots of the picture as `wide` is in what is left of it.
+					int const count = (int) (whole + (left8 > part)), end = x + across * count;
+					if (!group || (across > 0 ? end <= 0 : end >= SCALER_WIDTH - 1)) {
+						part += (unsigned) count * wide - 0x1000, x = end;
+					} else if (x >= 0 && end >= 0 && x < SCALER_WIDTH && end <= SCALER_WIDTH) {
+						for (unsigned i = 0; i < 8; i++) {
+							unsigned const dot = group >> 4 * (backward ? i : 7 - i) & 15;
+							bool const seen = dot && dot != 15;
+							for (; part < 0x200; part += wide, x += across) {
+								row[x] = seen ? (uint16_t) (look | dot) : row[x];
+							}
+							part -= 0x200;
 						}
-						part -= 0x200;
+					} else {
+						for (unsigned i = 0; i < 8; i++) {
+							unsigned const dot = group >> 4 * (backward ? i : 7 - i) & 15;
+							for (; part < 0x200; part += wide, x += across) {
+								put(row, x, look, dot);
+							}
+							part -= 0x200;
+						}
 					}
 				}
 				s[7] = at;

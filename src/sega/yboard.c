@@ -12,6 +12,7 @@
 #include "yboard.h"
 #include "maths.h"
 #include "s16video.h"
+#include "../strips.h"
 #include "s5296.h"
 #include "segasound.h"
 
@@ -79,8 +80,8 @@ static uint64_t nowTicks(void) {  // while one of them runs
 
 // A list of 8 words to a sprite, each with the number of the next. The rows are cut off at places that the turning RAM has for
 // every two of them, or left out.
-static void drawField(void) {
-	memset(hw.field, 0xFF, sizeof(hw.field));
+static void drawField(int start, int end) {
+	memset(hw.field[start], 0xFF, (size_t) (end - start) * sizeof(hw.field[0]));
 	uint8_t seen[0x1000] = { 0 };
 	unsigned next = 0;
 	for (const uint16_t* s = board.sprite; !(s[0] & 0x8000) && !seen[next]; s = board.sprite + 8 * next) {
@@ -95,7 +96,7 @@ static void drawField(void) {
 		int const left = (s[1] & 0xFFF) - FIELD_AT, top = (s[2] & 0xFFF) - FIELD_AT;
 		int const down = s[5] & 0x4000 ? 1 : -1, right = s[5] & 0x1000 ? 1 : -1;
 		bool const backward = !(s[5] & 0x2000);
-		unsigned const step = s[5] & 0x7FF ? s[5] & 0x7FF : 1;
+		unsigned const step = s[5] & 0x7FF ? s[5] & 0x7FF : 1, whole = 0x2000 / step, left16 = 0x2000 % step;
 		uint16_t const look = (uint16_t) (s[6] << 1 & 0xFE00);
 		int const pitch = (int8_t) (s[6] & 0xFF);
 		uint16_t at = s[3];
@@ -106,19 +107,29 @@ static void drawField(void) {
 				if (first & (down < 0 ? 0x8000 : 0x4000)) {  // above the top, going up, or below the bottom, going down
 					break;
 				}
-				if (!(first & 0xC000)) {
+				if (!(first & 0xC000) && y >= start && y < end) {
 					int const from = first < FIELD_AT ? 0 : first - FIELD_AT, to = last > FIELD_AT + FIELD - 1 ? FIELD - 1 : last - FIELD_AT;
 					uint16_t* const o = hw.field[y];
 					uint16_t word = at;
 					unsigned over = 0;
 					for (int x = left; right > 0 ? x <= to : x >= from; word = (uint16_t) (backward ? word - 1 : word + 1)) {
 						uint64_t const dots = data[word];
+						// Sixteen dots are 2000h of `over`, and as many of the field as `step` is in what is left of it.
+						int const count = (int) (whole + (left16 > over)), next16 = x + right * count;
+						if ((!dots && colors[0] >= 0x1FE) || (right > 0 ? next16 <= from : next16 >= to)) {
+							over += (unsigned) count * step - 0x2000, x = next16;
+							if ((backward ? dots >> 60 : dots & 15) == 15) {
+								break;
+							}
+							continue;
+						}
 						unsigned dot = 0;
 						for (unsigned k = 0; k < 16; k++) {
 							dot = dots >> (backward ? 4 * k : 60 - 4 * k) & 15;
 							uint16_t const color = colors[dot];
+							bool const seen = color < 0x1FE;
 							for (; over < 0x200; over += step, x += right) {
-								if (x >= from && x <= to && color < 0x1FE) {
+								if (seen && x >= from && x <= to) {
 									o[x] = look | color;
 								}
 							}
@@ -141,18 +152,12 @@ static uint32_t turnPlace(unsigned n) {
 	return (uint32_t) board.turn[1][0x3F0 + n] << 16 | board.turn[1][0x3F1 + n];
 }
 
-static void draw(void) {
-	if (!board.shown) {
-		memset(hw.picture, 0xFF, sizeof(hw.picture));
-		return;
-	}
-	drawField();
-	s16Sprites(&video, &hw.front);
+static void drawLines(int top, int bottom) {
 	uint32_t const downDown = turnPlace(4), rightRight = turnPlace(6), rightDown = turnPlace(8), downRight = turnPlace(10);
-	uint32_t startX = turnPlace(0) + rightRight * 27, startY = turnPlace(2) + downRight * 27;
-	for (unsigned y = 0; y < S16_HEIGHT; y++, startX += rightDown, startY += downDown) {
+	uint32_t startX = turnPlace(0) + rightRight * 27 + (uint32_t) top * rightDown, startY = turnPlace(2) + downRight * 27 + (uint32_t) top * downDown;
+	for (int y = top; y < bottom; y++, startX += rightDown, startY += downDown) {
 		uint16_t* const o = hw.picture + y * S16_WIDTH;
-		const uint16_t* const front = s16Dots(y);
+		const uint16_t* const front = s16Dots((unsigned) y);
 		uint32_t atX = startX, atY = startY;
 		for (unsigned x = 0; x < S16_WIDTH; x++, atX += rightRight, atY += downRight) {
 			unsigned const row = atY >> 14 & 0x1FF;
@@ -170,6 +175,16 @@ static void draw(void) {
 			}
 		}
 	}
+}
+
+static void draw(void) {
+	if (!board.shown) {
+		memset(hw.picture, 0xFF, sizeof(hw.picture));
+		return;
+	}
+	arcStrips(drawField, FIELD);
+	s16Sprites(&video, &hw.front);
+	arcStrips(drawLines, S16_HEIGHT);
 }
 
 // --- The 68000s ---

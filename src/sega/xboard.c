@@ -94,12 +94,7 @@ static void drawLine(unsigned y, uint16_t* o) {
 		s16RoadLine(&board.road, &hw.road, y, true, o);
 	}
 	s16Text(&board.video, &hw.graphics, y, 4, o, over);
-	for (unsigned x = 0; x < S16_WIDTH; x++) {
-		uint16_t const dot = hw.dots[y][x];
-		if (dot != SCALER_NONE && 1u << (dot >> 12 & 3) > over[x]) {
-			o[x] = (dot & 0x400F) == 0x400A ? o[x] + COLORS : dot & 0xFFF;
-		}
-	}
+	s16Over(hw.dots[y], over, 12, 0x400F, 0x400A, COLORS, 0, 0xFFF, o);
 }
 
 static void drawTo(unsigned line) {

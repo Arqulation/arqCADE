@@ -8,6 +8,7 @@
 #include "s24video.h"
 
 #include "../board.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -23,15 +24,15 @@ static void mapRow(const struct S24Video* v, unsigned map, unsigned y, uint16_t*
 	for (unsigned n = 0; n < 64; n++) {
 		uint16_t const word = row[n], look = (uint16_t) ((word & HIGH) | (word >> 7 & 0xFF) << 4);
 		const uint16_t* const four = v->dots + ((word & 0xFFF) << 4 | (y & 7) << 1);
-		for (unsigned x = 0; x < 8; x++) {
-			*o++ = (uint16_t) (look | (four[x >> 2] >> (12 - 4 * (x & 3)) & 15));
-		}
+		dotsStore(o + 8 * n, dotsOf((uint32_t) four[0] << 16 | four[1], true) | look);
 	}
 }
 
 static void place(const uint16_t* row, unsigned from, unsigned to, unsigned right, uint16_t* o) {
-	for (unsigned x = from; x < to; x++) {
-		o[x] = row[(x + right) & 0x1FF];
+	while (from < to) {
+		unsigned const at = (from + right) & 0x1FF, left = 0x200 - at, count = to - from < left ? to - from : left;
+		memcpy(o + from, row + at, count * sizeof(*o));
+		from += count;
 	}
 }
 
@@ -153,7 +154,7 @@ static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct
 
 // Each entry of the list has the number of the next, and may be a sprite or a clip for those after it. The last is in front.
 static void sprites(const struct S24Video* v, const uint8_t* before, int from, int to, uint16_t* out) {
-	static struct {
+	struct {
 		uint16_t at, clip;
 	} seen[SPRITES];
 	unsigned count = 0, next = 0, clip = SPRITES;
@@ -195,7 +196,7 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 		}
 	}
 	for (unsigned y = from; y < to; y++) {
-		static uint16_t dots[LAYERS][S24_WIDTH];
+		uint16_t dots[LAYERS][S24_WIDTH];
 		uint16_t* const o = out + (size_t) y * S24_WIDTH;
 		bool split[LAYERS];
 		for (unsigned n = 0; n < LAYERS; n++) {
@@ -208,8 +209,9 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 			if (turn[n] < 8 && !(turn[n] & 1)) {
 				const uint16_t* const d = dots[turn[n] >> 1];
 				uint16_t const but = split[turn[n] >> 1] ? HIGH : 0;
-				for (unsigned x = 0; x < S24_WIDTH; x++) {
-					o[x] = d[x] != NOWHERE && !(d[x] & but) ? d[x] & 0xFFF : o[x];
+				for (unsigned x = 0; x < S24_WIDTH; x += 8) {
+					Dots const dot = dotsLoad(d + x), there = (Dots) (dot != NOWHERE) & (Dots) ((dot & but) == 0);
+					dotsStore(o + x, dotsPick(there, dot & 0xFFF, dotsLoad(o + x)));
 				}
 			}
 		}
@@ -222,10 +224,10 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 			const uint16_t* const d = dots[turn[n] >> 1];
 			uint16_t const high = turn[n] & 1 ? HIGH : 0;
 			uint8_t const mark = (uint8_t) (1 << level);
-			for (unsigned x = 0; x < S24_WIDTH; x++) {
-				bool const there = (d[x] & 15) && (d[x] & HIGH) == high;
-				o[x] = there ? d[x] & 0xFFF : o[x];
-				taken[y][x] |= there ? mark : 0;
+			for (unsigned x = 0; x < S24_WIDTH; x += 8) {
+				Dots const dot = dotsLoad(d + x), there = (Dots) ((dot & 15) != 0) & (Dots) ((dot & HIGH) == high);
+				dotsStore(o + x, dotsPick(there, dot & 0xFFF, dotsLoad(o + x)));
+				dotsMark(&taken[y][x], there & mark);
 			}
 		}
 	}

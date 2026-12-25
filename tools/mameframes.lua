@@ -489,7 +489,7 @@ local function frame()
 		end
 		screen = views or screen
 		if os.getenv("KIT_VIEW") == "screens" then
-			out:write(fitted(joined(manager.machine.screens[":lscreen"], manager.machine.screens[":rscreen"])))
+			out:write(fitted(joined(manager.machine.screens[":lscreen"] or manager.machine.screens:at(1), manager.machine.screens[":rscreen"] or manager.machine.screens:at(2))))
 		else
 			out:write(fitted(snap and video:snapshot_pixels() or (screen:pixels()), screen.width, screen.height))
 		end
