@@ -7,6 +7,7 @@
 
 #include "e132.h"
 #include "board.h"
+#include "e132jit.h"
 
 #include <string.h>
 
@@ -47,6 +48,17 @@ static struct {
 	int64_t clock;
 	uint32_t global[32], local[64];
 } loop;
+
+static uint8_t noCode[E132_MAP];
+uint8_t* e132Code = noCode;
+bool e132JitOn = true;
+
+// The program in the memory may have changed there
+static inline void changed(const uint16_t* at, unsigned size) {
+	if (__builtin_expect(e132Code[e132CodeAt(at)], 0)) {
+		e132JitWritten(at, size);
+	}
+}
 
 // --- The timer ---
 
@@ -274,7 +286,7 @@ static int64_t waiting(const struct E132* p, int64_t clock, uint32_t pc, uint32_
 		int64_t const round = clock - loop.clock;
 		loop.count = same ? 0 : TIRED;
 		if (same && round > 0 && stop > clock) {
-			clock += (stop - clock) / round * round;
+			clock += (stop - 1 - clock) / round * round;  // (this instruction is still reached before)
 		}
 	}
 	return clock;
@@ -307,6 +319,7 @@ static __attribute__((noinline)) void outsideWrite(struct E132* p, uint32_t pc, 
 	if (at >> 29 == 6) {
 		uint16_t* const to = &p->inner[(at & inner) / 2];
 		*to = (uint16_t) ((*to & ~mask) | (data & mask));
+		changed(to, 2);
 		return;
 	}
 	p->global[PC] = pc;
@@ -513,8 +526,10 @@ static const uint8_t conditions[16] = { 0, 0, 0, 0, N | Z, N | Z, N, N, C | Z, C
 		loop.quiet = false; \
 		if (page_) { \
 			page_[(at_ & 0xFFFF) / 2] = (uint16_t) (data_ >> 16), page_[(at_ & 0xFFFF) / 2 + 1] = (uint16_t) data_; \
+			changed(page_ + (at_ & 0xFFFF) / 2, 4); \
 		} else if (at_ >> 29 == 6) { \
 			p->inner[(at_ & inner) / 2] = (uint16_t) (data_ >> 16), p->inner[(at_ & inner) / 2 + 1] = (uint16_t) data_; \
+			changed(p->inner + (at_ & inner) / 2, 4); \
 		} else { \
 			p->clock = clock; \
 			outsideWrite(p, pc, at_, (uint16_t) (data_ >> 16), 0xFFFF), outsideWrite(p, pc, at_ + 2, (uint16_t) data_, 0xFFFF); \
@@ -527,6 +542,7 @@ static const uint8_t conditions[16] = { 0, 0, 0, 0, N | Z, N | Z, N, N, C | Z, C
 		loop.quiet = false; \
 		if (page_) { \
 			page_[(at_ & 0xFFFF) / 2] = (uint16_t) data_; \
+			changed(page_ + (at_ & 0xFFFF) / 2, 2); \
 		} else { \
 			p->clock = clock, outsideWrite(p, pc, at_, (uint16_t) data_, 0xFFFF), clock = p->clock; \
 		} \
@@ -538,6 +554,7 @@ static const uint8_t conditions[16] = { 0, 0, 0, 0, N | Z, N | Z, N, N, C | Z, C
 		if (page_) { \
 			uint16_t* const cell_ = &page_[(at_ & 0xFFFF) / 2]; \
 			*cell_ = (uint16_t) ((*cell_ & ~mask_) | (data_ * 0x101 & mask_)); \
+			changed(cell_, 2); \
 		} else { \
 			p->clock = clock, outsideWrite(p, pc, at_, (uint16_t) (data_ * 0x101), (uint16_t) mask_), clock = p->clock; \
 		} \
@@ -1048,7 +1065,7 @@ static const uint8_t conditions[16] = { 0, 0, 0, 0, N | Z, N | Z, N, N, C | Z, C
 	if ((distance) >= (uint32_t) -96) { \
 		if (loop.at == pc && loop.quiet) { \
 			if (++loop.count >= 16) { \
-				clock = waiting(p, clock, pc, sr | tail); \
+				clock = waiting(p, clock, pc, sr); \
 			} \
 		} else { \
 			loop.at = pc, loop.count = 0; \
@@ -1056,27 +1073,23 @@ static const uint8_t conditions[16] = { 0, 0, 0, 0, N | Z, N | Z, N, N, C | Z, C
 		loop.quiet = true; \
 	}
 
-static void leave(void) {
-	self = NULL;
-}
+#define BACK(distance) do { \
+		uint32_t const flags_ = sr; \
+		sr |= tail; \
+		GOES_BACK(distance) \
+		sr = flags_; \
+	} while (0);
 
-void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
+// Its instructions from here on: all until it has to look around, or up to the first branch that is taken, or one
+enum Until { ALL, BRANCH, ONE };
+static void exact(struct E132* p, struct E132Bus* b, enum Until how) {
 	static const uint32_t numbers[16] = { 16, 0, 0, 0, 32, 64, 128, 0x80000000, -8, -7, -6, -5, -4, -3, -2, -1 };
-	static const uint32_t sizes[] = { [E132_16T] = 0xFFF, [E132_32T] = 0xFFF, [E132_16X] = 0x1FFF, [E132_32X] = 0x1FFF, [E132_16XS] = 0x3FFF, [E132_32XS] = 0x3FFF };
 	uint32_t pc, sr, tail;
 	int64_t clock;
 	bool slot, blocked;
-	self = p, bus = b, until_ = until, stop = INT64_MIN, ends = false, inner = sizes[b->kind], ports = b->kind & 1 ? 0x1FFF : 0x1FF, cost = costs[arcMameLike];
-	loop.at = 1, loop.quiet = false;
 	LOAD();
 	for (;;) {
-		if (clock >= stop) {
-			SAVE();
-			if (!lookAround(p)) {
-				break;
-			}
-			LOAD();
-		}
+		uint32_t const from = pc, high = sr & H;
 		blocked = false;
 		uint32_t op, next, s, d, x, r;
 		uint64_t wide;
@@ -1199,7 +1212,7 @@ void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
 			wasSlot = slot;
 			if (!slot) {
 				if (taken) {
-					GOES_BACK(x)
+					BACK(x)
 					p->delayed = pc + x, slot = blocked = true;
 				}
 			} else {
@@ -1245,7 +1258,7 @@ void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
 			DISTANCE(x);
 			if (n == 12 || HOLDS(branches[n >> 1], n)) {
 				if (!slot) {
-					GOES_BACK(x)
+					BACK(x)
 				}
 				SLOT();
 				pc += x, sr &= ~M;
@@ -1315,13 +1328,89 @@ void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
 			break;
 		}
 		tail = returned ? tail : length << LENGTH_SHIFT | P;
+		if (how != ALL) {
+			bool const on = pc == from + 2 * length && !(high && !(sr & H));  // (behind a MOV with the upper registers compiled code may go on)
+			if (how == ONE || !on || clock >= stop) {
+				if (how == BRANCH) {
+					e132JitNext(on ? pc : 1);
+				}
+				break;
+			}
+		} else if (clock >= stop) {
+			break;
+		}
 	}
-	leave();
+	SAVE();
+}
+
+void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
+	static const uint32_t sizes[] = { [E132_16T] = 0xFFF, [E132_32T] = 0xFFF, [E132_16X] = 0x1FFF, [E132_32X] = 0x1FFF, [E132_16XS] = 0x3FFF, [E132_32XS] = 0x3FFF };
+	self = p, bus = b, until_ = until, stop = INT64_MIN, ends = false, inner = sizes[b->kind], ports = b->kind & 1 ? 0x1FFF : 0x1FF, cost = costs[arcMameLike];
+	loop.at = 1, loop.quiet = false;
+	for (;;) {
+		if (p->clock >= stop && !lookAround(p)) {
+			break;
+		}
+		if (E132_JIT && e132JitOn) {
+			if (!e132JitRun(p, b)) {
+				exact(p, b, BRANCH);
+			}
+		} else {
+			exact(p, b, ALL);
+		}
+	}
+	self = NULL;
+}
+
+int64_t e132Limit(void) {
+	return stop;
+}
+
+void e132One(struct E132* p, struct E132Bus* b) {
+	exact(p, b, ONE);
+}
+
+// Outside of what is mapped, for compiled code: p->clock is right, and pc is behind the instruction
+uint32_t e132ReadOutside(struct E132* p, uint32_t pc, uint32_t at, unsigned size) {
+	if (size == 4) {
+		const uint16_t* const page = bus->read[at >> 16];
+		return page ? two(page + (at & 0xFFFC) / 2) : outside32(p, pc, at & ~3u);
+	}
+	uint32_t const both = outside16(p, pc, at & ~1u, size == 2 ? 0xFFFF : at & 1 ? 0x00FF : 0xFF00);
+	return size == 2 ? both : at & 1 ? both & 0xFF : both >> 8;
+}
+
+void e132WriteOutside(struct E132* p, uint32_t pc, uint32_t at, uint32_t data, unsigned size) {
+	loop.quiet = false;
+	uint16_t* const page = size == 4 ? bus->write[at >> 16] : NULL;  // (what a pair's first word did may have put memory there)
+	if (page) {
+		page[(at & 0xFFFC) / 2] = (uint16_t) (data >> 16), page[(at & 0xFFFC) / 2 + 1] = (uint16_t) data;
+		changed(page + (at & 0xFFFC) / 2, 4);
+	} else if (size == 4) {
+		outsideWrite(p, pc, at & ~3u, (uint16_t) (data >> 16), 0xFFFF), outsideWrite(p, pc, (at & ~3u) + 2, (uint16_t) data, 0xFFFF);
+	} else if (size == 2) {
+		outsideWrite(p, pc, at & ~1u, (uint16_t) data, 0xFFFF);
+	} else {
+		outsideWrite(p, pc, at, (uint16_t) ((data & 0xFF) * 0x101), at & 1 ? 0x00FF : 0xFF00);
+	}
+}
+
+void e132Wrote(void) {
+	loop.quiet = false;
+}
+
+void e132Again(struct E132* p, uint32_t pc, uint32_t sr) {
+	int64_t clock = p->clock;
+	GOES_BACK(UINT32_MAX)
+	p->clock = clock;
 }
 
 void e132Map(struct E132Bus* b, uint32_t start, uint32_t end, const void* read, void* write) {
 	for (uint32_t page = start >> 16; page <= end >> 16; page++) {
 		size_t const at = ((size_t) (page - (start >> 16)) << 16) / 2;
+		if (b->read[page] != (read ? (const uint16_t*) read + at : NULL)) {
+			e132JitMapped(page);
+		}
 		b->read[page] = read ? (const uint16_t*) read + at : NULL;
 		b->write[page] = write ? (uint16_t*) write + at : NULL;
 	}
@@ -1329,6 +1418,7 @@ void e132Map(struct E132Bus* b, uint32_t start, uint32_t end, const void* read, 
 
 void e132Power(struct E132* p, struct E132Bus* b) {
 	int64_t const clock = p->clock;
+	e132JitForget();
 	memset(p, 0, sizeof(*p));
 	bus = b;
 	p->clock = p->timerFrom = clock, p->timerDue = NEVER, p->tick = 2;
@@ -1385,4 +1475,5 @@ void e132Loaded(struct E132* p) {
 	if (p->timerFrom > p->clock) {
 		p->timerFrom = p->clock;
 	}
+	e132JitLoaded();
 }
