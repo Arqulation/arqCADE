@@ -484,3 +484,6 @@ thief maincpu:1baa=3e35 maincpu:1bb1=3e44 maincpu:743e=3e8f maincpu:787b=3e06 ma
 sharkatt maincpu:1b5e=3e35 maincpu:1b64=3e44 maincpu:1fef=3e8f maincpu:28ca=3e06 maincpu:28dc=3e59 maincpu:291a=3e35 maincpu:29a4=3e44 maincpu:29b6=3e8f maincpu:29f4=3e06 maincpu:2a5e=3e59 maincpu:2a70=3e35 maincpu:2aae=3e44 maincpu:2b18=3e8f maincpu:2b2a=3e06 maincpu:2b68=3e59 maincpu:3315=3e35 maincpu:331a=3e44 maincpu:40f7=3e8f maincpu:46e2=3e06
 natodef maincpu:2e6c=3e35 maincpu:4a46=3e44 maincpu:51c7=3e8f maincpu:51ce=3e06 maincpu:5f35=3e59 maincpu:5f41=3e35 maincpu:a421=3e44 maincpu:a935=3e8f maincpu:a941=3e06
 natodefa maincpu:2e6c=3e35 maincpu:4a46=3e44 maincpu:51c7=3e8f maincpu:51ce=3e06 maincpu:5f35=3e59 maincpu:5f41=3e35 maincpu:a421=3e44 maincpu:a935=3e8f maincpu:a941=3e06
+# shadfrce's random numbers are made of a count of the interrupts that come every 16 lines: one of them falls in or out of a moment in which the program has
+# them off by a few cycles. Here it doesn't count them.
+shadfrce maincpu:27d8=4e714e71
