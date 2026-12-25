@@ -456,7 +456,7 @@ void sidePower(void) {
 	chipsPower();
 	for (unsigned n = 0; n < 2; n++) {
 		arcStreamSet(&notes[n], with.chip ? (double) with.chipHertz / sampleClocks() : mix, mix, with.gain);
-		arcStreamSet(&tones[n], with.psgs ? (double) with.psgHertz / PSG_CLOCKS / with.psg[n].steps : with.chip == SIDE_2203 ? (double) with.chipHertz / YM2203_PSG : mix,
+		arcStreamSet(&tones[n], n < with.psgs ? (double) with.psgHertz / PSG_CLOCKS / with.psg[n].steps : with.chip == SIDE_2203 ? (double) with.chipHertz / YM2203_PSG : mix,
 			mix, with.psgGain);
 		arcStreamSet(&voices[n], with.oki[n].tag ? (double) with.oki[n].hertz / sideMsmDivider(&side.oki[n].chip) : mix, mix, with.oki[n].gain * 16);
 	}

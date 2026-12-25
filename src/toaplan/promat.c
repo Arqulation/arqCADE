@@ -83,13 +83,13 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 			banksSet((data & mask) >> 1 & 3, 0);
 		}
 		break;
-	case 0x4C0000:
-		if (mask & 0xFF) {
+	case 0x4C0000:                               // (with TWO_VOICES a byte at either address, and its program takes the even one)
+		if (mask & 0xFF || hw.kind == TWO_VOICES) {
 			sideOkiWrite(plainNow(), 0, (uint8_t) data);
 		}
 		break;
 	case 0x500000:
-		if (mask & 0xFF && hw.kind == TWO_VOICES) {
+		if (hw.kind == TWO_VOICES) {
 			sideOkiWrite(plainNow(), 1, (uint8_t) data);
 		}
 		break;
