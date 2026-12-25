@@ -12,6 +12,11 @@ src/alpha/columns.c and src/alpha/columns.h:
 src/alpha8201.c and src/alpha8201.h:
   src/mame/alpha/alpha8201.cpp                  Copyright hap
   src/devices/cpu/hmcs40/hmcs40.cpp             Copyright hap
+src/ata.c and src/ata.h:
+  src/devices/machine/atahle.cpp                Copyright smf
+  src/devices/machine/atahle.h                  Copyright smf
+  src/devices/machine/atastorage.cpp            Copyright smf
+  src/devices/machine/atastorage.h              Copyright smf
 src/bsmt2000.c and src/bsmt2000.h:
   src/devices/sound/bsmt2000.cpp                Copyright Aaron Giles
 src/c140.c and src/c140.h:
@@ -289,6 +294,8 @@ src/classic/jack.c:
   src/mame/cinematronics/jack.cpp               Copyright Brad Oliver
 src/classic/jedi.c:
   src/mame/atari/jedi.cpp                       Copyright Dan Boris, Aaron Giles
+src/classic/kinst.c:
+  src/mame/rare/kinst.cpp                       Copyright Aaron Giles
 src/classic/klax.c:
   src/mame/atari/klax.cpp                       Copyright Aaron Giles
 src/classic/konamifilter.c:
@@ -1599,6 +1606,11 @@ src/ptm6840.c and src/ptm6840.h:
   src/devices/machine/6840ptm.cpp               Copyright James Wallace
 src/qs1000.c and src/qs1000.h:
   src/devices/sound/qs1000.cpp                  Copyright Philip Bennett
+src/r4600.c and src/r4600.h:
+  src/devices/cpu/mips/mips3.cpp                Copyright Aaron Giles
+  src/devices/cpu/mips/mips3.h                  Copyright Aaron Giles
+  src/devices/cpu/mips/mips3com.cpp             Copyright Aaron Giles
+  src/devices/cpu/mips/mips3fe.cpp              Copyright Aaron Giles
 src/rare/btoads.c:
   src/mame/rare/btoads.cpp                      Copyright Aaron Giles
   src/devices/video/tlc34076.cpp                Copyright Philip Bennett
@@ -1856,6 +1868,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/bally/mcr68.cpp                      Copyright Aaron Giles, Bryan McPhail
   src/mame/bally/zwackery.cpp                   Copyright Aaron Giles, Bryan McPhail
   src/mame/namco/20pacgal.cpp                   Copyright Nicola Salmoria
+  src/mame/rare/kinst.cpp                       Copyright Aaron Giles
   src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail

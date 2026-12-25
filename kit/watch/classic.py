@@ -547,6 +547,11 @@ BOARDS = {
 		"watch": [("work RAM", 0x80000), ("video RAM", 0x10000), ("colors", 0x1000)],
 		"places": [0x000000, 0xFF0000, 0xF00000],
 	},
+	"kinst": {
+		"size": "320x240",
+		"watch": [("RAM", 0x80000), ("work RAM", 0x80000)],
+		"places": [":rambase", ":rambase2"],
+	},
 	"namconb1": {
 		"size": "288x224",
 		"watch": [("work RAM", 0x10000), ("shared RAM", 0x8000), ("objects", 0x20000), ("maps", 0x10000)],
