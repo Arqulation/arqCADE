@@ -224,9 +224,6 @@ nova2001 maincpu:27cb=3e35 maincpu:2a8f=3e44 maincpu:2e63=3e8f maincpu:2eed=3e06
 nova2001h maincpu:27cb=3e35 maincpu:2a8f=3e44 maincpu:2e63=3e8f maincpu:2eed=3e06 maincpu:2fa3=3e59
 nova2001u maincpu:27cb=3e35 maincpu:2a8f=3e44 maincpu:2e63=3e8f maincpu:2eed=3e06 maincpu:2fa3=3e59
 ninjakun maincpu:30fc=3e35 maincpu:3378=3e44 maincpu:3455=3e8f maincpu:348b=3e06 maincpu:34af=3e59 maincpu:352d=3ef8 maincpu:3550=3e13 maincpu:3608=3e9a maincpu:36f7=3e3d maincpu:39b9=3e6c
-pkunwar maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d35=3e59 maincpu:3d70=3ef8 maincpu:3f84=3e13 maincpu:3f8c=3e9a maincpu:44e0=3e3d maincpu:4567=3e6c maincpu:64ff=3e57 maincpu:6a1e=3eee maincpu:6ac3=3ee1 maincpu:6b65=3ea0 maincpu:ecea=3e5b
-pkunwarj maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d78=3e59 maincpu:3db3=3ef8 maincpu:3fc7=3e13 maincpu:3fcf=3e9a maincpu:4523=3e3d maincpu:45aa=3e6c maincpu:6542=3e57 maincpu:6a5e=3eee maincpu:6b03=3ee1 maincpu:6ba5=3ea0 maincpu:ecea=3e5b
-pkunwarja maincpu:631=3e35 maincpu:1bb0=3e44 maincpu:1bf5=3e8f maincpu:1e52=3e06 maincpu:3d7b=3e59 maincpu:3db6=3ef8 maincpu:3fca=3e13 maincpu:3fd2=3e9a maincpu:4526=3e3d maincpu:45ad=3e6c maincpu:6545=3e57 maincpu:6a6e=3eee maincpu:6b13=3ee1 maincpu:6bb5=3ea0 maincpu:ecea=3e5b
 pipedrm maincpu:3972=3e35
 pipedrmu maincpu:3972=3e35
 pipedrmj maincpu:481c=3e35

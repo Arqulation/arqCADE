@@ -65,7 +65,8 @@ static uint64_t nowTicks(void) {
 
 static void colorsPaired(unsigned to, unsigned from) {
 	for (unsigned i = 0; i < 256; i++) {
-		colors[to + i] = jalColor(board.pages[1][from + 2 * i], board.pages[1][from + 2 * i + 1]);
+		uint8_t const low = board.pages[1][from + 2 * i], high = board.pages[1][from + 2 * i + 1];
+		colors[to + i] = jalColor(low, hw.machine->mixes ? high : high & 0xF0);  // (its lower half is how a color mixes with what is behind it)
 	}
 }
 
