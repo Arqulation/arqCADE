@@ -566,7 +566,8 @@ static void spriteDraw(struct KonamiPicture* p, const struct KonamiClip* clip, c
 	}
 	struct KonamiStamp const stamp = { .dots = hw.dots + number * UNIT / size % (DOTS / size) * size, .columns = (uint8_t) width, .rows = (uint8_t) height,
 		.color = (color & 0x1E) << 3, .under = 1u << HIDES | 1u << (HIDES | SHOWS), .last = 15, .turnX = how & 1, .turnY = !(color & 0x20) == apart() };
-	konamiStamp(p, clip, &stamp, x, apart() ? 0x100 - (int) (scale * height >> 16) - y : y, across, down);
+	int const tall = arcMameLike && smallHw.turnX ? (int) (scale * height >> 16) : down;
+	konamiStamp(p, clip, &stamp, x, apart() ? 0x100 - tall - y : y, across, down);
 }
 
 static void spritesShow(struct KonamiPicture* p) {    // those with the highest number in front, and of equal ones the last
