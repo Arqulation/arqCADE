@@ -237,8 +237,8 @@ static bool loadEither(bool hasTwo) {
 	memset(&hw, 0, sizeof(hw));
 	hw.hasTwo = hasTwo;
 	uint32_t const size = hasTwo ? 0xA0000 : PROGRAM;
-	if (!atariWords(hw.rom, "maincpu", size) || (hasTwo && !atariWords(hw.extra, "extra", EXTRA)) || !atariPlanesLoad(&hw.tiles, "tiles") ||
-		!atariPlanesLoad(&hw.sprites, "sprites") || !atariLettersLoad(&hw.small, "chars", 0)) {
+	if (!atariWords(hw.rom, "maincpu", size) || (hasTwo && !atariWords(hw.extra, "extra", EXTRA)) || !atariPlanesLoad(&hw.tiles, "tiles", hasTwo) ||
+		!atariPlanesLoad(&hw.sprites, "sprites", hasTwo) || !atariLettersLoad(&hw.small, "chars", 0)) {
 		return false;
 	}
 	atariMoLoad(&hw.objects, &objectsWiring, &hw.sprites);

@@ -164,7 +164,7 @@ static bool tilesLoad(void) {                  // vindctr2 has one of its ROMs' 
 			m->data[SCRAMBLED + i] = was[(i & 0x4000) | (i << 11 & 0x3800) | (i >> 3 & 0x07FF)];
 		}
 	}
-	return atariPlanesLoad(&hw.tiles, "spr_tiles") && atariLettersLoad(&hw.letters, "chars", 0);
+	return atariPlanesLoad(&hw.tiles, "spr_tiles", true) && atariLettersLoad(&hw.letters, "chars", 0);
 }
 
 static bool load(void) {
