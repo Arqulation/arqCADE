@@ -63,6 +63,9 @@ The drivers are in `src/konami`, a file for each group of boards that share thei
 - **`reaktor`**: its stars stand where a count says that its main loop makes while it waits.
 - **`ddribble`**: its three programs hand each other a short flag. In MAME, which lets them run in turns, one misses it and the game stands still. With shorter turns it shows the same as here.
 - **`konamigt`**: MAME draws a gear lever into the corner of the picture.
+- **`devilw`, `majuu`**: two 68000s watch each other's memory. How finely they take turns decides in which frame one sees what the other wrote; with turns of the same fineness every picture is MAME's.
+- **`cashquiz`**: its sprites' ROM isn't dumped. MAME shows them as noise out of memory that nothing was loaded into; here they aren't seen.
+- **`chqflag`, `mia`, `tmht2p`, `jackal`, `combatsc`, `viostorm`, `bishi`**: where a round of the main loop takes about as long as a frame, a few cycles decide whether it is done in time. From there on the game is a frame apart, and each picture is one that MAME shows too, or would.
 - **`hotchase`**: its program starts anew once in the attract mode, here a frame earlier than in MAME.
 - **`mystwarr`'s family**: a few dots of the first line.
 - **`ultraman`**: where no map lies, MAME leaves what the picture of two frames before had there.
