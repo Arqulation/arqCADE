@@ -120,12 +120,12 @@ static void draw(void) {
 	for (unsigned i = 0; i < 256; i++) {
 		pens[0][i] = (uint16_t) (0x100 + i), pens[1][i] = i ? (uint16_t) i : ARC_CLEAR;
 	}
-	board.odd ^= 1;
 	arcCanvasStart(&canvas, 0);
 	arcMap(&canvas, &hw.tiles, 64, 64, (board.scroll[2] + 3u) % 512, (board.scroll[3] + 9u) % 512, false, false, backCell);
 	for (const char* o = orders[board.order]; *o; o++) {
 		part(*o);
 	}
+	board.odd ^= 1;
 	arcCanvasShow(&canvas, 0, 0, colors);
 }
 

@@ -130,8 +130,8 @@ static void draw(void) {
 	arcCanvasStart(&canvas, 0);
 	arcMap(&canvas, &hw.tiles, columns, 32, x[BACK] % (columns * 16), y[BACK] % 512, false, false, backCell);
 	arcMap(&canvas, &hw.tiles, columns, 32, x[FRONT] % (columns * 16), y[FRONT] % 512, false, false, frontCell);
-	board.odd ^= 1;
 	decoCopyDraw(&canvas, &with, board.list, board.odd);
+	board.odd ^= 1;
 	arcCanvasShow(&canvas, 0, 0, colors);
 }
 
