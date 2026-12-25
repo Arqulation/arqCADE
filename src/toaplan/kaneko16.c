@@ -541,7 +541,7 @@ static bool partsLoad(void) {
 			arc68kMap(&bus, p->first, p->last, memory, memory);
 		}
 		if (p->kind == MAIN_RAM) {
-			arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), p->first };
 		}
 	}
 

@@ -562,7 +562,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = m->rate / 100.0;
 	arcOutput.soundRate = m->sound == VOICES ? (double) OKI_HERTZ * MIX / oki6295Clocks(true) : (double) FM_HERTZ / YM3812_SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, m->ram };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, m->ram };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.maps, MAPS, 0x100000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.objects, OBJECTS, 0x440000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.shades, 2 * COLORS, 0x200000 };

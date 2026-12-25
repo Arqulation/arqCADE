@@ -508,9 +508,11 @@ def ports_of(name, blocks, constants, have=None):
 			mask = number(args[0], constants)
 			put(mask, rest_of(mask, args[1]), "TEST")
 			target = dip
+		elif macro == "PORT_4WAY":
+			dip["four"] = True
 		elif macro == "PORT_CONDITION":
 			target["when"] = (text_of(args[0]), number(args[1], constants), args[2], number(args[3], constants))
-		elif macro not in ("PORT_16WAY", "PORT_8WAY", "PORT_4WAY", "PORT_2WAY", "PORT_CROSSHAIR", "PORT_CODE", "PORT_DIPLOCATION", "PORT_SENSITIVITY", "PORT_KEYDELTA", "PORT_CENTERDELTA",
+		elif macro not in ("PORT_16WAY", "PORT_8WAY", "PORT_2WAY", "PORT_CROSSHAIR", "PORT_CODE", "PORT_DIPLOCATION", "PORT_SENSITIVITY", "PORT_KEYDELTA", "PORT_CENTERDELTA",
 				"PORT_CODE_DEC", "PORT_CODE_INC", "PORT_WRITE_LINE_DEVICE_MEMBER", "PORT_WRITE_LINE_MEMBER", "PORT_READ_LINE_DEVICE_MEMBER", "PORT_READ_LINE_MEMBER", "PORT_REMAP_TABLE",
 				"PORT_ADJUSTER", "PORT_IMPULSE", "PORT_WRAPS", "PORT_REVERSE", "PORT_RESET", "PORT_MINMAX", "PORT_INVERT", "PORT_FULL_TURN_COUNT", "PORT_CUSTOM_MEMBER",
 				"PORT_CHANGED_MEMBER", "DEF_STR", "FUNC"):
@@ -624,7 +626,9 @@ def cabinet(name, blocks, constants, others):
 			first = settings.add(choices) if choices else int(f.get("stays", False))
 			out.append((f["mask"], f["value"], strings.add(f["name"]), first, len(choices), f["kind"], f["player"], f["number"]))
 		rows.append((strings.add(tag), fields.add(out), len(out)))
-	return ports.add(rows), len(rows)
+	# (a 4-way stick is one whose directions all say so, at a cabinet that has no other)
+	ways = [bool(f.get("four")) for list_ in have.values() for f in list_ if re.fullmatch("(UP|DOWN|LEFT|RIGHT)2?", f["kind"])]
+	return ports.add(rows), len(rows), bool(ways) and all(ways)
 
 
 def quoted(text):
@@ -672,6 +676,7 @@ def main():
 				for tag, size, fill, optional, list_, inverted in memories(lists[name], macros, constants):
 					rows.append((size, roms.add([tuple(r) for r in list_]), len(list_), tags.add(tag), fill, int(optional), int(inverted)))
 				marks = [w for w, word in (("NOT_WORKING", "MACHINE_NOT_WORKING"), ("IMPERFECT", "MACHINE_IMPERFECT_GRAPHICS")) if word in flags]
+				marks += ["FOUR_WAYS"] if cabinet_rows[cabinets[path, inputs]][2] else []
 				sets.append(dict(name=name, title=text_of(title), maker=text_of(maker), machine=machine,
 					init="" if init == "empty_init" else init.replace("init_", ""), first=regions.add(rows), regions=len(rows), parent=parent,
 					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=OTHER_BOARD.get((path, machine), board), turn=ROTATIONS[turn],
@@ -709,7 +714,7 @@ def main():
 		print("\t{%d, %d, %d}," % row)
 	print("};\n\nconst struct ArcInputList arcInputs[] = {")
 	for row in cabinet_rows:
-		print("\t{%d, %d}," % row)
+		print("\t{%d, %d}," % row[:2])
 	print("};\n\nconst struct ArcSet arcSets[] = {")
 	for s in sets:
 		print("\t{%s, %s, %s, %s, %s, %s, %d, %d, %d, %d, ARC_BOARD_%s, %d, %d, %s}," % (quoted(s["name"]), quoted(s["title"]), quoted(s["maker"]),

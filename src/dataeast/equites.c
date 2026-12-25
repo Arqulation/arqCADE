@@ -466,7 +466,7 @@ static bool load(char* problem, size_t size) {
 	if (hw.machine->kept) {
 		arcKept = (struct ArcKept) { (uint8_t*) board.ram, sizeof(board.ram) };
 	}
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x040000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x040000 };
 	arcWatched[1] = (struct ArcWork) { board.letters, sizeof(board.letters), 0x080000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.map, sizeof(board.map), 0x0C0000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.sprites, sizeof(board.sprites), 0x100000 };

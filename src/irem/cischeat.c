@@ -639,7 +639,7 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = WIDTH, arcOutput.height = (unsigned) hw.machine->height;
 	arcOutput.frameRate = (double) HERTZ / TICKS_FRAME, arcOutput.aspect = 4.0 / 3.0, arcOutput.soundRate = (double) FM_HERTZ / YM2151_SAMPLE;
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0xF0000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0xF0000 };
 	arcWatched[0] = arcWork;
 	for (unsigned l = 0; l < LAYERS; l++) {
 		arcWatched[1 + l] = (struct ArcWork) { (uint8_t*) board.maps[l].ram, sizeof(board.maps[l].ram), 0 };

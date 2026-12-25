@@ -375,7 +375,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = TC0630_WIDTH, arcOutput.height = hw.machine->bottom - hw.machine->top;
 	arcOutput.frameRate = (double) BASE_HERTZ / hw.frame;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x400000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0x400000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) chip.fields, 0x10000, 0x610000 };  // (and the text and its characters, after it)
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0x440000 };

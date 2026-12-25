@@ -1611,7 +1611,7 @@ static bool load(char* problem, size_t size) {
 	for (const struct Where* w = m->places; w->to; w++) {
 		work = w->read == RAM && (work->read != RAM || w->to - w->from > work->to - work->from) ? w : work;
 	}
-	arcWork = (struct ArcWork) { (uint8_t*) wordOf(work, RAM, 0), work->to - work->from + 1, 0 };
+	arcWork = (struct ArcWork) { ARC_BIG(wordOf(work, RAM, 0)), work->to - work->from + 1, 0 };
 	arcWatched[0] = (struct ArcWork) { arcWork.data, arcWork.size < 0x4000 ? arcWork.size : 0x4000, 0 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.sprites[0], 0x800, 0 };
 	for (unsigned i = 0; i < 4; i++) {

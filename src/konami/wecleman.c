@@ -811,7 +811,7 @@ static bool boardLoad(void) {
 		smallMap(SOUND, 0x8000, 0x83FF, ram, ram);
 	}
 	arcStatePart(&board, sizeof(board), NULL);
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), hw.chase ? 0x060000 : 0x040000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), hw.chase ? 0x060000 : 0x040000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.shared, sizeof(board.shared), 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.road, sizeof(board.road), 0 };

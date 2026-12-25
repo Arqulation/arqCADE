@@ -143,6 +143,7 @@ int main(int argc, char** argv) {
 	GET(retro_set_environment); GET(retro_set_video_refresh); GET(retro_set_audio_sample_batch); GET(retro_set_input_poll);
 	GET(retro_set_input_state); GET(retro_init); GET(retro_deinit); GET(retro_load_game); GET(retro_unload_game); GET(retro_run);
 	GET(retro_get_system_av_info); GET(retro_serialize_size); GET(retro_serialize); GET(retro_unserialize); GET(retro_get_system_info);
+	GET(retro_cheat_reset); GET(retro_cheat_set); GET(retro_get_memory_data); GET(retro_get_memory_size);
 
 	// The merged set: every version of one game, each in a folder
 	const struct ArcSet* const parent = arcSetNamed("ffight");
@@ -234,6 +235,49 @@ int main(int argc, char** argv) {
 	*logged = 0;
 	CHECK(p_retro_load_game(&game) && strstr(logged, "(ffight)"));
 	p_retro_unload_game();
+
+	// Cheats: bytes as the main processor has them, held in every frame, and gone once they are taken away. And run-ahead with a turbo button:
+	// going back to a state does the same frames again, also where the button's turn is in the middle
+	strcpy(set_[0], "arq_cade_turbo"), strcpy(set_[1], "1");
+	snprintf(named, sizeof(named), "%s#ffight", path);
+	game.path = named;
+	CHECK(p_retro_load_game(&game) && !(arcSetNamed("ffight")->flags & ARC_SET_FOUR_WAYS) && arcSetNamed("pacman")->flags & ARC_SET_FOUR_WAYS);
+	uint8_t* const work = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+	if (CHECK(work && p_retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM) == 0x10000)) {
+		p_retro_cheat_reset();
+		p_retro_cheat_set(0, true, "FF8000:1234+FF8003:56");
+		p_retro_cheat_set(1, false, "FF8004:77");
+		p_retro_cheat_set(2, true, "nothing");
+		memset(work + 0x8000, 0, 8);
+		p_retro_run();
+		uint16_t words[4];
+		memcpy(words, work + 0x8000, 8);
+		CHECK(words[0] == 0x1234 && words[1] == 0x0056 && !words[2]);
+		p_retro_cheat_reset();
+		memset(work + 0x8000, 0, 8);
+		p_retro_run();
+		memcpy(words, work + 0x8000, 8);
+		CHECK(!words[0] && !words[1]);
+	}
+	held = 1 << RETRO_DEVICE_ID_JOYPAD_B | 1 << RETRO_DEVICE_ID_JOYPAD_Y;
+	size_t const whole = p_retro_serialize_size();
+	uint8_t *const from = calloc(3, whole), *const once = from + whole, *const again = once + whole;
+	bool alike = whole != 0;
+	for (int i = 0; alike && i < 12; i++) {
+		alike = p_retro_serialize(from, whole);
+		p_retro_run();
+		p_retro_run();
+		alike = alike && p_retro_serialize(once, whole) && p_retro_unserialize(from, whole);
+		p_retro_run();
+		p_retro_run();
+		alike = alike && p_retro_serialize(again, whole) && !memcmp(once, again, whole) && p_retro_unserialize(from, whole);
+		p_retro_run();
+	}
+	CHECK(alike);
+	free(from);
+	held = 0;
+	p_retro_unload_game();
+	strcpy(set_[0], "arq_cade_version_picker"), strcpy(set_[1], "disabled");
 
 	// A file that is nothing of ours
 	snprintf(named, sizeof(named), "%s/none.zip", folder);

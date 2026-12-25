@@ -54,6 +54,7 @@ struct ArcRegion {
 enum {
 	ARC_SET_NOT_WORKING = 1,  // MAME lists it as not working
 	ARC_SET_IMPERFECT = 2,    // MAME lists its picture as imperfect
+	ARC_SET_FOUR_WAYS = 4,    // its cabinet's sticks know one direction at a time
 };
 
 struct ArcSet {

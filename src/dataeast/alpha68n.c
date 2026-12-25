@@ -547,7 +547,7 @@ static bool memoriesLoad(void) {
 	arc68kMap(&bus, m->ram, m->ram + ram - 1, board.ram, board.ram);
 	arc68kMap(&bus, m->objects, m->objects + objects - 1, board.objects, board.objects);
 	mcuBus = (struct Arc8048Bus) { .program = mcu ? mcu->data : NULL, .lines = 0x3FF, .ram = 0x3F, .in = mcuIn, .out = mcuOut, .test = mcuTest };
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), m->ram };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), m->ram };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.objects, sizeof(board.objects), m->objects };
 	return true;
 }

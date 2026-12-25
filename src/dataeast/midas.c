@@ -373,7 +373,7 @@ static bool load(char* problem, size_t size) {
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	arcStatePart(&eeprom, offsetof(struct Eeprom, data), eepromStateLoaded);
 	arcStreamPart(&voice);
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) &board.ram[1][WATCHED / 2], WATCHED, WORK_AT + WATCHED };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(&board.ram[1][WATCHED / 2]), WATCHED, WORK_AT + WATCHED };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.colors, WATCHED_HUES, 0xA00000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video, sizeof(board.video), 0 };
 	return true;

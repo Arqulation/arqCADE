@@ -325,7 +325,7 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = (double) BASE_HERTZ / (hw.copy ? TICKS_COPY : TICKS_FRAME);
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, SPRITES, RAM_AT };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), SPRITES, RAM_AT };
 	arcWatched[0] = arcWork;
 	static const uint32_t parts[] = { SPRITES, PALETTE, REAR, FRONT, TEXT };
 	for (unsigned i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {

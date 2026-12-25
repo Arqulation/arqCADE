@@ -914,7 +914,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = hw.look.width, arcOutput.height = hw.look.lines;
 	arcOutput.frameRate = (double) hw.screen.hertz / hw.screen.line / hw.screen.lines;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), hw.machine->areas->start };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), hw.machine->areas->start };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) picture.back, sizeof(picture.back), 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) picture.second, sizeof(picture.second), 0 };

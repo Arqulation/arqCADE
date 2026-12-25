@@ -491,7 +491,7 @@ static bool load(char* problem, size_t size) {
 	memset(board.kept, 0, sizeof(board.kept));
 	arcKept = m->kind == LUCKBOOMH ? (struct ArcKept) { (uint8_t*) board.kept, sizeof(board.kept) } :
 		(struct ArcKept) { settings.data, m->kind == WBEACHVL || m->kind == HOTMIND ? sizeof(settings.data) : 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) ram, m->ramSize, m->ram };
+	arcWork = (struct ArcWork) { ARC_BIG(ram), m->ramSize, m->ram };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) ram, 0x10000, m->ram };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.layers[BACK], sizeof(board.layers[0]), m->layers[BACK].at };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.layers[FRONT], sizeof(board.layers[0]), m->layers[FRONT].at };

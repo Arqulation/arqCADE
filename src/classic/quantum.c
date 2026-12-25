@@ -211,7 +211,7 @@ static bool load(char* problem, size_t size) {
 	arc68kMap(&bus, 0x800000, 0x801FFF, board.list, board.list);
 	hw.turns = (struct Turns) { .cpus = { { run, &board.at, CYCLE, NULL, 0 } }, .count = 1, .longest = FRAME, .next = next, .happen = happen };
 
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x18000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x18000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x18000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.list, sizeof(board.list), 0x800000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);

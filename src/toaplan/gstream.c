@@ -387,7 +387,7 @@ static bool load(char* problem, size_t size) {
 		}
 	}
 	arcKept = m->kind == GSTREAM ? (struct ArcKept) { (uint8_t*) board.kept, KEPT } : m->kind == MOSAIC ? (struct ArcKept) { settings.data, sizeof(settings.data) } : (struct ArcKept) { NULL, 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) ram, m->ram, 0 };
+	arcWork = (struct ArcWork) { ARC_BIG(ram), m->ram, 0 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) ram + m->variables, 0x20000, m->variables };
 	arcWatched[1] = (struct ArcWork) { m->kind == MOSAIC ? (uint8_t*) second : (uint8_t*) board.video, sizeof(board.video), VIDEO_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), COLORS_AT };

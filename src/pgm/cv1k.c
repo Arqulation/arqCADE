@@ -234,7 +234,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) HERTZ / (FRAME_WHOLE + (double) FRAME_REST / FRAME_PARTS);
 	arcOutput.soundRate = SOUND_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) hw.ram, ramSize, RAM_AT };
+	arcWork = (struct ArcWork) { ARC_BIG(hw.ram), ramSize, RAM_AT };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) watched, sizeof(watched), RAM_AT + hw.watchedAt };
 	arcKept = (struct ArcKept) { eeprom, sizeof(eeprom) };
 	memset(eeprom, 0xFF, sizeof(eeprom));

@@ -287,7 +287,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) HERTZ / FRAME, arcOutput.soundRate = SAMPLES * arcOutput.frameRate;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram[1], sizeof(board.ram[1]), 0x18000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram[1]), sizeof(board.ram[1]), 0x18000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram[0], sizeof(board.ram[0]), 0x14000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.ram[1], sizeof(board.ram[1]), 0x18000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.sprites, sizeof(board.sprites), 0x1C000 };

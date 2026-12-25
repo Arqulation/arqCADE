@@ -215,7 +215,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = FRAMES;
 	arcOutput.soundRate = MIX_HERTZ;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), hw.copy ? 0x120000 : 0x040000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), hw.copy ? 0x120000 : 0x040000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.objects, sizeof(board.objects), 0x080000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, sizeof(board.colors), 0x140000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);

@@ -174,7 +174,7 @@ static bool load(void) {
 		arc68kMap(&atariBus[0], at + 0x3F8000, at + 0x3FFFFF, atari.video, atari.video);
 	}
 	arcStatePart(&board, sizeof(board), loaded);
-	arcWork = (struct ArcWork) { (uint8_t*) atari.video, VIDEO * 2, 0x3F0000 };
+	arcWork = (struct ArcWork) { ARC_BIG(atari.video), VIDEO * 2, 0x3F0000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (VIDEO - WORK) * 2, 0x3F5000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + MAP), (OBJECTS - MAP) * 2, 0x3F0000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + OBJECTS), (LETTERS - OBJECTS) * 2, 0x3F2000 };

@@ -13,6 +13,7 @@
 #include "libretro.h"
 #include "options.h"
 #include "picker.h"
+#include "scores.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -28,11 +29,11 @@ static retro_input_state_t input_state_cb;
 static retro_log_printf_t log_cb;
 
 static bool loaded, picking;
-static char gamePath[4096], systemFolder[4096];
+static char gamePath[4096], systemFolder[4096], saveFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, and the cabinet's DIP switches behind System's
 
-enum { SWITCHES = 48, OWN = 13 };
+enum { SWITCHES = 48, OWN = 18 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -76,6 +77,21 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_screens", "Screens", NULL,
 		"For cabinets with two screens: both side by side, or one of them larger.",
 		NULL, "video", { { "both", "Both" }, { "left", "Left" }, { "right", "Right" }, { NULL, NULL } }, "both" },
+	{ "arq_cade_layout", "Button Layout", NULL,
+		"Where a game's buttons are on the pad. Pad: B A Y X first, and six buttons in two rows on Y X L and B A R. Modern: six on Y X R and "
+		"B A R2, as on most arcade sticks. Panel: every game's buttons along the rows Y X R L and B A R2 L2.",
+		NULL, "input", { { "pad", "Pad" }, { "modern", "Modern" }, { "panel", "Panel" }, { NULL, NULL } }, "pad" },
+	{ "arq_cade_ways", "Stick Directions", NULL,
+		"One at a Time leaves diagonals out, as a 4-way stick does: the direction pressed last counts. As the Cabinet does so for the games whose "
+		"cabinet had such a stick.",
+		NULL, "input", { { "cabinet", "As the Cabinet" }, { "8", "All Eight" }, { "4", "One at a Time" }, { NULL, NULL } }, "cabinet" },
+	{ "arq_cade_turbo", "Turbo Buttons", NULL,
+		"The buttons that fire again and again while held, by the game's own numbers.",
+		NULL, "input", { { "disabled", "Off" }, { "1", "Button 1" }, { "2", "Button 2" }, { "3", "Button 3" }, { "12", "Buttons 1 and 2" },
+			{ "123", "Buttons 1 to 3" }, { "all", "All" }, { NULL, NULL } }, "disabled" },
+	{ "arq_cade_turbo_rate", "Turbo Rate", NULL,
+		"How fast a turbo button fires: presses a second.",
+		NULL, "input", { { "2", "15 a Second" }, { "3", "10 a Second" }, { "4", "7.5 a Second" }, { "6", "5 a Second" }, { NULL, NULL } }, "2" },
 	{ "arq_cade_gun_aim", "Light Gun Aim", NULL,
 		"How a pad aims. Stick Moves: the left stick or the d-pad moves the aim. Stick Points: the stick's place "
 		"is the place on the screen. Touching the screen aims and fires, and a port can be a light gun instead.",
@@ -87,13 +103,18 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_crosshair", "Light Gun Crosshair", NULL,
 		"A crosshair where each gun points, in its player's color, in games that don't show one.",
 		NULL, "input", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_cade_scores", "High Scores", NULL,
+		"Keeps the scores of games whose board forgot them without power, in a .hi file beside the saves. Needs hiscore.dat in the system folder, "
+		"and an entry for the game in it. Applies when a game is opened.",
+		NULL, "media", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 };
 static const struct retro_core_option_v2_category allCategories[] = {
 	{ "system", "System", "The mode, the processor's clock, and which version of a game is played." },
 	{ "system_performance", "System: Performance", "Fast mode's thread." },
 	{ "system_switches", "System: DIP Switches", "The switches on this game's board." },
 	{ "video", "Video", "Vector monitors, vertical games, and cabinets with two screens." },
-	{ "input", "Input", "Light guns." },
+	{ "input", "Input", "Button layout, turbo buttons, and light guns." },
+	{ "media", "Media and Saves", "High scores." },
 	{ NULL, NULL, NULL },
 };
 static struct retro_core_option_v2_category categories[sizeof(allCategories) / sizeof(allCategories[0])];
@@ -179,7 +200,7 @@ static bool showOptions(void) {
 	struct retro_core_option_display display = { "arq_cade_threads", optionIs(environ_cb, "arq_cade_mode", "fast") };
 	environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display);
 	bool const gun = loaded && guns, vector = loaded && arcOutput.vector;
-	struct retro_core_option_display const some[] = { { "arq_cade_screens", loaded && arcOutput.screens > 1 }, { "arq_cade_gun_aim", gun },
+	struct retro_core_option_display const some[] = { { "arq_cade_screens", loaded && arcOutput.screens > 1 }, { "arq_cade_gun_aim", gun }, { "arq_cade_turbo_rate", !optionIs(environ_cb, "arq_cade_turbo", "disabled") },
 		{ "arq_cade_gun_speed", gun && !optionIs(environ_cb, "arq_cade_gun_aim", "points") }, { "arq_cade_crosshair", gun },
 		{ "arq_cade_vector_resolution", vector }, { "arq_cade_vector_width", vector }, { "arq_cade_vector_glow", vector },
 		{ "arq_cade_panel", loaded && arcOutput.panel } };
@@ -345,10 +366,29 @@ static void setTime(void) {
 	}
 }
 
+// What a save state holds besides the board, so that run-ahead, which goes back to one every frame, does the same each time
+struct Beside {
+	uint32_t turbo;                  // frames, for the turbo buttons
+	uint8_t across[ARC_PLAYERS];     // whether the direction pressed last was left or right
+	uint8_t before[ARC_PLAYERS];     // the directions a frame ago
+	uint8_t scores;                  // scoresBack
+	uint8_t none[3];
+};
+static struct Beside beside;
+
+// Cheats: bytes that are written before every frame
+enum { CHEATS = 256 };
+static struct {
+	uint32_t address;
+	uint8_t value;
+} cheats[CHEATS];
+static unsigned cheatCount;
+
 void retro_reset(void) {
 	if (loaded) {
 		setTime();
 		readOptions();
+		scoresReset();
 		arcPower();
 	}
 }
@@ -364,8 +404,23 @@ static const unsigned twoRows[ARC_BUTTONS] = {
 	RETRO_DEVICE_ID_JOYPAD_R, 16, 16, 16, 16,
 };
 
+static const unsigned twoRowsModern[ARC_BUTTONS] = {
+	RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_R, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A,
+	RETRO_DEVICE_ID_JOYPAD_R2, 16, 16, 16, 16,
+};
+static const unsigned rowsOfPanel[ARC_BUTTONS] = {
+	RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_R, RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_B,
+	RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_R2, RETRO_DEVICE_ID_JOYPAD_L2, 16, 16,
+};
+static enum { LAYOUT_PAD, LAYOUT_MODERN, LAYOUT_PANEL } layoutIs;
+
 static const unsigned* layout(void) {
-	return arcButtonName(0, 5) && arcButtonName(0, 6) && !arcButtonName(0, 7) ? twoRows : faceFirst;
+	bool const six = arcButtonName(0, 5) && arcButtonName(0, 6) && !arcButtonName(0, 7);
+	return six ? layoutIs == LAYOUT_PAD ? twoRows : twoRowsModern : layoutIs == LAYOUT_PANEL ? rowsOfPanel : faceFirst;
+}
+
+static int readLayout(void) {
+	return optionIs(environ_cb, "arq_cade_layout", "modern") ? LAYOUT_MODERN : optionIs(environ_cb, "arq_cade_layout", "panel") ? LAYOUT_PANEL : LAYOUT_PAD;
 }
 
 static bool levers, panel;  // whether the set has any
@@ -468,12 +523,15 @@ static bool start(const char* set) {
 		panel |= arcHasField(ARC_FIELD_KEY, p);
 		guns |= arcHasField(ARC_FIELD_GUN, p);
 	}
+	layoutIs = readLayout();
 	placeServices();
 	setTime();
 	giveOptions();
 	readOptions();
 	showOptions();
 	arcPower();  // with the switches as they're set
+	memset(&beside, 0, sizeof(beside));
+	scoresStart(optionIs(environ_cb, "arq_cade_scores", "disabled") ? NULL : systemFolder, saveFolder, arcGame.set->name, arcGame.set->name);
 	setDescriptors();
 	unsigned turns = upright() ? (unsigned) arcOutput.rotate & 3 : 0;
 	environ_cb(RETRO_ENVIRONMENT_SET_ROTATION, &turns);
@@ -506,6 +564,9 @@ bool retro_load_game(const struct retro_game_info* game) {
 	const char* folder = NULL;
 	environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &folder);
 	snprintf(systemFolder, sizeof(systemFolder), "%s", folder ? folder : "");
+	const char* saves = NULL;
+	environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &saves);
+	snprintf(saveFolder, sizeof(saveFolder), "%s", saves ? saves : systemFolder);
 	snprintf(gamePath, sizeof(gamePath), "%s", game->path);
 	char set[64] = "";
 	char* const hash = strrchr(gamePath, '#');
@@ -537,7 +598,11 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 }
 
 void retro_unload_game(void) {
+	if (loaded) {
+		scoresStop();
+	}
 	loaded = picking = false;
+	cheatCount = 0;
 	arcUnload();
 }
 
@@ -629,6 +694,40 @@ static void drawCrosshairs(void) {
 	}
 }
 
+static uint32_t turboButtons(void) {
+	const char* const value = optionValue(environ_cb, "arq_cade_turbo");
+	uint32_t bits = 0;
+	if (value && !strcmp(value, "all")) {
+		return ((1u << ARC_BUTTONS) - 1) * ARC_BUTTON1;
+	}
+	for (const char* c = value; c && *c >= '1' && *c <= '9'; c++) {
+		bits |= (uint32_t) ARC_BUTTON1 << (*c - '1');
+	}
+	return bits;
+}
+
+// Turbo buttons, and a stick that knows one direction at a time
+static void changeInput(void) {
+	const char* const rate = optionValue(environ_cb, "arq_cade_turbo_rate");
+	unsigned const frames = rate && atoi(rate) > 0 ? (unsigned) atoi(rate) : 2;
+	uint32_t const turbo = beside.turbo++ / frames & 1 ? turboButtons() : 0;
+	bool const four = optionIs(environ_cb, "arq_cade_ways", "4") ||
+		(arcGame.set->flags & ARC_SET_FOUR_WAYS && !optionIs(environ_cb, "arq_cade_ways", "8"));
+	for (unsigned p = 0; p < ARC_PLAYERS; p++) {
+		uint32_t* const buttons = &arcInput.player[p].buttons;
+		*buttons &= ~turbo;
+		uint32_t const now = *buttons & 15, fresh = now & ~(uint32_t) beside.before[p];
+		uint32_t const sides = ARC_LEFT | ARC_RIGHT, heights = ARC_UP | ARC_DOWN;
+		beside.before[p] = (uint8_t) now;
+		if (!(now & sides) || !(now & heights)) {
+			beside.across[p] = (now & sides) != 0;
+		} else {
+			beside.across[p] = fresh & sides && !(fresh & heights) ? 1 : fresh & heights && !(fresh & sides) ? 0 : beside.across[p];
+			*buttons &= four ? ~(beside.across[p] ? heights : sides) : ~0u;
+		}
+	}
+}
+
 static void readInput(void) {
 	memset(&arcInput, 0, sizeof(arcInput));
 	const unsigned* const buttons = layout();
@@ -649,7 +748,7 @@ static void readInput(void) {
 		if (arcHasDial()) {
 			int const stick = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
 			int turn = stick > -4096 && stick < 4096 ? 0 : stick * 24 / 32768;
-			turn += p ? 0 : input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
+			turn += input_state_cb(p, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
 			arcInput.player[p].turn = (int16_t) turn;
 		}
 		for (unsigned i = 0; levers && i < 2; i++) {
@@ -711,8 +810,21 @@ void retro_run(void) {
 		return;
 	}
 	readOptions();
+	if (layoutIs != (unsigned) readLayout()) {
+		layoutIs = readLayout();
+		placeServices();
+		setDescriptors();
+	}
 	readInput();
+	changeInput();
+	for (unsigned i = 0; i < cheatCount; i++) {
+		uint8_t* const at = arcWorkByte(cheats[i].address);
+		if (at) {
+			*at = cheats[i].value;
+		}
+	}
 	arcRunFrame();
+	scoresFrame();
 	if (arcOutput.aspect != shape) {                   // (a cabinet's lamps under the picture)
 		struct retro_system_av_info info;
 		retro_get_system_av_info(&info);
@@ -730,19 +842,29 @@ void retro_run(void) {
 // Before a version is chosen there is no state; frontends that ask for the size once ask again when the
 // core says it can change.
 size_t retro_serialize_size(void) {
-	return arcStateSize();
+	size_t const own = arcStateSize();
+	return own ? own + sizeof(beside) : 0;
 }
 
 bool retro_serialize(void* data, size_t size) {
-	if (!loaded || size < arcStateSize()) {
+	size_t const own = arcStateSize();
+	if (!loaded || size < own + sizeof(beside)) {
 		return false;
 	}
 	arcStateSave(data);
+	beside.scores = scoresBack;
+	memcpy((uint8_t*) data + own, &beside, sizeof(beside));
 	return true;
 }
 
 bool retro_unserialize(const void* data, size_t size) {
-	return loaded && arcStateLoad(data, size);
+	size_t const own = arcStateSize();
+	if (!loaded || size < own + sizeof(beside) || !arcStateLoad(data, own)) {
+		return false;
+	}
+	memcpy(&beside, (const uint8_t*) data + own, sizeof(beside));
+	scoresBack = beside.scores;
+	return true;
 }
 
 void* retro_get_memory_data(unsigned id) {
@@ -759,10 +881,29 @@ size_t retro_get_memory_size(unsigned id) {
 }
 
 void retro_cheat_reset(void) {
+	cheatCount = 0;
 }
 
+// ADDRESS:VALUE in hexadecimal, as many as there are with + or spaces between them. The value is one, two or four bytes, the first at the address
 void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 	(void) index;
-	(void) enabled;
-	(void) code;
+	while (enabled && code && *code) {
+		char* end;
+		unsigned long const address = strtoul(code, &end, 16);
+		if (end == code || !strchr(":- ", *end) || !*end) {
+			break;
+		}
+		const char* const from = end + 1;
+		unsigned long const value = strtoul(from, &end, 16);
+		size_t const digits = (size_t) (end - from);
+		if (!digits || digits > 8) {
+			break;
+		}
+		unsigned const bytes = digits > 4 ? 4 : digits > 2 ? 2 : 1;
+		for (unsigned b = 0; b < bytes && cheatCount < CHEATS; b++) {
+			cheats[cheatCount].address = (uint32_t) address + b;
+			cheats[cheatCount++].value = (uint8_t) (value >> 8 * (bytes - 1 - b));
+		}
+		code = end + strspn(end, "+ \t\r\n");
+	}
 }

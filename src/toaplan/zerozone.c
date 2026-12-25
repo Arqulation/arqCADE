@@ -105,7 +105,7 @@ static bool load(char* problem, size_t size) {
 	arcZ80Map(&sideBus, 0x0000, 0x7FFF, sound->data, NULL);
 	arcZ80Map(&sideBus, 0x8000, 0x87FF, sideRam, sideRam);
 	sideBus.readOther = soundRead, sideBus.writeOther = soundWrite;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x0C0000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x0C0000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.map, sizeof(board.map), 0x09CE00 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0x088000 };

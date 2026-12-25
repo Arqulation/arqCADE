@@ -657,7 +657,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	for (const struct Place* p = hw.machine->places; p->kind != END; p++) {  // (watched: as much of each as every game has)
 		if (p->kind == WORK) {
-			arcWork = (struct ArcWork) { (uint8_t*) board.ram, p->last - p->first + 1, p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(board.ram), p->last - p->first + 1, p->first };
 			arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 0x10000, p->first };
 		} else if (p->kind == TILES || p->kind == BIG) {
 			arcWatched[1] = (struct ArcWork) { p->kind == TILES ? (uint8_t*) board.video.tiles[0].ram : (uint8_t*) board.video.big.ram, 0x10000, p->first };

@@ -587,7 +587,7 @@ static bool partsLoad(void) {
 	bus.readOther = readOther, bus.writeOther = writeOther;
 	arc68kMap(&bus, 0x000000, (uint32_t) (program->size < 0x100000 ? program->size : 0x100000) - 1, program->data, NULL);
 	arc68kMap(&bus, m->places[0].first, m->places[0].last, board.ram, board.ram);
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, m->places[0].last + 1 - m->places[0].first, m->places[0].first };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), m->places[0].last + 1 - m->places[0].first, m->places[0].first };
 	if (m->guard) {
 		hw.guardWords = !strcmp(arcGame.set->init, "hyperpac") ? 0xE000 : 0xF000;
 		guardBus = (struct Arc8051Bus) { .rom = guard->data, .mask = 0x1FFF, .read = guardNone, .write = guardNowhere, .out = guardOut };

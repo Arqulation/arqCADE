@@ -697,7 +697,7 @@ static bool placesLoad(void) {
 			smallMap16(MAIN, p->first, p->last, memory, apart ? NULL : memory);
 		}
 		if (p->what == P_WORK) {
-			arcWork = (struct ArcWork) { (uint8_t*) board.work, size, p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(board.work), size, p->first };
 		}
 	}
 	return true;

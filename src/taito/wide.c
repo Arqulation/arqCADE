@@ -425,7 +425,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = m->screens * 4.0 / 3.0;
 	for (const struct Place* p = m->places[0]; p->kind != END; p++) {
 		if (p->kind == WORK) {
-			arcWork = (struct ArcWork) { (uint8_t*) board.ram, p->last - p->first + 1, p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(board.ram), p->last - p->first + 1, p->first };
 			arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 0x4000, p->first };
 		} else if (p->kind == BACKS) {
 			arcWatched[1] = (struct ArcWork) { (uint8_t*) old.backs.ram, 0x10000, p->first };

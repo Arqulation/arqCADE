@@ -512,7 +512,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.soundRate = kind == NNDMSEAL ? (double) OKI_HERTZ / OKI_STEP : (double) YMZ_HERTZ / YMZ280B_SAMPLE;
 	memset(board.keeps, 0, sizeof(board.keeps));
 	arcKept = (struct ArcKept) { (uint8_t*) board.keeps, sizeof(board.keeps) };
-	arcWork = (struct ArcWork) { (uint8_t*) (board.ram + 0x4000), 0x8000, 0x108000 };
+	arcWork = (struct ArcWork) { ARC_BIG((board.ram + 0x4000)), 0x8000, 0x108000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.colors, sizeof(board.colors), 0x300000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.text, sizeof(board.text), kind == ROCKN2 ? 0x800000 : 0x400000 };

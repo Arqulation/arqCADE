@@ -142,7 +142,7 @@ static bool load(char* problem, size_t size) {
 	decoSoundLoad(&sound, CRYSTAL);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.frameRate = (double) CRYSTAL / TICKS_FRAME;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, WORK, WORK_AT };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), WORK, WORK_AT };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.otherRam, WORK, OTHER_WORK_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.pictures, PICTURES, 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.overlay, OVERLAY, 0 };

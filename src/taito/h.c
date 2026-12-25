@@ -198,7 +198,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = m->width, arcOutput.height = m->height;
 	arcOutput.frameRate = FRAMES_SECOND;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x100000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x100000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 0x4000, 0x100000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.picture, 0x20000, 0x400000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0x500800 };

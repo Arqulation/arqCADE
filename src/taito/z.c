@@ -712,7 +712,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	for (const struct Place* p = m->places[0]; p->kind != END; p++) {
 		if (p->kind == WORK || (p->kind == SHARED && m->mix == MIX_FIRST)) {
-			arcWork = (struct ArcWork) { (uint8_t*) memoryOf(p), p->last - p->first + 1, p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(memoryOf(p)), p->last - p->first + 1, p->first };
 			arcWatched[0] = (struct ArcWork) { (uint8_t*) memoryOf(p), SMALL_RAM, p->first };
 		} else if (p->kind == TILES || p->kind == BIG || p->kind == BACKS) {
 			arcWatched[1] = (struct ArcWork) { (uint8_t*) memoryOf(p), RAM, p->first };

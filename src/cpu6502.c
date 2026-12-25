@@ -88,6 +88,7 @@ static inline uint8_t vectorAt(struct Lines* l, uint16_t at) {
 #include "m6502.inc"
 
 void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
+	arcPagesOf(b->write, 8, 256);
 	for (unsigned page = start >> 8; page <= end >> 8; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;

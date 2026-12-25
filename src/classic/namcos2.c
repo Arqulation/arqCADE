@@ -1057,7 +1057,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) SECOND / FRAME, arcOutput.soundRate = SECOND / SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcKept = (struct ArcKept) { board.kept, KEPT };
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x100000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0x100000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.slaveRam, SLAVE_RAM, 0x100000 };
 	arcWatched[2] = (struct ArcWork) { board.shared, SHARED, 0x460000 };

@@ -534,7 +534,7 @@ static bool load(char* problem, size_t size) {
 	for (size_t i = 0; i < ROWS(windows); i++) {
 		window = strcmp(arcGame.set->init, windows[i].init) ? window : windows[i].at;
 	}
-	arcWork = (struct ArcWork) { (uint8_t*) ram, memory, 0 };
+	arcWork = (struct ArcWork) { ARC_BIG(ram), memory, 0 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) ram + window, WINDOW, window };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.sprite, DRAWN, SPRITES_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), COLORS_AT };

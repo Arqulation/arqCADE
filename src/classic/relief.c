@@ -231,7 +231,7 @@ static bool load(void) {
 	}
 	arcStatePart(&board, sizeof(board), loaded);
 	atariChipsLoad(&board.chips, &soundWiring);
-	arcWork = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (VIDEO - WORK) * 2, 0x3F9000 };
+	arcWork = (struct ArcWork) { ARC_BIG((atari.video + WORK)), (VIDEO - WORK) * 2, 0x3F9000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) atari.video, OBJECTS * 2, 0x3F0000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + OBJECTS), (OBJECTS_END - OBJECTS) * 2, 0x3F6000 };

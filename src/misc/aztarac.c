@@ -225,7 +225,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = FRAMES;
 	arcOutput.soundRate = FRAMES * SAMPLES;
 	arcVectorLoad(&area, ARC_VECTOR_POINTS, true, 0);
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0xFFE000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0xFFE000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.vectors, VECTORS, 0xFF8000 };
 	arcWatched[2] = (struct ArcWork) { board.soundRam, SOUND_RAM, 0x8000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);

@@ -209,7 +209,7 @@ static bool load(void) {
 		}
 	}
 	arcStatePart(&board, sizeof(board), loaded);
-	arcWork = (struct ArcWork) { (uint8_t*) atari.ram, WORK * 2, 0x82C000 };
+	arcWork = (struct ArcWork) { ARC_BIG(atari.ram), WORK * 2, 0x82C000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + MAP), (LETTERS - MAP) * 2, 0xC00000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + LETTERS), (OBJECTS - LETTERS) * 2, 0xC08000 };

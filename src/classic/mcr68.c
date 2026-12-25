@@ -667,7 +667,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = FRAMES, arcOutput.soundRate = SAMPLES * FRAMES;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, isDeep ? 0x1000 : 0x4000, isDeep ? 0x80000 : hw.m->kind == MCR68 ? 0x60000 : hw.m->kind == PIGSKIN ? 0x140000 : 0x100000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), isDeep ? 0x1000 : 0x4000, isDeep ? 0x80000 : hw.m->kind == MCR68 ? 0x60000 : hw.m->kind == PIGSKIN ? 0x140000 : 0x100000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), arcWork.address };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.picture, sizeof(board.picture), 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.more, sizeof(board.more), 0 };

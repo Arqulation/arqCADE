@@ -239,7 +239,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = FUUKI_FRAMES;
 	arcOutput.soundRate = MIX_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x400000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x400000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.map, sizeof(board.video.map), 0x500000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.sprites, sizeof(board.video.sprites), 0x600000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.colors, sizeof(board.video.colors), 0x700000 };

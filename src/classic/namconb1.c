@@ -559,7 +559,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) SECOND / FRAME, arcOutput.soundRate = SECOND / SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcKept = (struct ArcKept) { board.kept, KEPT };
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x1C0000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0x1C0000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.shared, SHARED, SHARED_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.shapes[0], SHAPES, SHAPES_AT };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.maps.ram, sizeof(board.maps.ram), hw.layout->maps };

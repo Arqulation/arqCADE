@@ -475,7 +475,7 @@ static bool load(char* problem, size_t size) {
 	busSet(program, more, tiles, second);
 	arcOutput.width = WIDTH, arcOutput.height = hw.machine->height;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = RATE;
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, last ? 0x10000 : 0x4000, last ? 0xFE0000 : 0xFF8000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), last ? 0x10000 : 0x4000, last ? 0xFE0000 : 0xFF8000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.front, sizeof(board.front), 0xFFD000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.map, sizeof(board.map), 0xD00000 };

@@ -284,7 +284,7 @@ static bool load(char* problem, size_t size) {
 	decoSoundShare(0xF000, 0xFFFF, board.soundRam);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.frameRate = (double) CRYSTAL / TICKS_FRAME;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, WORK, WORK_AT };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), WORK, WORK_AT };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.maps, MAPS, 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.letters, SPRITES, 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.sprites, SPRITES, 0 };

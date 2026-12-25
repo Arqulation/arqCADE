@@ -255,7 +255,7 @@ static bool loadAny(uint32_t guarded, uint8_t chip) {
 		arc68kMap(b, guarded, guarded + 4 * BANK - 1, NULL, NULL);
 	}
 	arcStatePart(&board, sizeof(board), loaded);
-	arcWork = (struct ArcWork) { (uint8_t*) (atari.video + REST), (VIDEO - REST) * 2, 0xFF7000 };
+	arcWork = (struct ArcWork) { ARC_BIG((atari.video + REST)), (VIDEO - REST) * 2, 0xFF7000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + LIST), (WORK - LIST) * 2, 0xFF0000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (MAP - WORK) * 2, 0xFF1000 };

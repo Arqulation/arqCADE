@@ -220,6 +220,7 @@ static void turnEnds(void) {
 }
 
 void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void* read, void* write) {
+	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES);
 	for (uint32_t page = start >> ARC_68K_PAGE; page <= end >> ARC_68K_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_68K_PAGE)) << ARC_68K_PAGE;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

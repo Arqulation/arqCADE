@@ -273,7 +273,7 @@ static bool loadEither(bool hasTwo) {
 	}
 	arcStatePart(&board, sizeof(board), loaded);
 	uint32_t const video = hasTwo ? 0x3F0000 : 0x2F0000;
-	arcWork = (struct ArcWork) { (uint8_t*) atari.ram, SHARED * 2, hasTwo ? 0x160000 : 0x100000 };
+	arcWork = (struct ArcWork) { ARC_BIG(atari.ram), SHARED * 2, hasTwo ? 0x160000 : 0x100000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) atari.video, OBJECTS * 2, video };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + OBJECTS), (LETTERS - OBJECTS) * 2, video + OBJECTS * 2 };

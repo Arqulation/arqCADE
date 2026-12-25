@@ -729,7 +729,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = hw.m->rate / 1000.0;
 	arcOutput.soundRate = capSoundRate();
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) ram + RAM - OWN, OWN, wide ? 0xFFC000 : placeOf(WORK) };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(ram + RAM - OWN), OWN, wide ? 0xFFC000 : placeOf(WORK) };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.tile, 2 * S16_TILE_WORDS, placeOf(TILES) };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.text, 2 * S16_TEXT_WORDS, placeOf(TEXT) };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.sprite, 2 * S16_SPRITE_WORDS, placeOf(OBJECTS) };

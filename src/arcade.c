@@ -29,6 +29,7 @@ struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_PICTURE];
 struct ArcKept arcKept;
 struct ArcWork arcWork;
+unsigned arcWorkTurn;
 struct ArcWork arcWatched[ARC_WATCHED];
 int arcMode = ARC_MODE_FAST;
 bool arcWaitsRun;
@@ -111,6 +112,12 @@ bool arcLoad(const char* path, const char* name, const char* systemFolder, char*
 	return true;
 }
 
+static struct Pages {
+	uint8_t* const* write;
+	uint32_t count;
+	unsigned shift;
+} tables[8];
+
 void arcUnload(void) {
 	if (board) {
 		board->unload();
@@ -118,6 +125,8 @@ void arcUnload(void) {
 	}
 	arcKept = (struct ArcKept) { NULL, 0 };
 	arcWork = (struct ArcWork) { NULL, 0, 0 };
+	arcWorkTurn = 0;
+	memset(tables, 0, sizeof(tables));
 	memset(arcWatched, 0, sizeof(arcWatched));
 	partCount = 0;
 	arcSamplesFree();
@@ -258,6 +267,34 @@ uint8_t* arcSaveData(void) {
 
 size_t arcSaveSize(void) {
 	return arcKept.size;
+}
+
+void arcPagesOf(uint8_t* const* write, unsigned shift, uint32_t pages) {
+	for (size_t i = 0; i < sizeof(tables) / sizeof(tables[0]) && tables[i].write != write; i++) {
+		if (!tables[i].write) {
+			tables[i] = (struct Pages) { write, pages, shift };
+			return;
+		}
+	}
+}
+
+uint8_t* arcWorkByte(uint32_t address) {
+	uint32_t const at = address - arcWork.address;
+	if (!arcWork.data) {
+		return NULL;
+	}
+	if (at < arcWork.size) {
+		return (at ^ arcWorkTurn) < arcWork.size ? &arcWork.data[at ^ arcWorkTurn] : NULL;
+	}
+	for (size_t i = 0; i < sizeof(tables) / sizeof(tables[0]) && tables[i].write; i++) {
+		const struct Pages* const t = &tables[i];
+		const uint8_t* const main = t->write[arcWork.address >> t->shift & (t->count - 1)];
+		if (main && main >= arcWork.data && main < arcWork.data + arcWork.size) {
+			uint8_t* const page = t->write[address >> t->shift & (t->count - 1)];
+			return page ? &page[(address & ((1u << t->shift) - 1)) ^ arcWorkTurn] : NULL;
+		}
+	}
+	return NULL;
 }
 
 uint8_t* arcWorkRam(size_t* size, uint32_t* address) {

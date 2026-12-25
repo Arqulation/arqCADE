@@ -791,7 +791,7 @@ static bool load(char* problem, size_t size) {
 	const struct Place *const work = placeKind(WORK, 0), *const sprites = placeKind(m->level == 2 ? BLIND_SPRITES : SPRITES, 0);
 	const struct Place* const color = placeKind(m->level == 2 ? BLIND_COLOR : COLOR, 0);
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) lasting.work, sizeof(lasting.work), work ? work->first : 0 };
-	arcWork = work ? arcWatched[0] : (struct ArcWork) { (uint8_t*) (board.sprites + 2 * SPRITE013_LIST), 4 * SPRITE013_LIST, sprites->first + 4 * SPRITE013_LIST };
+	arcWork = work ? arcWatched[0] : (struct ArcWork) { ARC_BIG((board.sprites + 2 * SPRITE013_LIST)), 4 * SPRITE013_LIST, sprites->first + 4 * SPRITE013_LIST };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.sprites, sizeof(board.sprites), sprites->first };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, sizeof(board.colors), color->first };
 	for (unsigned i = 0; i < LAYERS; i++) {

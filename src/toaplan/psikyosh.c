@@ -385,7 +385,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = CRYSTAL * 20.0 / hw.machine->frame;
 	arcOutput.soundRate = CRYSTAL / 2.0 / YMF278B_SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;  // (mode() has this for two screens)
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), RAM_AT };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), RAM_AT };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 0x10000, RAM_AT };
 	if (isPs4()) {
 		arcWatched[1] = (struct ArcWork) { (uint8_t*) video4.sprite, sizeof(video4.sprite), hw.machine->video };

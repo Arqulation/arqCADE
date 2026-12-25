@@ -365,7 +365,7 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = hw.machine->width, arcOutput.height = HEIGHT;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = hw.machine->rate / 100.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, 0xB000, RAM_AT };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), 0xB000, RAM_AT };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.ram + 0xB000, 0x3800, RAM_AT + 0xB000 };  // sprites or RAM, and the maps
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.ram + 0xE800, 0x1800, RAM_AT + 0xE800 };  // the colors, and RAM or sprites

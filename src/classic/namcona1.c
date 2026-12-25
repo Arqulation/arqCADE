@@ -675,7 +675,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = 60, arcOutput.soundRate = SAMPLE_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
 	arcKept = (struct ArcKept) { board.kept, hw.kept };
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video, VIDEO, VIDEO_AT };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, COLORS * 2, COLORS_AT };
 	arcStatePart(&board, sizeof(board), loadedState);

@@ -495,7 +495,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = PICTURES / 100.0;
 	arcOutput.soundRate = (double) SOUND_HERTZ * MIX / GAE1_SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;                      // (mode() has it for two monitors)
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 2 * RAM, 0xFE0000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), 2 * RAM, 0xFE0000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video, 2 * VIDEO, 0x200000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.shades, 2 * COLORS, m->wires == SLOTS ? 0x214000 : 0x210000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) (board.regs + REGS), 4, 0x218004 };

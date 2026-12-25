@@ -302,7 +302,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = INDER_HERTZ / 12.0 / (212 * 262);
 	arcOutput.soundRate = (double) SOUND_HERTZ / STEPS_SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x000000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0x000000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video.vram, 2 * INDER_VRAM, 0 };
 	arcWatched[2] = (struct ArcWork) { board.soundRam, SOUND_RAM, 0x4000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);

@@ -543,7 +543,7 @@ static bool load(char* problem, size_t size) {
 	busesMake(program);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.aspect = 4.0 / 3.0;
 	arcOutput.frameRate = (double) HERTZ / hw.ticks, arcOutput.soundRate = (double) VOICE_HERTZ / YMZ280B_SAMPLE;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x200000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x200000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.maps[0], 0x4000, 0x700000 };
 	for (unsigned n = 1; n < LAYERS; n++) {
 		arcWatched[1 + n] = (struct ArcWork) { (uint8_t*) board.maps[n], 0x1000, 0x200000 + n * 0x100000 };

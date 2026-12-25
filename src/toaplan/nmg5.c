@@ -185,7 +185,7 @@ static bool partsLoad(void) {
 	arcZ80Map(&sideBus, 0x0000, large ? 0xF7FF : 0xDFFF, sound->data, NULL);
 	arcZ80Map(&sideBus, large ? 0xF800 : 0xE000, large ? 0xFFFF : 0xE7FF, sideRam, sideRam);
 	sideBus.in = in, sideBus.out = out;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), with.ram[0].at };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), with.ram[0].at };
 	return true;
 }
 

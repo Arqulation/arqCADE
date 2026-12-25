@@ -378,7 +378,7 @@ static bool load(char* problem, size_t size) {
 	busSet();
 
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.frameRate = 60, arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0xFC000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0xFC000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video, sizeof(board.video), 0x80000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.bodies, sizeof(board.bodies), 0x60000 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.palette, sizeof(board.palette), 0xA0000 };

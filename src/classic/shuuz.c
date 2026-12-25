@@ -298,7 +298,7 @@ static bool loadEither(bool isGuarded) {
 		hw.samples = (struct Oki6295Rom) { oki->data, oki->size, oki->size };
 		atariChipsLoad(&board.chips, &soundWiring);
 	}
-	arcWork = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (VIDEO - WORK) * 2, 0x3FD800 };
+	arcWork = (struct ArcWork) { ARC_BIG((atari.video + WORK)), (VIDEO - WORK) * 2, 0x3FD800 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) atari.video, SPARE * 2, 0x3F4000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + SPARE), (OBJECTS - SPARE) * 2, 0x3F8000 };

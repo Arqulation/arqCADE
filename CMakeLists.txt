@@ -45,7 +45,7 @@ add_executable(arcrun tools/arcrun.c)
 target_link_libraries(arcrun PRIVATE arq_cade)
 
 # The libretro core, with Arqulators' libretro pieces.
-add_library(arq_cade_libretro SHARED libretro/libretro.c libretro/picker.c)
+add_library(arq_cade_libretro SHARED libretro/libretro.c libretro/picker.c libretro/scores.c)
 target_link_libraries(arq_cade_libretro PRIVATE arq_cade arqulators-libretro)
 
 # The Neo Geo: arqNEO, pinned as the submodule arqneo and built with this repo's Arqulators, not with its own. Its machine is a library, as in its own build,
@@ -143,6 +143,9 @@ add_executable(cpu34010test tests/cpu34010test.c)
 target_link_libraries(cpu34010test PRIVATE arq_cade)
 target_compile_options(cpu34010test PRIVATE -O2 -Wall -Wextra)
 add_test(NAME cpu34010 COMMAND cpu34010test)
+add_executable(scorestest tests/scorestest.c libretro/scores.c)
+target_link_libraries(scorestest PRIVATE arq_cade)
+target_compile_options(scorestest PRIVATE -O2 -Wall -Wextra)
 add_executable(coretest tests/coretest.c)
 target_link_libraries(coretest PRIVATE madeset arqulators-libretro ${CMAKE_DL_LIBS})
 target_compile_options(coretest PRIVATE -O2 -Wall -Wextra)

@@ -693,7 +693,7 @@ static bool load(char* problem, size_t size) {
 		arcKept = (struct ArcKept) { data, kept };
 	}
 	uint32_t const at = hw.machine->places[0].first;  // (the work RAM comes first)
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, 0x10000, at };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), 0x10000, at };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.video[0].maps, 0x3800, 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video[1].maps, 0x3800, 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0 };

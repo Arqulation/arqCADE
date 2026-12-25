@@ -707,7 +707,7 @@ static bool load(char* problem, size_t size) {
 	busSet();
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = (double) hw.raster->hertz / hw.raster->line / hw.raster->lines;
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), (uint32_t) hw.at->work << 16 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), (uint32_t) hw.at->work << 16 };
 	arcWatched[0] = arcWork;
 	for (unsigned l = 0; l < LAYERS; l++) {
 		arcWatched[1 + l] = (struct ArcWork) { (uint8_t*) board.maps[l].ram, sizeof(board.maps[l].ram), 0 };

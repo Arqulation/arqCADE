@@ -200,7 +200,7 @@ static bool load(char* problem, size_t size) {
 	arc68kMap(&bus, 0xFD0000, 0xFDFFFF, board.work, board.work);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = (double) HERTZ / TICKS_FRAME;
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0xFD0000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0xFD0000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.maps, sizeof(board.maps), 0x400000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.bodies, sizeof(board.bodies), 0x580000 };

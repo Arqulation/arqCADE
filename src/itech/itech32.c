@@ -561,10 +561,10 @@ static bool boardLoad(void) {
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.kept, KEPT_SIZE, 0 };
 	arcWatched[1] = (struct ArcWork) { small.ram, OTHER_SIZE, 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.colors, COLORS_SIZE, 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) board.kept, hw.keptSize, 0 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.kept), hw.keptSize, 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.work, WORK_SIZE, 0 };
 	if (hw.w->map == FAST) {
-		arcWork = (struct ArcWork) { (uint8_t*) board.work, WORK_SIZE, 0 };
+		arcWork = (struct ArcWork) { ARC_BIG(board.work), WORK_SIZE, 0 };
 	}
 	arcStatePart(&board, sizeof(board), NULL);
 	return true;

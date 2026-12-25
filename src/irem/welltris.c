@@ -201,7 +201,7 @@ static bool load(char* problem, size_t size) {
 	canvas.left = LEFT, canvas.right = LEFT + hw.machine->width, canvas.top = hw.machine->top, canvas.bottom = hw.machine->top + hw.machine->height;
 	arcOutput.width = (unsigned) hw.machine->width, arcOutput.height = (unsigned) hw.machine->height;
 	arcOutput.aspect = 4.0 / 3.0, arcOutput.frameRate = 60;
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0xFF8000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0xFF8000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.map, sizeof(board.map), 0xFFD000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.bodies, sizeof(board.bodies), 0xFFC000 };

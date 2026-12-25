@@ -600,7 +600,7 @@ bool k16Load(const struct K16Machine* machines, unsigned count, char* problem, s
 	arcOutput.width = m->width, arcOutput.height = t->seen;
 	arcOutput.frameRate = (double) t->hertz / frameDots();
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) k16.ram, m->workSize ? m->workSize : 0x4000, m->workAt };
+	arcWork = (struct ArcWork) { ARC_BIG(k16.ram), m->workSize ? m->workSize : 0x4000, m->workAt };
 	if (m->saves) {
 		const struct ArcMemory* const first = arcMemory("eeprom");
 		memset(k16Eeprom.data, 0xFF, sizeof(k16Eeprom.data));

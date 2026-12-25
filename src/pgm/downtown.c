@@ -665,7 +665,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) hw.is->rate / RATE_PARTS;
 	arcOutput.soundRate = SOUND_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.work, hw.is->map == TNDRCADE ? SMALL_WORK : WORK,
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.work), hw.is->map == TNDRCADE ? SMALL_WORK : WORK,
 		hw.is->map == TNDRCADE ? 0xE00000 : hw.is->map == DOWNTOWN ? 0xF00000 : 0xFF0000 };
 	arcWatched[0].size = WORK;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.colors, 0x400, 0 };

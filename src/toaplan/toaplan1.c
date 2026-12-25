@@ -572,7 +572,7 @@ static bool load(char* problem, size_t size) {
 	for (const struct Place* p = m->places; p->last; p++) {
 		if (p->kind == RAM) {
 			arc68kMap(&bus, p->first, p->last, board.ram, board.ram);
-			arcWork = (struct ArcWork) { (uint8_t*) board.ram, p->last + 1 - p->first, p->first };
+			arcWork = (struct ArcWork) { ARC_BIG(board.ram), p->last + 1 - p->first, p->first };
 		} else if (p->kind == SPRITE_RAM) {
 			arc68kMap(&bus, p->first, p->last, board.sprite, board.sprite);
 		}

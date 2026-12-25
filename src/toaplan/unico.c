@@ -247,7 +247,7 @@ static bool load(char* problem, size_t size) {
 	uint32_t const at = hw.kind == BURGLARX ? 0xFF0000 : hw.kind == ZEROPNT ? 0xEF0000 : 0xFE0000;
 	memset(settings.data, 0xFF, sizeof(settings.data));
 	arcKept = (struct ArcKept) { settings.data, hw.kind == ZEROPNT2 ? sizeof(settings.data) : 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, hw.kind == ZEROPNT2 ? 0x20000 : 0x10000, at };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), hw.kind == ZEROPNT2 ? 0x20000 : 0x10000, at };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), at };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.maps, sizeof(board.maps), 0x904000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.list, sizeof(board.list), 0x930000 };

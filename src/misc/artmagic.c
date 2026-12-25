@@ -482,7 +482,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) BASE_HERTZ / (DOT_TICKS * LINE_DOTS * PICTURE_LINES);
 	arcOutput.soundRate = (double) BASE_HERTZ / OKI_TICKS / oki6295Clocks(false);
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x200000 };  // (a quarter of it on the first two)
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), RAM, 0x200000 };  // (a quarter of it on the first two)
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.pages, sizeof(board.pages), 0 };
 	arcWatched[2] = (struct ArcWork) { kept, KEPT, 0x240000 };
 	arcStatePart(&board, sizeof(board), stateLoaded);

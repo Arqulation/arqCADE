@@ -431,7 +431,7 @@ static bool boardLoad(void) {
 		arcKept = (struct ArcKept) { (uint8_t*) battery, sizeof(battery) };
 		arcStatePart(battery, sizeof(battery), NULL);
 	}
-	arcWork = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0x060000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0x060000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.shared, sizeof(board.shared), 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.subWork, sizeof(board.subWork), 0 };

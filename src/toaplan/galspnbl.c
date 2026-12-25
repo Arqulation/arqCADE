@@ -152,7 +152,7 @@ static bool load(char* problem, size_t size) {
 	arcZ80Map(&sideBus, 0xF000, 0xF7FF, sideRam, sideRam);
 	sideBus.readOther = soundRead, sideBus.writeOther = soundWrite;
 	bool const other = !strcmp(arcGame.set->name, "hotpinbl");
-	arcWork = (struct ArcWork) { (uint8_t*) board.small[other], sizeof(board.small[0]), other ? 0x800000 : 0x700000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.small[other]), sizeof(board.small[0]), other ? 0x800000 : 0x700000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.list, sizeof(board.list), 0x880000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.attributes, sizeof(board.attributes), 0x900000 };

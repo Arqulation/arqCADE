@@ -101,6 +101,8 @@ uint8_t* arcSaveData(void);
 size_t arcSaveSize(void);
 // The main processor's work RAM, as 16-bit words in the host's order on a 16-bit board
 uint8_t* arcWorkRam(size_t* size, uint32_t* address);
+// The byte of it that the main processor has at address, NULL for one that is elsewhere
+uint8_t* arcWorkByte(uint32_t address);
 
 // The cabinet's DIP switches: how many there are, each one, and its setting now
 int arcSwitches(void);

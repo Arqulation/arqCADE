@@ -564,7 +564,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) hw.is->rate / RATE_PARTS;
 	arcOutput.soundRate = SOUND_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) memory[0], WORK_PAGES * PAGE, hw.work };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(memory[0]), WORK_PAGES * PAGE, hw.work };
 	arcWatched[1] = (struct ArcWork) { hw.palette ? (uint8_t*) hw.palette : (uint8_t*) memory[MEMORY_PAGES - 1], WATCHED_COLORS, 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.video.layer[0].map, sizeof(board.video.layer[0].map), 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.video.layer[1].map, sizeof(board.video.layer[1].map), 0 };

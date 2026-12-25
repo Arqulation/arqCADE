@@ -302,7 +302,7 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", arcGame.set->machine);
 		return false;
 	}
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), hw.m->ram };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), hw.m->ram };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.list[0], sizeof(board.list[0]), hw.m->list };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.list[1], sizeof(board.list[1]), 0x5E0000 };

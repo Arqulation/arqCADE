@@ -329,7 +329,7 @@ static bool load(char* problem, size_t size) {
 
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) HERTZ / TICKS_FRAME, arcOutput.aspect = 4.0 / 3.0, arcOutput.soundRate = PSG_RATE;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.work, sizeof(board.work), 0x18000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.work), sizeof(board.work), 0x18000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.text, sizeof(board.text), 0x20000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.list, sizeof(board.list), 0x28000 };
 	loudnessSet();

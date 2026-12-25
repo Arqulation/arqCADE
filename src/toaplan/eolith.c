@@ -370,7 +370,7 @@ static bool load(char* problem, size_t size) {
 	// (Where most of the programs have their variables, for the comparison with MAME)
 	bool const low = m->kind != GRADATION || !strncmp(arcGame.set->name, "fort2b", 6);
 	uint32_t const window = m->kind == KLONDIKE ? 0x10000 : m->kind == VEGA ? 0x40000 : 0x20000;
-	arcWork = low ? (struct ArcWork) { (uint8_t*) ram, sizeof(ram), 0 } : (struct ArcWork) { (uint8_t*) more, sizeof(more), MORE_AT };
+	arcWork = low ? (struct ArcWork) { ARC_BIG(ram), sizeof(ram), 0 } : (struct ArcWork) { ARC_BIG(more), sizeof(more), MORE_AT };
 	arcWatched[0] = (struct ArcWork) { arcWork.data + window, WINDOW, arcWork.address + window };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0xFC200000 };
 	arcStatePart(ram, sizeof(ram), NULL);

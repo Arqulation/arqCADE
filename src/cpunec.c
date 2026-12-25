@@ -5,6 +5,7 @@
 // Every board's V series processors: which compiled copy each belongs to, and which of them runs. The copies are cpunec.inc's.
 
 #include "cpunec.h"
+#include "board.h"
 
 #include <string.h>
 
@@ -12,6 +13,7 @@ static const struct ArcNecCore* const cores[] = { [ARC_V20] = &arcV20, [ARC_V25]
 static const struct ArcNecCore* running;  // the innermost, NULL while none runs
 
 void arcNecMap(struct ArcNecBus* b, uint32_t start, uint32_t end, const void* read, void* write) {
+	arcPagesOf(b->write, ARC_NEC_PAGE, ARC_NEC_PAGES);
 	for (uint32_t page = start >> ARC_NEC_PAGE; page <= end >> ARC_NEC_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_NEC_PAGE)) << ARC_NEC_PAGE;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

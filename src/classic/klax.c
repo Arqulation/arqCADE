@@ -261,7 +261,7 @@ static bool loadEither(bool isBootleg) {
 	arcStatePart(&board, sizeof(board), loaded);
 	arcStreamPart(&sounds[0]);
 	arcStreamPart(&sounds[1]);
-	arcWork = (struct ArcWork) { (uint8_t*) atari.video, VIDEO * 2, 0x3F0000 };
+	arcWork = (struct ArcWork) { ARC_BIG(atari.video), VIDEO * 2, 0x3F0000 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (VIDEO - WORK) * 2, 0x3F2800 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + MAP), KINDS * 2, 0x3F0000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + KINDS), (OBJECTS - KINDS) * 2, 0x3F1000 };

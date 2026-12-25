@@ -156,7 +156,7 @@ static bool load(char* problem, size_t size) {
 	}
 	memset(&settings, 0, sizeof(settings));
 	arcKept = (struct ArcKept) { settings.data, hw.settings ? sizeof(settings.data) : 0 };
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram, hw.machine->ramSize, hw.machine->ram };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram), hw.machine->ramSize, hw.machine->ram };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), hw.machine->ram };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), 0x88000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.map, sizeof(board.map), hw.machine->map };

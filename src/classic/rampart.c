@@ -204,7 +204,7 @@ static bool loadAny(const struct AtariChipsWiring* sound, const char* sprites) {
 	hw.samples = (struct Oki6295Rom) { oki->data, oki->size, 0 };
 	arcStatePart(&board, sizeof(board), loaded);
 	atariChipsLoad(&board.chips, sound);
-	arcWork = (struct ArcWork) { (uint8_t*) (atari.video + WORK), (VIDEO - WORK) * 2, 0x3E0800 };
+	arcWork = (struct ArcWork) { ARC_BIG((atari.video + WORK)), (VIDEO - WORK) * 2, 0x3E0800 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + OBJECTS), (WORK - OBJECTS) * 2, 0x3E0000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.picture, sizeof(board.picture), 0x200000 };

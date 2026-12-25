@@ -221,7 +221,7 @@ static bool load(char* problem, size_t size) {
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	arcStreamPart(&notes);
 	arcStreamPart(&spoken);
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), 0x180000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), 0x180000 };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.bitmap, sizeof(board.bitmap), 0x100000 };
 	return true;
 }

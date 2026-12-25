@@ -432,7 +432,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = arcMameLike ? m->refresh : (double) BASE_HERTZ / TICKS_FRAME;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { (uint8_t*) board.ram, sizeof(board.ram), m->ram };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(board.ram), sizeof(board.ram), m->ram };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.sprites, sizeof(board.sprites), 0 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.map[0].map[0], 0x2000, 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.map[1].map[0], 0x2000, 0 };

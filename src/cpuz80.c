@@ -95,6 +95,7 @@ static inline void busWrite(uint16_t address, uint8_t data) {
 #include "z80.inc"
 
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write) {
+	arcPagesOf(b->write, 8, 256);
 	for (unsigned page = start >> 8; page <= end >> 8; page++) {
 		size_t const at = (page - (start >> 8)) << 8;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

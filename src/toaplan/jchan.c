@@ -280,7 +280,7 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) hw.ticks / hw.line / LINES;
 	arcOutput.soundRate = (double) SOUND / YMZ280B_SAMPLE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = (struct ArcWork) { (uint8_t*) board.ram[0], sizeof(board.ram[0]), 0x200000 };
+	arcWork = (struct ArcWork) { ARC_BIG(board.ram[0]), sizeof(board.ram[0]), 0x200000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.guarded, sizeof(board.guarded), 0x300000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.shared, sizeof(board.shared), 0x400000 };

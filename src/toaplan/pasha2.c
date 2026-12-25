@@ -165,7 +165,7 @@ static bool load(char* problem, size_t size) {
 	e132Map(&bus, 0u - program->size, UINT32_MAX, program->data, NULL);
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT, arcOutput.frameRate = FRAMES, arcOutput.aspect = 4.0 / 3.0;
 
-	arcWork = (struct ArcWork) { (uint8_t*) ram, sizeof(ram), 0 };
+	arcWork = (struct ArcWork) { ARC_BIG(ram), sizeof(ram), 0 };
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) ram + VARIABLES, WINDOW, VARIABLES };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.color, sizeof(board.color), COLORS_AT };
 	arcStatePart(ram, sizeof(ram), NULL);

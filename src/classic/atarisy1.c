@@ -438,7 +438,7 @@ static bool load(void) {
 		atariGuard(&hw.guard);
 	}
 	arcStatePart(&board, sizeof(board), loaded);
-	arcWork = (struct ArcWork) { (uint8_t*) atari.ram, WORK * 2, 0x400000 };
+	arcWork = (struct ArcWork) { ARC_BIG(atari.ram), WORK * 2, 0x400000 };
 	arcWatched[0] = arcWork;
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) (atari.video + MAP), (OBJECTS - MAP) * 2, 0xA00000 };
 	arcWatched[2] = (struct ArcWork) { (uint8_t*) (atari.video + OBJECTS), (LETTERS - OBJECTS) * 2, 0xA02000 };
