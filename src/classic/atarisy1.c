@@ -132,6 +132,7 @@ static void timersSet(int line) {              // the next of the lines that the
 	if (best != board.timerLine) {
 		board.timerLine = best;
 		board.timerAt = best == NO_LINE ? ATARI_NEVER : atariNext(best, 0);
+		atariStop();                       // (it may come before the next thing that was in sight)
 	}
 }
 
