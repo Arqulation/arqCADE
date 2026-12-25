@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "cpu6809.h"
+#include "waits.h"
 
 #include <string.h>
 
@@ -11,9 +12,17 @@ struct Lines {
 	const struct Arc6809* chip;
 };
 
+static struct ArcWait wait_;
+
+static uint8_t otherRead(const struct Lines* l, uint16_t at) {
+	uint8_t const data = l->bus->readOther ? l->bus->readOther(at) : 0xFF;
+	wait_.busy = true;
+	return data;
+}
+
 static inline uint8_t readAt(const struct Lines* l, uint16_t at) {
 	const uint8_t* const page = l->bus->read[at >> 8];
-	return page ? page[at & 0xFF] : l->bus->readOther ? l->bus->readOther(at) : 0xFF;
+	return page ? page[at & 0xFF] : otherRead(l, at);
 }
 
 static inline uint8_t opcodeAt(const struct Lines* l, uint16_t at) {
@@ -32,6 +41,7 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 	} else if (l->bus->writeOther) {
 		l->bus->writeOther(at, data);
 	}
+	wait_.busy = true;
 }
 
 #define M6809_NAME(x) arc6809Cpu##x
@@ -57,16 +67,22 @@ void arc6809Run(struct Arc6809* p, const struct Arc6809Bus* b, int64_t until) {
 	const struct Lines lines = { b, p };
 	int64_t const outer = until_;
 	until_ = until;
+	arcWaitStart(&wait_);
 	while (p->clock < until_ && !p->held) {
 		if ((p->cpu.state == M6809_SYNC || p->cpu.state == M6809_CWAI) && !p->irq && !p->firq && !p->cpu.nmi) {
 			break;  // (nothing but its lines can wake it, and they are moved between runs)
 		}
 		unsigned const taken = !(p->irqOnce | p->firqOnce) || p->cpu.state > M6809_CWAI ? ARC_6809_NONE : arc6809Next(p);
+		uint16_t const from = p->cpu.pc;
 		p->clock += arc6809CpuStep(&lines, &p->cpu);
 		arc6809Taken(p, taken);
+		if ((uint16_t) (from - p->cpu.pc) <= ARC_WAIT_NEAR) {
+			p->clock += arcWaitTurn(&wait_, p->cpu.pc, &p->cpu, sizeof(p->cpu), p->clock, until_);
+		}
 	}
 	p->clock = p->clock < until_ ? until_ : p->clock;
 	until_ = outer;
+	arcWaitStart(&wait_);
 }
 
 void arc6809Stop(void) {
@@ -101,3 +117,5 @@ void arc6809Loaded(struct Arc6809* p) {
 	p->held = p->held != 0;
 	p->clock = p->clock < -2 || p->clock > 1000000 ? 0 : p->clock;  // (it may stop two cycles before a frame's end: slices.h)
 }
+
+_Static_assert(sizeof(((struct Arc6809*) 0)->cpu) <= ARC_WAIT_CPU, "its registers fit");
