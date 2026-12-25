@@ -124,27 +124,51 @@ static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct
 		hidden[n] = before[look >> 6];
 		color[n] = look > 1 ? 0x1000 | look : look;
 	}
+	// Where each of its columns is, which is the same on all lines, and those that are seen at all
+	int16_t begin[8 * 128 + 1];
+	unsigned const columns = 8 * wide;
+	unsigned first = 0, end = 0, restX = 0x20;
+	int x = left;
+	for (unsigned column = 0; column < columns && x <= c->right; column++) {
+		begin[column] = (int16_t) x;
+		restX += growX, x += (int) (restX >> 6), restX &= 0x3F;
+		first += x <= c->left && first == column;
+		end = column + 1;
+	}
+	begin[end] = (int16_t) (x <= c->right ? x : c->right + 1);
+	if (first >= end) {
+		return;
+	}
+	begin[first] = begin[first] < c->left ? (int16_t) c->left : begin[first];
 	int y = signed12(s[4]);
 	unsigned rest = 0x20;
 	for (unsigned row = 0; row < 8 * high && y <= c->bottom; row++) {
+		unsigned const line = flipY ? 8 * high - 1 - row : row;
+		uint32_t const at = data + (line >> 3) * wide * 16 + (line & 7) * 2;
 		for (rest += growY; rest >= 0x40; rest -= 0x40, y++) {
 			if (y < c->top || y > c->bottom || (y > c->hole && y < c->holeEnd)) {
 				continue;
 			}
-			unsigned const line = flipY ? 8 * high - 1 - row : row;
-			uint32_t const at = data + (line >> 3) * wide * 16 + (line & 7) * 2;
 			uint16_t* const o = out + (size_t) y * S24_WIDTH;
-			int x = left;
-			unsigned restX = 0x20;
-			for (unsigned column = 0; column < 8 * wide && x <= c->right; column++) {
-				restX += growX;
-				unsigned const dot = flipX ? 8 * wide - 1 - column : column;
+			uint8_t* const mine = taken[y];
+			for (unsigned column = first; column < end;) {
+				unsigned const next = (column | 7) + 1 < end ? (column | 7) + 1 : end, piece = at + ((flipX ? columns - 1 - column : column) >> 3) * 16;
 				// (A list may ask for dots past the end of its RAM.)
-				unsigned const n = v->sprite[(at + (dot >> 3) * 16 + (dot >> 2 & 1)) & 0x1FFFF] >> (12 - 4 * (dot & 3)) & 15;
-				for (; restX >= 0x40; restX -= 0x40, x++) {
-					if (x >= c->left && x <= c->right && color[n] && !(taken[y][x] & hidden[n])) {
-						o[x] = color[n] == 1 ? o[x] | S24_COLORS : color[n];
-						taken[y][x] = 0xFF;
+				uint32_t const eight = (uint32_t) v->sprite[piece & 0x1FFFF] << 16 | v->sprite[(piece + 1) & 0x1FFFF];
+				if (eight == (eight >> 28) * 0x11111111u && !color[eight >> 28]) {
+					column = next;
+					continue;
+				}
+				for (; column < next; column++) {
+					unsigned const n = eight >> 4 * (flipX ? column & 7 : 7 - (column & 7)) & 15;
+					if (!color[n]) {
+						continue;
+					}
+					for (int k = begin[column]; k < begin[column + 1]; k++) {
+						if (!(mine[k] & hidden[n])) {
+							o[k] = color[n] == 1 ? o[k] | S24_COLORS : color[n];
+							mine[k] = 0xFF;
+						}
 					}
 				}
 			}
@@ -198,9 +222,19 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 	for (unsigned y = from; y < to; y++) {
 		uint16_t dots[LAYERS][S24_WIDTH];
 		uint16_t* const o = out + (size_t) y * S24_WIDTH;
-		bool split[LAYERS];
+		bool split[LAYERS], has[LAYERS][2];      // (has: tiles without the priority and with it, that aren't clear all over)
 		for (unsigned n = 0; n < LAYERS; n++) {
 			split[n] = layerLine(v, n, y, dots[n]);
+			Dots low = { 0 }, high = { 0 };
+			for (unsigned x = 0; x < S24_WIDTH; x += 8) {
+				Dots const dot = dotsLoad(dots[n] + x), sure = (Dots) (dot >= HIGH);
+				low |= dot & ~sure, high |= dot & sure;
+			}
+			uint64_t two[2][2];
+			memcpy(two[0], &low, sizeof(two[0])), memcpy(two[1], &high, sizeof(two[1]));
+			for (unsigned k = 0; k < 2; k++) {
+				has[n][k] = (two[k][0] | two[k][1]) & UINT64_C(0x000F000F000F000F);
+			}
 		}
 		memset(o, 0, S24_WIDTH * sizeof(*o));
 		memset(taken[y], 0, S24_WIDTH);
@@ -219,6 +253,9 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 		for (unsigned n = 0; n < PRIORITIES; n++) {
 			if (turn[n] >= 8) {
 				level++;
+				continue;
+			}
+			if (!has[turn[n] >> 1][turn[n] & 1]) {
 				continue;
 			}
 			const uint16_t* const d = dots[turn[n] >> 1];
