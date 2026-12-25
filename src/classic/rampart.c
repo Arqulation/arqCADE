@@ -276,4 +276,4 @@ static void reset(void) {
 const struct AtariMachine rampartMachine = { .name = "rampart", ALL, .pace = ATARI_PACE, .mame = ATARI_PACE_MAME, .dog = 8, .kept = 0x800,
 	.load = loadFirst, .read = readFirst, .write = writeFirst };
 const struct AtariMachine arcadeclMachine = { .name = "arcadecl", ALL, FASTER, .load = loadObjects };
-const struct AtariMachine sparkzMachine = { .name = "sparkz", ALL, FASTER, .load = loadPlain };
+const struct AtariMachine sparkzMachine = { .name = "sparkz", ALL, FASTER, .isPlain = true, .load = loadPlain };

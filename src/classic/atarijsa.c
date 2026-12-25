@@ -703,8 +703,10 @@ void atariJsaFrame(int64_t frame) {
 		tms5220Frame(&j->speech, clock);
 		j->speechAt = parts - clock * speechPart(), j->speechFrom = 0;
 	}
-	j->okiSteps -= (all + j->okiEarly) / OKI_STEP;
-	j->okiEarly = (all + j->okiEarly) % OKI_STEP;
+	if (okis()) {
+		j->okiSteps -= (all + j->okiEarly) / OKI_STEP;
+		j->okiEarly = (all + j->okiEarly) % OKI_STEP;
+	}
 	for (unsigned n = 0; n < okis(); n++) {
 		j->oki[n].at = 0;
 	}

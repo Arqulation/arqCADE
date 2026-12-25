@@ -162,7 +162,7 @@ static void loaded(void) {
 
 static bool load(void) {
 	memset(&hw, 0, sizeof(hw));
-	if (!atariWords(hw.rom, "maincpu", PROGRAM) || !atariPlanesLoad(&hw.tiles, "sprites_pf") || !atariLettersLoad(&hw.letters, "chars", 0)) {
+	if (!atariWords(hw.rom, "maincpu", PROGRAM) || !atariPlanesLoad(&hw.tiles, "sprites_pf", false) || !atariLettersLoad(&hw.letters, "chars", 0)) {
 		return false;
 	}
 	atariMoLoad(&hw.objects, &objectsWiring, &hw.tiles);
