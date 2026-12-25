@@ -164,7 +164,8 @@ void c140Loaded(struct C140* c) {
 	c->at = 0;
 	for (unsigned n = 0; n < C140_VOICES; n++) {
 		struct C140Voice* const v = &c->voice[n];
-		v->on &= 1, v->place = v->place < 0 || v->place > 0x20000 ? 0 : v->place;
+		v->on &= 1;
+		v->place = v->place < -(int64_t) v->start || v->place > 0x20000 ? 0 : v->place;  // (one whose loop begins before its start is below 0 there)
 		v->last = (int16_t) v->last, v->before = (int16_t) v->before;
 	}
 	c->irq &= 1, c->rings = c->rings < 0 || c->rings > NEVER ? NEVER : c->rings;

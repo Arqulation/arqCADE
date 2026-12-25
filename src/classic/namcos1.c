@@ -66,6 +66,7 @@ static struct {
 	struct NamcoC123 maps;
 	struct NamcoSprites sprites;
 	int64_t mixes;                 // when MAME's sound comes next
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	uint32_t windows[2][WINDOWS];
 	uint32_t random, above;        // MAME's own number; the upper half of what the key divides
 	uint16_t quotient, rest;
@@ -532,7 +533,7 @@ static void happen(int64_t until) {
 		} else if (fmAt() <= at) {
 			fmAsks(at);
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -594,6 +595,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&tones);
 	arcStreamLoaded(&recordings);
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.soundBank &= 7, board.voice = board.voice < VOICES ? board.voice : 0, board.releases &= 1, board.kicks &= 7, board.kicked &= 1, board.late &= 1;
 	board.loud[0] &= 3, board.loud[1] &= 3, board.turn &= 7, board.strobe &= 0x60;
 	mapSet();

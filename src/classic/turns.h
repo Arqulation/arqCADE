@@ -33,6 +33,11 @@ struct Turns {
 };
 void turnsRun(const struct Turns* t, int64_t from, int64_t until);
 
+// MAME ends a turn whenever it mixes its sound: a 50th of a second after the start, and from then on every so many units as this says. (Its libretro
+// core, with which the boards are compared, waits for one second divided by the square of its frame rate; its own program waits for a 50th again.)
+// second: the units in one; part: what is left over below a unit, in the board's state
+int64_t turnsMixed(int64_t second, uint64_t* part);
+
 // What one did to another, which happens once all have come to that time: in a board's state
 struct Later {
 	struct LaterOne {

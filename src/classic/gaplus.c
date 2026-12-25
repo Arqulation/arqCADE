@@ -38,6 +38,7 @@ static struct {
 	struct NamcoIo io[2];
 	struct ArcSamples recorded;
 	int64_t mixes, works;          // when MAME's sound comes next, and when the controllers do their work
+	uint64_t mixedPart;            // (what is left of the time to it below a unit)
 	int64_t recordedAt;            // how far the recording has played in this frame
 	uint32_t blinks;               // frames, for the stars that blink
 	int16_t starX[STARS], starY[STARS];
@@ -315,7 +316,7 @@ static void happen(int64_t until) {
 		} else if (board.works <= at) {
 			work();
 		} else {
-			board.mixes += MIXED;
+			board.mixes += turnsMixed(DOTS * (int64_t) UNITS, &board.mixedPart);
 		}
 	}
 }
@@ -345,6 +346,7 @@ static void loadedState(void) {
 	arcStreamLoaded(&recordings);
 	board.due &= 1, board.still &= 1, board.flipped &= 1, board.kicked &= 1, board.late &= 1;
 	board.mixes = board.mixes < 0 || board.mixes > MIXED ? MIXED : board.mixes;
+	board.mixedPart &= UINT32_MAX;
 	board.works = board.works < 0 ? 0 : board.works;
 	board.recordedAt = 0;
 }

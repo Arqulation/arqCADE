@@ -6,6 +6,7 @@
  * After the order in which MAME's emu/schedule.cpp (BSD-3-Clause) runs processors. */
 
 #include "turns.h"
+#include "../board.h"
 
 #include <string.h>
 
@@ -34,6 +35,16 @@ void turnsRun(const struct Turns* t, int64_t from, int64_t until) {
 	if (t->next() <= base) {
 		t->happen(base);
 	}
+}
+
+int64_t turnsMixed(int64_t second, uint64_t* part) {
+	if (!arcMameLike) {
+		return second / 50;
+	}
+	float const rate = (float) arcOutput.frameRate;
+	uint64_t const sum = (*part & UINT32_MAX) + (uint64_t) ((double) second / (rate * rate) * 4294967296.0);
+	*part = sum & UINT32_MAX;
+	return (int64_t) (sum >> 32);
 }
 
 void laterAdd(struct Later* l, int64_t at, unsigned what, uint8_t data) {
