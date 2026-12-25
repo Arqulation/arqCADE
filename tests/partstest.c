@@ -8,6 +8,7 @@
 #include "pit8253.h"
 #include "ppi.h"
 #include "s2636.h"
+#include "tiles.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -236,7 +237,64 @@ static void cpu8088(void) {
 	EQUAL(p.r[4], 0x800);
 }
 
+// arcDraw beside the same thing dot by dot, with pens of every kind
+static uint32_t rolled = 1;
+static unsigned roll(unsigned below) {
+	rolled = rolled * 1103515245 + 12345;
+	return (rolled >> 8) % below;
+}
+static void tileRows(void) {
+	enum { WIDE = 96, HIGH = 48, TILES = 5, ROUNDS = 60000 };
+	static uint16_t is[WIDE * HIGH], should[WIDE * HIGH];
+	static uint8_t dots[TILES * 32 * 32];
+	unsigned apart = 0;
+	for (unsigned round = 0; round < ROUNDS; round++) {
+		static const uint8_t widths[] = { 4, 8, 12, 16, 32 };
+		unsigned const planes = 1 + roll(8), kind = roll(4);
+		struct ArcTiles const t = { dots, TILES, widths[roll(5)], widths[roll(5)], roll(5) ? (uint8_t) planes : 0 };
+		unsigned const added = roll(6) ? 0 : 0xFF;           // some bits more than the tiles were loaded with
+		if (round % 16 == 0) {
+			for (unsigned i = 0; i < sizeof(dots); i++) {
+				dots[i] = (uint8_t) roll(256);
+			}
+		}
+		static uint8_t used[sizeof(dots)];
+		bool const clear = roll(3) == 0;
+		for (unsigned i = 0; i < sizeof(dots); i++) {
+			used[i] = clear && (i & 8) ? 0 : (uint8_t) (dots[i] & (((1u << planes) - 1) | added));
+		}
+		struct ArcTiles now = t;
+		now.dots = used;
+		uint16_t pens[256];
+		unsigned const start = roll(3) ? roll(0x4000) : 0xFFFF - roll(300);
+		for (unsigned i = 0; i < 256; i++) {
+			pens[i] = kind < 2 ? (uint16_t) (start + i) : (uint16_t) (roll(9) ? roll(0x10000) : ARC_CLEAR);
+		}
+		pens[0] = kind == 1 || roll(4) == 0 ? ARC_CLEAR : pens[0];
+		pens[kind == 0 && roll(4) == 0 ? 1 + roll(255) : 0] ^= roll(2);
+		for (unsigned i = 0; i < WIDE * HIGH; i++) {
+			is[i] = should[i] = (uint16_t) (i * 7);
+		}
+		struct ArcCanvas c = { is, WIDE, HIGH, (int) roll(20), (int) roll(20), WIDE - (int) roll(20), HIGH - (int) roll(20) };
+		int const x = (int) roll(WIDE + 40) - 36, y = (int) roll(HIGH + 40) - 36;
+		bool const flipX = roll(2), flipY = roll(2);
+		uint32_t const tile = roll(2 * TILES);
+		arcDraw(&c, &now, tile, pens, flipX, flipY, x, y);
+		for (int j = 0; j < t.height; j++) {
+			for (int i = 0; i < t.width; i++) {
+				unsigned const dot = used[(tile % TILES) * t.width * t.height + (flipY ? t.height - 1 - j : j) * t.width + (flipX ? t.width - 1 - i : i)];
+				if (x + i >= c.left && x + i < c.right && y + j >= c.top && y + j < c.bottom && pens[dot] != ARC_CLEAR) {
+					should[(y + j) * WIDE + x + i] = pens[dot];
+				}
+			}
+		}
+		apart += memcmp(is, should, sizeof(is)) != 0;
+	}
+	equal(apart, 0, "tiles drawn otherwise than dot by dot", __LINE__);
+}
+
 int main(void) {
+	tileRows();
 	pit8253();
 	ppi();
 	s2636();
