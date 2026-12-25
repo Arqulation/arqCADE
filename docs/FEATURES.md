@@ -14,13 +14,13 @@ for us). "Here" is this tree; what is marked untested was written that day.
 | Mahjong panels | keyboard | not documented | keyboard, or a cursor along the keys on a pad, with buttons for the calls (tried in 4 games) |
 | DIP switches as options, test and service switches | its own menu | yes | yes |
 | Save states, rewind | yes, by game | yes | yes, the same every time |
-| Run-ahead, preemptive frames, netplay | not documented | yes | run-ahead of two frames, also with a second instance, shows the right picture in RetroArch 1.22.2 (8 games); preemptive frames ran without input only; netplay **not yet checked**; hidden frames are not drawn on Taito F3, System 32, PGM, CV1000, Seibu SPI and Neo Geo, and are on the other boards |
+| Run-ahead, preemptive frames, netplay | not documented | yes | run-ahead of two frames, also with a second instance, shows the right picture in RetroArch 1.22.2 (8 games); preemptive frames ran without input only; netplay kept in step for 2,500 frames (3 games, checked every 30 frames); hidden frames are not drawn on Taito F3, System 32, PGM, CV1000, Seibu SPI and Neo Geo, and are on the other boards |
 | High scores by hiscore.dat | a plugin | yes | yes, in any memory the main processor writes to: 143 of 157 games of as many boards found theirs and had it back |
 | Cheats from the frontend | its own | yes, and its own | yes, in any memory the main processor writes to |
 | Main processor's clock | yes | yes | 25 to 400% |
-| Sound processor's clock | yes | not documented | no |
+| Sound processor's clock | yes | not documented | no: it would change the music's speed on many boards |
 | Samples | yes | yes | yes |
 | Sets known by their contents, split, merged or not | by name | by name | both |
-| Patched sets, IPS | no | yes | no: a patched file isn't recognised |
+| Patched sets, IPS | no | yes | a set whose files were changed loads, by their names and sizes; IPS patches as FILE.ips in its zip or in SET.patch.zip beside it |
 | Achievements' memory map | not documented | yes | yes, the main memory |
 | Choice of a version in a merged set | no | no | yes |

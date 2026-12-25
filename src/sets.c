@@ -418,6 +418,52 @@ static void miss(struct Missing* m, const struct ArcRom* rom) {
 }
 
 // A memory filled from its list. False when there's no memory for it.
+// An IPS patch for a file of the set: it is called like the file, with .ips behind, and is in one of the zips, or in one of its own beside the game's
+// that is called like the set with .patch behind
+static uint32_t patchName(uint32_t name) {
+	uint32_t crc = ~name;                    // (the lists hold only the names' checksums, which go on from there)
+	for (const char* c = ".ips"; *c; c++) {
+		crc ^= (uint8_t) *c;
+		for (int bit = 0; bit < 8; bit++) {
+			crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320 : 0);
+		}
+	}
+	return ~crc;
+}
+
+static bool patchOn(uint8_t* file, uint32_t size, const uint8_t* ips, uint32_t length) {
+	if (length < 8 || memcmp(ips, "PATCH", 5)) {
+		return false;
+	}
+	for (uint32_t at = 5; at + 5 <= length && memcmp(&ips[at], "EOF", 3);) {
+		uint32_t const to = (uint32_t) ips[at] << 16 | ips[at + 1] << 8 | ips[at + 2];
+		uint32_t count = (uint32_t) ips[at + 3] << 8 | ips[at + 4];
+		bool const run = !count;             // one byte again and again
+		at += 5;
+		if (at + (run ? 3 : count) > length) {
+			return false;
+		}
+		count = run ? (uint32_t) ips[at] << 8 | ips[at + 1] : count;
+		for (uint32_t i = 0; i < count && to + i < size; i++) {
+			file[to + i] = ips[at + (run ? 2 : i)];
+		}
+		at += run ? 3 : count;
+	}
+	return true;
+}
+
+static void patch(const struct ArcRom* rom, uint8_t* file) {
+	uint32_t const name = patchName(rom->name);
+	for (int k = 0; k < archiveCount; k++) {
+		for (int i = 0; i < archives[k].count; i++) {
+			const struct ArcMember* const m = &archives[k].members[i];
+			uint8_t* const ips = m->name == name ? arcArchiveRead(&archives[k], m) : NULL;
+			arcGame.patched += ips && patchOn(file, rom->size, ips, m->size);
+			free(ips);
+		}
+	}
+}
+
 static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Missing* missing) {
 	to->tag = region->tag;
 	to->size = region->size;
@@ -467,6 +513,7 @@ static bool fill(const struct ArcRegion* region, struct ArcMemory* to, struct Mi
 				continue;
 			}
 			arcGame.renamed += byName;
+			patch(rom, file);
 			arcGame.badDumps += (rom->flags & ARC_ROM_BADDUMP) != 0;
 		}
 		at = rom->op == ARC_ROM_RELOAD ? 0 : at;
@@ -519,6 +566,11 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 		openBeside(set->lender);
 		parentThere |= archiveCount > before;
 	}
+	if (!isDisc(path)) {
+		char patches[64];
+		snprintf(patches, sizeof(patches), "%s.patch", set->name);
+		openBeside(patches);
+	}
 	struct Missing missing = { 0 }, extra = { 0 };
 	for (unsigned r = 0; r < set->regions; r++) {
 		const struct ArcRegion* const region = &arcRegions[set->firstRegion + r];
@@ -548,6 +600,10 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	}
 	if (arcGame.renamed) {
 		snprintf(problem, size, "%d file%s found by name, with another checksum than listed", arcGame.renamed, arcGame.renamed == 1 ? "" : "s");
+	}
+	if (arcGame.patched) {
+		size_t const said = strlen(problem);
+		snprintf(problem + said, size - said, "%s%d file%s patched", said ? "; " : "", arcGame.patched, arcGame.patched == 1 ? "" : "s");
 	}
 	return true;
 }

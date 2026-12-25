@@ -158,6 +158,7 @@ struct ArcGame {
 	struct ArcMemory memory[ARC_MEMORIES];
 	int memories;
 	int renamed;    // files found by their name whose checksum isn't the listed one
+	int patched;    // files that an IPS patch was put on
 	int badDumps;
 	char disc[4096];  // the path of its disc image, "" for none
 };

@@ -218,6 +218,31 @@ static void family(const char* parentName, const char* cloneName) {
 		CHECK(arcLoad(at("lone", "changed"), "", NULL, problem, sizeof(problem)) && arcGame.set == clone && arcGame.renamed == 1 && strstr(problem, "by name"));
 		arcUnload();
 		ofClone.file[i] = before;
+		// The same file with an IPS patch, in a zip of patches beside: three bytes, and five that are the same
+		static uint8_t ips[] = { 'P', 'A', 'T', 'C', 'H', 0, 1, 0, 0, 3, 1, 2, 3, 0, 2, 0, 0, 0, 0, 5, 0xAB, 'E', 'O', 'F', 0, 0, 0, 0 };
+		madeForge(ips, sizeof(ips), 0x24681357);
+		struct MadeFile patch = { 0x24681357, sizeof(ips), ips, "FF36.BIN.ips" };
+		struct MadeFiles const patches = { &patch, 1 };
+		one(at("lone", "changed"), &ofClone, NULL);
+		CHECK(arcLoad(at("lone", "changed"), clone->name, NULL, problem, sizeof(problem)) && !arcGame.patched);
+		const struct ArcMemory* memory = arcMemory("maincpu");
+		uint32_t const whole = memory->size;
+		uint8_t* const plain = malloc(whole);
+		memcpy(plain, memory->data, whole);
+		arcUnload();
+		char beside[64];
+		snprintf(beside, sizeof(beside), "%s.patch", clone->name);
+		one(at("lone", beside), &patches, NULL);
+		CHECK(arcLoad(at("lone", "changed"), clone->name, NULL, problem, sizeof(problem)) && arcGame.patched == 1 && strstr(problem, "1 file patched"));
+		memory = arcMemory("maincpu");
+		unsigned differ = 0, run = 0;
+		for (uint32_t k = 0; k < whole; k++) {
+			differ += memory->data[k] != plain[k], run += memory->data[k] != plain[k] && memory->data[k] == 0xAB;
+		}
+		CHECK(differ >= 5 && differ <= 8 && run >= 4 && run <= 5);
+		arcUnload();
+		remove(at("lone", beside));
+		free(plain);
 		free(other);
 	}
 	// Nothing of any set's: none, but under a set's name that set, which says what is missing
