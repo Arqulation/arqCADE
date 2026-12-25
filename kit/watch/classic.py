@@ -298,7 +298,7 @@ BOARDS = {
 		"watch": [("RAM", 0x400), ("map", 0x3C0), ("sprites", 0x40)],
 		"places": [0, ":videoram", ":spriteram"],
 		"machines": {"bullsdrt": [0x1C00, ":videoram", ":spriteram"]},
-		"random": {"": [":maincpu@100A"], "milliped": [":maincpu@40A", ":maincpu@80A"], "mazeinv": [":maincpu@40A", ":maincpu@80A"], "multiped": [":maincpu@140A", ":maincpu@80A"], "magworm": [], "caterplr": [], "bullsdrt": []},
+		"random": {"": [":maincpu@100A"], "milliped": [":maincpu@40A", ":maincpu@80A"], "mazeinv": [":maincpu@40A", ":maincpu@80A"], "multiped": [":maincpu@140A", ":maincpu@80A"], "magworm": [], "caterplr": [], "centipdb": [], "bullsdrt": []},
 	},
 	"ccastles": {
 		"size": "256x232",
