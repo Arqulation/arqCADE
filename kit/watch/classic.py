@@ -268,7 +268,7 @@ BOARDS = {
 			"lunarbat": [0, None, 0x2000, None], "spacduel": [0, None, 0x2000, None], "tempest": [0, 0x400, 0x2000, 0x2800],
 			"bradley": [0, 0x400, 0x2000, 0x2800],
 		},
-		"random": {"": [":maincpu@182A"], "redbaron": [":maincpu@181A"], "tempest": [":maincpu@60CA", ":maincpu@60DA"], "bwidow": [":maincpu@600A", ":maincpu@680A"], "bwidowp": [":maincpu@80A", ":maincpu@81A"], "spacduel": [":maincpu@100A", ":maincpu@140A"], "gravitar": [":maincpu@600A", ":maincpu@680A"], "lunarbat": [":maincpu@100A", ":maincpu@140A"]},
+		"random": {"": [":maincpu@182A"], "dsrtwars": [], "redbaron": [":maincpu@181A"], "tempest": [":maincpu@60CA", ":maincpu@60DA"], "bwidow": [":maincpu@600A", ":maincpu@680A"], "bwidowp": [":maincpu@80A", ":maincpu@81A"], "spacduel": [":maincpu@100A", ":maincpu@140A"], "gravitar": [":maincpu@600A", ":maincpu@680A"], "lunarbat": [":maincpu@100A", ":maincpu@140A"]},
 	},
 	"mhavoc": {
 		"size": "400x300",
@@ -291,7 +291,7 @@ BOARDS = {
 		"size": "256x231",
 		"watch": [("RAM", 0x4000)],
 		"places": [":videoram"],
-		"random": {"": [":maincpu@400A"]},
+		"random": {"": [":maincpu@400A"], "missilea": []},
 	},
 	"centiped": {
 		"size": "256x240",
