@@ -211,6 +211,9 @@ src/classic/fastfred.c:
   src/mame/galaxian/galaxold_v.cpp              Copyright Nicola Salmoria
 src/classic/foodf.c:
   src/mame/atari/foodf.cpp                      Copyright Aaron Giles
+src/classic/funcube.c:
+  src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
+  src/mame/namco/funcube_touchscreen.cpp        Copyright Luca Elia, Olivier Galibert
 src/classic/galaga.c:
   src/mame/namco/galaga.cpp                     Copyright Nicola Salmoria
   src/mame/namco/galaga_v.cpp                   Copyright Nicola Salmoria
@@ -491,6 +494,8 @@ src/classic/x2212.h:
   src/devices/machine/x2212.cpp                 Copyright smf, Barry Rodewald
 src/classic/xybots.c:
   src/mame/atari/xybots.cpp                     Copyright Aaron Giles
+src/coldfire.c and src/coldfire.h:
+  src/devices/cpu/m68000/mcf5206e.cpp           Copyright Karl Stenerud, NaokiS
 src/cpu2650.c:
   src/devices/cpu/s2650/s2650.cpp               Copyright Juergen Buchmueller
 src/cpu37450.c:
@@ -792,6 +797,16 @@ src/es8712.c and src/es8712.h:
   src/devices/sound/es8712.cpp                  Copyright Quench, David Graves, R. Belmont
 src/gae1.c and src/gae1.h:
   src/devices/sound/gaelco.cpp                  Copyright Manuel Abadia, David Haywood
+src/h8.inc:
+  src/devices/cpu/h8/h8.cpp                     Copyright Olivier Galibert
+src/h83007.c and src/h83007.h:
+  src/devices/cpu/h8/h8.cpp                     Copyright Olivier Galibert
+  src/devices/cpu/h8/h83006.cpp                 Copyright Olivier Galibert
+  src/devices/cpu/h8/h8_intc.cpp                Copyright Olivier Galibert
+  src/devices/cpu/h8/h8_port.cpp                Copyright Olivier Galibert
+  src/devices/cpu/h8/h8_sci.cpp                 Copyright Olivier Galibert
+  src/devices/cpu/h8/h8_timer16.cpp             Copyright Olivier Galibert
+  src/devices/cpu/h8/h8_watchdog.cpp            Copyright Olivier Galibert
 src/i8155.c and src/i8155.h:
   src/devices/machine/i8155.cpp                 Copyright Curt Coder, AJR
 src/ics2115.c and src/ics2115.h:
@@ -1453,6 +1468,9 @@ src/misc/xorworld.c and src/misc/xorworld.h:
   src/mame/gaelco/xorworld.cpp                  Copyright Manuel Abadia
 src/misc/xyonix.c and src/misc/xyonix.h:
   src/mame/misc/xyonix.cpp                      Copyright David Haywood
+src/msm9810.c and src/msm9810.h:
+  src/devices/sound/okim9810.cpp                Copyright Andrew Gardner
+  src/devices/sound/okiadpcm.cpp                Copyright Andrew Gardner, Aaron Giles
 src/nmk112.h:
   src/devices/machine/nmk112.cpp                Copyright Alex W. Jackson
 src/orca/espial.c:
@@ -1871,6 +1889,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/rare/kinst.cpp                       Copyright Aaron Giles
   src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
+  src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

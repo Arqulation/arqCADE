@@ -64,8 +64,9 @@ OUR_INPUTS = {
 		PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 ) PORT_IMPULSE(2)
 	""" for f in ("mustache", "darkmist", "metlfrzr")},
 }
-# Boards whose coin slots are on a sound board of its own, which has inputs like a cabinet: which of its lists goes with which of theirs
+# Boards with a part that has inputs like a cabinet, as a sound board that the coin slots are on: which of its lists goes with which of theirs
 SOUND_BOARDS = {
+	"src/mame/namco/funcube_touchscreen.cpp": {"src/mame/namco/funcube.cpp": {"funcube": "funcube_touchscreen"}},
 	"src/mame/atari/atarijsa.cpp": {
 		"src/mame/atari/vindictr.cpp": {"vindictr": "jsa_i_ioports"},
 		"src/mame/atari/blstroid.cpp": {"blstroid": "jsa_i_ioports"},

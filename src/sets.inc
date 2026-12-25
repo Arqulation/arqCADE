@@ -85548,6 +85548,34 @@ const struct ArcRom arcRoms[] = {
 	{0xfb2e3cd1, 0x2549735e, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 2, 0, ARC_ROM_SWAP},
 	{0x86cf0644, 0x2546d0ec, 0x000002, 0x080000, 0x080000, ARC_ROM_LOAD, 2, 2, 0},
 	{0xfb1ff916, 0xd6d2b0bc, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x57f4f340, 0x9638aeff, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x87e3690f, 0xcff06cb1, 0x000000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x908b6baf, 0x85f7cb3e, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 3, 0},
+	{0x8c31ca21, 0xf2f0fba8, 0x000001, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 3, 0},
+	{0x4298d599, 0x6c946e0b, 0x000002, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 3, 0},
+	{0x0669c78e, 0x1b935e9d, 0x000003, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 3, 0},
+	{0x448539bc, 0xd8a2de17, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xadd1c8a6, 0x4bc4dbb0, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x314555ef, 0xd120a593, 0x000000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00000000, 0xcbc76059, 0x000000, 0x000300, 0x000300, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
+	{0x08cfe6d9, 0x7d985e6b, 0x000000, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x4c1fbc20, 0x37ff474d, 0x000002, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x4a49370a, 0x2c290ec4, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xed7d70dd, 0x5cb0ad92, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00000000, 0x6db06bed, 0x000000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
+	{0x08c5eb6f, 0xe63d1204, 0x000000, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x4dadc76e, 0xac5a0b22, 0x000002, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x36b03769, 0xac34096a, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 0, 0},
+	{0xef870874, 0x98a059ed, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00000000, 0x2649362d, 0x000000, 0x000300, 0x000300, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
+	{0x9ff029d5, 0x92a5fb8b, 0x000000, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x5ab7b087, 0xd8c2e2ad, 0x000002, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0xe6f7d2bc, 0x9695d289, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x4e34c2d8, 0xc74a138e, 0x000000, 0x080000, 0x080000, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00000000, 0x0e605ed7, 0x000000, 0x000300, 0x000300, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
+	{0x116624b3, 0x0900b7e4, 0x000000, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x35c6ec61, 0x4367aec2, 0x000002, 0x400000, 0x400000, ARC_ROM_LOAD, 2, 2, 0},
+	{0x2a504fe1, 0x4309ac8a, 0x000000, 0x200000, 0x200000, ARC_ROM_LOAD, 1, 0, 0},
 };
 
 const struct ArcRegion arcRegions[] = {
@@ -130585,6 +130613,30 @@ const struct ArcRegion arcRegions[] = {
 	{0x400000, 85537, 2, 786, 0, 0, 0},
 	{0x600000, 85539, 3, 780, 0, 0, 0},
 	{0x100000, 85542, 1, 217, 0, 0, 0},
+	{0x080000, 85545, 1, 0, 0, 0, 0},
+	{0x020000, 85546, 1, 187, 0, 0, 0},
+	{0x800000, 85547, 4, 499, 0, 0, 0},
+	{0x1000000, 85551, 1, 4, 0, 0, 0},
+	{0x080000, 85552, 1, 0, 0, 0, 0},
+	{0x020000, 85553, 1, 187, 0, 0, 0},
+	{0x000300, 85554, 1, 23, 0, 0, 0},
+	{0x800000, 85555, 2, 499, 0, 0, 0},
+	{0x1000000, 85557, 1, 4, 0, 0, 0},
+	{0x080000, 85558, 1, 0, 0, 0, 0},
+	{0x020000, 85553, 1, 187, 0, 0, 0},
+	{0x000400, 85559, 1, 23, 0, 0, 0},
+	{0x800000, 85560, 2, 499, 0, 0, 0},
+	{0x1000000, 85562, 1, 4, 0, 0, 0},
+	{0x080000, 85563, 1, 0, 0, 0, 0},
+	{0x020000, 85553, 1, 187, 0, 0, 0},
+	{0x000300, 85564, 1, 23, 0, 0, 0},
+	{0x800000, 85565, 2, 499, 0, 0, 0},
+	{0x1000000, 85567, 1, 4, 0, 0, 0},
+	{0x080000, 85568, 1, 0, 0, 0, 0},
+	{0x020000, 85553, 1, 187, 0, 0, 0},
+	{0x000300, 85569, 1, 23, 0, 0, 0},
+	{0x800000, 85570, 2, 499, 0, 0, 0},
+	{0x1000000, 85572, 1, 4, 0, 0, 0},
 };
 
 const char* const arcStrings[] = {
@@ -139340,7 +139392,22 @@ const char* const arcStrings[] = {
 	"LINE 3",
 	"T.SCORE",
 	"LINE 1",
-	"Test switch"
+	"Test switch",
+	"SWITCH",
+	"Battery",
+	"BATTERY",
+	"Debug 0",
+	"Debug 1",
+	"Debug 2",
+	"Debug 3",
+	"Debug 4",
+	"Debug 5",
+	"Debug 6",
+	"Debug 7",
+	"Touch Screen",
+	"TOUCH_BTN",
+	"TOUCH_X",
+	"TOUCH_Y"
 };
 
 const struct ArcSetting arcSettings[] = {
@@ -160395,6 +160462,18 @@ const struct ArcSetting arcSettings[] = {
 	{0x1800, 8417},
 	{0x1600, 8418},
 	{0x1000, 8419},
+	{0x00, 13},
+	{0x10000, 14},
+	{0x00, 13},
+	{0x20000, 14},
+	{0x00, 13},
+	{0x40000, 14},
+	{0x00, 13},
+	{0x800000, 14},
+	{0x5c, 0},
+	{0x00, 0},
+	{0x46, 0},
+	{0xfffffffe, 0},
 };
 
 const struct ArcField arcFields[] = {
@@ -212070,6 +212149,32 @@ const struct ArcField arcFields[] = {
 	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_START, 0, 1},
 	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_BUTTON, 1, 1},
 	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_START, 1, 2},
+	{0x0001, 0x0001, 0, 1, 0, ARC_FIELD_COIN, 0, 1},
+	{0x0002, 0x0000, 0, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0004, 0x0000, 0, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_BUTTON, 0, 2},
+	{0x0010, 0x0010, 3990, 0, 0, ARC_FIELD_BUTTON, 0, 3},
+	{0x0020, 0x0020, 6575, 0, 0, ARC_FIELD_SERVICE, 0, 1},
+	{0x0040, 0x0040, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0010, 0x0010, 8754, 692, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_UP, 1, 0},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_LEFT, 1, 0},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_RIGHT, 1, 0},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_DOWN, 1, 0},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_BUTTON, 1, 1},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_BUTTON, 1, 2},
+	{0x10000, 0x0000, 8756, 21051, 2, ARC_FIELD_DIP, 0, 0},
+	{0x20000, 0x0000, 8757, 21053, 2, ARC_FIELD_DIP, 0, 0},
+	{0x40000, 0x0000, 8758, 21055, 2, ARC_FIELD_DIP, 0, 0},
+	{0x80000, 0x0000, 8759, 8665, 2, ARC_FIELD_DIP, 0, 0},
+	{0x100000, 0x0000, 8760, 13532, 2, ARC_FIELD_DIP, 0, 0},
+	{0x200000, 0x0000, 8761, 8667, 2, ARC_FIELD_DIP, 0, 0},
+	{0x400000, 0x0000, 8762, 13536, 2, ARC_FIELD_DIP, 0, 0},
+	{0x800000, 0x0000, 8763, 21057, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0000, 8764, 0, 0, ARC_FIELD_BUTTON, 0, 1},
+	{0x00ff, 0x0000, 0, 21059, 2, ARC_FIELD_GUN, 0, 64},
+	{0x00ff, 0x0000, 0, 21061, 2, ARC_FIELD_GUN, 0, 65},
 };
 
 const struct ArcPort arcPorts[] = {
@@ -228592,6 +228697,12 @@ const struct ArcPort arcPorts[] = {
 	{2849, 3674, 1},
 	{2850, 3675, 1},
 	{2851, 3676, 1},
+	{8753, 51672, 8},
+	{8755, 51680, 1},
+	{3490, 51681, 14},
+	{8765, 51695, 1},
+	{8766, 51696, 1},
+	{8767, 51697, 1},
 };
 
 const struct ArcInputList arcInputs[] = {
@@ -231706,6 +231817,7 @@ const struct ArcInputList arcInputs[] = {
 	{16502, 5},
 	{16507, 5},
 	{16512, 7},
+	{16519, 6},
 };
 
 const struct ArcSet arcSets[] = {
@@ -239690,6 +239802,11 @@ const struct ArcSet arcSets[] = {
 	{"outfxiesa", "The Outfoxies (Korea?)", "Namco", "outfxies", "outfxies", "", 45007, 7975, 1994, 3109, ARC_BOARD_NAMCONB1, 9, 0, 0},
 	{"machbrkr", "Mach Breakers (World, MB2)", "Namco", "machbrkr", "machbrkr", "", 45016, -1, 1995, 3109, ARC_BOARD_NAMCONB1, 9, 0, 0},
 	{"machbrkrj", "Mach Breakers - Numan Athletics 2 (Japan, MB1)", "Namco", "machbrkr", "machbrkr", "", 45025, 7979, 1995, 3109, ARC_BOARD_NAMCONB1, 9, 0, 0},
+	{"funcube", "Funcube (v1.5)", "Namco", "funcube", "funcube", "", 45034, -1, 2000, 3111, ARC_BOARD_FUNCUBE, 4, 0, ARC_SET_IMPERFECT},
+	{"funcube2", "Funcube 2 (v1.1)", "Namco", "funcube2", "funcube2", "", 45038, -1, 2001, 3111, ARC_BOARD_FUNCUBE, 5, 0, ARC_SET_IMPERFECT},
+	{"funcube3", "Funcube 3 (v1.1)", "Namco", "funcube2", "funcube3", "", 45043, -1, 2001, 3111, ARC_BOARD_FUNCUBE, 5, 0, ARC_SET_IMPERFECT},
+	{"funcube4", "Funcube 4 (v1.0)", "Namco", "funcube2", "funcube2", "", 45048, -1, 2001, 3111, ARC_BOARD_FUNCUBE, 5, 0, ARC_SET_IMPERFECT},
+	{"funcube5", "Funcube 5 (v1.0)", "Namco", "funcube2", "funcube2", "", 45053, -1, 2002, 3111, ARC_BOARD_FUNCUBE, 5, 0, ARC_SET_IMPERFECT},
 };
 
-const int arcSetCount = 7981;
+const int arcSetCount = 7986;

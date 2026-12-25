@@ -552,6 +552,11 @@ BOARDS = {
 		"watch": [("RAM", 0x80000), ("work RAM", 0x80000)],
 		"places": [":rambase", ":rambase2"],
 	},
+	"funcube": {
+		"size": "320x240",
+		"watch": [("work RAM", 0x10000), ("colors", 0x10000), ("sprites", 0x40000), ("sprite chip", 0x40)],
+		"places": [0x200000, ":palette", ":video:spriteram", ":video:vregs"],
+	},
 	"namconb1": {
 		"size": "288x224",
 		"watch": [("work RAM", 0x10000), ("shared RAM", 0x8000), ("objects", 0x20000), ("maps", 0x10000)],
