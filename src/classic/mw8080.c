@@ -7,12 +7,13 @@
 
 // Midway's board with an 8080 as it was before and beside the one of 1978 (invaders.c), from 1975 to 1980: the same processor, RAM, picture and shifter, and
 // for each game other ports and a sound board of its own. Those are circuits of single parts, which are simulated (mw8080circuits.c), or nobody has worked out,
-// and are played from recordings. The sounds of three (gunfight, 280zzzap and lagunar) MAME has as whole netlists, which this can't run: they are silent.
+// and are played from recordings. Those of gunfight, 280zzzap and lagunar are in mw8080netlists.c.
 
 #include "blank.h"
 #include "fields.h"
 #include "mw8080.h"
 #include "mw8080circuits.h"
+#include "mw8080netlists.h"
 #include "../cpu8080.h"
 #include "../samples.h"
 #include "../sn76477.h"
@@ -31,7 +32,7 @@ enum Read { UNREAD, READ_0, READ_1, READ_2, READ_3, SHIFTED, REVERSED, INVERTED,
 enum Write { UNWRITTEN, COUNT, DATA, KICK, TONE_LOW, TONE_HIGH, SOUND_A, SOUND_B, SOUND_C, SOUND_D };
 enum Decoder { DECODED, GATES_3, GATES_2, TRENCHES };  // GATES: each of the address's lines is a port by itself
 enum Look { WHITE, TRENCH, SKY };
-enum Voice { RECORDED = 1, SAUCER = 2, SAUCERS = 4, STEREO = 8 };  // SAUCER: an SN76477, SAUCERS: two, one a side
+enum Voice { RECORDED = 1, SAUCER = 2, SAUCERS = 4, STEREO = 8, GUNS = 16, RACE = 32 };  // SAUCER: an SN76477, SAUCERS: two, one a side
 
 struct Wire { uint8_t port, what; };
 struct Line { uint8_t port, shift, mask, node; };     // lines of a sound port that a circuit's input is on; mask 0 ends the list
@@ -61,11 +62,13 @@ static const struct Machine machines[] = {
 	{ "seawolf", NO_CIRCUIT, RECORDED, WHITE, DECODED, 3, 7, 0, 0, 0, 0, 0, 0.6,
 		{ { 0, REVERSED }, { 1, READ_0 }, { 2, READ_1 }, { 3, SHIFTED } }, { { 3, DATA }, { 4, COUNT }, { 5, SOUND_A } }, { { 0 } },
 		{ { A(0), 0, 0, 0 }, { A(1), 1, 1, 0 }, { A(2), 2, 2, 0 }, { A(3), 3, 3, 0 }, { A(4), 4, 4, 0 } } },
-	{ "gunfight", NO_CIRCUIT, 0, WHITE, GATES_3, 3, 7, 0, 0, 0, 0, 0, 0, USUAL_IN, { { 0 } }, { { 0 } }, { { 0 } } },
+	{ "gunfight", NO_CIRCUIT, GUNS, WHITE, GATES_3, 3, 7, 0, 0, 0, 0, 0, 0, USUAL_IN, { { 0 } }, { { 0 } }, { { 0 } } },
 	{ "tornbase", CIRCUIT_TORNBASE, 0, WHITE, GATES_3, 3, 7, 0, 0, 0, 0, 1, 0, USUAL_IN, { { 0 } },
 		{ { 0, 0, 1, AT(TORNBASE_TONE_240_EN) }, { 0, 1, 1, AT(TORNBASE_TONE_960_EN) }, { 0, 2, 1, AT(TORNBASE_TONE_120_EN) } }, { { 0 } } },
-	{ "zzzap", NO_CIRCUIT, 0, WHITE, DECODED, 3, 7, 0, 0, 0, 1100, 0, 0, USUAL_IN, { { 3, DATA }, { 4, COUNT }, { 7, KICK } }, { { 0 } }, { { 0 } } },
-	{ "lagunar", NO_CIRCUIT, 0, WHITE, DECODED, 3, 7, 0, 0, 0, 1100, 0, 0, USUAL_IN, { { 3, DATA }, { 4, COUNT }, { 7, KICK } }, { { 0 } }, { { 0 } } },
+	{ "zzzap", NO_CIRCUIT, RACE, WHITE, DECODED, 3, 7, 0, 0, 0, 1100, 0, 0, USUAL_IN,
+		{ { 2, SOUND_A }, { 3, DATA }, { 4, COUNT }, { 5, SOUND_B }, { 7, KICK } }, { { 0 } }, { { 0 } } },
+	{ "lagunar", NO_CIRCUIT, RACE, WHITE, DECODED, 3, 7, 0, 0, 0, 1100, 0, 0, USUAL_IN,
+		{ { 2, SOUND_A }, { 3, DATA }, { 4, COUNT }, { 5, SOUND_B }, { 7, KICK } }, { { 0 } }, { { 0 } } },
 	{ "maze", CIRCUIT_MAZE, 0, WHITE, GATES_2, 3, 3, 0, 0, 0, 2970, 1, 0, { { 0, READ_0 }, { 1, READ_1 } }, { { 0 } }, { { 0 } }, { { 0 } } },
 	{ "boothill", CIRCUIT_BOOTHILL, STEREO, WHITE, DECODED, 3, 7, 0, 0, 0, 2970, 1, 0, EITHER_IN, { USUAL_OUT, { 3, SOUND_A }, TONES },
 		{ { 0, 3, 1, AT(BOOTHILL_GAME_ON_EN) }, { 0, 4, 1, AT(BOOTHILL_LEFT_SHOT_EN) }, { 0, 5, 1, AT(BOOTHILL_RIGHT_SHOT_EN) },
@@ -148,7 +151,8 @@ static struct {
 	struct ArcClock clock, stepClock;
 	struct Sn76477 saucers[2];
 	struct ArcSamples recorded;
-	int64_t samples;                                  // how many of the frame's the recorded sounds have got to
+	union { struct GunSound guns; struct RaceSound race; };  // of the board that it is
+	int64_t samples;                                  // how many of the frame's the recorded sounds have got to, or those two
 	int64_t bark;                                     // when the watchdog resets the board, in ticks from the frame's start
 	int64_t toneAt;                                   // when the 555 of the maze's tones turns, likewise
 	uint8_t ram[RAM];
@@ -176,6 +180,7 @@ static struct {
 } hw;
 static struct Arc8080Bus bus;
 static struct ArcStream saucers[2], recordings;
+static int32_t parts[2 * SOUNDS];                     // what the guns or the race have made of this frame
 
 // --- Time ---
 
@@ -207,12 +212,17 @@ static void soundTo(uint64_t ticks) {
 	for (unsigned i = 0; i < saucersHere(); i++) {
 		sn76477To(&board.saucers[i], &hw.saucers[i], arcCycles(&board.stepClock, ticks), &saucers[i]);
 	}
-	if (hw.m->voices & RECORDED) {
-		int64_t const sample = (int64_t) (ticks * SOUNDS / FRAME);
-		if (sample > board.samples) {
-			arcSamplesTo(&board.recorded, (unsigned) (sample - board.samples), SOUND_RATE, &recordings);
-			board.samples = sample;
+	int64_t const sample = (int64_t) (ticks * SOUNDS / FRAME);
+	if (sample > board.samples) {
+		unsigned const more = (unsigned) (sample - board.samples);
+		if (hw.m->voices & RECORDED) {
+			arcSamplesTo(&board.recorded, more, SOUND_RATE, &recordings);
+		} else if (hw.m->voices & GUNS) {
+			gunSoundRun(&board.guns, more, &parts[2 * board.samples]);
+		} else if (hw.m->voices & RACE) {
+			raceSoundRun(&board.race, more, &parts[2 * board.samples]);
 		}
+		board.samples = sample;
 	}
 }
 
@@ -247,6 +257,12 @@ static void sound(unsigned port, uint8_t data) {
 			arcSampleStart(&board.recorded, c->channel, c->sound, false);
 			board.recorded.channel[c->channel].side = c->side;
 		}
+	}
+	if (hw.m->voices & GUNS) {                        // a sound's number switches it on, and any other all of them off
+		unsigned const which = ~data >> 4 & 15;
+		board.guns.switches = which >= 1 && which <= GUN_SOUNDS ? (uint8_t) (board.guns.switches | 1 << (which - 1)) : 0;
+	} else if (hw.m->voices & RACE) {
+		*(port ? &board.race.lines : &board.race.drive) = data;
 	}
 	if (hw.m->silent && hw.m->loud == port) {
 		mute(!(data & hw.m->silent));
@@ -545,6 +561,12 @@ static void stateLoaded(void) {
 		arcStreamLoaded(&saucers[i]);
 	}
 	arcStreamLoaded(&recordings);
+	if (hw.m->voices & GUNS) {
+		gunSoundLoaded(&board.guns);
+	} else if (hw.m->voices & RACE) {
+		raceSoundLoaded(&board.race);
+	}
+	board.samples = 0;
 	board.shiftCount &= 7, board.reversed &= 1, board.selected &= 1, board.muted &= 1, board.late &= 1, board.tone &= 1, board.bright &= 1;
 	board.cloud %= CLOUD_LAST;
 	mapSet();
@@ -627,6 +649,13 @@ static bool load(char* problem, size_t size) {
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) TICKS / FRAME, arcOutput.soundRate = SOUNDS * arcOutput.frameRate;
 	arcOutput.aspect = 4.0 / 3.0;
+	bool const made = hw.m->voices & GUNS ? gunSoundMake(arcOutput.soundRate)
+		: hw.m->voices & RACE ? raceSoundMake(arcOutput.soundRate, !strcmp(hw.m->name, "lagunar")) : true;
+	if (!made) {
+		snprintf(problem, size, "a sound circuit is too large");
+		unload();
+		return false;
+	}
 	filmsLoad();
 	arcWork = (struct ArcWork) { board.ram, RAM, 0x2000 };
 	arcWatched[0] = arcWork;
@@ -689,6 +718,12 @@ static void power(void) {
 		arcStreamSet(&saucers[i], SOUND_RATE, arcOutput.soundRate, hw.m->voices & SAUCER ? 0.2 : 0.3);
 	}
 	arcSamplesPower(&board.recorded);
+	if (hw.m->voices & GUNS) {
+		gunSoundPower(&board.guns);
+	} else if (hw.m->voices & RACE) {
+		raceSoundPower(&board.race);
+	}
+	memset(parts, 0, sizeof(parts));
 	arcStreamSet(&recordings, SOUND_RATE, arcOutput.soundRate, hw.m->recorded);
 	if (hw.m->circuit) {
 		arcDiscretePower();
@@ -727,6 +762,9 @@ static void frame(void) {
 	}
 	if (hw.m->voices & RECORDED) {
 		arcStreamMix(&recordings, sums, SOUNDS);
+	}
+	for (unsigned i = 0; hw.m->voices & (GUNS | RACE) && i < 2 * SOUNDS; i++) {
+		sums[i] += parts[i], parts[i] = 0;
 	}
 	if (hw.m->circuit) {
 		arcDiscreteFrame(FRAME);
