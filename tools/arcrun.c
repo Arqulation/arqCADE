@@ -59,6 +59,7 @@ struct Press {
 	bool test, reset;
 };
 enum { PRESSES = 256 };
+enum { LAST = 60 };                      // -time: over how many frames in a row the slowest are looked for
 static struct Press presses[PRESSES];
 static int pressCount;
 static const char* switched[16];
@@ -454,12 +455,17 @@ int main(int argc, char** argv) {
 	uint64_t sound = HASH_START, pictures = HASH_START;
 	uint32_t pairs = 0;
 	struct timespec from, to;
-	double seconds = 0;
+	double seconds = 0, last[LAST] = { 0 }, slowest = 0, sum = 0;  // of the frames; and of the slowest second or so
+	long slowestFrom = 1;
 	for (long f = 1; f <= frames; f++) {
 		clock_gettime(CLOCK_MONOTONIC, &from);
 		play(f);
 		clock_gettime(CLOCK_MONOTONIC, &to);
-		seconds += (double) (to.tv_sec - from.tv_sec) + (double) (to.tv_nsec - from.tv_nsec) * 1e-9;
+		double const took = (double) (to.tv_sec - from.tv_sec) + (double) (to.tv_nsec - from.tv_nsec) * 1e-9;
+		seconds += took, sum += took - last[f % LAST], last[f % LAST] = took;
+		if (f >= LAST && sum > slowest) {
+			slowest = sum, slowestFrom = f - LAST + 1;
+		}
 		pictures = hash(pictures, arcPicture, (size_t) arcOutput.width * arcOutput.height * 4);
 		sound = hash(sound, arcSound, arcSoundCount * 4);
 		pairs += arcSoundCount;
@@ -501,6 +507,10 @@ int main(int argc, char** argv) {
 	}
 	if (timed && frames) {
 		printf("%.3f s, %.1f frames a second, %.1f times full speed\n", seconds, (double) frames / seconds, (double) frames / seconds / arcOutput.frameRate);
+		if (frames >= LAST) {
+			printf("the slowest %d frames from %ld on: %.4f ms a frame, %.1f times full speed\n", LAST, slowestFrom, slowest * 1000 / LAST,
+				LAST / slowest / arcOutput.frameRate);
+		}
 	}
 	if (wavFile) {
 		wavHeader(wavFile, pairs);
