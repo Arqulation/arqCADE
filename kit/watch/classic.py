@@ -544,7 +544,7 @@ BOARDS = {
 	},
 	"namcona1": {
 		"size": "304x224",
-		"watch": [("work RAM", 0x80000), ("video RAM", 0x10000), ("colors", 0x1000)],
+		"watch": [("work RAM", 0x80000), ("video RAM", 0x10000), ("colors", 0x2000)],
 		"places": [0x000000, 0xFF0000, 0xF00000],
 	},
 	"kinst": {

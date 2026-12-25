@@ -844,7 +844,7 @@ void arc37702Loaded(struct Arc37702* p) {
 	enum { FAR = 1 << 26 };                                       // (its longest timer is 256 times 65536 cycles)
 	p->clock = p->clock < 0 || p->clock > FAR ? 0 : p->clock;
 	for (unsigned n = 0; n <= CONVERTER; n++) {
-		if (n < TIMERS && (p->period[n] == 0 || p->period[n] > 1u << 24)) {
+		if (n < TIMERS && (p->period[n] > 1u << 24 || (!p->period[n] && p->due[n] != INT64_MAX))) {  // (0: it never ran)
 			p->period[n] = 1 << 24;
 		}
 		p->due[n] = p->due[n] == INT64_MAX || (p->due[n] >= 0 && p->due[n] <= FAR) ? p->due[n] : INT64_MAX;
