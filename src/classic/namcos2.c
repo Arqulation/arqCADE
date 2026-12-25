@@ -1056,11 +1056,12 @@ static bool load(char* problem, size_t size) {
 	arcOutput.aspect = 4.0 / 3.0;
 	arcKept = (struct ArcKept) { board.kept, KEPT };
 	arcWork = (struct ArcWork) { (uint8_t*) board.ram, RAM, 0x100000 };
-	arcWatched[0] = (struct ArcWork) { (uint8_t*) board.slaveRam, SLAVE_RAM, 0x100000 };
-	arcWatched[1] = (struct ArcWork) { board.shared, SHARED, 0x460000 };
-	arcWatched[2] = (struct ArcWork) { (uint8_t*) board.maps.ram, 0x10000, 0x400000 };
-	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.shapes, 0x4000, 0x800000 };
-	arcWatched[4] = (struct ArcWork) { board.soundRam, SOUND_RAM, 0x8000 };
+	arcWatched[0] = arcWork;
+	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.slaveRam, SLAVE_RAM, 0x100000 };
+	arcWatched[2] = (struct ArcWork) { board.shared, SHARED, 0x460000 };
+	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.maps.ram, 0x10000, 0x400000 };
+	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.shapes, 0x4000, 0x800000 };
+	arcWatched[5] = (struct ArcWork) { board.soundRam, SOUND_RAM, 0x8000 };
 	arcStatePart(&board, sizeof(board), loadedState);
 	if (hw.machine->kind == PLAIN || hw.machine->fields) {
 		arcStatePart(field, hw.machine->kind == PLAIN ? sizeof(field) : C169_WORDS * sizeof(field[0]), NULL);

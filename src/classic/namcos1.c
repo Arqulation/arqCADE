@@ -675,6 +675,8 @@ static bool load(char* problem, size_t size) {
 	arcWatched[1] = (struct ArcWork) { board.pad, SHARED, 0x2FC000 };
 	arcWatched[2] = (struct ArcWork) { board.sprites.ram, NAMCO_SPRITES_RAM, 0x2FC800 };
 	arcWatched[3] = (struct ArcWork) { board.kept, SHARED, 0xC800 };
+	arcWatched[4] = arcWork;
+	arcWatched[5] = (struct ArcWork) { (uint8_t*) board.maps.ram, 0x8000, 0x2F0000 };
 	arcStatePart(&board, sizeof(board), loadedState);
 	arcStreamPart(&voices);
 	arcStreamPart(&tones);

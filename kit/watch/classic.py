@@ -219,8 +219,8 @@ BOARDS = {
 	},
 	"namcos1": {
 		"size": "288x224",
-		"watch": [("shared", 0x800), ("scratch", 0x800), ("sprites", 0x800), ("kept", 0x800)],
-		"places": [":triram", ":scratchpad", ":spritegen:spriteram", ":nvram"],
+		"watch": [("shared", 0x800), ("scratch", 0x800), ("sprites", 0x800), ("kept", 0x800), ("main RAM", 0x8000), ("maps", 0x8000)],
+		"places": [":triram", ":scratchpad", ":spritegen:spriteram", ":nvram", ":c117@300000", ":c117@2F0000"],
 	},
 	"tceptor": {
 		"size": "272x224",
