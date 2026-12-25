@@ -122,7 +122,7 @@ UNSEEN = 0x40  # a gun whose aim the game doesn't show (sets.h ARC_GUN_UNSEEN): 
 GUN_CABINETS = ("alien3", "jpark")  # whose guns MAME lists as sticks, and whose games show where they point
 MAHJONG = list("ABCDEFGHIJKLMN") + ["KAN", "PON", "CHI", "REACH", "RON", "BET", "LAST_CHANCE", "SCORE", "DOUBLE_UP", "FLIP_FLOP", "BIG", "SMALL"]
 # A rare one, as what it is used like: a slot for bank notes
-LIKE = {"BILL1": "COIN2", "START": "START1"}
+LIKE = {"BILL1": "COIN2", "START": "START1"}  # (a reader for banknotes: only where there is no second slot, see billed)
 # Controls that no board here reads yet, at rest: the set starts, and these don't move (docs/PLAN.md).
 AT_REST = re.compile(r"LIGHTGUN_Z$|TILT$")
 # A gambling cabinet's keys: the player's next free buttons, and those of who runs it: the next free service switches. Each has this name unless
@@ -450,6 +450,7 @@ def ports_of(name, blocks, constants, have=None):
 			if m and m.group(1) in ("START", "COIN"):
 				dip["player"] = int(m.group(2)) - 1
 			dip["players"] = is_players
+			dip["bill"] = args[2] == "IPT_BILL1"
 		elif macro == "PORT_PLAYER":
 			dip["player"] = number(args[0], constants) - 1
 			dip["number"] = dip["player"] + 1 if dip.get("players") else dip["number"]
@@ -571,10 +572,20 @@ def numbered(have, others):
 	return have
 
 
+def billed(have):
+	"""Where a cabinet has a second coin slot, its reader for banknotes is the slot behind the last one."""
+	coins = [f for list_ in have.values() for f in list_ if f["kind"] == "COIN"]
+	slots = [f["number"] for f in coins if not f.get("bill")]
+	for f in coins:
+		if f.get("bill") and 2 in slots:
+			f["number"], f["player"] = max(slots) + 1, max(slots)
+	return have
+
+
 def cabinet(name, blocks, constants, others):
 	"""A cabinet's rows in arcPorts."""
 	rows = []
-	have = numbered(as_delivered(settled(ports_of(name, blocks, constants))), others)
+	have = numbered(as_delivered(settled(billed(ports_of(name, blocks, constants)))), others)
 	levers = [f["player"] for list_ in have.values() for f in list_ if f.get("upright")]
 	for tag, list_ in have.items():
 		if tag == NOT_WIRED:
