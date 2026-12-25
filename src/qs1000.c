@@ -182,7 +182,7 @@ void qs1000Power(struct Qs1000* q) {
 }
 
 void qs1000Run(struct Qs1000* q, const struct Qs1000Wiring* w, int64_t clocks, struct ArcStream* out8) {
-	struct Arc8051Bus const bus = { .rom = w->program, .mask = 0x7FFF, .read = outsideRead, .write = outsideWrite, .in = in, .out = out, .more = true };
+	struct Arc8051Bus const bus = { .rom = w->program, .mask = 0x7FFF, .read = outsideRead, .write = outsideWrite, .in = in, .out = out, .more = true, .steady = true };
 	chip = q, with = w, to = out8;
 	arc8051Run(&q->cpu, &bus, (clocks - q->odd) / ARC_8051_DIVIDER);
 	soundTo(clocks);

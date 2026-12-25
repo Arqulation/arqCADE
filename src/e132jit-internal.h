@@ -109,6 +109,7 @@ struct Head {
 	struct E132* cpu;
 	const uint16_t** read;     // the bus's tables, those to write by behind it
 	struct Lookup* lookup;
+	const struct E132Over* over;
 	int64_t limit;             // as it was when room was worked out
 	int32_t room;              // the cycles to it
 	uint32_t flags;            // as the host has them

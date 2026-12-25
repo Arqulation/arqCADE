@@ -15,12 +15,19 @@ enum {
 
 static struct Arc8051* p;
 static const struct Arc8051Bus* bus;
+static bool touched;                         // something out there, or that a timer or a port has to do with, was asked or written
+bool arc8051Skips = true;
 
 #define S(n) p->sfr[(n) - 0x80]
 #define A S(ACC)
 
 static inline uint8_t next(void) {
 	return bus->rom[p->pc++ & bus->mask];
+}
+
+// The registers that are nothing but memory
+static inline bool plain(uint8_t n) {
+	return n == ACC || n == B || n == PSW || n == SP || n == DPL || n == DPH;
 }
 
 static inline bool port(uint8_t n) {
@@ -31,6 +38,7 @@ static uint8_t get(uint8_t n) {
 	if (n < 0x80) {
 		return p->ram[n];
 	}
+	touched |= port(n) || (n >= TL0 && n <= TH1) || n == TL2 || n == TH2 || (bus->special && !plain(n));
 	if (port(n)) {
 		uint8_t pins = bus->in ? bus->in(n >> 4 & 3) : 0xFF;
 		if (n == P3) {
@@ -50,10 +58,12 @@ static uint8_t latch(uint8_t n) {
 }
 
 static uint8_t outside(uint16_t address) {
+	touched |= !bus->steady;
 	return bus->read ? bus->read(address) : 0xFF;
 }
 
 static void toOutside(uint16_t address, uint8_t data) {
+	touched = true;
 	if (bus->write) {
 		bus->write(address, data);
 	}
@@ -110,6 +120,7 @@ static void set(uint8_t n, uint8_t data) {
 		p->ram[n] = data;
 		return;
 	}
+	touched |= !plain(n);
 	if (n == SBUF) {  // (what is read there is the byte that came in)
 		send(data);
 		return;
@@ -469,7 +480,7 @@ static bool count(unsigned mode, uint8_t* low, uint8_t* high, unsigned cycles) {
 		return value > 0xFFFF;
 	default:  // 8 bits, which start again from the upper byte
 		value = *low + cycles;
-		*low = (uint8_t) (value > 0xFF ? value + *high : value);
+		*low = (uint8_t) (value > 0xFF ? *high + (value - 0x100) % (0x100u - *high) : value);
 		return value > 0xFF;
 	}
 }
@@ -480,7 +491,8 @@ static void third(unsigned cycles) {
 	unsigned value = (unsigned) (S(TH2) << 8 | S(TL2)) + (beats ? 6 * cycles : cycles);
 	if (value > 0xFFFF) {
 		S(T2CON) |= beats ? 0 : 0x80;
-		value += beats || !(S(T2CON) & 1) ? (unsigned) (S(RCAP2H) << 8 | S(RCAP2L)) : 0;
+		unsigned const from = beats || !(S(T2CON) & 1) ? (unsigned) (S(RCAP2H) << 8 | S(RCAP2L)) : 0;
+		value = from + (value - 0x10000) % (0x10000 - from);
 	}
 	S(TH2) = (uint8_t) (value >> 8), S(TL2) = (uint8_t) value;
 }
@@ -569,19 +581,92 @@ void arc8051Reset(struct Arc8051* cpu) {
 	cpu->sfr[P0 - 0x80] = cpu->sfr[P1 - 0x80] = cpu->sfr[P2 - 0x80] = cpu->sfr[P3 - 0x80] = 0xFF;
 }
 
+// --- Loops that only wait ---
+
+// The cycles that may pass before a byte has left or a timer runs over, where that sets a flag which isn't set
+static int64_t quiet(void) {
+	int64_t least = p->sends && p->sends < 1000000 ? p->sends - 1 : 1000000;
+	uint8_t const run = S(TCON), mode = S(TMOD);
+	if ((mode & 3) == 3 || (mode >> 4 & 3) == 3) {
+		return 0;
+	}
+	for (unsigned i = 0; i < 2; i++) {
+		unsigned const how = mode >> 4 * i & 3, low = S(TL0 + i), high = S(TH0 + i);
+		int64_t const left = how == 0 ? 0x1FFF - (int) (high << 5 | (low & 31)) : how == 1 ? 0xFFFF - (int) (high << 8 | low) : 0xFF - (int) low;
+		if (run & 0x10 << 2 * i && !(run & 0x20 << 2 * i) && left < least) {  // (whether its gate lets it run or not)
+			least = left;
+		}
+	}
+	if (bus->more && (S(T2CON) & 0xB6) == 4) {  // (one that gives the serial port its pace sets none)
+		int64_t const left = 0xFFFF - (S(TH2) << 8 | S(TL2));
+		least = left < least ? left : least;
+	}
+	return least;
+}
+
+static struct {
+	struct Arc8051 then;                     // as it was at a jump back
+	unsigned others, misses, pass;
+	bool looks;
+} wait;
+
+static bool same(void) {
+	const struct Arc8051* const t = &wait.then;
+	if (p->pc != t->pc || memcmp(p->ram, t->ram, sizeof(p->ram)) || p->int0 != t->int0 || p->int1 != t->int1 || p->was0 != t->was0 || p->was1 != t->was1 ||
+		p->serving != t->serving || p->hold != t->hold || !p->sends != !t->sends) {
+		return false;
+	}
+	uint8_t now[128];
+	memcpy(now, p->sfr, sizeof(now));
+	memcpy(&now[TL0 - 0x80], &t->sfr[TL0 - 0x80], 4), memcpy(&now[TL2 - 0x80], &t->sfr[TL2 - 0x80], 2);
+	return !memcmp(now, t->sfr, sizeof(now));
+}
+
+// At a jump back: if all is as it was here before, and nobody was asked, it goes on like that until a timer runs over
+static void back(int64_t until) {
+	if (!wait.looks) {
+		if (wait.pass) {
+			wait.pass--;
+			return;
+		}
+		wait.then = *p, wait.looks = true, wait.others = 0, touched = false;
+		return;
+	}
+	if (!touched && p->pc != wait.then.pc && ++wait.others < 4) {
+		return;
+	}
+	if (touched || !same()) {
+		wait.misses = wait.misses < 32 ? 2 * wait.misses + 1 : 63, wait.pass = wait.misses, wait.looks = false;
+		return;
+	}
+	int64_t const each = p->clock - wait.then.clock, left = until - 1 - p->clock, room = quiet();
+	int64_t const times = each > 0 ? (left < room ? left : room) / each : 0;
+	if (times > 0) {
+		timers((unsigned) (times * each));
+		p->clock += times * each;
+	}
+	wait.then.clock = p->clock, wait.others = 0, wait.misses = 0;
+}
+
 void arc8051Run(struct Arc8051* cpu, const struct Arc8051Bus* b, int64_t until) {
 	struct Arc8051* const outer = p;         // (one that has sent a byte may have the other catch up)
 	const struct Arc8051Bus* const outside = bus;
 	p = cpu, bus = b;
+	wait.looks = false, wait.pass = 0;
 	while (p->clock < until) {
+		uint16_t const from = p->pc;
 		unsigned cycles = interrupts();
 		if (!cycles) {
 			cycles = instruction();
 		}
 		timers(cycles);
 		p->clock += cycles;
+		if (p->pc <= from && from - p->pc < 128 && arc8051Skips) {
+			back(until);
+		}
 	}
 	p = outer, bus = outside;
+	wait.looks = false, touched = true;
 }
 
 void arc8051Loaded(struct Arc8051* cpu) {

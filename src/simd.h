@@ -94,4 +94,22 @@ static inline Dots dotsOver(Dots dots, uint16_t look, Dots below) {
 	return dotsPick((Dots) (dots != 0) & (Dots) (above >= (below & 0xF000)), above, below);
 }
 
+// Eight colors of 5 bits each, red the highest, as the picture has them
+static inline void dotsColors(uint32_t* to, Dots c) {
+	Dots const red = c >> 10 & 31, green = c >> 5 & 31, blue = c & 31;
+	Dots const high = red << 3 | red >> 2, low = (green << 3 | green >> 2) << 8 | blue << 3 | blue >> 2;
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#ifdef __clang__
+	Dots const one = __builtin_shufflevector(low, high, 0, 8, 1, 9, 2, 10, 3, 11), two = __builtin_shufflevector(low, high, 4, 12, 5, 13, 6, 14, 7, 15);
+#else
+	Dots const one = __builtin_shuffle(low, high, (Dots) { 0, 8, 1, 9, 2, 10, 3, 11 }), two = __builtin_shuffle(low, high, (Dots) { 4, 12, 5, 13, 6, 14, 7, 15 });
+#endif
+	memcpy(to, &one, sizeof(one)), memcpy(to + 4, &two, sizeof(two));
+#else
+	for (unsigned i = 0; i < 8; i++) {
+		to[i] = (uint32_t) high[i] << 16 | low[i];
+	}
+#endif
+}
+
 #endif

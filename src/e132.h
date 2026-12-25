@@ -31,6 +31,13 @@ struct E132Bus {
 	void (*acknowledge)(unsigned line);      // its interrupt is taken; may be NULL
 	const uint16_t* read[0x10000];
 	uint16_t* write[0x10000];
+	// A picture that writeOther has, for compiled code, which stores into it by itself: 16 bits at a time, but none that have a bit of `clear`. Bytes
+	// don't get there. size: 0 for none
+	struct E132Over {
+		uint32_t from, size;                 // (whole words)
+		uint16_t* to;
+		uint16_t clear;
+	} over;
 };
 struct E132 {
 	uint32_t global[32], local[64];          // (the first two globals, PC and SR, are kept apart while it runs)

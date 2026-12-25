@@ -195,6 +195,82 @@ static uint8_t* helper(struct A64* e, const void* function, bool all, bool times
 	return at;
 }
 
+// A half or a word for the picture that the board has (see E132Bus), which is most of what some programs store: without a call. The rest goes on to the
+// helper right behind this. (Only w0 to w3 and w16 are free.)
+static void overWord(struct A64* e) {        // w1 to x3, but for the halves with a bit of w2
+	a64_lsr_w_imm(e, W0, W1, 16);
+	a64_tst_w(e, W0, W2);
+	a64ins* const first = a64_bcond(e, A64_NE);
+	a64_strh_w(e, W0, W3, 0);
+	emitTo(first, e->p);
+	a64_tst_w(e, W1, W2);
+	a64ins* const second = a64_bcond(e, A64_NE);
+	a64_strh_w(e, W1, W3, 2);
+	emitTo(second, e->p);
+}
+
+static uint8_t* overStub(struct A64* e) {
+	enum { FROM = offsetof(struct E132Over, from), SIZE = offsetof(struct E132Over, size), TO = offsetof(struct E132Over, to), CLEAR = offsetof(struct E132Over, clear) };
+	uint8_t* const at = BYTES(e->p);
+	emitLoadX(e, W3, RMAP, HEAD(over));
+	a64_ldr_w(e, RCALL, W3, FROM);
+	a64_ldr_w(e, W3, W3, SIZE);
+	a64_sub_w(e, RCALL, W0, RCALL);
+	a64_cmp_w(e, RCALL, W3);
+	a64ins* const elsewhere = a64_bcond(e, A64_HS);
+	a64_lsr_x_imm(e, W3, W1, 32);
+	a64_cmp_w_imm(e, W3, 4);
+	a64ins* const pair = a64_bcond(e, A64_HI);
+	a64ins* const word = a64_bcond(e, A64_EQ);
+	a64_cmp_w_imm(e, W3, 2);
+	a64ins* const byte = a64_bcond(e, A64_NE);
+	emitLoadX(e, W3, RMAP, HEAD(over));
+	emitLoadW(e, W1, RMAP, HEAD(data[0]));
+	a64_ldrh_w(e, W2, W3, CLEAR);
+	a64_ldr_x(e, W3, W3, TO);
+	a64_and_w_imm(e, RCALL, RCALL, ~1u);
+	a64_tst_w(e, W1, W2);
+	a64ins* const clear = a64_bcond(e, A64_NE);
+	a64_strh_w_reg(e, W1, W3, RCALL);
+	a64ins* const stored = a64_b(e);
+
+	emitTo(pair, e->p);                  // (the first word here, the second as a word by itself; one across the picture's end is the helper's)
+	emitLoadX(e, W3, RMAP, HEAD(over));
+	a64_ldr_w(e, W3, W3, SIZE);
+	a64_and_w_imm(e, RCALL, RCALL, ~3u);
+	a64_sub_w(e, W3, W3, RCALL);
+	a64_cmp_w_imm(e, W3, 8);
+	a64ins* const across = a64_bcond(e, A64_LO);
+	emitLoadX(e, W3, RMAP, HEAD(over));
+	emitLoadW(e, W1, RMAP, HEAD(data[0]));
+	a64_ldrh_w(e, W2, W3, CLEAR);
+	a64_ldr_x(e, W3, W3, TO);
+	a64_add_x(e, W3, W3, RCALL);
+	overWord(e);
+	emitLoadW(e, W1, RMAP, HEAD(data[1]));
+	a64_add_x_imm(e, W3, W3, 4);
+	overWord(e);
+	a64ins* const both = a64_b(e);
+
+	emitTo(word, e->p);
+	emitLoadX(e, W3, RMAP, HEAD(over));
+	emitLoadW(e, W1, RMAP, HEAD(data[0]));
+	a64_ldrh_w(e, W2, W3, CLEAR);
+	a64_ldr_x(e, W3, W3, TO);
+	a64_and_w_imm(e, RCALL, RCALL, ~3u);
+	a64_add_x(e, W3, W3, RCALL);
+	overWord(e);
+
+	emitTo(clear, e->p), emitTo(stored, e->p), emitTo(byte, e->p), emitTo(both, e->p);
+	a64_mov_w_imm(e, W1, 1);
+	emitStoreB(e, W1, RMAP, HEAD(wrote));
+	a64_mov_w_imm(e, W1, 0);
+	emitStoreW(e, W1, RMAP, HEAD(leaves));
+	a64_ret(e);
+	emitTo(elsewhere, e->p), emitTo(across, e->p);
+	return at;
+}
+
 static void stubs(struct Jit* j, struct A64* e) {
 	j->enter = (void (*)(void*, void*)) (void*) e->p;
 	a64_stp_x_pre(e, 29, 30, SP, -96);
@@ -257,7 +333,8 @@ static void stubs(struct Jit* j, struct A64* e) {
 
 	stubWritten = helper(e, (const void*) e132HelpWritten, false, false);
 	stubLoad = helper(e, (const void*) e132HelpLoad, false, true);
-	stubStore = helper(e, (const void*) e132HelpStore, false, true);
+	stubStore = overStub(e);
+	helper(e, (const void*) e132HelpStore, false, true);
 	stubStep = helper(e, (const void*) e132HelpStep, true, true);
 	stubAgain = helper(e, (const void*) e132HelpAgain, true, true);
 }

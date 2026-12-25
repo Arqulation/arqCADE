@@ -1359,6 +1359,7 @@ void e132Run(struct E132* p, struct E132Bus* b, int64_t until) {
 			exact(p, b, ALL);
 		}
 	}
+	p->delayed = p->slot ? p->delayed : 0;       // (so that what is left of one long done isn't in the state)
 	self = NULL;
 }
 
@@ -1378,6 +1379,21 @@ uint32_t e132ReadOutside(struct E132* p, uint32_t pc, uint32_t at, unsigned size
 	}
 	uint32_t const both = outside16(p, pc, at & ~1u, size == 2 ? 0xFFFF : at & 1 ? 0x00FF : 0xFF00);
 	return size == 2 ? both : at & 1 ? both & 0xFF : both >> 8;
+}
+
+bool e132WriteOver(uint32_t at, const uint32_t data[2], unsigned size) {
+	uint32_t const from = at - bus->over.from;
+	if (from >= bus->over.size || bus->over.size - from < size) {
+		return false;
+	}
+	loop.quiet = false;
+	uint16_t* const to = &bus->over.to[(size > 2 ? from & ~3u : from) / 2];
+	uint16_t const clear = bus->over.clear;
+	for (unsigned i = 0; i < size / 2; i++) {
+		uint16_t const half = (uint16_t) (size == 2 || i & 1 ? data[i / 2] : data[i / 2] >> 16);
+		to[i] = half & clear ? to[i] : half;
+	}
+	return true;
 }
 
 void e132WriteOutside(struct E132* p, uint32_t pc, uint32_t at, uint32_t data, unsigned size) {

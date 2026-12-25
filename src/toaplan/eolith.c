@@ -16,6 +16,7 @@
 #include "../cpu8051.h"
 #include "../e132.h"
 #include "../eeprom.h"
+#include "../simd.h"
 #include "qsside.h"
 #include "side.h"
 
@@ -122,7 +123,10 @@ static uint32_t pen(unsigned n) {            // the 32-bit word of the picture t
 static void buffersSet(void) {
 	uint16_t* const own = board.video[board.buffer];
 	switch (hw.machine->kind) {
-	case GRADATION: e132Map(&bus, PICTURE_AT, PICTURE_AT + (PICTURE - 1), own, NULL); break;
+	case GRADATION:
+		e132Map(&bus, PICTURE_AT, PICTURE_AT + (PICTURE - 1), own, NULL);
+		bus.over.from = PICTURE_AT, bus.over.size = PICTURE, bus.over.to = own, bus.over.clear = board.clear ? 0x8000 : 0;
+		break;
 	case KLONDIKE: e132Map(&bus, SMALL_AT, SMALL_AT + (SMALL - 1), own, own); break;
 	default: e132Map(&bus, VEGA_AT, VEGA_AT + (2 * PAGE - 1), own, NULL); break;
 	}
@@ -240,12 +244,15 @@ static uint32_t threeOf(unsigned c) {        // three bits of red and of green b
 }
 
 static void draw(void) {
+	if (arcPictureSkipped) {
+		return;
+	}
 	unsigned const height = hw.machine->height;
 	if (hw.machine->kind == GRADATION) {
 		for (unsigned y = 0; y < height; y++) {
 			const uint16_t* const line = board.video[board.buffer ^ 1] + y * WIDE;
-			for (unsigned x = 0; x < WIDTH; x++) {
-				arcPicture[y * WIDTH + x] = colorOf(line[x]);
+			for (unsigned x = 0; x < WIDTH; x += 8) {
+				dotsColors(arcPicture + y * WIDTH + x, dotsLoad(line + x));
 			}
 		}
 		return;

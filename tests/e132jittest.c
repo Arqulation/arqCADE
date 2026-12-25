@@ -15,6 +15,8 @@
 enum { PAGE = 0x10000, RUNS = 40, LENGTH = 40000, FUNCTIONS = 8 };
 
 static uint16_t start[3][PAGE / 2], memory[3][PAGE / 2], left[3][PAGE / 2], banks[2][PAGE / 2];
+enum { PICTURE = 0x4000 };
+static uint16_t picture[2][PICTURE / 2], leftPicture[2][PICTURE / 2];  // at 40000: see bus.over
 static struct E132 chip, one;
 static struct E132Bus bus;
 static uint32_t rolled, noise, status;
@@ -46,7 +48,16 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	note(address | (uint64_t) mask << 32);
 	return (uint16_t) next();
 }
+static void pictureIs(uint32_t n) {
+	bus.over.from = 0x40000, bus.over.size = PICTURE, bus.over.to = picture[n & 1], bus.over.clear = n & 2 ? 0x8000 : 0;
+}
 static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
+	if (address - 0x40000 < PICTURE) {
+		if (mask == 0xFFFF && !(data & bus.over.clear)) {
+			bus.over.to[(address - 0x40000) / 2] = data;
+		}
+		return;
+	}
 	note(address ^ (uint64_t) data << 13 ^ (uint64_t) mask << 32);
 	uint32_t const n = next() % 32;
 	if (n == 0) {
@@ -55,6 +66,8 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		e132Wait(next() % 50);
 	} else if (n < 6) {
 		e132Map(&bus, 0x20000, 0x2FFFF, n < 4 ? banks[n & 1] : memory[2], n < 4 ? NULL : memory[2]);
+	} else if (n < 12) {
+		pictureIs(n);
 	}
 }
 static uint32_t in(uint32_t port) {
@@ -262,6 +275,7 @@ static void go(uint32_t seed, bool compiled, unsigned runs, int64_t last) {  // 
 	e132Map(&bus, 0, 0xFFFF, memory[0], memory[0]);
 	e132Map(&bus, 0x10000, 0x1FFFF, memory[1], memory[1]);
 	e132Map(&bus, 0x20000, 0x2FFFF, memory[2], memory[2]);
+	pictureIs(seed), memset(picture, 0, sizeof(picture));
 	memset(&chip, 0, sizeof(chip));
 	e132Power(&chip, &bus);
 	noise = seed, asked = questions = states = 0, rolled = seed, status = 0;
@@ -328,10 +342,10 @@ int main(int argc, char** argv) {
 		go(seed, false, RUNS, 0);
 		one = chip;
 		uint64_t const is = asked, was = states;
-		memcpy(left, memory, sizeof(left));
+		memcpy(left, memory, sizeof(left)), memcpy(leftPicture, picture, sizeof(picture));
 		go(seed, true, RUNS, 0);
 		all += questions;
-		if (memcmp(&one, &chip, sizeof(one)) || is != asked || was != states || memcmp(left, memory, sizeof(left))) {
+		if (memcmp(&one, &chip, sizeof(one)) || is != asked || was != states || memcmp(left, memory, sizeof(left)) || memcmp(leftPicture, picture, sizeof(picture))) {
 			unsigned from = 0;
 			while (from < sizeof(one) && ((const uint8_t*) &one)[from] == ((const uint8_t*) &chip)[from]) {
 				from++;

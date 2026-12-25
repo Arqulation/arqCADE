@@ -47,6 +47,7 @@ static inline void e132JitForget(void) { }
 int64_t e132Limit(void);                             // when it has to look around
 uint32_t e132ReadOutside(struct E132* p, uint32_t pc, uint32_t at, unsigned size);
 void e132WriteOutside(struct E132* p, uint32_t pc, uint32_t at, uint32_t data, unsigned size);
+bool e132WriteOver(uint32_t at, const uint32_t data[2], unsigned size);  // whether it was for the picture (bus->over), and is stored
 void e132One(struct E132* p, struct E132Bus* b);     // one instruction
 void e132Again(struct E132* p, uint32_t pc, uint32_t sr);  // a short way back, which ends at pc, is taken
 void e132Wrote(void);                                // so it isn't only waiting

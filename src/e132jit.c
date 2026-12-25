@@ -738,6 +738,10 @@ uint64_t e132HelpLoad(uint32_t at, uint64_t behind, uint32_t info) {
 uint64_t e132HelpStore(uint32_t at, uint64_t behind, uint32_t info) {
 	uint32_t const pc = (uint32_t) behind, size = (uint32_t) (behind >> 32);
 	struct Jit* const j = &jit;
+	if (e132WriteOver(at, j->h.data, size)) {
+		j->h.leaves = 0;
+		return 0;
+	}
 	struct E132* const p = outside(j, info);
 	e132WriteOutside(p, pc, at, j->h.data[0], size > 4 ? 4 : size);
 	if (size > 4) {
@@ -817,7 +821,7 @@ static bool begin(struct Jit* j, struct E132* p, struct E132Bus* b) {
 	}
 	static const uint32_t sizes[] = { [E132_16T] = 0xFFF, [E132_32T] = 0xFFF, [E132_16X] = 0x1FFF, [E132_32X] = 0x1FFF, [E132_16XS] = 0x3FFF, [E132_32XS] = 0x3FFF };
 	j->p = p, j->bus = b, j->mameLike = arcMameLike, j->inner = sizes[b->kind];
-	j->h.cpu = p, j->h.read = b->read, j->h.lookup = j->lookup;
+	j->h.cpu = p, j->h.read = b->read, j->h.over = &b->over, j->h.lookup = j->lookup;
 	for (unsigned n = 0; n < 64; n++) {
 		j->idle[n] = j->notIdle[n] = 1;
 	}

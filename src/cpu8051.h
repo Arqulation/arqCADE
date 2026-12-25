@@ -24,6 +24,7 @@ struct Arc8051Bus {
 	uint8_t (*special)(uint8_t place, uint8_t holds);
 	uint8_t (*specialSet)(uint8_t place, uint8_t holds, uint8_t data);
 	bool more;                                       // an 8052
+	bool steady;                                     // read has no effect, and gives the same until write is called
 	void (*sent)(uint8_t data);                      // a byte has left by the serial port; NULL where that leads nowhere: it is gone at once then
 };
 struct Arc8051 {
@@ -42,6 +43,7 @@ struct Arc8051 {
 };
 
 void arc8051Reset(struct Arc8051* p);
+extern bool arc8051Skips;                            // whether loops that only wait are passed over: the same but for the time it takes (for tests)
 void arc8051Run(struct Arc8051* p, const struct Arc8051Bus* bus, int64_t until);
 void arc8051Loaded(struct Arc8051* p);
 void arc8051Pulse(struct Arc8051* p, unsigned timer);  // on pin T0 or T1, for a timer that counts them
