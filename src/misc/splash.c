@@ -652,7 +652,7 @@ static void frame(void) {
 	show();
 	int64_t const passed = arcCycles(&board.soundClock, TICKS_FRAME);
 	arcSoundFinish(sums, soundMix(passed, sums));
-	arcDacFrame(&board.dac, passed);
+	arcDacFrame(&board.dac, hw.kind == COPIED ? 0 : passed);
 	ym3812Frame(&board.opl, hw.kind == PAINTED ? passed : 0);
 	ym2203Frame(&board.opn, hw.kind == COPIED ? passed : 0);
 	arcZ80Frame(&board.sound, arcClockFrame(&board.soundClock, TICKS_FRAME));
