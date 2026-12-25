@@ -331,6 +331,7 @@ static void wake(void) {
 static void happen(int64_t now) {
 	struct LaterOne one;
 	for (int64_t at = next(); at <= now; at = next()) {
+		pokeySlice(at / GAMMA_CYCLE);
 		if (laterTake(&board.later, at, &one)) {
 			if (one.what == LATER_TO_GAMMA) {
 				board.gammaTook = 0, board.alphaSent = 1;

@@ -384,6 +384,7 @@ static void reset(int64_t now) {
 static void event(int64_t cycle) {
 	int64_t const until = arcTicks(&board.clock, cycle);
 	for (int64_t at = nextEvent(); at <= until; at = nextEvent()) {
+		pokeySlice(hw.m->sound == PLANE ? arcCycles(&board.soundClock, at) : at);
 		if (board.dog <= at) {
 			if (hw.circuit) {
 				arcDiscreteTo((uint64_t) at);

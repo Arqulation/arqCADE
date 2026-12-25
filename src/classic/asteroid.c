@@ -224,6 +224,7 @@ static void reset(void) {
 static void event(int64_t now) {
 	int64_t const until = arcTicks(&board.clock, now);
 	for (int64_t at = nextEvent(); at <= until; at = nextEvent()) {
+		pokeySlice(at);
 		if (board.dog <= at) {
 			board.dog += WATCHDOG, board.nmi = at + NMI;
 			arcDiscreteTo((uint64_t) at);
