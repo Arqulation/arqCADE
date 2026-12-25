@@ -338,7 +338,9 @@ static void stateLoaded(void) {
 		*times[i] = *times[i] >= 0 && *times[i] <= (int64_t) LONGEST * TICKS_SECOND ? *times[i] : NEVER;
 	}
 	board.looks = board.looks < 0 || board.looks > TICKS_FRAME ? 0 : board.looks;
-	board.bits = board.bits >= PANEL_BYTES * FRAME_BITS ? PANEL_BYTES * FRAME_BITS - 1 : board.bits;
+	if (board.bits >= PANEL_BYTES * FRAME_BITS) {    // (all are out)
+		board.bits = PANEL_BYTES * FRAME_BITS, board.bit = NEVER;
+	}
 	board.late &= 1, board.replan = 0;
 }
 static void unload(void) {
