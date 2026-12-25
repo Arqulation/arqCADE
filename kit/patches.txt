@@ -92,7 +92,7 @@ mspacmab maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
 mspacpls maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
 mspacmanbg2 maincpu:4768=3e35 maincpu:47d2=3e44 maincpu:556c=3e8f
 mschamp maincpu:4768=3e35 maincpu:47d2=3e44 maincpu:556c=3e8f maincpu:c768=3e06 maincpu:c7d2=3e59 maincpu:d56c=3ef8
-mspacii maincpu:8768=3e44 maincpu:87d2=3e8f maincpu:956c=3e06 maincpu:97d2=3e59
+mspacii maincpu:8768=3e5f maincpu:87d2=3e5f maincpu:8b1e=5e maincpu:956c=3e5f maincpu:97d2=3e5f maincpu:93e6=5e
 painter maincpu:b3f=3e35 maincpu:1303=3e44 maincpu:1f41=3e8f maincpu:23e2=3e06
 paintrlr maincpu:8a7=3e35 maincpu:8d4=3e44 maincpu:12f0=3e8f
 superabc maincpu:14768=3e35 maincpu:147d2=3e44 maincpu:1556c=3e8f
@@ -235,8 +235,8 @@ dkonghs ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c4
 dkongike ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
 dkongjrc ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
 dkongjrhs ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
-dkongx ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000 ours/braze:90b4=24c43000 mame/@maincpu:82b4=21196000
-dkongx11 ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000 ours/braze:90b4=24c43000 mame/@maincpu:82b4=21196000
+dkongx ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000
+dkongx11 ours/braze:10d2=24c43000 mame/@maincpu:2d2=21196000
 dkongddk ours/braze:10cd=24c43000 mame/@maincpu:2cd=21196000 ours/braze:90cd=24c43000 mame/@maincpu:82cd=21196000
 pestplce maincpu:eac=3e35 maincpu:eb6=3e44
 dkong3 maincpu:8b9f=3e35 maincpu:8ba9=3e44
@@ -446,3 +446,41 @@ stfight ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=
 stfighta ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
 stfightgb ours/maincpu:3ec2=7f65 mame/decrypted_opcodes:3ec2=3e mame/maincpu:3ec3=35
 empcityubl maincpu:3ec2=3e35
+# (the clones of the maze games by their R registers, as mspacmab)
+mspacman ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+mspacmnf ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+mspacmat ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+msheartb ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+pacgal2 ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+mspacmancr ours/maincpu:85f0=ec ours/maincpu:85f1=aa mame/maincpu:18768=3e35 ours/maincpu:86ea=ec ours/maincpu:86eb=18 mame/maincpu:187d2=3e44 ours/maincpu:94f4=ec ours/maincpu:94f5=4f mame/maincpu:1956c=3e8f
+mspacmab3 ours/maincpu:8768=3e ours/maincpu:8769=1d mame/maincpu:8768=3e35 ours/maincpu:87d2=3e ours/maincpu:87d3=44 mame/maincpu:87d2=3e44 ours/maincpu:956c=3e ours/maincpu:956d=a7 mame/maincpu:956c=3e8f
+mspacmab5 ours/maincpu:8768=3e ours/maincpu:8769=1d mame/maincpu:8768=3e35 ours/maincpu:87d2=3e ours/maincpu:87d3=44 mame/maincpu:87d2=3e44 ours/maincpu:956c=3e ours/maincpu:956d=a7 mame/maincpu:956c=3e8f
+mspackpls ours/maincpu:8768=3e ours/maincpu:8769=2d mame/maincpu:8768=3e35 ours/maincpu:87d2=3e ours/maincpu:87d3=44 mame/maincpu:87d2=3e44 ours/maincpu:956c=3e ours/maincpu:956d=97 mame/maincpu:956c=3e8f
+mspacmbn ours/maincpu:8797=3e ours/maincpu:8796=35 mame/maincpu:8768=3e35 ours/maincpu:872d=3e ours/maincpu:872c=44 mame/maincpu:87d2=3e44 ours/maincpu:9593=3e ours/maincpu:9592=8f mame/maincpu:956c=3e8f ours/maincpu:9d93=3e ours/maincpu:9d92=06 mame/maincpu:9d6c=3e06
+mspacmab4 maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacmab6 maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacmbe maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06
+mspacmbmc maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06
+mspacmanlai maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacmane maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacmane2 maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacii2 maincpu:8768=3e5f maincpu:87d2=3e5f maincpu:8b1e=5e maincpu:956c=3e5f maincpu:97d2=3e5f maincpu:93e6=5e
+pacgal maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mspacmanbg maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbgd maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbgf maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06
+mspacmanblt maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanblt2 maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbcc maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbhe maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbco maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbi maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanbgc maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f maincpu:9d6c=3e06 maincpu:a768=3e35 maincpu:a7d2=3e44 maincpu:b56c=3e8f maincpu:bd6c=3e06
+mspacmanhnc maincpu:8768=3e35 maincpu:87d2=3e44 maincpu:956c=3e8f
+mschamps maincpu:4768=3e35 maincpu:47d2=3e44 maincpu:556c=3e8f maincpu:c768=3e06 maincpu:c7d2=3e59 maincpu:d56c=3ef8
+superabco maincpu:14768=3e35 maincpu:147d2=3e44 maincpu:1556c=3e8f maincpu:34768=3e35 maincpu:347d2=3e44 maincpu:3556c=3e8f maincpu:54768=3e35 maincpu:547d2=3e44 maincpu:5556c=3e8f
+# The boards of src/misc/thief.c, whose programs take most of what the demo does from the R register
+thief maincpu:1baa=3e35 maincpu:1bb1=3e44 maincpu:743e=3e8f maincpu:787b=3e06 maincpu:7887=3e59
+sharkatt maincpu:1b5e=3e35 maincpu:1b64=3e44 maincpu:1fef=3e8f maincpu:28ca=3e06 maincpu:28dc=3e59 maincpu:291a=3e35 maincpu:29a4=3e44 maincpu:29b6=3e8f maincpu:29f4=3e06 maincpu:2a5e=3e59 maincpu:2a70=3e35 maincpu:2aae=3e44 maincpu:2b18=3e8f maincpu:2b2a=3e06 maincpu:2b68=3e59 maincpu:3315=3e35 maincpu:331a=3e44 maincpu:40f7=3e8f maincpu:46e2=3e06
+natodef maincpu:2e6c=3e35 maincpu:4a46=3e44 maincpu:51c7=3e8f maincpu:51ce=3e06 maincpu:5f35=3e59 maincpu:5f41=3e35 maincpu:a421=3e44 maincpu:a935=3e8f maincpu:a941=3e06
+natodefa maincpu:2e6c=3e35 maincpu:4a46=3e44 maincpu:51c7=3e8f maincpu:51ce=3e06 maincpu:5f35=3e59 maincpu:5f41=3e35 maincpu:a421=3e44 maincpu:a935=3e8f maincpu:a941=3e06
