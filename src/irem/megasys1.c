@@ -25,7 +25,8 @@ enum {
 	BLANK = 240, TOP = 16, WIDTH = 256, HEIGHT = 224, LAYERS = 3,
 	WORK = 0x8000, OBJECTS = 0x1000, BODIES = 0x400, BODIES_AT = 0x4000, COLORS = 0x400,  // words
 	PROGRAM = 0x40000, MCU_ROM = 0x4000, MCU_RAM = 0x100, MCU_RAM_AT = 0xFDC0,
-	SLICES = 8,                      // of a line, in which the two 68000s take turns
+	SLICES = 8,                      // of a line, in which the two 68000s take turns; and with a guard, for whose answers a program waits 700 cycles at most
+	GUARDED_SLICES = 48,
 };
 enum System { SYSTEM_Z, SYSTEM_A, SYSTEM_B, SYSTEM_C, SYSTEM_D };
 
@@ -786,6 +787,7 @@ static void runTo(uint64_t ticks) {
 // From one blank's start to the next
 static void frame(void) {
 	uint32_t const length = (uint32_t) hw.raster->line * hw.raster->lines;
+	unsigned const slices = hw.machine->kind & GUARDED ? GUARDED_SLICES : SLICES;
 	clocksSet();
 	drawn = 0;
 	for (unsigned n = 0; n < hw.raster->lines; n++) {
@@ -793,8 +795,8 @@ static void frame(void) {
 		if (!board.late || n) {
 			lineAsks(line);
 		}
-		for (unsigned i = 1; i <= SLICES; i++) {
-			runTo((uint64_t) n * hw.raster->line + i * hw.raster->line / SLICES);
+		for (unsigned i = 1; i <= slices; i++) {
+			runTo((uint64_t) n * hw.raster->line + i * hw.raster->line / slices);
 		}
 	}
 	board.late = 0;
