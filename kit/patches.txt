@@ -301,7 +301,7 @@ tnk3 maincpu:2a5a=3e35 maincpu:3871=3e44
 vangrd2 maincpu:3197=3e35
 victroad maincpu:2865=3e35 maincpu:28e1=3e44 maincpu:28f0=3e8f maincpu:3d28=3e06 maincpu:4993=3e59 maincpu:4bcb=3ef8 maincpu:4c91=3e13 maincpu:4fdb=3e9a maincpu:50b7=3e3d maincpu:5158=3e6c maincpu:549c=3e57 maincpu:54f6=3eee maincpu:5570=3ee1 maincpu:5892=3ea0 maincpu:589d=3e5b maincpu:58d6=3e02 maincpu:58e3=3e45 maincpu:68b5=3e94 maincpu:6af0=3e1f maincpu:6cf8=3ed6
 worldwar maincpu:582f=3e35 maincpu:583e=3e44
-tbowl maincpu:209a=3e35 maincpu:20c9=3e44 maincpu:21dd=3e8f maincpu:2251=3e06 maincpu:2292=3e59 maincpu:22d7=3ef8 maincpu:231c=3e13 maincpu:2327=3e9a maincpu:24a7=3e3d maincpu:24c2=3e6c sub:f03=3e57 sub:30b3=3eee sub:36cd=3ee1 sub:37a4=3ea0 sub:37c5=3e5b sub:4adf=3e02 sub:53a0=3e45 sub:5d0c=3e94 sub:5dbe=3e1f sub:6e25=3ed6 sub:6ed8=3e69 sub:6f3c=3e48 sub:8c3a=3ea3
+tbowl maincpu:209a=3e0e maincpu:20c9=3e0e maincpu:21dd=3e0e maincpu:2251=3e0e maincpu:2292=3e0e maincpu:22d7=3e0e maincpu:231c=3e0e maincpu:2327=3e0e maincpu:24a7=3e0e maincpu:24c2=3e0e sub:f03=3e0e sub:30b3=3e0e sub:36cd=3e0e sub:37a4=3e0e sub:37c5=3e0e sub:4adf=3e0e sub:53a0=3e0e sub:5d0c=3e0e sub:5dbe=3e0e sub:6e25=3e0e sub:6ed8=3e0e sub:6f3c=3e0e sub:8c3a=3e0e
 twcup90 maincpu:429=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
 twcup90t maincpu:3a7=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
 twcup90b1 maincpu:3a7=3e35 sub:b86=3e44 sub:2a03=3e8f sub:45c6=3e06 sub:48a8=3e59 sub:4f6c=3ef8 sub:5ac2=3e13 sub:651a=3e9a sub:8dd3=3e3d
