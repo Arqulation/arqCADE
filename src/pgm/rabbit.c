@@ -194,9 +194,9 @@ static void mapLine(uint16_t* to, unsigned n, int line) {
 		if (across / side != cell) {
 			cell = across / side;
 			const uint16_t* const entry = &board.map[n][2 * (y / side * MAP_COLUMNS + cell)];
-			unsigned const bank = entry[0] & 15, down = (entry[0] & 0x4000 ? ~y : y) & (side - 1);
+			unsigned const bank = entry[0] & 15, down = (entry[0] & 0x2000 ? ~y : y) & (side - 1);
 			uint32_t const tile = entry[1] + (bank == 8 ? 0x10000u : bank == 12 ? 0x20000u : 0);
-			deep = entry[0] & 0x1000, flipX = entry[0] & 0x2000 ? side - 1 : 0;
+			deep = entry[0] & 0x1000, flipX = entry[0] & 0x4000 ? side - 1 : 0;
 			color = entry[0] >> 4 & 0xFF;
 			color = deep ? (color & 15) * 256 + 0x2000 : (entry[0] & 0x8000 ? color & 0x3F : color) * 16 + 0x2000;
 			uint32_t const bytes = side * side >> !deep;
