@@ -325,9 +325,12 @@ static void clocksSet(void) {
 static void stateLoaded(void) {
 	enum { LONGEST = DOG_SECONDS + 1 };
 	clocksSet();
-	arc68kLoaded(&board.cpu);
-	tmp68301Loaded(&board.own);
-	coldfireLoaded(&board.fire);
+	if (hw.later) {
+		coldfireLoaded(&board.fire);
+	} else {
+		arc68kLoaded(&board.cpu);
+		tmp68301Loaded(&board.own);
+	}
 	msm9810Loaded(&board.voices);
 	arcStreamLoaded(&voices);
 	int64_t* const times[] = { &board.line, &board.blank, &board.dog, &board.bit };
