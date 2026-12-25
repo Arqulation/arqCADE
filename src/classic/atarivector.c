@@ -537,9 +537,9 @@ static bool load(char* problem, size_t size) {
 
 	arcWork = (struct ArcWork) { board.ram, hw.m->ram, 0 };
 	arcWatched[0] = (struct ArcWork) { board.ram, 0x400, 0 };
-	arcWatched[1] = (struct ArcWork) { hw.m->ram > 0x400 ? board.ram + 0x400 : NULL, hw.m->ram > 0x400 ? 0x400 : 0, 0x400 };
+	arcWatched[1] = (struct ArcWork) { board.ram + 0x400, 0x400, 0x400 };
 	arcWatched[2] = (struct ArcWork) { board.list, 0x800, hw.m->list };
-	arcWatched[3] = (struct ArcWork) { hw.m->listSize > 0x800 ? board.list + 0x800 : NULL, hw.m->listSize > 0x800 ? 0x800 : 0, hw.m->list + 0x800u };
+	arcWatched[3] = (struct ArcWork) { board.list + 0x800, 0x800, hw.m->list + 0x800u };
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	er2055Blank(&board.kept);
 	if (hw.m->sound != TANK && hw.m->sound != BOOTLEG) {

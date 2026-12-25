@@ -481,9 +481,9 @@ static bool load(char* problem, size_t size) {
 	arcWatched[1] = (struct ArcWork) { board.bank[0], 0x600, 0x200 };
 	arcWatched[2] = (struct ArcWork) { board.bank[1], 0x600, 0x10200 };
 	arcWatched[3] = (struct ArcWork) { board.stack, 0x200, 0x800 };
-	arcWatched[4] = (struct ArcWork) { hw.isTwo ? board.ram : NULL, hw.isTwo ? 0x800 : 0, 0x1800 };
+	arcWatched[4] = (struct ArcWork) { board.ram, 0x800, 0x1800 };
 	arcWatched[5] = (struct ArcWork) { board.list, 0x1000, 0x4000 };
-	arcWatched[6] = (struct ArcWork) { hw.isTwo ? board.gamma : NULL, hw.isTwo ? 0x800 : 0, 0 };
+	arcWatched[6] = (struct ArcWork) { board.gamma, 0x800, 0 };
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	memset(board.kept, 0xFF, sizeof(board.kept));
 	arcKept.data = board.kept, arcKept.size = KEPT;
