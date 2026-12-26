@@ -85,6 +85,7 @@ static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t,
 	unsigned const inside = x & 7;
 	Dots const all = (Dots) { 0 } + (uint16_t) (whole ? 0xFFFF : 0);
 	x &= ~7u;
+	uint32_t any = whole;
 	for (unsigned at = 0; at < inside + (unsigned) width; at += EIGHT) {
 		unsigned const tileX = ((x + at) & columns) >> 3;
 		unsigned const cy = (row - (column ? column[tileX & 127] : 0u)) & rows;
@@ -92,18 +93,27 @@ static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t,
 		uint16_t const attribute = text ? map[place] : map[2 * place];
 		unsigned const tileY = attribute & 0x8000 ? ~cy & 7 : cy & 7;
 		bool const straight = !(attribute & 0x4000);
-		Dots dots;
+		uint32_t dots, high = 0;  // (a clear tile's are 0 whichever way it is turned)
 		uint16_t color;
 		if (text) {
-			dots = dotsOf(textDots(characters[(attribute & 0xFF) * 8 + tileY]), straight);
+			dots = textDots(characters[(attribute & 0xFF) * 8 + tileY]);
 			color = (uint16_t) (rom->colors[layer] + ((attribute >> 8 & 0x3F) << shift));
 		} else {
 			uint16_t const code = map[2 * place + 1];
-			dots = dotsOf(romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY), straight);
-			dots = six ? dots | dotsOf(highDots(rom, code, tileY), straight) << 4 : dots;
+			dots = romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY);
+			high = six ? highDots(rom, code, tileY) : 0;
 			color = (uint16_t) (rom->colors[layer] + ((attribute & 0xFF) << shift));
 		}
-		dotsStore(room + at, ((Dots) (dots != 0) | all) & (dots + color));
+		any |= dots | high;
+		if (!(dots | high | whole)) {
+			dotsStore(room + at, (Dots) { 0 });
+			continue;
+		}
+		Dots const each = six ? dotsOf(dots, straight) | dotsOf(high, straight) << 4 : dotsOf(dots, straight);
+		dotsStore(room + at, ((Dots) (each != 0) | all) & (each + color));
+	}
+	if (!any) {
+		return;  // as most lines of most games' layers are
 	}
 	const uint16_t* from = room + inside;
 	if (turned) {
