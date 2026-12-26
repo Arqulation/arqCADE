@@ -11,32 +11,16 @@
 // Not as in MAME: a register of 16 bits, or the word from memory, is 24 bits to a sum as the others are, so that a carry out of
 // it, and a zero, are what the sums of 24 bits say.
 
-#include "es5510.h"
+#include "es5510jit-internal.h"
 
 #include <string.h>
 
-enum { WORD = 0xFFFFFF, MINUS = 0x800000, MOST = 0x7FFFFF };
-enum { NEGATIVE = 0x80, CARRY = 0x40, OVER = 0x20, LESS = 0x10, ZERO = 8, NOT = 4, FLAGS = 0xF8 };
-enum { ADD, SUB, ADDU, SUBU, CMP, AND, OR, XOR, ABS, MOV, ASL2, ASL8, LS15, DIFF, ASR, END };
-enum { REG = 1, DELAY = 2 };                    // where a result goes
-enum { READ, WRITE, DUMP, NOTHING };            // a memory cycle; the last, one with the I/O space that nothing is in
-enum { FROM_DELAY, FROM_A, FROM_B, FROM_IO };   // and what its address counts from
-enum {
-	OUT_RIGHT = 240, OUT_LEFT, SUM_LOW, SUM_HIGH, MEMORY_WORD, LENGTH, BASE_A, BASE_B, BASE, SIGNAL, FLAGS_AT, MASK_AT,
-	MINUS_ONE, LEAST, MAXIMUM, NIL
-};
 
-static struct Step {
-	uint8_t a, b, c, d;     // the registers its operands are read from
-	uint8_t to, toKind, product, productKind;
-	uint8_t op, kind, from;
-	uint8_t toWay, productWay;
-	bool skips, adds;
-	bool plain;             // nobody asks for the flags of its sum
-	bool sums, multiplies, fetches;  // somebody asks for its sum, its product, and the word that its memory cycle reads
-} step[ES5510_STEPS];
-enum { NOWHERE, SIMPLY, SPECIALLY };            // how a register is written: not at all, as it is, or by special()
+
+static struct Step step[ES5510_STEPS];
 static bool looked;         // `plain` and what follows it are right for the program as it is
+static unsigned ending;     // its last step
+static unsigned changed;    // how often it was another
 
 static uint8_t wayOf(unsigned n, unsigned kind) {
 	return !(kind & REG) || (n >= 0xC0 && n < ES5510_IN - 1) || n >= MINUS_ONE ? NOWHERE : n < 0xC0 ? SIMPLY : SPECIALLY;
@@ -107,6 +91,7 @@ static void look(void) {
 			s->fetches = one->kind == WRITE || reads(two, MEMORY_WORD, MEMORY_WORD);
 		}
 	}
+	ending = end, changed++;
 	looked = true;
 }
 
@@ -126,7 +111,7 @@ static int64_t extended48(uint64_t v) {
 	return (int64_t) (v << 16) >> 16;
 }
 
-static void special(struct Es5510* e, unsigned n, int32_t v) {
+void es5510Special(struct Es5510* e, unsigned n, int32_t v) {
 	switch (n) {
 	case SUM_LOW:
 		e->sum = extended48(((uint64_t) e->sum & UINT64_C(0xFFFFFF000000)) | (uint32_t) v);
@@ -174,7 +159,7 @@ static inline void put(struct Es5510* e, unsigned n, int32_t v) {
 	if (__builtin_expect(n < 0xC0, 1)) {
 		e->r[n] = v;
 	} else {
-		special(e, n, v);
+		es5510Special(e, n, v);
 	}
 }
 
@@ -267,7 +252,7 @@ void es5510Write(struct Es5510* e, unsigned n, uint8_t data) {
 		put(e, data, (int32_t) e->latch);
 		break;
 	case 0xC0: case 0xE0:
-		if (data < ES5510_STEPS) {
+		if (data < ES5510_STEPS && e->program[data] != (e->programLatch & UINT64_C(0xFFFFFFFFFFFF))) {
 			e->program[data] = e->programLatch & UINT64_C(0xFFFFFFFFFFFF);
 			decode(e, data);
 		}
@@ -350,6 +335,10 @@ static inline int32_t operate(unsigned op, int32_t a, int32_t b, unsigned* flags
 	return 0;
 }
 
+int32_t es5510Operate(unsigned op, int32_t a, int32_t b, unsigned* flags) {
+	return operate(op, a, b, flags);
+}
+
 static inline int32_t most(int64_t v) {
 	return (int32_t) (v > MOST ? MOST : v < -MINUS ? -MINUS : v) & WORD;
 }
@@ -388,11 +377,8 @@ static void run(struct Es5510* e) {
 	unsigned flags = e->flags, mask = e->mask, memoryShift = e->memoryShift, productShift = e->productShift;
 	bool lastFetches = true, beforeFetches = true, wanted = true, sums = true;  // (what the last sample left is all needed)
 	bool plain = false, adds = e->adds, multiplies = e->multiplies, writes = e->writes, updates = e->updates, overflow = e->overflow;
-	if (!looked) {
-		look();
-	}
 #define SPECIAL(n, v) \
-	e->sum = sum, e->overflow = overflow, e->flags = (uint8_t) flags, special(e, n, v), sum = e->sum, overflow = e->overflow, flags = e->flags, mask = e->mask, \
+	e->sum = sum, e->overflow = overflow, e->flags = (uint8_t) flags, es5510Special(e, n, v), sum = e->sum, overflow = e->overflow, flags = e->flags, mask = e->mask, \
 		memoryStep = e->memoryStep, memoryMask = e->memoryMask, memoryShift = e->memoryShift, productShift = e->productShift
 	for (unsigned n = 0; n < ES5510_STEPS; n++) {
 		const struct Step* const s = &step[n];
@@ -489,7 +475,12 @@ void es5510Sample(struct Es5510* e, const int16_t in[6], int16_t out[2]) {
 		e->r[ES5510_IN + (i & 6) - (i & 1)] = (uint16_t) in[i] << 8;
 	}
 	if (!e->halted) {
-		run(e);
+		if (!looked) {
+			look();
+		}
+		if (!es5510JitRun(e, step, ending, changed)) {
+			run(e);
+		}
 	}
 	out[0] = (int16_t) (e->r[OUT_LEFT] >> 8), out[1] = (int16_t) (e->r[OUT_RIGHT] >> 8);
 }

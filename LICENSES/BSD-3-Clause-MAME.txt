@@ -785,6 +785,8 @@ src/es5506.c and src/es5506.h:
   src/devices/sound/es5506.cpp                  Copyright Aaron Giles
 src/es5510.c and src/es5510.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
+src/es5510jit-internal.h:
+  src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
 src/es8712.c and src/es8712.h:
   src/devices/sound/es8712.cpp                  Copyright Quench, David Graves, R. Belmont
 src/gae1.c and src/gae1.h:
