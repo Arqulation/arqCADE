@@ -33,6 +33,43 @@ static void slowly(const struct Rectangle* q, const struct Clip* c, const struct
 	}
 }
 
+// Uploads from anywhere in a small memory, around its end as well, against one dot after the other
+static bool uploadsSame(unsigned all) {
+	enum { BYTES = 0x4000 };
+	uint32_t* const ram = malloc(BYTES);
+	bool same = ram;
+	for (unsigned i = 0; ram && i < BYTES / 4; i++) {
+		ram[i] = (uint32_t) roll(0x10000) << 16 | roll(0x10000);
+	}
+	for (unsigned n = 0; n < all && same; n++) {
+		struct Cv1kDraw chip = { 0 };
+		struct Cv1kMemory const m = { fast, ram, BYTES };
+		struct List l = { .chip = &chip, .m = &m, .at = roll(BYTES) }, k = l;
+		unsigned const toX = roll(2) ? roll(CV1K_WIDE) : CV1K_WIDE - 1 - roll(40), toY = roll(CV1K_HIGH), width = roll(roll(4) ? 40 : 600) + 1, height = roll(6) + 1;
+		uint16_t const words[UPLOAD_WORDS - 1] = { 0, 0, 0, (uint16_t) toX, (uint16_t) toY, (uint16_t) (width - 1), (uint16_t) (height - 1) };
+		for (unsigned i = 0; i < UPLOAD_WORDS - 1; i++) {
+			uint32_t const at = (l.at + 2 * i) & (BYTES - 1);
+			unsigned const shift = at & 2 ? 0 : 16;
+			ram[at >> 2] = (ram[at >> 2] & ~(0xFFFFu << shift)) | (uint32_t) words[i] << shift;
+		}
+		upload(&l);
+		k.at += 2 * (UPLOAD_WORDS - 1);
+		for (unsigned y = 0; y < height; y++) {
+			for (unsigned x = 0; x < width; x++) {
+				slow[(size_t) ((toY + y) & (CV1K_HIGH - 1)) * CV1K_WIDE + ((toX + x) & (CV1K_WIDE - 1))] = wordNext(&k);
+			}
+			size_t const row = (size_t) ((toY + y) & (CV1K_HIGH - 1)) * CV1K_WIDE;
+			same &= !memcmp(fast + row, slow + row, CV1K_WIDE * sizeof(uint16_t));
+		}
+		same &= l.at == k.at;
+		if (!same) {
+			printf("upload %u: %u by %u dots to %u, %u: apart\n", n, width, height, toX, toY);
+		}
+	}
+	free(ram);
+	return same;
+}
+
 int main(int argc, char** argv) {
 	unsigned const all = argc > 1 ? (unsigned) atoi(argv[1]) : 60000;
 	size_t const size = (size_t) CV1K_WIDE * CV1K_HIGH * sizeof(uint16_t);
@@ -71,8 +108,8 @@ int main(int argc, char** argv) {
 			apart++;
 		}
 	}
-	bool const same = !memcmp(fast, slow, size);  // (nor anything elsewhere)
-	printf("%u rectangles: %s\n", all, apart || !same ? "FAILED" : "passed");
+	bool const uploads = uploadsSame(all / 4), same = !memcmp(fast, slow, size);  // (nor anything elsewhere)
+	printf("%u rectangles: %s\n", all, apart || !same || !uploads ? "FAILED" : "passed");
 	free(fast), free(slow);
-	return apart || !same;
+	return apart || !same || !uploads;
 }

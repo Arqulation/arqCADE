@@ -15,6 +15,7 @@
 #include "k9f1g08.h"
 #include "rtc9701.h"
 #include "ymz770.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,13 +161,26 @@ static uint8_t pins(unsigned port) {
 
 // --- The picture ---
 
+static uint32_t colorOf(uint32_t dot) {
+	uint32_t const color = (dot & 0x7C00) << 9 | (dot & 0x3E0) << 6 | (dot & 0x1F) << 3;
+	return color | (color >> 5 & 0x070707);
+}
+
 static void picture(void) {
 	for (unsigned y = 0; y < HIGH; y++) {
 		const uint16_t* const from = hw.memory.dots + ((board.chip.scrollY + y) & (CV1K_HIGH - 1)) * CV1K_WIDE;
 		uint32_t* const to = arcPicture + y * WIDE;
-		for (unsigned x = 0; x < WIDE; x++) {
-			uint32_t const dot = from[(board.chip.scrollX + x) & (CV1K_WIDE - 1)], color = (dot & 0x7C00) << 9 | (dot & 0x3E0) << 6 | (dot & 0x1F) << 3;
-			to[x] = arcMameLike ? color : color | (color >> 5 & 0x070707);  // (MAME leaves the lowest bits empty)
+		for (unsigned x = 0; x < WIDE;) {
+			unsigned const at = (board.chip.scrollX + x) & (CV1K_WIDE - 1);
+			if (at + 8 <= CV1K_WIDE && x + 8 <= WIDE) {
+				dotsColors(to + x, dotsLoad(from + at));
+				x += 8;
+			} else {
+				to[x++] = colorOf(from[at]);
+			}
+		}
+		for (unsigned x = 0; arcMameLike && x < WIDE; x++) {
+			to[x] &= 0xF8F8F8;  // (MAME leaves the lowest bits empty)
 		}
 	}
 }

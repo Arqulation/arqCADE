@@ -195,13 +195,28 @@ static int larger(int a, int b) {
 	return a > b ? a : b;
 }
 
+enum { AHEAD = 4, LINE_DOTS = 32, MOST_DOTS = 4 * LINE_DOTS };  // rows are far apart in memory: how many of them early they're asked for, and how much of each
+
+static inline void rowAsk(const uint16_t* from, const uint16_t* to, int count) {
+	for (int i = 0; i < count + LINE_DOTS - 1 && i < MOST_DOTS; i += LINE_DOTS) {
+		__builtin_prefetch(from + i);
+		__builtin_prefetch(to + i, 1);
+	}
+}
+
 static void rectangleDraw(uint16_t* dots, const struct Rectangle* q, const struct Clip* clip, const struct Blend* b) {
 	int const left = larger(clip->left - q->x, 0), right = smaller(clip->right + 1 - q->x, q->width);
 	int const top = larger(clip->top - q->y, 0), bottom = smaller(clip->bottom + 1 - q->y, q->height);
 	if (arcMameLike && q->fromX + (unsigned) q->width > CV1K_WIDE) {
 		return;  // (one that goes over the memory's right edge isn't drawn by MAME)
 	}
+	unsigned const firstX = (q->fromX + (unsigned) (q->flipX ? q->width - right : left)) & (CV1K_WIDE - 1), firstTo = (unsigned) (q->x + left) & (CV1K_WIDE - 1);
 	for (int y = top; y < bottom; y++) {
+		if (y + AHEAD < bottom) {
+			int const later = y + AHEAD;
+			rowAsk(dots + ((q->fromY + (unsigned) (q->flipY ? q->height - 1 - later : later)) & (CV1K_HIGH - 1)) * CV1K_WIDE + firstX,
+				dots + ((unsigned) (q->y + later) & (CV1K_HIGH - 1)) * CV1K_WIDE + firstTo, right - left);
+		}
 		unsigned const fromY = (q->fromY + (unsigned) (q->flipY ? q->height - 1 - y : y)) & (CV1K_HIGH - 1), toY = (unsigned) (q->y + y) & (CV1K_HIGH - 1);
 		const uint16_t* const from = dots + fromY * CV1K_WIDE;
 		uint16_t* const to = dots + toY * CV1K_WIDE;
@@ -292,6 +307,22 @@ static void draw(struct List* l, unsigned mode) {
 	rectangleDraw(l->m->dots, &q, &l->clip, &b);
 }
 
+// The next dots of the list, as many as lie in one piece there and in the dots' memory. Returns how many.
+static unsigned dotsCopy(struct List* l, uint16_t* restrict to, unsigned count) {
+	unsigned const at = l->at & (l->m->ramSize - 1);
+	if (at & 2 || count < 2) {
+		*to = wordNext(l);
+		return 1;
+	}
+	unsigned const left = (l->m->ramSize - (at & ~3u)) / 4, pairs = count / 2 < left ? count / 2 : left;
+	const uint32_t* restrict const from = l->m->ram + (at >> 2);
+	for (unsigned i = 0; i < pairs; i++) {
+		to[2 * i] = (uint16_t) (from[i] >> 16), to[2 * i + 1] = (uint16_t) from[i];
+	}
+	l->at += 4 * pairs;
+	return 2 * pairs;
+}
+
 static void upload(struct List* l) {
 	uint16_t w[UPLOAD_WORDS];
 	for (unsigned i = 1; i < UPLOAD_WORDS; i++) {
@@ -300,8 +331,9 @@ static void upload(struct List* l) {
 	unsigned const width = (w[6] & (CV1K_WIDE - 1)) + 1u, height = (w[7] & (CV1K_HIGH - 1)) + 1u;
 	for (unsigned y = 0; y < height; y++) {
 		uint16_t* const to = l->m->dots + ((w[5] + y) & (CV1K_HIGH - 1)) * CV1K_WIDE;
-		for (unsigned x = 0; x < width; x++) {
-			to[(w[4] + x) & (CV1K_WIDE - 1)] = wordNext(l);
+		for (unsigned x = 0; x < width;) {
+			unsigned const toX = (w[4] + x) & (CV1K_WIDE - 1), most = CV1K_WIDE - toX;
+			x += dotsCopy(l, to + toX, width - x < most ? width - x : most);
 		}
 	}
 	l->chip->idle = 0;
