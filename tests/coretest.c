@@ -36,6 +36,7 @@ static struct retro_system_av_info changed;
 static int changes, rotation = -1;
 static char logged[8192], set_[2][128];
 static struct retro_core_options_v2* options;
+static bool renewed;  // an option has another value now
 static char shown[4096];
 
 static void record(enum retro_log_level level, const char* format, ...) {
@@ -67,7 +68,8 @@ static bool environment(unsigned command, void* data) {
 	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
 		return true;
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-		*(bool*) data = false;
+		*(bool*) data = renewed;
+		renewed = false;
 		return true;
 	case RETRO_ENVIRONMENT_GET_VARIABLE: {
 		struct retro_variable* const v = data;
@@ -114,9 +116,12 @@ static size_t audio(const int16_t* data, size_t frames) {
 }
 static void poll(void) {
 }
+static int stick[2];  // the first player's left one
 static int mouse[2][2], arrow[2];  // how far each player's moves this frame, and where the first one's points
 static int16_t state(unsigned port, unsigned device, unsigned index, unsigned id) {
-	(void) index;
+	if (device == RETRO_DEVICE_ANALOG) {
+		return !port && index == RETRO_DEVICE_INDEX_ANALOG_LEFT && id < 2 ? (int16_t) stick[id] : 0;
+	}
 	if (device == RETRO_DEVICE_MOUSE) {
 		return port < 2 && id < 2 ? (int16_t) mouse[port][id] : 0;
 	}
@@ -138,6 +143,18 @@ static bool cross(uint32_t color, int* x, int* y) {
 		}
 	}
 	return false;
+}
+
+// The same state? And if not, where the first difference is
+static bool same(const uint8_t* a, const uint8_t* b, size_t size, bool tell) {
+	size_t at = 0, apart = 0;
+	for (size_t i = size; i-- > 0;) {
+		at = a[i] != b[i] ? i : at, apart += a[i] != b[i];
+	}
+	if (apart && tell) {
+		printf("%zu of %zu bytes differ, the first at %zu: %02X and %02X\n", apart, size, at, a[at], b[at]);
+	}
+	return !apart;
 }
 
 static void write(const char* path) {
@@ -298,6 +315,75 @@ int main(int argc, char** argv) {
 	free(from);
 	held = 0;
 	p_retro_unload_game();
+
+	// Left Stick as D-Pad: what the core remembers of the directions, and all else, is the same as from the D-pad; with the option off the stick does nothing
+	strcpy(set_[0], "arq_cade_left_stick_dpad"), strcpy(set_[1], "enabled");
+	CHECK(p_retro_load_game(&game) && strstr(shown, "0:Left / Right;") && strstr(shown, "1:Up / Down;"));
+	size_t const each = p_retro_serialize_size();
+	uint8_t *const start = calloc(4, each), *const none = start + each, *const pad = none + each, *const pushed = pad + each;
+	p_retro_run();
+	CHECK(p_retro_serialize(start, each));
+	p_retro_run();
+	CHECK(p_retro_serialize(none, each));
+	static const struct {
+		int x, y;
+		unsigned pressed;
+	} pushes[] = {
+		{ -32768, 0, 1 << RETRO_DEVICE_ID_JOYPAD_LEFT }, { 32767, 0, 1 << RETRO_DEVICE_ID_JOYPAD_RIGHT }, { 0, -32768, 1 << RETRO_DEVICE_ID_JOYPAD_UP },
+		{ 0, 32767, 1 << RETRO_DEVICE_ID_JOYPAD_DOWN }, { 23000, -23000, 1 << RETRO_DEVICE_ID_JOYPAD_RIGHT | 1 << RETRO_DEVICE_ID_JOYPAD_UP }, { 4000, -4000, 0 },
+	};
+	for (size_t i = 0; i < sizeof(pushes) / sizeof(pushes[0]); i++) {
+		CHECK(p_retro_unserialize(start, each));
+		held = pushes[i].pressed;
+		p_retro_run();
+		held = 0;
+		CHECK(p_retro_serialize(pad, each) && same(pad, none, each, !pushes[i].pressed) == !pushes[i].pressed && p_retro_unserialize(start, each));
+		stick[0] = pushes[i].x, stick[1] = pushes[i].y;
+		p_retro_run();
+		stick[0] = stick[1] = 0;
+		CHECK(p_retro_serialize(pushed, each) && same(pushed, pad, each, true));
+	}
+	stick[0] = -32768, stick[1] = 0;
+	strcpy(set_[1], "disabled"), renewed = true;
+	CHECK(p_retro_unserialize(start, each));
+	p_retro_run();
+	CHECK(p_retro_serialize(pushed, each) && same(pushed, none, each, true) && !strstr(shown, "0:Left / Right;"));
+	strcpy(set_[1], "enabled"), renewed = true;
+	p_retro_run();
+	CHECK(strstr(shown, "0:Left / Right;"));
+	stick[0] = 0;
+	free(start);
+	p_retro_unload_game();
+
+	// And where a game has its own use for the stick, it keeps that
+	static const struct {
+		const char *name, *has;
+		bool free;
+	} others[] = { { "pacman", "0:Coin;", true }, { "arkanoid", "0:Dial (or the mouse);", false }, { "robotron", "0:Left Stick Across;", false },
+		{ "outrun", "0:Left Stick Across;", false }, { "lethalen", "0:Aim Across;", false } };
+	for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+		const struct ArcSet* const one = arcSetNamed(others[i].name);
+		struct MadeFiles files = { 0 };
+		snprintf(named, sizeof(named), "%s/%s.zip", folder, others[i].name);
+		struct MadeZip zip;
+		if (!CHECK(one && madeZipOpen(&zip, named))) {
+			continue;
+		}
+		madeSet(&files, one, NULL);
+		madeZipAdd(&zip, &files, "", NULL);
+		madeZipClose(&zip);
+		madeFree(&files);
+		game.path = named;
+		if (!CHECK(p_retro_load_game(&game))) {
+			printf("%s: %s\n", others[i].name, logged);
+			continue;
+		}
+		p_retro_run();
+		if (!CHECK(strstr(shown, others[i].has) && !strstr(shown, "0:Left / Right;") == !others[i].free)) {
+			printf("%s: %s\n", others[i].name, shown);
+		}
+		p_retro_unload_game();
+	}
 	strcpy(set_[0], "arq_cade_version_picker"), strcpy(set_[1], "disabled");
 
 	// A file that is nothing of ours

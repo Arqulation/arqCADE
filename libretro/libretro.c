@@ -15,6 +15,7 @@
 #include "options.h"
 #include "picker.h"
 #include "scores.h"
+#include "stickdpad.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -34,7 +35,7 @@ static char gamePath[4096], systemFolder[4096], saveFolder[4096];
 
 // Options (Arqulators' docs/OPTIONS.md): these, and the cabinet's DIP switches behind System's
 
-enum { SWITCHES = 48, OWN = 18 };
+enum { SWITCHES = 48, OWN = 19 };
 static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 	{ "arq_cade_mode", "Mode", NULL,
 		"Exact and Balanced run the whole board on one thread. Fast draws the picture on a thread of its own "
@@ -82,6 +83,9 @@ static const struct retro_core_option_v2_definition ownOptions[OWN] = {
 		"Where a game's buttons are on the pad. Pad: B A Y X first, and six buttons in two rows on Y X L and B A R. Modern: six on Y X R and "
 		"B A R2, as on most arcade sticks. Panel: every game's buttons along the rows Y X R L and B A R2 L2.",
 		NULL, "input", { { "pad", "Pad" }, { "modern", "Modern" }, { "panel", "Panel" }, { NULL, NULL } }, "pad" },
+	{ "arq_cade_left_stick_dpad", "Left Stick as D-Pad", NULL,
+		"The left stick presses the D-pad too. Off: the game ignores the left stick.",
+		NULL, "input", { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 	{ "arq_cade_ways", "Stick Directions", NULL,
 		"One at a Time leaves diagonals out, as a 4-way stick does: the direction pressed last counts. As the Cabinet does so for the games whose "
 		"cabinet had such a stick.",
@@ -451,8 +455,13 @@ static void placeServices(void) {
 	}
 }
 
+// Left Stick as D-Pad, where the game has no use of its own for a player's left stick
+static bool stickIsPad(unsigned p) {
+	return !optionIs(environ_cb, "arq_cade_left_stick_dpad", "disabled") && !levers && !arcHasDial() && !(guns && arcHasField(ARC_FIELD_GUN, (int) p));
+}
+
 static void setDescriptors(void) {
-	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 13) + ARC_SERVICES + 12];
+	static struct retro_input_descriptor list[ARC_PLAYERS * (ARC_BUTTONS + 15) + ARC_SERVICES + 12];
 	static char names[ARC_PLAYERS][ARC_BUTTONS][48];
 	int n = 0;
 	for (int p = 0; p < arcPlayers(); p++) {
@@ -484,6 +493,11 @@ static void setDescriptors(void) {
 		} else if (arcHasDial()) {
 			list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
 				RETRO_DEVICE_ID_ANALOG_X, "Dial (or the mouse)" };
+		}
+		if (stickIsPad((unsigned) p)) {
+			for (unsigned i = 0; i < 2; i++) {
+				list[n++] = (struct retro_input_descriptor) { (unsigned) p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, i, i ? "Up / Down" : "Left / Right" };
+			}
 		}
 		if (levers) {
 			static const struct {
@@ -648,7 +662,9 @@ static const struct {
 static uint32_t padPanel(void) {
 	enum { FIRST = 18, EACH = 5, SHOWN = 180 };
 	uint32_t const has = arcPanelKeys();
-	bool const left = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT), right = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	unsigned const stick = stickIsPad(0) ? stickDpadHeld(input_state_cb, 0) : 0;
+	bool const left = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT) || stick >> RETRO_DEVICE_ID_JOYPAD_LEFT & 1;
+	bool const right = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT) || stick >> RETRO_DEVICE_ID_JOYPAD_RIGHT & 1;
 	bool const press = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B);
 	beside.keyMoves = left == right ? 0 : beside.keyMoves < FIRST + EACH ? beside.keyMoves + 1 : FIRST + 1;
 	beside.keySeen = left || right || press ? SHOWN : beside.keySeen ? beside.keySeen - 1 : 0;
@@ -823,8 +839,9 @@ static void readInput(void) {
 	for (unsigned p = 0; p < ARC_PLAYERS; p++) {
 		static const unsigned common[] = { RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
 			RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT };
+		unsigned const stick = stickIsPad(p) ? stickDpadHeld(input_state_cb, p) : 0;
 		for (unsigned i = 0; i < 6; i++) {
-			arcInput.player[p].buttons |= input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, common[i]) ? 1u << i : 0;
+			arcInput.player[p].buttons |= input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, common[i]) || stick >> common[i] & 1 ? 1u << i : 0;
 		}
 		for (unsigned b = 0; b < ARC_BUTTONS; b++) {
 			if (buttons[b] < 16 && input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, buttons[b])) {
@@ -868,8 +885,9 @@ static void runPicker(void) {
 	uint32_t held = 0;
 	static const unsigned ids[] = { RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
 		RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B };
+	unsigned const stick = optionIs(environ_cb, "arq_cade_left_stick_dpad", "disabled") ? 0 : stickDpadHeld(input_state_cb, 0);
 	for (unsigned i = 0; i < 7; i++) {
-		held |= input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, ids[i]) ? i < 4 ? 1u << i : PICKER_CHOOSE : 0;
+		held |= input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, ids[i]) || stick >> ids[i] & 1 ? i < 4 ? 1u << i : PICKER_CHOOSE : 0;
 	}
 	const struct ArcSet* const chosen = pickerFrame(held);
 	if (chosen) {
@@ -900,8 +918,11 @@ void retro_run(void) {
 		return;
 	}
 	readOptions();
-	if (layoutIs != (unsigned) readLayout()) {
+	static bool stickWas;
+	bool const stick = !optionIs(environ_cb, "arq_cade_left_stick_dpad", "disabled");
+	if (layoutIs != (unsigned) readLayout() || stick != stickWas) {
 		layoutIs = readLayout();
+		stickWas = stick;
 		placeServices();
 		setDescriptors();
 	}

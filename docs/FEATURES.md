@@ -6,6 +6,7 @@ for us). "Here" is this tree; what is marked untested was written that day.
 | | MAME's libretro core | FBNeo's | Here |
 |---|---|---|---|
 | Pads: named buttons that the frontend can remap | yes | yes | yes |
+| The left stick as the D-pad | not checked | not checked | yes, an option, on by default; dials, wheels, guns and second sticks keep the stick |
 | Button layouts to choose from | yes | Classic, Modern, 6-Panel | Pad, Modern, Panel (untested) |
 | 4-way sticks | yes | not documented | yes, by itself for the 860 sets whose cabinet had one in MAME's lists, or as chosen (untested) |
 | Turbo buttons | a plugin | by the frontend | yes (untested) |
