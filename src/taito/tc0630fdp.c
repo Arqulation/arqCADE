@@ -341,15 +341,18 @@ static bool frontLine(struct Show* s, const struct Line* l, unsigned screen, uin
 		unsigned const line = 2 * (w & 0x8000 ? 7 - (y & 7) : y & 7);
 		const uint16_t* const from = l->dots ? t->dots + (column * 32 + (row & 31)) * 16 + line : t->characters + (w & 0xFF) * 16 + line;
 		uint32_t dots = (uint32_t) from[0] << 16 | from[1];
+		if (!dots) {
+			dotsStore(room + 8 * i, (Dots) { 0 });
+			continue;
+		}
 		uint16_t const color = (w >> 9 & 63) << 4;
 		if ((w >> 8 & 1) ^ turned) {  // (its half bytes the other way around)
 			dots = (dots & 0x0F0F0F0F) << 4 | (dots >> 4 & 0x0F0F0F0F);
 			dots = __builtin_bswap32(dots);
 		}
-		for (unsigned k = 0; k < 8; k++) {
-			uint16_t const dot = dots >> (4 * k) & 15;
-			room[8 * i + k] = dot ? color | dot : CLEAR;
-		}
+		uint16_t const low = (uint16_t) dots, high = (uint16_t) (dots >> 16);
+		Dots const eight = ((Dots) { low, low, low, low, high, high, high, high } >> (Dots) { 0, 4, 8, 12, 0, 4, 8, 12 }) & 15;
+		dotsStore(room + 8 * i, (Dots) (eight != 0) & (eight | color));
 	}
 	memcpy(to, room + (x & 7), (WIDTH + MARGIN) * sizeof(*to));
 	return true;
@@ -464,11 +467,29 @@ static void colorsShown(uint32_t* restrict to, const uint16_t* restrict from, bo
 
 enum { EIGHT = 8, WHOLE = 8 };  // dots at once; and the share that is all of a color
 
+static inline Dots twice(Dots d, bool later) {  // each of the first or the last four two times
+#ifdef __clang__
+	return later ? __builtin_shufflevector(d, d, 4, 4, 5, 5, 6, 6, 7, 7) : __builtin_shufflevector(d, d, 0, 0, 1, 1, 2, 2, 3, 3);
+#else
+	return later ? __builtin_shuffle(d, (Dots) { 4, 4, 5, 5, 6, 6, 7, 7 }) : __builtin_shuffle(d, (Dots) { 0, 0, 1, 1, 2, 2, 3, 3 });
+#endif
+}
+
+// Four colors, each as two numbers of 16 bits with a part of the color in either half; the shares are there for both
+static inline void colorsBlended(uint32_t* to, const uint32_t* one, const uint32_t* other, Dots first, Dots second) {
+	Dots a, b;
+	memcpy(&a, one, sizeof(a)), memcpy(&b, other, sizeof(b));
+	Dots low = ((a & 0xFF) * first + (b & 0xFF) * second) >> 3, high = ((a >> 8) * first + (b >> 8) * second) >> 3;
+	low = dotsPick((Dots) (low > 255), dotsAll(255), low), high = dotsPick((Dots) (high > 255), dotsAll(255), high);
+	low |= high << 8;
+	memcpy(to, &low, sizeof(low));
+}
+
 static void colorsMixed(const struct Mix* m, const uint32_t* restrict colors, uint32_t* restrict to) {
 	for (int x = 0; x < WIDTH; x += EIGHT) {
 		Dots const shareFront = dotsLoad(m->frontShare + x), shareBack = dotsLoad(m->backShare + x), front = dotsLoad(m->front + x), back = dotsLoad(m->back + x);
 		Dots const single = ((Dots) (shareFront == WHOLE) & (Dots) (shareBack == 0)) | ((Dots) (shareFront == 0) & (Dots) (shareBack == WHOLE));
-		uint16_t which[2][EIGHT], shares[2][EIGHT];
+		uint16_t which[2][EIGHT];
 		if (!dotsAny(~single)) {  // (most are: one color, as it is)
 			dotsStore(which[0], dotsPick((Dots) (shareBack == 0), front, back) & (TC0630_COLORS - 1));
 			for (unsigned i = 0; i < EIGHT; i++) {
@@ -477,20 +498,12 @@ static void colorsMixed(const struct Mix* m, const uint32_t* restrict colors, ui
 			continue;
 		}
 		dotsStore(which[0], front & (TC0630_COLORS - 1)), dotsStore(which[1], back & (TC0630_COLORS - 1));
-		dotsStore(shares[0], shareFront), dotsStore(shares[1], shareBack);
 		uint32_t one[EIGHT], other[EIGHT];
 		for (unsigned i = 0; i < EIGHT; i++) {
 			one[i] = colors[which[0][i]], other[i] = colors[which[1][i]];
 		}
-		for (unsigned i = 0; i < EIGHT; i++) {
-			uint32_t const first = shares[0][i], second = shares[1][i];
-			uint32_t outer = ((one[i] & 0xFF00FF) * first + (other[i] & 0xFF00FF) * second) >> 3 & 0x1FF01FF;
-			uint32_t inner = ((one[i] >> 8 & 0xFF) * first + (other[i] >> 8 & 0xFF) * second) >> 3;
-			uint32_t const over = outer & 0x1000100;
-			outer = (outer | (over - (over >> 8))) & 0xFF00FF;
-			inner = inner > 255 ? 255 : inner;
-			to[x + (int) i] = outer | inner << 8;
-		}
+		colorsBlended(to + x, one, other, twice(shareFront, false), twice(shareBack, false));
+		colorsBlended(to + x + 4, one + 4, other + 4, twice(shareFront, true), twice(shareBack, true));
 	}
 }
 
