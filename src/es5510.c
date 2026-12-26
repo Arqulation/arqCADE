@@ -30,10 +30,17 @@ static struct Step {
 	uint8_t a, b, c, d;     // the registers its operands are read from
 	uint8_t to, toKind, product, productKind;
 	uint8_t op, kind, from;
+	uint8_t toWay, productWay;
 	bool skips, adds;
 	bool plain;             // nobody asks for the flags of its sum
+	bool sums, multiplies, fetches;  // somebody asks for its sum, its product, and the word that its memory cycle reads
 } step[ES5510_STEPS];
-static bool looked;         // `plain` is right for the program as it is
+enum { NOWHERE, SIMPLY, SPECIALLY };            // how a register is written: not at all, as it is, or by special()
+static bool looked;         // `plain` and what follows it are right for the program as it is
+
+static uint8_t wayOf(unsigned n, unsigned kind) {
+	return !(kind & REG) || (n >= 0xC0 && n < ES5510_IN - 1) || n >= MINUS_ONE ? NOWHERE : n < 0xC0 ? SIMPLY : SPECIALLY;
+}
 
 static void decode(const struct Es5510* e, unsigned n) {
 	static const uint8_t kinds[16] = {  // the sum's source and where it goes, and the product's, two bits each
@@ -54,6 +61,7 @@ static void decode(const struct Es5510* e, unsigned n) {
 		.d = (uint8_t) (word >> 40), .to = a, .toKind = kind >> 2 & 3, .product = c, .productKind = kind >> 6,
 		.op = op, .kind = cycles[word >> 3 & 7][0], .from = cycles[word >> 3 & 7][1], .skips = word >> 7 & 1, .adds = word >> 6 & 1,
 	};
+	step[n].toWay = wayOf(step[n].to, step[n].toKind), step[n].productWay = wayOf(step[n].product, step[n].productKind);
 }
 
 // Whether something may ask for the flags of step n's sum, which is there from the middle of the next step on, before all of them are set anew
@@ -74,9 +82,30 @@ static bool asked(unsigned n) {
 	return true;
 }
 
+static bool reads(const struct Step* s, unsigned from, unsigned to) {  // any register from.. to
+	unsigned const all = to - from;
+	return s->a - from <= all || s->b - from <= all || s->c - from <= all || s->d - from <= all;
+}
+
+// Without jumps it can be told beforehand what is replaced before anything reads it. The last few instructions leave all of theirs, for the next sample and the host.
 static void look(void) {
+	unsigned end = 0;
+	while (end < ES5510_STEPS - 1 && step[end].op != END) {
+		end++;
+	}
 	for (unsigned n = 0; n < ES5510_STEPS; n++) {
-		step[n].plain = !asked(n);
+		struct Step* const s = &step[n];
+		s->plain = !asked(n);
+		s->sums = !s->plain || s->toWay != NOWHERE || s->toKind & DELAY;
+		s->multiplies = s->fetches = true;
+		if (n + 2 < end) {
+			const struct Step *const one = s + 1, *const two = s + 2;
+			// The product is there in the next instruction, and the one after that has another if the next one makes it and doesn't add it to this
+			s->multiplies = s->productWay != NOWHERE || s->productKind & DELAY || one->skips || one->adds || reads(one, SUM_LOW, SUM_HIGH)
+				|| (s->toKind & REG && s->to - (unsigned) SUM_LOW <= 1);
+			// The word is there two instructions on, and until another cycle that reads is over
+			s->fetches = one->kind == WRITE || reads(two, MEMORY_WORD, MEMORY_WORD);
+		}
 	}
 	looked = true;
 }
@@ -311,7 +340,7 @@ static inline int32_t operate(unsigned op, int32_t a, int32_t b, unsigned* flags
 		return shifted(b, 8, flags);
 	case LS15:
 		*flags = (*flags & ~(unsigned) (NEGATIVE | CARRY)) | flagIf(CARRY, b & MINUS);
-		return b << 15 & MOST;
+		return (int32_t) ((uint32_t) b << 15) & MOST;
 	case DIFF:
 		return added(MOST, negated(b), flags);
 	case ASR:
@@ -340,102 +369,119 @@ static inline int32_t operatePlain(unsigned op, int32_t a, int32_t b) {
 	case MOV: return b;
 	case ASL2: return most((int64_t) extend(b) * 4);
 	case ASL8: return most((int64_t) extend(b) * 256);
-	case LS15: return b << 15 & MOST;
+	case LS15: return (int32_t) ((uint32_t) b << 15) & MOST;
 	case DIFF: return (MOST - b) & WORD;
 	case ASR: return b >> 1 | (b & MINUS);
 	}
 	return 0;
 }
 
-static inline uint32_t addressOf(const struct Es5510* e, const struct Step* s, int32_t offset) {
-	int32_t at = offset;
-	if (__builtin_expect(s->from == FROM_DELAY, 1)) {
-		int32_t const length = e->r[LENGTH] + e->memoryStep;
-		at += e->r[BASE];
-		if (at >= length) {
-			at -= length;
-			at = at >= length ? at % length : at;
-		}
-	} else {
-		at += e->r[s->from == FROM_A ? BASE_A : BASE_B];
-	}
-	return (uint32_t) (at & e->memoryMask) >> e->memoryShift;
-}
-
+// What waits from one instruction to the next is kept in here and put back at the end: in the chip's own state every write to a register would have it read again
 static void run(struct Es5510* e) {
 	int32_t* const r = e->r;
-	struct Es5510Ram last = e->ram[0], before = e->ram[1];
-	bool plain = false;
+	int32_t a = e->a, b = e->b, c = e->c, d = e->d, memoryStep = e->memoryStep, memoryMask = e->memoryMask;
+	int64_t sum = e->sum;
+	uint32_t lastAt = e->ram[0].address, beforeAt = e->ram[1].address;
+	uint8_t lastKind = e->ram[0].kind, beforeKind = e->ram[1].kind;
+	uint8_t op = e->op, to = e->to, toKind = e->toKind, toWay = wayOf(e->to, e->toKind);
+	uint8_t product = e->product, productKind = e->productKind, productWay = wayOf(e->product, e->productKind);
+	unsigned flags = e->flags, mask = e->mask, memoryShift = e->memoryShift, productShift = e->productShift;
+	bool lastFetches = true, beforeFetches = true, wanted = true, sums = true;  // (what the last sample left is all needed)
+	bool plain = false, adds = e->adds, multiplies = e->multiplies, writes = e->writes, updates = e->updates, overflow = e->overflow;
 	if (!looked) {
 		look();
 	}
+#define SPECIAL(n, v) \
+	e->sum = sum, e->overflow = overflow, e->flags = (uint8_t) flags, special(e, n, v), sum = e->sum, overflow = e->overflow, flags = e->flags, mask = e->mask, \
+		memoryStep = e->memoryStep, memoryMask = e->memoryMask, memoryShift = e->memoryShift, productShift = e->productShift
 	for (unsigned n = 0; n < ES5510_STEPS; n++) {
 		const struct Step* const s = &step[n];
 		// The memory cycle of two instructions ago gives its word, and this one's starts
-		struct Es5510Ram const ends = before;
-		before = last;
-		if (ends.kind != WRITE) {
-			r[MEMORY_WORD] = ends.kind == NOTHING ? 0 : (uint16_t) e->memory[ends.address % ES5510_WORDS] << 8;
+		if (beforeKind != WRITE && beforeFetches) {
+			r[MEMORY_WORD] = beforeKind == NOTHING ? 0 : (uint16_t) e->memory[beforeAt % ES5510_WORDS] << 8;
 		}
-		last.kind = s->from == FROM_IO ? (s->kind == WRITE ? DUMP : NOTHING) : s->kind;
-		last.address = s->from == FROM_IO ? 0 : addressOf(e, s, r[n]);
-		bool const skipped = s->skips && ((e->flags & e->mask & FLAGS) != 0) != ((e->mask & NOT) != 0);
+		beforeKind = lastKind, beforeAt = lastAt, beforeFetches = lastFetches, lastFetches = s->fetches;
+		if (!s->fetches && s->kind == READ) {
+			lastKind = READ;
+		} else if (__builtin_expect(s->from == FROM_DELAY, 1)) {
+			int32_t const length = r[LENGTH] + memoryStep;
+			int32_t at = r[n] + r[BASE];
+			if (at >= length) {
+				at -= length;
+				at = at >= length ? at % length : at;
+			}
+			lastKind = s->kind, lastAt = (uint32_t) (at & memoryMask) >> memoryShift;
+		} else if (s->from == FROM_IO) {
+			lastKind = s->kind == WRITE ? DUMP : NOTHING, lastAt = 0;
+		} else {
+			lastKind = s->kind, lastAt = (uint32_t) ((r[n] + r[s->from == FROM_A ? BASE_A : BASE_B]) & memoryMask) >> memoryShift;
+		}
+		bool const skipped = s->skips && ((flags & mask & FLAGS) != 0) != ((mask & NOT) != 0);
 
 		// The last one's product is kept, and this one's operands read
-		if (e->multiplies) {
-			int64_t const product = (int64_t) extend(e->c) * extend(e->d) * (1 << e->productShift);
-			e->sum = e->adds ? (int64_t) ((uint64_t) product + (uint64_t) e->sum) : product;
-			e->overflow = e->sum < -(INT64_C(1) << 47) || e->sum >= INT64_C(1) << 47;
-			showSum(e);
-			int32_t const to = r[SUM_HIGH];
-			if (e->productKind & REG) {
-				put(e, e->product, to);
+		if (multiplies && wanted) {
+			int64_t const made = (int64_t) extend(c) * extend(d) * (1 << productShift);
+			sum = adds ? (int64_t) ((uint64_t) made + (uint64_t) sum) : made;
+			overflow = sum < -(INT64_C(1) << 47) || sum >= INT64_C(1) << 47;
+			bool const minus = sum < 0;
+			int32_t const high = overflow ? (minus ? MINUS : MOST) : (int32_t) (sum >> 24 & WORD);
+			r[SUM_LOW] = overflow ? (minus ? 0 : WORD) : (int32_t) (sum & WORD), r[SUM_HIGH] = high;
+			if (productWay == SIMPLY) {
+				r[product] = high;
+			} else if (productWay == SPECIALLY) {
+				SPECIAL(product, high);
 			}
-			if (e->productKind & DELAY) {
-				putOut(e, to);
+			if (productKind & DELAY) {
+				putOut(e, high);
 			}
 		}
-		e->product = s->product, e->productKind = s->productKind, e->adds = s->adds, e->multiplies = !skipped;
-		e->c = r[s->c], e->d = r[s->d];
+		product = s->product, productKind = s->productKind, productWay = s->productWay, adds = s->adds, multiplies = !skipped, wanted = s->multiplies;
+		c = r[s->c], d = r[s->d];
 
 		// The same with the sums
-		if (e->writes) {
-			unsigned flags = e->flags;
-			int32_t const to = plain ? operatePlain(e->op, e->a, e->b) : operate(e->op, e->a, e->b, &flags);
-			if (e->op != CMP) {
-				if (e->toKind & REG) {
-					put(e, e->to, to);
+		if (writes && sums) {
+			unsigned after = flags;
+			int32_t const v = plain ? operatePlain(op, a, b) : operate(op, a, b, &after);
+			if (op != CMP) {
+				if (toWay == SIMPLY) {
+					r[to] = v & WORD;
+				} else if (toWay == SPECIALLY) {
+					SPECIAL(to, v & WORD);
 				}
-				if (e->toKind & DELAY) {
-					putOut(e, to);
+				if (toKind & DELAY) {
+					putOut(e, v);
 				}
 			}
-			if (e->updates && !plain) {
-				e->flags = flags & FLAGS;
-				r[FLAGS_AT] = e->flags << 16;
+			if (updates && !plain) {
+				flags = after & FLAGS;
+				r[FLAGS_AT] = (int32_t) (flags << 16);
 			}
 		}
-		plain = s->plain, e->op = s->op, e->to = s->to, e->toKind = s->toKind;
-		e->writes = !skipped || s->op == CMP, e->updates = !s->skips || s->op == CMP;
+		plain = s->plain, op = s->op, to = s->to, toKind = s->toKind, toWay = s->toWay, sums = s->sums;
+		writes = !skipped || s->op == CMP, updates = !s->skips || s->op == CMP;
 		if (s->op != END) {
-			e->a = r[s->a], e->b = r[s->b];
+			a = r[s->a], b = r[s->b];
 		}
 
 		// The last one's memory cycle, if it writes
-		if (before.kind == WRITE) {
-			e->memory[before.address % ES5510_WORDS] = e->out[0];
+		if (beforeKind == WRITE) {
+			e->memory[beforeAt % ES5510_WORDS] = e->out[0];
 		}
-		if (before.kind == WRITE || before.kind == DUMP) {
+		if (beforeKind == WRITE || beforeKind == DUMP) {
 			e->out[0] = e->out[1];
 			e->outs -= e->outs > 0;
 		}
 		if (s->op == END) {
-			int32_t const base = r[BASE] - e->memoryStep;
+			int32_t const base = r[BASE] - memoryStep;
 			r[BASE] = base < 0 ? r[LENGTH] : base;
 			break;
 		}
 	}
-	e->ram[0] = last, e->ram[1] = before;
+#undef SPECIAL
+	e->a = a, e->b = b, e->c = c, e->d = d, e->sum = sum, e->overflow = overflow, e->flags = (uint8_t) flags;
+	e->op = op, e->to = to, e->toKind = toKind, e->writes = writes, e->updates = updates;
+	e->product = product, e->productKind = productKind, e->adds = adds, e->multiplies = multiplies;
+	e->ram[0].kind = lastKind, e->ram[0].address = lastAt, e->ram[1].kind = beforeKind, e->ram[1].address = beforeAt;
 }
 
 void es5510Sample(struct Es5510* e, const int16_t in[6], int16_t out[2]) {
