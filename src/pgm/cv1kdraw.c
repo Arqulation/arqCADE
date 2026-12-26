@@ -7,7 +7,15 @@
 
 #include "cv1kdraw.h"
 
+#include "../simd.h"
+
 #include <string.h>
+
+#ifdef __aarch64__
+#include <arm_neon.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 enum { SOLID = 0x8000, MOST = 31, NO_TINT = 0x20, MARGIN = 32, WIDE = 320, HIGH = 240 };
 enum { TRANSPARENT = 0x100, BLENDS = 0x200, FLIP_Y = 0x400, FLIP_X = 0x800 };
@@ -45,11 +53,10 @@ static struct Factor factorOf(unsigned mode, unsigned alpha) {
 
 #define PART31(n) ((uint16_t) ((uint32_t) (uint16_t) (n) * 2115 >> 16))  // n / 31, for the n that come up here
 #define LEAST(n) ((uint16_t) ((n) < MOST ? (n) : MOST))
-#define FACTOR(f, s, d) ((uint16_t) ((((s) & f##Source) | ((d) & f##Destination) | f##Fixed) ^ f##Turned))
+#define FACTOR(f, s, d) ((((s) & f##Source) | ((d) & f##Destination) | f##Fixed) ^ f##Turned)
 
-// All in 16 bits, so that the compiler makes it work on eight dots at a time. slip: MAME adds the red of the source to all three colors in one of the modes.
-static inline __attribute__((always_inline)) void dotsDraw(uint16_t* to, const uint16_t* from, int step, int count, const struct Blend* blend,
-		bool tinted, bool blended, bool slip) {
+// One dot after the other. slip: MAME adds the red of the source to all three colors in one of the modes.
+static void dotsPlain(uint16_t* to, const uint16_t* from, int step, int count, const struct Blend* blend, bool tinted, bool blended, bool slip) {
 	uint16_t const tintR = blend->tint[0], tintG = blend->tint[1], tintB = blend->tint[2], holes = blend->holes;
 	uint16_t const sSource = blend->source.source, sDestination = blend->source.destination, sFixed = blend->source.fixed, sTurned = blend->source.turned;
 	uint16_t const dSource = blend->destination.source, dDestination = blend->destination.destination, dFixed = blend->destination.fixed, dTurned = blend->destination.turned;
@@ -72,21 +79,100 @@ static inline __attribute__((always_inline)) void dotsDraw(uint16_t* to, const u
 	}
 }
 
+enum { EIGHT = 8 };
+typedef int16_t Signed __attribute__((vector_size(16)));
+
+// n / 31: with 2116 / 65536 it's the same up to 961, the most that a color and a factor make, and past the limit for the most with a tint, 1953
+static inline Dots parts31(Dots n) {
+#ifdef __aarch64__
+	return (Dots) vqdmulhq_n_s16((int16x8_t) n, 2116 / 2);
+#elif defined(__SSE2__)
+	return (Dots) _mm_mulhi_epu16((__m128i) n, _mm_set1_epi16(2116));
+#else
+	for (unsigned i = 0; i < EIGHT; i++) {
+		n[i] = PART31(n[i]);
+	}
+	return n;
+#endif
+}
+
+static inline Dots least(Dots n) {
+#ifdef __aarch64__
+	return (Dots) vminq_u16((uint16x8_t) n, vdupq_n_u16(MOST));
+#elif defined(__SSE2__)
+	return (Dots) _mm_min_epi16((__m128i) n, _mm_set1_epi16(MOST));
+#else
+	Dots const less = (Dots) (n < MOST);
+	return (n & less) | (MOST & ~less);
+#endif
+}
+
+static inline Dots turned(Dots d) {
+#ifdef __clang__
+	return __builtin_shufflevector(d, d, 7, 6, 5, 4, 3, 2, 1, 0);
+#else
+	return __builtin_shuffle(d, (Dots) { 7, 6, 5, 4, 3, 2, 1, 0 });
+#endif
+}
+
+enum Mix { REPLACES, FIXED, SOURCE_FIXED, ANY };  // what the colors are multiplied with: nothing is added; fixed numbers; for the source only; or by the dot
+
+// Eight at once, and the last ones as eight of which only some count. from: the first dot, with those to its left next if it's flipped
+static inline __attribute__((always_inline)) void dotsDraw(uint16_t* to, const uint16_t* from, int count, const struct Blend* blend, bool flip, bool tinted, enum Mix mix) {
+	static const uint16_t some[2 * EIGHT] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+	Dots const none = { 0 }, tintR = none + blend->tint[0], tintG = none + blend->tint[1], tintB = none + blend->tint[2], holes = none + blend->holes;
+	Dots const sSource = none + blend->source.source, sDestination = none + blend->source.destination, sTurned = none + blend->source.turned;
+	Dots const dSource = none + blend->destination.source, dDestination = none + blend->destination.destination, dTurned = none + blend->destination.turned;
+	Dots const sFixed = none + (uint16_t) (mix == ANY ? blend->source.fixed : blend->source.fixed ^ blend->source.turned);
+	Dots const dFixed = none + (uint16_t) (mix != FIXED ? blend->destination.fixed : blend->destination.fixed ^ blend->destination.turned);
+	for (int i = 0; i < count; i += EIGHT) {
+		Dots const s = flip ? turned(dotsLoad(from - i - (EIGHT - 1))) : dotsLoad(from + i), d = dotsLoad(to + i);
+		Dots r = s >> 10 & MOST, g = s >> 5 & MOST, b = s & MOST;
+		if (tinted) {
+			r = least(parts31(r * tintR)), g = least(parts31(g * tintG)), b = least(parts31(b * tintB));
+		}
+		if (mix != REPLACES) {
+			Dots const dr = d >> 10 & MOST, dg = d >> 5 & MOST, db = d & MOST;
+			Dots const sr = parts31(r * (mix == ANY ? FACTOR(s, r, dr) : sFixed)), sg = parts31(g * (mix == ANY ? FACTOR(s, g, dg) : sFixed));
+			Dots const sb = parts31(b * (mix == ANY ? FACTOR(s, b, db) : sFixed));
+			r = least(sr + parts31(dr * (mix == FIXED ? dFixed : FACTOR(d, r, dr)))), g = least(sg + parts31(dg * (mix == FIXED ? dFixed : FACTOR(d, g, dg))));
+			b = least(sb + parts31(db * (mix == FIXED ? dFixed : FACTOR(d, b, db))));
+		}
+		Dots mask = (Dots) ((Signed) s >> 15) | holes;
+		if (count - i < EIGHT) {
+			mask &= dotsLoad(some + EIGHT - (count - i));
+		}
+		dotsStore(to + i, dotsPick(mask, (s & SOLID) | r << 10 | g << 5 | b, d));
+	}
+}
+
 enum { WITH_TINT = 1, WITH_BLEND = 2, WITH_FLIP = 4, WITH_SLIP = 8 };
 
-static void rowDraw(uint16_t* to, const uint16_t* from, int count, const struct Blend* b, unsigned kind) {
-	switch (kind) {
-	case 0: dotsDraw(to, from, 1, count, b, false, false, false); break;
-	case WITH_TINT: dotsDraw(to, from, 1, count, b, true, false, false); break;
-	case WITH_BLEND: dotsDraw(to, from, 1, count, b, false, true, false); break;
-	case WITH_BLEND | WITH_TINT: dotsDraw(to, from, 1, count, b, true, true, false); break;
-	case WITH_FLIP: dotsDraw(to, from, -1, count, b, false, false, false); break;
-	case WITH_FLIP | WITH_TINT: dotsDraw(to, from, -1, count, b, true, false, false); break;
-	case WITH_FLIP | WITH_BLEND: dotsDraw(to, from, -1, count, b, false, true, false); break;
-	case WITH_FLIP | WITH_BLEND | WITH_TINT: dotsDraw(to, from, -1, count, b, true, true, false); break;
-	case WITH_SLIP | WITH_BLEND: case WITH_SLIP | WITH_BLEND | WITH_TINT: dotsDraw(to, from, 1, count, b, true, true, true); break;
-	default: dotsDraw(to, from, -1, count, b, true, true, true); break;
+static bool isFixed(const struct Factor* f) {
+	return !(f->source | f->destination);
+}
+
+// near: the dots next to the row, on either side, may not be there
+static void rowDraw(uint16_t* to, const uint16_t* from, int count, const struct Blend* b, unsigned kind, bool near) {
+	bool const flip = kind & WITH_FLIP;
+	intptr_t const apart = ((intptr_t) to - (intptr_t) from) / (intptr_t) sizeof(*to);
+	// Where it draws what it reads a little later, each dot has to be done by itself
+	if (kind & WITH_SLIP || near || (flip ? apart < 0 && apart > -2 * (count + EIGHT) : apart > 0 && apart < EIGHT)) {
+		dotsPlain(to, from, flip ? -1 : 1, count, b, kind & (WITH_TINT | WITH_SLIP), kind & WITH_BLEND, kind & WITH_SLIP);
+		return;
 	}
+	enum Mix const mix = !(kind & WITH_BLEND) ? REPLACES : !isFixed(&b->source) ? ANY : isFixed(&b->destination) ? FIXED : SOURCE_FIXED;
+#define ROW(m) case m: \
+		flip ? kind & WITH_TINT ? dotsDraw(to, from, count, b, true, true, m) : dotsDraw(to, from, count, b, true, false, m) \
+			: kind & WITH_TINT ? dotsDraw(to, from, count, b, false, true, m) : dotsDraw(to, from, count, b, false, false, m); \
+		break;
+	switch (mix) {
+	ROW(REPLACES)
+	ROW(FIXED)
+	ROW(SOURCE_FIXED)
+	ROW(ANY)
+	}
+#undef ROW
 }
 
 // --- Rectangles ---
@@ -116,12 +202,14 @@ static void rectangleDraw(uint16_t* dots, const struct Rectangle* q, const struc
 		return;  // (one that goes over the memory's right edge isn't drawn by MAME)
 	}
 	for (int y = top; y < bottom; y++) {
-		const uint16_t* const from = dots + ((q->fromY + (unsigned) (q->flipY ? q->height - 1 - y : y)) & (CV1K_HIGH - 1)) * CV1K_WIDE;
-		uint16_t* const to = dots + ((unsigned) (q->y + y) & (CV1K_HIGH - 1)) * CV1K_WIDE;
+		unsigned const fromY = (q->fromY + (unsigned) (q->flipY ? q->height - 1 - y : y)) & (CV1K_HIGH - 1), toY = (unsigned) (q->y + y) & (CV1K_HIGH - 1);
+		const uint16_t* const from = dots + fromY * CV1K_WIDE;
+		uint16_t* const to = dots + toY * CV1K_WIDE;
+		bool const near = fromY == 0 || fromY == CV1K_HIGH - 1 || toY == CV1K_HIGH - 1;  // (at the memory's ends)
 		for (int x = left; x < right;) {
 			int const fromX = (int) ((q->fromX + (unsigned) (q->flipX ? q->width - 1 - x : x)) & (CV1K_WIDE - 1)), toX = (q->x + x) & (CV1K_WIDE - 1);
 			int const count = smaller(right - x, smaller(CV1K_WIDE - toX, q->flipX ? fromX + 1 : CV1K_WIDE - fromX));
-			rowDraw(to + toX, from + fromX, count, b, q->kind);
+			rowDraw(to + toX, from + fromX, count, b, q->kind, near);
 			x += count;
 		}
 	}
