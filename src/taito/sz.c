@@ -13,6 +13,7 @@
 #include "sz.h"
 #include "../adc0808.h"
 #include "../eeprom.h"
+#include "../simd.h"
 #include "en.h"
 #include "tc0100scn.h"
 #include "tc0480scp.h"
@@ -627,22 +628,55 @@ static unsigned chosenLayers(struct Layer* to, const uint8_t* order) {
 // (Worked out from what the two games write there. MAME leaves this RAM alone and has rules of its own.)
 static uint8_t bright[LINES][WIDTH];
 
-static void mixed(const uint8_t* order) {
-	enum { SPRITE = 1, SMALL = 2, LARGE = 3, SMALL_DOT = 63 };
-	uint8_t const back = (uint8_t) tc0100Bottom(&tiles);
+// What that RAM says for what is in one place, and where to look for it: by the sprite's bits, the TC0620SCC's and the TC0480SCP's
+enum { SPRITE = 1, SMALL = 2, LARGE = 3, SMALL_DOT = 63 };
+struct Blend {
 	uint8_t seen[SPARE];
-	for (unsigned i = 0; i < SPARE; i++) {
-		seen[i] = (uint8_t) (board.other[i / 2] >> (i & 1 ? 0 : 8));
+	uint16_t sprite[16], small[8], large[32];
+};
+
+// A line of it. `to` has the sprites' dots, and `light` gets how bright each dot is.
+static void mixLine(const struct Blend* m, const uint8_t* sprite, const uint16_t* small, const uint8_t* smallBits, const uint16_t* large, const uint8_t* largeBits, uint16_t* to, uint8_t* light) {
+	_Static_assert(WIDTH % 8 == 0, "eight dots at a time");
+	typedef uint8_t Marks __attribute__((vector_size(8)));
+	uint64_t const ones = UINT64_C(0x0101010101010101);
+	for (int x = 0; x < WIDTH; x += 8) {
+		uint64_t a, b, c;
+		memcpy(&a, sprite + x, 8), memcpy(&b, smallBits + x, 8), memcpy(&c, largeBits + x, 8);
+		if (a == (a & 0xFF) * ones && b == (b & 0xFF) * ones && c == (c & 0xFF) * ones) {  // the same in all eight, but for whether the TC0620SCC's dots are clear
+			unsigned const at = m->sprite[a & 15] | m->small[b & 7] | m->large[c & 31];
+			unsigned const clear = m->seen[at], dot = m->seen[at | 2];
+			Dots const one = dotsLoad(small + x), where = (Dots) ((one & SMALL_DOT) != 0);
+			Dots const says = (where & (uint16_t) dot) | (~where & (uint16_t) clear), which = says & 15;
+			Dots const isSmall = (Dots) (which == SMALL), isLarge = (Dots) (which == LARGE);
+			dotsStore(to + x, dotsPick(isSmall, one, dotsPick(isLarge, dotsLoad(large + x), dotsLoad(to + x))));
+			Marks const lit = __builtin_convertvector((says >> 4) & ((Dots) (which == SPRITE) | isSmall | isLarge), Marks);
+			memcpy(light + x, &lit, sizeof(lit));
+			continue;
+		}
+		for (int i = x; i < x + 8; i++) {
+			unsigned const at = m->sprite[sprite[i] & 15] | m->small[smallBits[i] & 7] | (small[i] & SMALL_DOT ? 2 : 0) | m->large[largeBits[i] & 31];
+			unsigned const which = m->seen[at] & 15;
+			light[i] = which >= SPRITE && which <= LARGE ? m->seen[at] >> 4 : 0;
+			to[i] = which == SMALL ? small[i] : which == LARGE ? large[i] : to[i];
+		}
 	}
-	uint16_t spriteAt[16] = { 0 }, smallAt[8], largeAt[32] = { 0 };
+}
+
+static void mixed(const uint8_t* order) {
+	uint8_t const back = (uint8_t) tc0100Bottom(&tiles);
+	struct Blend mix = { { 0 }, { 0 }, { 0 }, { 0 } };
+	for (unsigned i = 0; i < SPARE; i++) {
+		mix.seen[i] = (uint8_t) (board.other[i / 2] >> (i & 1 ? 0 : 8));
+	}
 	for (unsigned i = 1; i < 16; i++) {
-		spriteAt[i] = (uint16_t) ((i >= 8 ? 3 : i >= 4 ? 2 : i >= 2) << 8 | 4);
+		mix.sprite[i] = (uint16_t) ((i >= 8 ? 3 : i >= 4 ? 2 : i >= 2) << 8 | 4);
 	}
 	for (unsigned i = 0; i < 8; i++) {
-		smallAt[i] = (uint16_t) ((i & 4 ? 1 : 2 + (i & 2 ? back ^ 1 : back)) << 6);
+		mix.small[i] = (uint16_t) ((i & 4 ? 1 : 2 + (i & 2 ? back ^ 1 : back)) << 6);
 	}
 	for (unsigned i = 1; i < 32; i++) {
-		largeAt[i] = (uint16_t) ((i & 16 ? 5 : 1 + order[i & 8 ? 3 : i & 4 ? 2 : i & 2 ? 1 : 0]) << 3 | 1);
+		mix.large[i] = (uint16_t) ((i & 16 ? 5 : 1 + order[i & 8 ? 3 : i & 4 ? 2 : i & 2 ? 1 : 0]) << 3 | 1);
 	}
 	memset(picture, 0, sizeof(picture));
 	memset(over, 0, sizeof(over));
@@ -657,12 +691,7 @@ static void mixed(const uint8_t* order) {
 			tc0480Line(&big, &hw.big, order[i], y, WIDTH, false, line[1], bits[1], (uint8_t) (1 << i));
 		}
 		tc0480Line(&big, &hw.big, TC0480_TEXT, y, WIDTH, false, line[1], bits[1], 16);
-		for (int x = 0; x < WIDTH; x++) {
-			unsigned const at = spriteAt[over[y][x] & 15] | smallAt[bits[0][x] & 7] | (line[0][x] & SMALL_DOT ? 2 : 0) | largeAt[bits[1][x] & 31];
-			unsigned const which = seen[at] & 15;
-			bright[y][x] = which >= SPRITE && which <= LARGE ? seen[at] >> 4 : 0;
-			picture[y][x] = which == SMALL ? line[0][x] : which == LARGE ? line[1][x] : picture[y][x];
-		}
+		mixLine(&mix, over[y], line[0], bits[0], line[1], bits[1], picture[y], bright[y]);
 	}
 }
 
