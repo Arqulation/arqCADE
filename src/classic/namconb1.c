@@ -13,7 +13,7 @@
 #include "namcoroz.h"
 #include "namcovideo.h"
 #include "turns.h"
-#include "../c352.h"
+#include "../namcoc352.h"
 #include "../c355.h"
 #include "../cpu37702.h"
 #include "../sets.h"
@@ -60,7 +60,7 @@ enum Event { CHIP_RUNS, CHIP_HELD };
 
 static struct {
 	struct Arc68020 cpu;
-	struct Arc37702 chip;
+	struct M37702 chip;
 	int64_t at[CPUS];                        // the same clocks, as if they ran at their own pace
 	struct Later later;
 	struct C352 voices;
@@ -92,7 +92,7 @@ static struct {
 	struct Turns turns;
 } hw;
 static struct Arc68020Bus bus;
-static struct Arc37702Bus chipBus;
+static struct M37702Bus chipBus;
 static struct ArcStream voices;
 static int running = -1;                     // which processor
 static int64_t eventAt;                      // or the time of what happens
@@ -236,7 +236,7 @@ static void spaceWrite(uint32_t at, uint32_t data, uint32_t mask) {
 // --- The C75 ---
 
 static void voicesTo(int64_t at) {
-	c352To(&board.voices, hw.said, hw.saidSize, at / VOICE, &voices, NULL);
+	arcC352To(&board.voices, hw.said, hw.saidSize, at / VOICE, &(struct ArcC352Out) { &voices, NULL });
 }
 static uint16_t chipRead(uint32_t at, uint16_t mask) {
 	(void) mask;
@@ -244,12 +244,12 @@ static uint16_t chipRead(uint32_t at, uint16_t mask) {
 		return 0;
 	}
 	voicesTo(units());
-	return c352Read(&board.voices, (at & 0xFFF) >> 1);
+	return arcC352Read(&board.voices, (at & 0xFFF) >> 1);
 }
 static void chipWrite(uint32_t at, uint16_t data, uint16_t mask) {
 	if (at >> 12 == CHIP_VOICES >> 12) {
 		voicesTo(units());
-		c352Write(&board.voices, (at & 0xFFF) >> 1, data, mask);
+		arcC352Write(&board.voices, (at & 0xFFF) >> 1, data, mask);
 	} else if (at >> 8 == SIGNAL >> 8) {
 		put(&board.shared[(at - CHIP_SHARED) >> 1], data, mask);
 		if (at == SIGNAL && data & 0x80) {       // its program leaves the 68EC020 a very short time to see this
@@ -420,7 +420,7 @@ static void happen(int64_t until) {
 		} else if (lineAt() <= at) {
 			lineBegins();
 		} else if (board.calls <= at) {
-			arc37702Ask(&board.chip, ARC_37702_INT0), arc37702Ask(&board.chip, ARC_37702_INT2);
+			arc37702Ask(&board.chip, M37702_INT0), arc37702Ask(&board.chip, M37702_INT2);
 			board.calls += CALLS;
 		} else {
 			board.wakes = INT64_MAX;
@@ -452,7 +452,7 @@ static void loadedState(void) {
 	arc37702Loaded(&board.chip);
 	board.at[MAIN] = paced(board.cpu.clock), board.at[CHIP] = board.chip.clock;
 	laterLoaded(&board.later);
-	c352Loaded(&board.voices);
+	arcC352Loaded(&board.voices);
 	arcStreamLoaded(&voices);
 	board.calls = board.calls < 0 || board.calls > CALLS ? CALLS : board.calls;
 	board.wakes = board.wakes < 0 || (board.wakes > FRAME && board.wakes != INT64_MAX) ? INT64_MAX : board.wakes;
@@ -590,7 +590,7 @@ static void power(void) {
 	running = CHIP;
 	arc37702Power(&board.chip, &chipBus);
 	running = -1;
-	c352Power(&board.voices);
+	arcC352Power(&board.voices);
 	arcStreamSet(&voices, (double) SECOND / VOICE, arcOutput.soundRate, 1.0);
 	board.wakes = INT64_MAX, board.random = 0x9D14ABD7;
 	board.late = arcMameLike;                    // (MAME's screens start at a blank that nobody is told of)
@@ -615,7 +615,7 @@ static void frame(void) {
 	arcStreamMix(&voices, sums, SAMPLES);
 	arcSoundFinish(sums, SAMPLES);
 
-	c352Frame(&board.voices, FRAME / VOICE);
+	arcC352Frame(&board.voices, FRAME / VOICE);
 	arc68020Frame(&board.cpu, (int64_t) FRAME / MAIN_CYCLE * arcCpuPercent / 100);
 	arc37702Frame(&board.chip, FRAME / CHIP_CYCLE);
 	board.at[MAIN] = paced(board.cpu.clock), board.at[CHIP] = board.chip.clock;

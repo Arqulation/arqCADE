@@ -25,7 +25,7 @@ file(GLOB ARC_SOURCES CONFIGURE_DEPENDS src/*.c src/*/*.c)
 add_library(arq_cade STATIC ${ARC_SOURCES})
 target_include_directories(arq_cade PUBLIC src PRIVATE arqulators/deps arqulators/deps/libchdr/deps/miniz-3.1.1)
 find_package(Threads REQUIRED)
-target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-m68020 arqulators-z80 PRIVATE arqulators-mcs48 arqulators-m6809 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
+target_link_libraries(arq_cade PUBLIC m Threads::Threads arqulators-m68k arqulators-m68020 arqulators-z80 arqulators-m37702 arqulators-c352 PRIVATE arqulators-mcs48 arqulators-m6809 arqulators-sh2 arqulators-disc miniz arqulators-archive arqulators-common
 	arqulators-opm arqulators-opn arqulators-ay8910 arqulators-sn76489 arqulators-msm6295 arqulators-multipcm arqulators-nec arqulators-opl arqulators-opll arqulators-qsound arqulators-sp0256 arqulators-tms9918 arqulators-upd7810 arqulators-v60 arqulators-arm arqulators-m6502)
 # (-O3: the boards' loops over the dots of a line in vectors, which -O2 leaves alone: 11 % less time on average over 24 games on an ARM handheld)
 # (-ffp-contract=off: arithmetic in doubles, as the V60's and the sound circuits', the same on every machine)

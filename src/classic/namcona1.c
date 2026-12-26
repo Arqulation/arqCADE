@@ -55,7 +55,7 @@ enum Event { MAIN_RUNS, CHIP_CALLED };
 
 static struct {
 	struct Arc68k cpu;
-	struct Arc37702 chip;
+	struct M37702 chip;
 	int64_t at;                              // the 68000's clock, as if it ran at its own pace
 	struct Later later;
 	struct C140 voices;
@@ -81,7 +81,7 @@ static struct {
 	struct Turns turns;
 } hw;
 static struct Arc68kBus bus;
-static struct Arc37702Bus chipBus;
+static struct M37702Bus chipBus;
 static struct ArcStream voices;
 static int running = -1;                     // which processor
 static int64_t eventAt;                      // or the time of what happens
@@ -551,7 +551,7 @@ static int64_t lineAt(void) {
 static void lineBegins(void) {                   // (as the picture counts: the blank's are the last ones before the frame's start)
 	unsigned const lets = board.allows ? (uint16_t) ~board.registers[UNASKED] : 0;
 	if (line == BLANK_LINE) {
-		arc37702Ask(&board.chip, ARC_37702_INT1);
+		arc37702Ask(&board.chip, M37702_INT1);
 		board.ram[0xF60 / 2] = 0;                // that the chip is ready, which its program doesn't say here
 		if (lets & 8) {
 			ask(4);
@@ -575,7 +575,7 @@ static void happen(int64_t until) {
 		if (!laterTake(&board.later, at, &one)) {
 			lineBegins();
 		} else if (one.what == CHIP_CALLED) {
-			arc37702Ask(&board.chip, ARC_37702_INT0);
+			arc37702Ask(&board.chip, M37702_INT0);
 		} else if (board.cpu.held) {
 			board.cpu.held = 0;
 			arc68kReset(&board.cpu, &bus);

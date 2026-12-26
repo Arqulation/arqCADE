@@ -21,8 +21,6 @@ src/bsmt2000.c and src/bsmt2000.h:
   src/devices/sound/bsmt2000.cpp                Copyright Aaron Giles
 src/c140.c and src/c140.h:
   src/devices/sound/c140.cpp                    Copyright R. Belmont
-src/c352.c and src/c352.h:
-  src/devices/sound/c352.cpp                    Copyright R. Belmont, superctr
 src/c355.c and src/c355.h:
   src/mame/shared/namco_c355spr.cpp             Copyright David Haywood, Phil Stroffolino, Bryan McPhail
 src/capcom/blktiger.c:
@@ -502,12 +500,6 @@ src/cpu37450.c:
   src/devices/cpu/m6502/m3745x.cpp              Copyright R. Belmont, Olivier Galibert
   src/devices/cpu/m6502/m740.cpp                Copyright Olivier Galibert
   src/devices/cpu/m6502/m6502.cpp               Copyright Olivier Galibert
-src/cpu37702.c:
-  src/devices/cpu/m37710/m37710.cpp             Copyright R. Belmont, Karl Stenerud
-  src/devices/cpu/m37710/m37710.h               Copyright R. Belmont, Karl Stenerud
-  src/devices/cpu/m37710/m37710cm.h             Copyright R. Belmont, Karl Stenerud
-  src/devices/cpu/m37710/m37710il.h             Copyright R. Belmont, Karl Stenerud
-  src/devices/cpu/m37710/m37710op.h             Copyright R. Belmont, Karl Stenerud
 src/cpu386.c and src/cpu386.h:
   src/devices/cpu/i386/cycles.h                 Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
   src/devices/cpu/i386/i386.cpp                 Copyright Ville Linde, Barry Rodewald, Carl, Philip Bennett
