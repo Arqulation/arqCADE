@@ -30,22 +30,6 @@ uint16_t tc0480Order(const struct Tc0480* t) {
 	return orders[t->control[CONTROL] >> 2 & 7];
 }
 
-static void textLine(const struct Tc0480* t, const struct Tc0480Rom* rom, int y, int width, uint16_t* line, uint8_t* over, uint8_t bit) {
-	bool const turned = t->control[CONTROL] & TURNED, wide = t->control[CONTROL] & WIDE;
-	unsigned const row = (unsigned) (turned ? 511 - (y - rom->y + t->control[TEXT_Y] + rom->textY) : y - rom->y - t->control[TEXT_Y] + rom->textY);
-	int const first = turned ? (wide ? -3 : -4) + rom->x + t->control[TEXT_X] + rom->textX : 3 + rom->x - t->control[TEXT_X] + rom->textX;
-	for (int i = 0; i < width; i++) {
-		unsigned const x = (unsigned) (turned ? 511 - (first + i) : first + i) & 511;
-		uint16_t const attribute = t->ram[0x6000 + (row >> 3 & 63) * 64 + (x >> 3)];
-		unsigned const tileX = attribute & 0x4000 ? ~x & 7 : x & 7, tileY = attribute & 0x8000 ? ~row & 7 : row & 7;
-		unsigned const dot = t->ram[0x7000 + (attribute & 0xFF) * 16 + tileY * 2 + (tileX >> 2)] >> (4 * (tileX & 3)) & 15;
-		if (dot) {
-			line[i] = (uint16_t) (rom->colors + ((attribute >> 8 & 0x3F) << 4 | dot));
-			over[i] |= bit;
-		}
-	}
-}
-
 enum { MOST = 512, TILE = 16, EIGHT = 8 };  // dots: of a line, of a tile, and at once
 
 static uint64_t turnedAround(uint64_t dots) {  // (a tile's row, whose left dot is the first byte's lower half)
@@ -58,6 +42,28 @@ static inline Dots eightOf(uint32_t dots) {
 	return ((Dots) { low, low, low, low, high, high, high, high } >> (Dots) { 0, 4, 8, 12, 0, 4, 8, 12 }) & 15;
 }
 
+static void textLine(const struct Tc0480* t, const struct Tc0480Rom* rom, int y, int width, uint16_t* line, uint8_t* over, uint8_t bit) {
+	bool const turned = t->control[CONTROL] & TURNED, wide = t->control[CONTROL] & WIDE;
+	unsigned const row = (unsigned) (turned ? 511 - (y - rom->y + t->control[TEXT_Y] + rom->textY) : y - rom->y - t->control[TEXT_Y] + rom->textY);
+	unsigned const first = (unsigned) (turned ? (wide ? -3 : -4) + rom->x + t->control[TEXT_X] + rom->textX : 3 + rom->x - t->control[TEXT_X] + rom->textX);
+	const uint16_t* const map = t->ram + 0x6000 + (row >> 3 & 63) * 64;
+	uint16_t room[MOST + EIGHT];
+	uint32_t any = 0;
+	unsigned const inside = first & 7, from = first & ~7u;
+	for (unsigned at = 0; at < inside + (unsigned) width; at += EIGHT) {
+		uint16_t const attribute = map[(turned ? ~(from + at) : from + at) >> 3 & 63];
+		const uint16_t* const two = t->ram + 0x7000 + (attribute & 0xFF) * 16 + (attribute & 0x8000 ? ~row & 7 : row & 7) * 2;
+		uint32_t dots = two[0] | (uint32_t) two[1] << 16;
+		any |= dots;
+		dots = !(attribute & 0x4000) == turned ? (uint32_t) (turnedAround(dots) >> 32) : dots;
+		Dots const eight = eightOf(dots);
+		dotsStore(room + at, (Dots) (eight != 0) & (eight + (uint16_t) (rom->colors + ((attribute >> 8 & 0x3F) << 4))));
+	}
+	if (any) {
+		dotsTake(line, over, room + inside, width, false, bit);
+	}
+}
+
 // Tiles, one after the other: 0 for a clear dot, unless all are seen
 struct Row {
 	const uint16_t* map;
@@ -65,18 +71,26 @@ struct Row {
 	bool turned, whole;
 };
 
-static void tilesDraw(const struct Tc0480Rom* rom, const struct Row* q, unsigned first, unsigned count, uint16_t* to) {
+// Gives false where every dot is clear and that is all there is to see: `to` isn't whole then.
+static bool tilesDraw(const struct Tc0480Rom* rom, const struct Row* q, unsigned first, unsigned count, uint16_t* to) {
+	uint64_t any = q->whole;
 	for (unsigned i = 0; i < count; i++, to += TILE) {
 		unsigned const at = (first + i) * TILE, tile = ((q->turned ? ~at : at) & q->columns) >> 4;
 		uint16_t const attribute = q->map[2 * tile], color = (uint16_t) (rom->colors + ((attribute & 0xFF) << 4));
 		unsigned const inside = attribute & 0x8000 ? ~q->row & 15 : q->row & 15;
 		uint64_t dots;
 		memcpy(&dots, rom->tiles + (q->map[2 * tile + 1] & 0x7FFFu) % rom->count * 128 + inside * 8, 8);
+		any |= dots;
+		if (!dots && !q->whole) {
+			memset(to, 0, TILE * sizeof(*to));
+			continue;
+		}
 		dots = !(attribute & 0x4000) == q->turned ? turnedAround(dots) : dots;
 		Dots const all = (Dots) { 0 } + (uint16_t) (q->whole ? 0xFFFF : 0), left = eightOf((uint32_t) dots), right = eightOf((uint32_t) (dots >> 32));
 		dotsStore(to, ((Dots) (left != 0) | all) & (left | color));
 		dotsStore(to + EIGHT, ((Dots) (right != 0) | all) & (right | color));
 	}
+	return any;
 }
 
 void tc0480Line(const struct Tc0480* t, const struct Tc0480Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
@@ -118,7 +132,9 @@ void tc0480Line(const struct Tc0480* t, const struct Tc0480Rom* rom, unsigned la
 		uint16_t room[MOST + 2 * TILE], dots[MOST];
 		unsigned const first = x >> 20, last = (unsigned) (((uint64_t) x + (uint64_t) step * (unsigned) (width - 1)) >> 20);
 		struct Row const q = { map + 2 * (row >> 4) * ((columns + 1) >> 4), row, columns, turned, whole };
-		tilesDraw(rom, &q, first, last - first + 1, room);
+		if (!tilesDraw(rom, &q, first, last - first + 1, room)) {
+			return;
+		}
 		uint32_t at = x & 0xFFFFF;
 		if (step == 0x10000) {
 			dotsTake(line, over, room + (at >> 16), width, whole, bit);
