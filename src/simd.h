@@ -94,10 +94,8 @@ static inline Dots dotsOver(Dots dots, uint16_t look, Dots below) {
 	return dotsPick((Dots) (dots != 0) & (Dots) (above >= (below & 0xF000)), above, below);
 }
 
-// Eight colors of 5 bits each, red the highest, as the picture has them
-static inline void dotsColors(uint32_t* to, Dots c) {
-	Dots const red = c >> 10 & 31, green = c >> 5 & 31, blue = c & 31;
-	Dots const high = red << 3 | red >> 2, low = (green << 3 | green >> 2) << 8 | blue << 3 | blue >> 2;
+// Eight dots of the picture by their halves: blue and green, and red
+static inline void dotsPixels(uint32_t* to, Dots low, Dots high) {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #ifdef __clang__
 	Dots const one = __builtin_shufflevector(low, high, 0, 8, 1, 9, 2, 10, 3, 11), two = __builtin_shufflevector(low, high, 4, 12, 5, 13, 6, 14, 7, 15);
@@ -112,6 +110,13 @@ static inline void dotsColors(uint32_t* to, Dots c) {
 #endif
 }
 
+// Eight colors of 5 bits each, red the highest, as the picture has them
+static inline void dotsColors(uint32_t* to, Dots c) {
+	Dots const red = c >> 10 & 31, green = c >> 5 & 31, blue = c & 31;
+	Dots const high = red << 3 | red >> 2, low = (green << 3 | green >> 2) << 8 | blue << 3 | blue >> 2;
+	dotsPixels(to, low, high);
+}
+
 // Eight dots the other way around
 static inline Dots dotsReversed(Dots d) {
 #ifdef __clang__
@@ -119,6 +124,31 @@ static inline Dots dotsReversed(Dots d) {
 #else
 	return __builtin_shuffle(d, (Dots) { 7, 6, 5, 4, 3, 2, 1, 0 });
 #endif
+}
+
+// A line's dots over what is there: all of them, or those that aren't 0; and a bit in `over` for each that is taken
+static inline void dotsTake(uint16_t* restrict line, uint8_t* restrict over, const uint16_t* restrict from, int width, bool whole, uint8_t bit) {
+	typedef uint8_t Marks __attribute__((vector_size(8)));
+	if (whole) {
+		memcpy(line, from, (size_t) width * sizeof(*line));
+		for (int i = 0; i < width; i++) {
+			over[i] |= bit;
+		}
+		return;
+	}
+	int i = 0;
+	for (; i + 8 <= width; i += 8) {
+		Dots const dots = dotsLoad(from + i), seen = (Dots) (dots != 0);
+		Marks marks;
+		memcpy(&marks, over + i, sizeof(marks));
+		marks |= __builtin_convertvector(seen, Marks) & bit;
+		memcpy(over + i, &marks, sizeof(marks));
+		dotsStore(line + i, dotsPick(seen, dots, dotsLoad(line + i)));
+	}
+	for (; i < width; i++) {
+		line[i] = from[i] ? from[i] : line[i];
+		over[i] |= from[i] ? bit : 0;
+	}
 }
 
 #endif

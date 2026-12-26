@@ -79,31 +79,6 @@ static void tilesDraw(const struct Tc0480Rom* rom, const struct Row* q, unsigned
 	}
 }
 
-typedef uint8_t Marks __attribute__((vector_size(8)));  // of eight dots
-
-static void lineTake(uint16_t* restrict line, uint8_t* restrict over, const uint16_t* restrict from, int width, bool whole, uint8_t bit) {
-	if (whole) {
-		memcpy(line, from, (size_t) width * sizeof(*line));
-		for (int i = 0; i < width; i++) {
-			over[i] |= bit;
-		}
-		return;
-	}
-	int i = 0;
-	for (; i + EIGHT <= width; i += EIGHT) {
-		Dots const dots = dotsLoad(from + i), seen = (Dots) (dots != 0);
-		Marks marks;
-		memcpy(&marks, over + i, sizeof(marks));
-		marks |= __builtin_convertvector(seen, Marks) & bit;
-		memcpy(over + i, &marks, sizeof(marks));
-		dotsStore(line + i, dotsPick(seen, dots, dotsLoad(line + i)));
-	}
-	for (; i < width; i++) {
-		line[i] = from[i] ? from[i] : line[i];
-		over[i] |= from[i] ? bit : 0;
-	}
-}
-
 void tc0480Line(const struct Tc0480* t, const struct Tc0480Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
 	if (layer == TC0480_TEXT) {
 		textLine(t, rom, y, width, line, over, bit);
@@ -146,13 +121,13 @@ void tc0480Line(const struct Tc0480* t, const struct Tc0480Rom* rom, unsigned la
 		tilesDraw(rom, &q, first, last - first + 1, room);
 		uint32_t at = x & 0xFFFFF;
 		if (step == 0x10000) {
-			lineTake(line, over, room + (at >> 16), width, whole, bit);
+			dotsTake(line, over, room + (at >> 16), width, whole, bit);
 			return;
 		}
 		for (int i = 0; i < width; i++, at += step) {
 			dots[i] = room[at >> 16];
 		}
-		lineTake(line, over, dots, width, whole, bit);
+		dotsTake(line, over, dots, width, whole, bit);
 		return;
 	}
 	unsigned tile = ~0u;

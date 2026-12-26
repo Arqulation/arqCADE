@@ -808,15 +808,27 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 		if (some) {
 			Dots const seen = dotsLoad(sprites + i), dots = seen & (uint16_t) x->spriteMask;
 			struct Seen one = { .over = all(1u << (SPRITES + 8)), .overSprites = all(0) };
-			uint16_t groups[8], place[8], color[8], bit[8];
-			dotsStore(groups, seen >> (uint16_t) x->groupShift & (uint16_t) x->groupMask);
-			dotsStore(color, dots);
-			for (unsigned k = 0; k < 8; k++) {
-				const struct Mixed* const m = &x->sprites[groups[k]];
-				place[k] = (uint16_t) (m->place << 2 | m->offset), bit[k] = (uint16_t) (1u << groups[k]);
-				color[k] = (uint16_t) ((m->colors + (color[k] >> m->shift & 0xFFF0) + (color[k] & 15)) & (S32_COLORS - 1));
+			// Mostly they are all of the same group, but for those that are nothing at all: FFFF
+			Dots const which = seen >> (uint16_t) x->groupShift & (uint16_t) x->groupMask;
+			uint64_t const half = look[look[0] == UINT64_MAX];
+			unsigned const common = (unsigned) (half >> (__builtin_ctzll(~half) & 48) & 0xFFFF) >> x->groupShift & x->groupMask;
+			Dots const others = (Dots) (which != (uint16_t) common) & (Dots) (seen != 0xFFFF);
+			uint64_t other[2];
+			memcpy(other, &others, sizeof(other));
+			if (!(other[0] | other[1])) {
+				const struct Mixed* const m = &x->sprites[common];
+				one.look = all((unsigned) m->place << 2 | m->offset), one.color = places(m, dots), group = all(1u << common);
+			} else {
+				uint16_t groups[8], place[8], color[8], bit[8];
+				dotsStore(groups, which);
+				dotsStore(color, dots);
+				for (unsigned k = 0; k < 8; k++) {
+					const struct Mixed* const m = &x->sprites[groups[k]];
+					place[k] = (uint16_t) (m->place << 2 | m->offset), bit[k] = (uint16_t) (1u << groups[k]);
+					color[k] = (uint16_t) ((m->colors + (color[k] >> m->shift & 0xFFF0) + (color[k] & 15)) & (S32_COLORS - 1));
+				}
+				one.look = dotsLoad(place), one.color = dotsLoad(color), group = dotsLoad(bit);
 			}
-			one.look = dotsLoad(place), one.color = dotsLoad(color), group = dotsLoad(bit);
 			Dots const there = (Dots) ((seen & 0x7FFF) != 0x7FFF), dark = there & (Dots) ((dots & 0x7FFE) == (uint16_t) x->shadowDot);
 			Dots const front = there & ~dark & above(one.look, first.look);
 			if (blending) {
@@ -852,11 +864,7 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 			Signed const one = some ? (Signed) dotsPick(shadow, (Dots) (c[n] >> 1), (Dots) c[n]) : c[n];
 			shown[n] = adding ? bright(one) : (Dots) one;
 		}
-		uint16_t low[8], high[8];
-		dotsStore(low, shown[1] << 11 | shown[2] << 3), dotsStore(high, shown[0] << 3 | shown[1] >> 5);
-		for (unsigned k = 0; k < 8; k++) {
-			out[i + (int) k] = low[k] | (uint32_t) high[k] << 16;
-		}
+		dotsPixels(out + i, shown[1] << 11 | shown[2] << 3, shown[0] << 3 | shown[1] >> 5);
 	}
 }
 

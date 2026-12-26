@@ -7,9 +7,12 @@
 
 #include "tc0100scn.h"
 
+#include "../simd.h"
+
 #include <stddef.h>
 
 enum { WIDE = 0x10, TURNED = 1 };
+enum { MOST = 1024, EIGHT = 8 };  // dots: of a line, and of a tile
 
 bool tc0100RomSet(struct Tc0100Rom* rom, const uint8_t* tiles, uint32_t size, bool oneBit) {
 	rom->tiles = tiles, rom->count = size / (oneBit ? 8 : 32), rom->oneBit = oneBit;
@@ -22,7 +25,7 @@ void tc0100Write(struct Tc0100* t, unsigned n, uint16_t data, uint16_t mask) {
 
 // Eight dots of a tile, the left one in the upper four bits
 static uint32_t romDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row) {
-	code %= rom->count;
+	code = code < rom->count ? code : code % rom->count;
 	if (!rom->oneBit) {
 		const uint8_t* const p = rom->tiles + code * 32 + row * 4;
 		return (uint32_t) p[0] << 24 | (uint32_t) p[1] << 16 | (uint32_t) p[2] << 8 | p[3];
@@ -54,11 +57,6 @@ static uint32_t textDots(uint16_t word) {
 	return dots;
 }
 
-static uint32_t backwards(uint32_t dots) {
-	dots = __builtin_bswap32(dots);
-	return (dots >> 4 & 0x0F0F0F0F) | (dots & 0x0F0F0F0F) << 4;
-}
-
 static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit, bool six) {
 	unsigned const shift = six ? 6 : 4;  // from a color's number to its first dot's
 	bool const wide = t->control[6] & WIDE, turned = t->control[7] & TURNED, text = layer == TC0100_TEXT;
@@ -82,41 +80,43 @@ static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t,
 		x -= t->ram[(wide ? 0x8000 : 0x6000) + layer * 0x200 + (screenY & 0x1FF)];
 		column = layer ? t->ram + (wide ? 0x8400 : 0x7000) : NULL;
 	}
-	int const step = turned ? -1 : 1;
-	int at = turned ? width - 1 : 0;
-	for (int left = width; left > 0;) {
-		unsigned const cx = x & columns, tileX = cx >> 3, inside = cx & 7;
+	// Whole tiles, one after the other: 0 for a clear dot, unless all are drawn
+	uint16_t room[MOST + EIGHT], back[MOST];
+	unsigned const inside = x & 7;
+	Dots const all = (Dots) { 0 } + (uint16_t) (whole ? 0xFFFF : 0);
+	x &= ~7u;
+	for (unsigned at = 0; at < inside + (unsigned) width; at += EIGHT) {
+		unsigned const tileX = ((x + at) & columns) >> 3;
 		unsigned const cy = (row - (column ? column[tileX & 127] : 0u)) & rows;
 		unsigned const place = (cy >> 3) * ((columns + 1) >> 3) + tileX;
 		uint16_t const attribute = text ? map[place] : map[2 * place];
 		unsigned const tileY = attribute & 0x8000 ? ~cy & 7 : cy & 7;
-		uint32_t dots, high = 0;
+		bool const straight = !(attribute & 0x4000);
+		Dots dots;
 		uint16_t color;
 		if (text) {
-			dots = textDots(characters[(attribute & 0xFF) * 8 + tileY]);
+			dots = dotsOf(textDots(characters[(attribute & 0xFF) * 8 + tileY]), straight);
 			color = (uint16_t) (rom->colors[layer] + ((attribute >> 8 & 0x3F) << shift));
 		} else {
 			uint16_t const code = map[2 * place + 1];
-			dots = romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY);
-			high = six ? highDots(rom, code, tileY) : 0;
+			dots = dotsOf(romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY), straight);
+			dots = six ? dots | dotsOf(highDots(rom, code, tileY), straight) << 4 : dots;
 			color = (uint16_t) (rom->colors[layer] + ((attribute & 0xFF) << shift));
 		}
-		if (attribute & 0x4000) {
-			dots = backwards(dots), high = six ? backwards(high) : 0;
-		}
-		dots <<= 4 * inside, high <<= 4 * inside;
-		int const some = (int) (8 - inside) < left ? (int) (8 - inside) : left;
-		if (dots || high || whole) {
-			for (int i = 0, to = at; i < some; i++, to += step, dots <<= 4, high <<= 4) {
-				unsigned const dot = dots >> 28 | (six ? high >> 28 << 4 : 0);
-				if (dot || whole) {
-					line[to] = color + (uint16_t) dot;
-					over[to] |= bit;
-				}
-			}
-		}
-		at += step * some, x += (unsigned) some, left -= some;
+		dotsStore(room + at, ((Dots) (dots != 0) | all) & (dots + color));
 	}
+	const uint16_t* from = room + inside;
+	if (turned) {
+		int i = 0;
+		for (; i + EIGHT <= width; i += EIGHT) {
+			dotsStore(back + i, dotsReversed(dotsLoad(from + width - EIGHT - i)));
+		}
+		for (; i < width; i++) {
+			back[i] = from[width - 1 - i];
+		}
+		from = back;
+	}
+	dotsTake(line, over, from, width, whole, bit);
 }
 
 void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
