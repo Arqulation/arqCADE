@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later */
 
 #include "cpush3.h"
+#include "cpush3ops.h"
+#include "sh3jit.h"
 #include "waits.h"
 
 #include <stddef.h>
@@ -15,6 +17,7 @@ enum {
 	EVENT_TRAPA = 0x160, EVENT_ILLEGAL = 0x180, EVENT_SLOT = 0x1A0, EVENT_ADDRESS = 0x0E0,
 	PHYSICAL = 0x1FFFFFFF, SDRAM = 0x0C000000, SDRAM_AREA = 3, SDRAM_ROW = 1024,
 	VALID = 1, DIRTY = 2,
+	FAR = 8,                             // the jumps that such a loop may take to come round
 	NEAR = 64,                           // a jump back by no more than this may be a loop that waits
 };
 // The registers, from FFFFFE00 on
@@ -33,6 +36,9 @@ enum {
 
 static const int64_t NEVER = INT64_MAX;
 static struct ArcSh3* self;
+static uint8_t noCode[SH3_MAP];
+uint8_t* sh3Code = noCode;
+bool sh3JitOn = true;
 static const struct ArcSh3Bus* bus;
 static int64_t now, stopAt;          // the time, while something outside the interpreter runs; when it ends its run
 static int64_t steady, answerUntil;  // until when everything that was asked stays as it is, and the last of it
@@ -246,7 +252,7 @@ static void statusSet(struct ArcSh3* p, uint32_t sr) {
 		}
 	}
 	p->sr = sr & SR_BITS;
-	stopAt = INT64_MIN;  // (an interrupt that waited may be let in)
+	stopAt = wanted(p) || bus->flat ? INT64_MIN : stopAt;  // (an interrupt that waited may be let in)
 }
 
 static void enter(struct ArcSh3* p, unsigned vector, uint32_t back) {
@@ -345,6 +351,12 @@ static uint32_t busRead(uint32_t address, int size) {
 	return at >> 26 == 0 ? bus->rom[(at & (bus->romSize - 1)) / 4] >> turn & mask : bus->read(at, size);
 }
 
+static inline void written(uint32_t at, unsigned size) {  // (in area 3: was there a program?)
+	if (__builtin_expect(sh3Code[sh3CodeAt(at)], 0)) {
+		sh3JitWritten(at, size);
+	}
+}
+
 static void busWrite(uint32_t address, uint32_t data, int size) {
 	uint32_t const at = address & PHYSICAL;
 	if (at - SDRAM < bus->ramSize) {
@@ -352,6 +364,7 @@ static void busWrite(uint32_t address, uint32_t data, int size) {
 		uint32_t const mask = (size == 4 ? 0xFFFFFFFF : (1u << size * 8) - 1) << turn;
 		uint32_t* const word = &bus->ram[(at - SDRAM) / 4];
 		*word = (*word & ~mask) | (data << turn & mask);
+		written((at - SDRAM) & ~3u, 4);
 	} else if (at >> 26) {
 		bus->write(at, data, size);
 	}
@@ -551,21 +564,6 @@ static void macWord(struct ArcSh3* p, int32_t product) {
 	}
 }
 
-#define INSTRUCTIONS(X) \
-	X(STC_SR) X(STC_GBR) X(STC_VBR) X(STC_SSR) X(STC_SPC) X(STC_BANK) X(PREF) X(MOVB_S0) X(MOVW_S0) X(MOVL_S0) X(MULL) X(CLRT) X(SETT) X(CLRMAC) \
-	X(CLRS) X(SETS) X(NOP) X(DIV0U) X(MOVT) X(STS_MACH) X(STS_MACL) X(STS_PR) X(MOVB_L0) X(MOVW_L0) X(MOVL_L0) X(MACL) X(MOVL_S4) X(MOVL_L4) \
-	X(MOVB_S) X(MOVW_S) X(MOVL_S) X(MOVB_M) X(MOVW_M) X(MOVL_M) X(DIV0S) X(TST) X(AND) X(XOR) X(OR) X(CMPSTR) X(XTRCT) X(MULUW) X(MULSW) \
-	X(CMPEQ) X(CMPHS) X(CMPGE) X(CMPHI) X(CMPGT) X(DIV1) X(DMULUL) X(DMULSL) X(SUB) X(SUBC) X(SUBV) X(ADD) X(ADDC) X(ADDV) \
-	X(SHLL) X(SHLR) X(SHAR) X(DT) X(CMPPZ) X(CMPPL) X(ROTL) X(ROTR) X(ROTCL) X(ROTCR) X(SHLL2) X(SHLL8) X(SHLL16) X(SHLR2) X(SHLR8) X(SHLR16) \
-	X(SHAD) X(SHLD) X(STSL_MACH) X(STSL_MACL) X(STSL_PR) X(STCL_SR) X(STCL_GBR) X(STCL_VBR) X(STCL_SSR) X(STCL_SPC) X(STCL_BANK) \
-	X(LDSL_MACH) X(LDSL_MACL) X(LDSL_PR) X(LDCL_SR) X(LDCL_GBR) X(LDCL_VBR) X(LDCL_SSR) X(LDCL_SPC) X(LDCL_BANK) X(LDS_MACH) X(LDS_MACL) X(LDS_PR) \
-	X(LDC_SR) X(LDC_GBR) X(LDC_VBR) X(LDC_SSR) X(LDC_SPC) X(LDC_BANK) X(TAS) X(MACW) X(MOVB_L) X(MOVW_L) X(MOVL_L) X(MOV) X(MOVB_P) X(MOVW_P) \
-	X(MOVL_P) X(NOT) X(SWAPB) X(SWAPW) X(NEGC) X(NEG) X(EXTUB) X(EXTUW) X(EXTSB) X(EXTSW) X(ADDI) X(MOVW_PC) X(MOVL_PC) X(MOVI) \
-	X(MOVB_S4) X(MOVW_S4) X(MOVB_L4) X(MOVW_L4) X(CMPEQI) X(MOVB_SG) X(MOVW_SG) X(MOVL_SG) X(MOVB_LG) X(MOVW_LG) X(MOVL_LG) X(MOVA) \
-	X(TSTI) X(ANDI) X(XORI) X(ORI) X(TSTB) X(ANDB) X(XORB) X(ORB)
-#define JUMPS(X) X(ILLEGAL) X(BSRF) X(BRAF) X(RTS) X(SLEEP) X(RTE) X(JSR) X(JMP) X(BT) X(BF) X(BTS) X(BFS) X(BRA) X(BSR) X(TRAPA)
-#define NUMBER(name) I_##name,
-enum { INSTRUCTIONS(NUMBER) JUMPS(NUMBER) I_ALL };
 static uint8_t kinds[0x10000];
 
 static uint8_t kindOf(unsigned op) {
@@ -667,6 +665,9 @@ static inline bool store(struct ArcSh3* p, uint32_t address, uint32_t data, int 
 			changes = ((const uint8_t*) ram)[at ^ 3] != (uint8_t) data;
 			((uint8_t*) ram)[at ^ 3] = (uint8_t) data;
 		}
+		if (changes) {
+			written(at & ~3u, 4);
+		}
 		return changes;
 	}
 	now = *clock - bus->flat, p->pc = pc;
@@ -710,7 +711,8 @@ static __attribute__((noinline)) int countsDown(const uint32_t* code, uint32_t c
 
 // Runs until stopAt, or something that has to be looked at. It ends only between instructions that lie in different lines of the cache, and at jumps
 // (flat: between any two, but for a jump and its slot).
-static void execute(struct ArcSh3* p) {
+// inside: it goes on within a line, where the recompiler left it
+static void execute(struct ArcSh3* p, bool inside) {
 	#define LABEL(name) [I_##name] = &&n_##name,
 	#define SLOT_LABEL(name) [I_##name] = &&s_##name,
 	#define SLOT_JUMP(name) [I_##name] = &&slotIllegal,
@@ -729,7 +731,16 @@ static void execute(struct ArcSh3* p) {
 	int64_t loopBack = 0, loopCharged = 0;  // and what the bus was at
 	uint32_t loopArea = 0, loopRow = 0;
 	bool loopKnown = false;
+	bool const compiles = sh3JitOn && sh3JitWorks() && !bus->flat;
+	unsigned away = compiles && sh3JitWaits(pc) ? 0 : FAR;  // with a recompiler: the jumps since the start of a loop that may only wait
 	asked = true;
+	if (inside) {
+		uint32_t const at = pc & PHYSICAL;
+		bool const isRam = at - SDRAM < ramSize;  // (it is in one of the two)
+		codeFirst = isRam ? pc - (at - SDRAM) : pc & ~(bus->romSize - 1), codeSize = isRam ? ramSize : bus->romSize;
+		code = isRam ? ram : bus->rom;
+		goto fetch;
+	}
 
 line:
 	if (__builtin_expect(clock >= stopAt, 0)) {
@@ -754,6 +765,7 @@ line:
 		codeLine = pc >> 29 == 5 || bus->flat ? 0 : 15;
 	}
 	touch(p, pc, 0, &clock);
+fetch:
 	op = FETCH(pc);
 	pc += 2;
 	clock++;
@@ -883,6 +895,9 @@ jump:
 						turns = 0;
 					}
 				}
+				if (turns > 0 && compiles) {
+					sh3JitWaited(target);
+				}
 				clock += turns * once, p->backUntil += turns * back, p->chargedAt += turns * charged;
 			}
 			memcpy(loopR, r, sizeof(loopR)), memcpy(loopOthers, p->bank, sizeof(loopOthers));
@@ -892,6 +907,12 @@ jump:
 		}
 	}
 	pc = target;
+	if (compiles) {  // but for the loops that wait, compiled code goes on from here
+		away = sh3JitWaits(pc) ? 0 : away + 1;
+		if (away > FAR) {
+			goto leave;
+		}
+	}
 	goto line;
 
 leave:
@@ -916,6 +937,7 @@ void arcSh3Power(struct ArcSh3* p, const struct ArcSh3Bus* b) {
 	put(p->low + BCR2, 0x3FF0, 2), put(p->low + WCR1, 0x3FF3, 2), put(p->low + WCR2, 0xFFFF, 2), put(p->low + FRQCR, 0x0102, 2);
 	put(p->high + ICR1, 0x4000, 2);
 	costsSet();
+	sh3JitForget();
 }
 
 void arcSh3Run(struct ArcSh3* p, const struct ArcSh3Bus* b, int64_t until) {
@@ -931,7 +953,7 @@ void arcSh3Run(struct ArcSh3* p, const struct ArcSh3Bus* b, int64_t until) {
 			eventsTo(p->clock);
 			if (bus->flat && !wasWanted && wanted(p) && !p->sleeping) {  // (MAME runs one more instruction before what a timer or a transfer asks for)
 				stopAt = p->clock + 1;
-				execute(p);
+				execute(p, false);
 				continue;
 			}
 		}
@@ -942,7 +964,10 @@ void arcSh3Run(struct ArcSh3* p, const struct ArcSh3Bus* b, int64_t until) {
 		if (p->sleeping) {
 			p->clock = stopAt > p->clock ? stopAt : p->clock;
 		} else {
-			execute(p);
+			bool inside = false;
+			if (bus->flat || !sh3JitRun(p, bus, &inside)) {
+				execute(p, inside);
+			}
 		}
 	}
 	now = p->clock;
@@ -975,6 +1000,7 @@ void arcSh3Frame(struct ArcSh3* p, int64_t clocks) {
 void arcSh3Loaded(struct ArcSh3* p, const struct ArcSh3Bus* b) {
 	self = p, bus = b;
 	costsSet();
+	sh3JitLoaded();
 }
 
 int64_t arcSh3Now(void) {
@@ -991,4 +1017,38 @@ void arcSh3Stop(void) {
 
 void arcSh3Steady(int64_t until) {
 	answerUntil = until;
+}
+
+// --- For the recompiler
+
+uint8_t arcSh3Kind(unsigned op) {
+	return kinds[op];
+}
+
+int64_t sh3Limit(void) {
+	return stopAt;
+}
+
+uint32_t sh3Load(struct ArcSh3* p, uint32_t address, int size, uint32_t pc, int64_t* clock) {
+	return load(p, address, size, bus->ram, bus->ramSize, clock, pc);
+}
+
+void sh3Store(struct ArcSh3* p, uint32_t address, uint32_t data, int size, uint32_t pc, int64_t* clock) {
+	store(p, address, data, size, bus->ram, bus->ramSize, clock, pc);
+}
+
+bool sh3Status(struct ArcSh3* p, uint32_t sr) {
+	if (((p->sr & (SR_MD | SR_RB)) == (SR_MD | SR_RB)) != ((sr & (SR_MD | SR_RB)) == (SR_MD | SR_RB))) {
+		return false;
+	}
+	statusSet(p, sr);
+	return true;
+}
+
+void sh3Line(struct ArcSh3* p, uint32_t pc, int64_t* clock) {
+	touch(p, pc, 0, clock);
+}
+
+void sh3Prefetch(struct ArcSh3* p, uint32_t address, int64_t clock) {
+	prefetch(p, address, clock);
 }
