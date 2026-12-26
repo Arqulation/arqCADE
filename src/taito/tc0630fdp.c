@@ -462,20 +462,50 @@ static void colorsShown(uint32_t* restrict to, const uint16_t* restrict from, bo
 	}
 }
 
+enum { EIGHT = 8, WHOLE = 8 };  // dots at once; and the share that is all of a color
+
 static void colorsMixed(const struct Mix* m, const uint32_t* restrict colors, uint32_t* restrict to) {
-	uint32_t front[WIDTH], back[WIDTH];
-	for (int x = 0; x < WIDTH; x++) {
-		front[x] = colors[m->front[x] & (TC0630_COLORS - 1)], back[x] = colors[m->back[x] & (TC0630_COLORS - 1)];
+	for (int x = 0; x < WIDTH; x += EIGHT) {
+		Dots const shareFront = dotsLoad(m->frontShare + x), shareBack = dotsLoad(m->backShare + x), front = dotsLoad(m->front + x), back = dotsLoad(m->back + x);
+		Dots const single = ((Dots) (shareFront == WHOLE) & (Dots) (shareBack == 0)) | ((Dots) (shareFront == 0) & (Dots) (shareBack == WHOLE));
+		uint16_t which[2][EIGHT], shares[2][EIGHT];
+		if (!dotsAny(~single)) {  // (most are: one color, as it is)
+			dotsStore(which[0], dotsPick((Dots) (shareBack == 0), front, back) & (TC0630_COLORS - 1));
+			for (unsigned i = 0; i < EIGHT; i++) {
+				to[x + (int) i] = colors[which[0][i]];
+			}
+			continue;
+		}
+		dotsStore(which[0], front & (TC0630_COLORS - 1)), dotsStore(which[1], back & (TC0630_COLORS - 1));
+		dotsStore(shares[0], shareFront), dotsStore(shares[1], shareBack);
+		uint32_t one[EIGHT], other[EIGHT];
+		for (unsigned i = 0; i < EIGHT; i++) {
+			one[i] = colors[which[0][i]], other[i] = colors[which[1][i]];
+		}
+		for (unsigned i = 0; i < EIGHT; i++) {
+			uint32_t const first = shares[0][i], second = shares[1][i];
+			uint32_t outer = ((one[i] & 0xFF00FF) * first + (other[i] & 0xFF00FF) * second) >> 3 & 0x1FF01FF;
+			uint32_t inner = ((one[i] >> 8 & 0xFF) * first + (other[i] >> 8 & 0xFF) * second) >> 3;
+			uint32_t const over = outer & 0x1000100;
+			outer = (outer | (over - (over >> 8))) & 0xFF00FF;
+			inner = inner > 255 ? 255 : inner;
+			to[x + (int) i] = outer | inner << 8;
+		}
 	}
-	for (int x = 0; x < WIDTH; x++) {
-		uint32_t const a = m->frontShare[x], b = m->backShare[x];
-		uint32_t two = ((front[x] & 0xFF00FF) * a + (back[x] & 0xFF00FF) * b) >> 3 & 0x1FF01FF;
-		uint32_t one = ((front[x] >> 8 & 0xFF) * a + (back[x] >> 8 & 0xFF) * b) >> 3;
-		uint32_t const over = two & 0x1000100;
-		two = (two | (over - (over >> 8))) & 0xFF00FF;
-		one = one > 255 ? 255 : one;
-		to[x] = two | one << 8;
+}
+
+// Which of the four groups the sprites' dots of a line are from, a bit each
+static unsigned groupsIn(const uint16_t* dots) {
+	Dots all = { 0 };
+	for (int x = 0; x < WIDTH; x += EIGHT) {
+		Dots const dot = dotsLoad(dots + x);
+		all |= (Dots) (dot != 0) & ((Dots) { 1, 1, 1, 1, 1, 1, 1, 1 } << (dot >> 10 & 3));
 	}
+	unsigned groups = 0;
+	for (unsigned i = 0; i < EIGHT; i++) {
+		groups |= all[i];
+	}
+	return groups;
 }
 
 static void coarse(uint16_t* to, const uint16_t* from, unsigned hold) {  // (from: with its margin)
@@ -510,6 +540,8 @@ static void mixed(struct Show* s, const struct Line* l, const int32_t* down, uns
 	for (int x = 0; x < WIDTH; x++) {
 		m->backShare[x] = 8, m->how[x] = NOTHING, m->back[x] = l->back;
 	}
+	unsigned groups = 0;
+	bool counted = false;
 	for (unsigned i = 0; i < n; i++) {
 		unsigned const which = order[i];
 		const struct Look* const look = looks[i];
@@ -533,6 +565,10 @@ static void mixed(struct Show* s, const struct Line* l, const int32_t* down, uns
 		} else {
 			group = (int) which - FIELDS;
 			dots = s->t->drawn[screen];
+			groups = counted ? groups : groupsIn(dots), counted = true;
+			if (!(groups >> group & 1)) {
+				continue;
+			}
 			if (isCoarse) {
 				memset(room, 0, MARGIN * sizeof(room[0]));
 				memcpy(room + MARGIN, dots, WIDTH * sizeof(room[0]));
