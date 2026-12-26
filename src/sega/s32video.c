@@ -9,8 +9,13 @@
 #include "../simd.h"
 #include "../strips.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef __aarch64__
+#include <arm_neon.h>
+#endif
 
 enum { TEXT, ZOOM0, ZOOM1, ROWS2, ROWS3, DOTS, SPRITES, BACKGROUND, LAYERS };
 enum { RECTS = 5, WRAP = 1024 };
@@ -102,6 +107,50 @@ static int smaller(int a, int b) {
 }
 
 // How many entries of the list it takes besides its own
+// --- A sprite's rows of 4-bit dots ---
+
+enum { EIGHT = 8, ROW = 1024 + EIGHT };
+struct Dots16 {                  // what each of the 16 dots gives
+	uint16_t colors[16];
+	uint8_t inner[16], outer[16];  // FF for one that is seen: of a longword's inner six, and of its first and last
+};
+struct Row {
+	uint16_t dots[ROW], seen[ROW];  // seen: FFFF or 0
+};
+
+static void eightDecode(uint32_t word, const struct Dots16* t, uint16_t* dots, uint16_t* seen) {  // (the first is the word's highest)
+#ifdef __aarch64__
+	static const uint8_t ends[8] = { 0xFF, 0, 0, 0, 0, 0, 0, 0xFF };
+	uint8x8_t const pairs = vrev32_u8(vreinterpret_u8_u32(vdup_n_u32(word)));
+	uint8x8_t const which = vzip1_u8(vshr_n_u8(pairs, 4), vand_u8(pairs, vdup_n_u8(15)));
+	uint8x16x2_t const colors = vld2q_u8((const uint8_t*) t->colors);
+	uint8x8_t const shown = vbsl_u8(vld1_u8(ends), vqtbl1_u8(vld1q_u8(t->outer), which), vqtbl1_u8(vld1q_u8(t->inner), which));
+	uint8x8x2_t const color = { { vqtbl1_u8(colors.val[0], which), vqtbl1_u8(colors.val[1], which) } };
+	vst2_u8((uint8_t*) dots, color);
+	vst1q_u16(seen, vreinterpretq_u16_s16(vmovl_s8(vreinterpret_s8_u8(shown))));
+#else
+	for (unsigned i = 0; i < EIGHT; i++) {
+		unsigned const dot = word >> (28 - 4 * i) & 15;
+		dots[i] = t->colors[dot];
+		seen[i] = (uint16_t) ((i == 0 || i == EIGHT - 1 ? t->outer[dot] : t->inner[dot]) * 0x101);
+	}
+#endif
+}
+
+// count dots of a row onto a line, to the right from to on or to the left
+static void rowPlace(uint16_t* to, const uint16_t* dots, const uint16_t* seen, int count, bool left, bool shadow) {
+	int i = 0;
+	for (; i + EIGHT <= count; i += EIGHT) {
+		uint16_t* const at = left ? to - i - (EIGHT - 1) : to + i;
+		Dots const mask = left ? dotsReversed(dotsLoad(seen + i)) : dotsLoad(seen + i), old = dotsLoad(at);
+		dotsStore(at, dotsPick(mask, shadow ? old & 0x7FFF : left ? dotsReversed(dotsLoad(dots + i)) : dotsLoad(dots + i), old));
+	}
+	for (; i < count; i++) {
+		uint16_t* const at = left ? to - i : to + i;
+		*at = seen[i] ? shadow ? *at & 0x7FFF : dots[i] : *at;
+	}
+}
+
 static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const uint16_t* data, const int offset[2], const struct Rect* in, const struct Rect* out) {
 	static const uint16_t masks[4][4] = {
 		{ 0x7FFF, 0x3FFF, 0x1FFF, 0x0FFF }, { 0x3FFF, 0x1FFF, 0x0FFF, 0x07FF }, { 0x3FFF, 0x1FFF, 0x0FFF, 0x07FF }, { 0x1FFF, 0x0FFF, 0x07FF, 0x03FF },
@@ -185,20 +234,72 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 		colors[dot] = indirect ? pen.table[dot] : (uint16_t) (pen.color | dot);
 		shown[dot] = indirect ? (pen.table[dot] & pen.seeThrough) != pen.seeThrough : dot != 0;
 	}
+	struct Dots16 table;
+	int16_t from[ROW];              // which of the row's dots each of the line's is
+	bool const same = across == 0x10000;
+	if (!deep) {
+		for (unsigned dot = 0; dot < 16; dot++) {
+			table.colors[dot] = colors[dot];
+			table.inner[dot] = shown[dot] && dot ? 0xFF : 0, table.outer[dot] = shown[dot] && dot != nothing ? 0xFF : 0;
+		}
+		for (unsigned n = 0; n < columns && !same; n++) {
+			for (int k = begin[n]; k < begin[n + 1]; k++) {
+				from[k] = (int16_t) n;
+			}
+		}
+	}
 	int part = 0;
 	for (int y = y0; y != endY && (stepY > 0 ? y <= in->bottom : y >= in->top); y += stepY) {
 		if (y >= in->top && y <= in->bottom) {
 			bool const hole = y >= out->top && y <= out->bottom;
 			uint16_t* const line = buffer[y];
 			uint32_t at = address;
-			for (unsigned n = 0; n < columns; n += dots, at++) {
+			if (!deep) {
+				struct Row row, scaled;
+				int seenFrom = INT_MAX, seenTo = 0;  // (of the line's dots)
+				for (unsigned n = 0; n < columns && begin[n] < high; n += EIGHT, at++) {
+					if (begin[n + EIGHT] <= low && !nothing) {
+						continue;
+					}
+					uint32_t const word = word32(source + 4 * (size_t) (at & mask));
+					if (!word && clear) {
+						memset(row.seen + n, 0, EIGHT * sizeof(row.seen[0]));
+					} else {
+						eightDecode(word, &table, row.dots + n, row.seen + n);
+						seenFrom = smaller(seenFrom, begin[n]), seenTo = begin[n + EIGHT];
+					}
+					if (nothing && (word & last) == nothing) {
+						break;  // the last dot says that the line ends here
+					}
+				}
+				seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
+				const struct Row* const seen = same ? &row : &scaled;
+				for (int k = seenFrom; k < seenTo && !same; k++) {
+					scaled.dots[k] = row.dots[from[k]], scaled.seen[k] = row.seen[from[k]];
+				}
+				// The hole's part of it is left out
+				int holeFrom = seenTo, holeTo = seenTo;
+				if (hole && seenFrom < seenTo) {
+					holeFrom = larger(stepX > 0 ? out->left - x0 : x0 - out->right, seenFrom), holeTo = smaller(stepX > 0 ? out->right - x0 + 1 : x0 - out->left + 1, seenTo);
+					if (holeFrom >= holeTo) {
+						holeFrom = holeTo = seenTo;
+					}
+				}
+				if (seenFrom < holeFrom) {
+					rowPlace(&line[x0 + stepX * seenFrom], seen->dots + seenFrom, seen->seen + seenFrom, holeFrom - seenFrom, stepX < 0, pen.shadow);
+				}
+				if (holeTo < seenTo) {
+					rowPlace(&line[x0 + stepX * holeTo], seen->dots + holeTo, seen->seen + holeTo, seenTo - holeTo, stepX < 0, pen.shadow);
+				}
+			}
+			for (unsigned n = 0; n < columns && deep; n += dots, at++) {
 				uint32_t const word = word32(source + 4 * (size_t) (at & mask));
 				if (begin[n] >= high) {
 					break;
 				}
 				for (unsigned i = 0; i < dots && begin[n + dots] > low && (word || !clear); i++) {
 					unsigned const dot = word >> (32 - bits * (i + 1)) & last;
-					if (dot == (i == 0 || i == dots - 1 ? nothing : 0) || (!deep && !shown[dot])) {
+					if (dot == (i == 0 || i == dots - 1 ? nothing : 0)) {
 						continue;
 					}
 					for (int k = larger(begin[n + i], low), end = smaller(begin[n + i + 1], high); k < end; k++) {
@@ -206,11 +307,7 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 						if (hole && x >= out->left && x <= out->right) {
 							continue;
 						}
-						if (deep) {
-							put(&line[x], &pen, dot);
-						} else {
-							line[x] = pen.shadow ? line[x] & 0x7FFF : colors[dot];
-						}
+						put(&line[x], &pen, dot);
 					}
 				}
 				if (nothing && (word & last) == nothing) {

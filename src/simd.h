@@ -112,4 +112,13 @@ static inline void dotsColors(uint32_t* to, Dots c) {
 #endif
 }
 
+// Eight dots the other way around
+static inline Dots dotsReversed(Dots d) {
+#ifdef __clang__
+	return __builtin_shufflevector(d, d, 7, 6, 5, 4, 3, 2, 1, 0);
+#else
+	return __builtin_shuffle(d, (Dots) { 7, 6, 5, 4, 3, 2, 1, 0 });
+#endif
+}
+
 #endif

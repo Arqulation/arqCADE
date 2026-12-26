@@ -107,14 +107,6 @@ static inline Dots least(Dots n) {
 #endif
 }
 
-static inline Dots turned(Dots d) {
-#ifdef __clang__
-	return __builtin_shufflevector(d, d, 7, 6, 5, 4, 3, 2, 1, 0);
-#else
-	return __builtin_shuffle(d, (Dots) { 7, 6, 5, 4, 3, 2, 1, 0 });
-#endif
-}
-
 enum Mix { REPLACES, FIXED, SOURCE_FIXED, ANY };  // what the colors are multiplied with: nothing is added; fixed numbers; for the source only; or by the dot
 
 // Eight at once, and the last ones as eight of which only some count. from: the first dot, with those to its left next if it's flipped
@@ -126,7 +118,7 @@ static inline __attribute__((always_inline)) void dotsDraw(uint16_t* to, const u
 	Dots const sFixed = none + (uint16_t) (mix == ANY ? blend->source.fixed : blend->source.fixed ^ blend->source.turned);
 	Dots const dFixed = none + (uint16_t) (mix != FIXED ? blend->destination.fixed : blend->destination.fixed ^ blend->destination.turned);
 	for (int i = 0; i < count; i += EIGHT) {
-		Dots const s = flip ? turned(dotsLoad(from - i - (EIGHT - 1))) : dotsLoad(from + i), d = dotsLoad(to + i);
+		Dots const s = flip ? dotsReversed(dotsLoad(from - i - (EIGHT - 1))) : dotsLoad(from + i), d = dotsLoad(to + i);
 		Dots r = s >> 10 & MOST, g = s >> 5 & MOST, b = s & MOST;
 		if (tinted) {
 			r = least(parts31(r * tintR)), g = least(parts31(g * tintG)), b = least(parts31(b * tintB));
