@@ -75,17 +75,18 @@ void arcCanvasStart(struct ArcCanvas* c, uint16_t color) {
 }
 
 // Pens are mostly numbers that follow each other, the first one perhaps clear: then a dot's color is its number and a sum. SLOPE: that number is what the
-// second pen has less one, and SLOPE_CLEAR: the first is clear.
-enum Pens { ANY, SLOPE, SLOPE_CLEAR };
+// second pen has less one, and SLOPE_CLEAR: the first is clear. SLOPE_LAST: the last is, and not the first.
+enum Pens { ANY, SLOPE, SLOPE_CLEAR, SLOPE_LAST };
 static enum Pens kindOf(const uint16_t* pens, unsigned planes) {
 	unsigned const count = 1u << planes;
 	if (!planes || planes > 6 || pens[1] == 0 || pens[1] + count - 2 >= ARC_CLEAR) {
 		return ANY;
 	}
 	uint16_t const start = (uint16_t) (pens[1] - 1);
+	bool const last = planes > 1 && pens[count - 1] == ARC_CLEAR;
 	unsigned apart = 0;
 	if (planes < 3) {
-		for (unsigned i = 1; i < count; i++) {
+		for (unsigned i = 1; i < count - last; i++) {
 			apart |= pens[i] ^ (start + i);
 		}
 	} else {
@@ -94,11 +95,15 @@ static enum Pens kindOf(const uint16_t* pens, unsigned planes) {
 		for (unsigned i = 0; i < count; i += 8) {
 			Dots now = dotsLoad(pens + i) ^ (first + (uint16_t) (start + i));
 			now[0] = i ? now[0] : 0;
+			now[7] = last && i + 8 == count ? 0 : now[7];
 			all |= now;
 		}
 		uint64_t half[2];
 		memcpy(half, &all, sizeof(half));
 		apart = (half[0] | half[1]) != 0;
+	}
+	if (last) {
+		return !apart && pens[0] == start ? SLOPE_LAST : ANY;
 	}
 	return apart ? ANY : pens[0] == ARC_CLEAR ? SLOPE_CLEAR : pens[0] == start ? SLOPE : ANY;
 }
@@ -141,7 +146,8 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 	bool const seeThrough = pens[0] == ARC_CLEAR, looksUp = t->planes && t->planes <= LOOKS_UP;
 	enum Pens const kind = kindOf(pens, t->planes);
 	uint64_t const beyond = UINT64_C(0x0101010101010101) * (uint8_t) ~((1u << (t->planes < 8 ? t->planes : 8)) - 1);  // (bits that a board has added itself)
-	uint16_t const start = (uint16_t) (pens[1] - 1);
+	uint16_t const start = (uint16_t) (pens[1] - 1), clear = kind == SLOPE_LAST ? (uint16_t) ((1u << t->planes) - 1) : 0;
+	uint64_t const allClear = kind == SLOPE_LAST ? UINT64_C(0x0101010101010101) * clear : 0;
 	Table const table = kind == ANY && looksUp ? tableOf(pens, t->planes) : tableOf(pens, 0);
 	for (int j = top; j < bottom; j++) {
 		const uint8_t* const line = from + (flipY ? height - 1 - j : j) * width;
@@ -150,7 +156,7 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 		for (; i + 8 <= right; i += 8) {
 			uint64_t eight;
 			memcpy(&eight, flipX ? line + width - 8 - i : line + i, sizeof(eight));
-			if (!eight && seeThrough) {  // (many are clear)
+			if (eight == allClear && (seeThrough || allClear)) {  // (many are clear)
 				continue;
 			}
 			eight = flipX ? __builtin_bswap64(eight) : eight;
@@ -168,7 +174,7 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 				continue;
 			}
 			Dots const dots = dotsWide((const uint8_t*) &eight), now = dots + start;
-			dotsStore(to + i, kind == SLOPE ? now : dotsPick((Dots) (dots != 0), now, dotsLoad(to + i)));
+			dotsStore(to + i, kind == SLOPE ? now : dotsPick((Dots) (dots != clear), now, dotsLoad(to + i)));
 		}
 		for (; i < right; i++) {
 			uint16_t const pen = pens[line[flipX ? width - 1 - i : i]];
