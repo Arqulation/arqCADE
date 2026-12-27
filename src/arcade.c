@@ -27,6 +27,7 @@ const struct ArcBoard* const arcBoards[ARC_BOARDS] = {
 
 struct ArcOutput arcOutput;
 uint32_t arcPicture[ARC_PICTURE];
+bool arcPictureTouched = true;
 bool arcPictureSkipped;
 struct ArcKept arcKept;
 struct ArcWork arcWork;
@@ -142,6 +143,7 @@ void arcPower(void) {
 	if (board) {
 		size_t const dots = (size_t) arcOutput.width * (size_t) arcOutput.height, most = ARC_WIDTH_MAX * ARC_HEIGHT_MAX;
 		memset(arcPicture, 0, (dots > most ? dots : most) * sizeof(arcPicture[0]));
+		arcPictureTouched = true;
 		arcCoinLocks(~0u, 0);
 		board->power();
 	}

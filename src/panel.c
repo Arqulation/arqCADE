@@ -120,6 +120,7 @@ void arcPanelShow(void) {
 	if (!lines || panel.there) {
 		return;
 	}
+	arcPictureTouched = true;
 	panel.there = true, panel.pictureWidth = width, panel.pictureHeight = height, panel.aspect = arcOutput.aspect;
 	bool const side = arcOutput.rotate & 1;
 	int const high = side ? width : height;

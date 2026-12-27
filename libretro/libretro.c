@@ -695,6 +695,7 @@ static void drawPanel(void) {
 	if (y < 0 || !all) {
 		return;
 	}
+	arcPictureTouched = true;
 	for (int i = 0; i < high * width; i++) {
 		arcPicture[y * width + i] = 0x101418;
 	}
@@ -788,6 +789,7 @@ static void drawCrosshairs(void) {
 		if (!arcGunAt(p, &x, &y)) {
 			continue;
 		}
+		arcPictureTouched = true;
 		for (int k = -arm; k <= arm; k++) {
 			if (x + k >= 0 && x + k < width) {
 				arcPicture[y * width + x + k] = colors[p];

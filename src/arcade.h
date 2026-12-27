@@ -37,6 +37,7 @@ struct ArcOutput {
 };
 extern struct ArcOutput arcOutput;
 extern uint32_t arcPicture[ARC_PICTURE];     // XRGB8888, arcOutput.width to a line
+extern bool arcPictureTouched;                // something else than the board has drawn in arcPicture: for whoever does, and vector.c, which clears only its own
 extern bool arcPictureSkipped;                // nobody will see this frame: a board may leave arcPicture as it is, and does everything else (tests/skiptest.c)
 extern int16_t arcSound[2 * ARC_SOUND_MAX];                  // pairs, left first
 extern unsigned arcSoundCount;                               // the pairs this frame

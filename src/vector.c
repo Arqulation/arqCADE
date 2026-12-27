@@ -159,6 +159,44 @@ static inline unsigned levelAt(int32_t distance) {     // in 4096ths of a dot
 	return level[at < LEVELS ? at : LEVELS];
 }
 
+// Which blocks of the picture have been drawn in: the next picture clears only these.
+enum { BLOCK = 32, ACROSS = ARC_VECTOR_LINES * 4 / 3 / BLOCK, DOWN = ARC_VECTOR_LINES / BLOCK };
+static struct {
+	int width, height;
+	uint8_t block[DOWN][ACROSS];
+} drawn;
+
+static void drawnMark(bool steep, int from, int to, int top, int bottom) {  // both ends are in the picture; top and bottom are across the line
+	for (int a = from / BLOCK; a <= to / BLOCK; a++) {
+		for (int b = top / BLOCK; b <= bottom / BLOCK; b++) {
+			drawn.block[steep ? a : b][steep ? b : a] = 1;
+		}
+	}
+}
+
+static void drawnClear(void) {
+	int const width = arcOutput.width, height = arcOutput.height;
+	if (arcPictureTouched || arcMameLike || drawn.width != width || drawn.height != height) {
+		memset(arcPicture, 0, (size_t) width * (size_t) height * sizeof(arcPicture[0]));
+		arcPictureTouched = arcMameLike;                  // (its lines aren't marked)
+		drawn.width = width, drawn.height = height;
+	} else {
+		for (int top = 0; top < height; top += BLOCK) {
+			const uint8_t* const row = drawn.block[top / BLOCK];
+			int const bottom = top + BLOCK < height ? top + BLOCK : height;
+			for (int a = 0, b; a * BLOCK < width; a = b) {
+				for (b = a + 1; b * BLOCK < width && row[b] == row[a]; b++) {
+				}
+				int const right = b * BLOCK < width ? b * BLOCK : width;
+				for (int y = top; row[a] && y < bottom; y++) {
+					memset(arcPicture + y * width + a * BLOCK, 0, (size_t) (right - a * BLOCK) * sizeof(arcPicture[0]));
+				}
+			}
+		}
+	}
+	memset(drawn.block, 0, sizeof(drawn.block));
+}
+
 // The beam goes at an even speed, so its light is the same all along a line, and ends with the beam's own shape.
 static void beam(double x0, double y0, double x1, double y1, uint32_t light) {
 	int const width = arcOutput.width, height = arcOutput.height;
@@ -175,6 +213,14 @@ static void beam(double x0, double y0, double x1, double y1, uint32_t light) {
 	int const first = from - reach > 0 ? (int) (from - reach) : 0, last = to + reach < wide - 1 ? (int) (to + reach) : wide - 1;
 	int32_t const step = (int32_t) (cosine * 4096), along = (int32_t) (sine * 4096);
 	double middle = side + (first + 0.5 - from) * slope;
+	for (int x = first; x <= last; x += BLOCK) {          // (as far as it may reach, and a dot more)
+		int const end = x + BLOCK - 1 < last ? x + BLOCK - 1 : last;
+		double const here = middle + (x - first) * slope, there = middle + (end - first) * slope;
+		double const top = (here < there ? here : there) - spread - 1, bottom = (here < there ? there : here) + spread + 1;
+		if (bottom >= 0 && top < high) {
+			drawnMark(steep, x, end, top > 0 ? (int) top : 0, bottom < high - 1 ? (int) bottom : high - 1);
+		}
+	}
 	for (int x = first; x <= last; x++, middle += slope) {
 		double const top = middle - spread, bottom = middle + spread;
 		if (bottom <= 0 || top >= high) {
@@ -266,7 +312,10 @@ void arcVectorAdd(int32_t x, int32_t y, uint32_t color, int brightness) {
 void arcVectorShow(void) {
 	static const struct Point corner;
 	const struct Point* before = &corner;
-	memset(arcPicture, 0, (size_t) arcOutput.width * (size_t) arcOutput.height * sizeof(arcPicture[0]));
+	if (arcPictureSkipped) {
+		return;
+	}
+	drawnClear();
 	for (uint32_t i = 0; i < list.count; before = &list.point[i++]) {
 		if (list.point[i].light >> 24) {
 			(arcMameLike ? mameLine : line)(before, &list.point[i]);
