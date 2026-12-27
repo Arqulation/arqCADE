@@ -768,6 +768,30 @@ static inline Dots above(Dots a, Dots b) {
 	return (Dots) ((Signed) a > (Signed) b);
 }
 
+// The colors as the picture has them, for lines that nothing is added to and no layer blends on
+static void shownSet(const uint16_t* colors, uint32_t* shown) {
+	for (unsigned i = 0; i < S32_COLORS; i += 8) {
+		Dots const c = dotsLoad(colors + i), green = c >> 5 & 31;
+		dotsPixels(shown + i, green << 11 | (c >> 10 & 31) << 3, (c & 31) << 3);
+	}
+}
+
+typedef uint32_t Pixels __attribute__((vector_size(16)));
+
+static inline Pixels fourShown(const uint32_t* shown, uint64_t four) {
+	uint64_t const pairs[2] = { shown[four & 0xFFFF] | (uint64_t) shown[four >> 16 & 0xFFFF] << 32, shown[four >> 32 & 0xFFFF] | (uint64_t) shown[four >> 48] << 32 };
+	Pixels p;
+	memcpy(&p, pairs, sizeof(p));
+	return p;
+}
+
+static inline void eightShown(const uint32_t* shown, Dots at, uint32_t* out) {
+	uint64_t half[2];
+	memcpy(half, &at, sizeof(half));
+	Pixels const one = fourShown(shown, half[0]), two = fourShown(shown, half[1]);
+	memcpy(out, &one, sizeof(one)), memcpy(out + 4, &two, sizeof(two));
+}
+
 static inline Dots looked(const uint16_t* colors, Dots at) {
 #ifdef __aarch64__
 	uint64_t const low = vgetq_lane_u64((uint64x2_t) at, 0), high = vgetq_lane_u64((uint64x2_t) at, 1);
@@ -820,7 +844,7 @@ struct Line {  // a layer's
 	struct Seen seen;
 };
 
-static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x, const uint16_t* colors, const struct Line* lines, unsigned count,
+static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x, const uint16_t* colors, const uint32_t* ready, const struct Line* lines, unsigned count,
 	const uint16_t* sprites, bool blending, bool adding, int width, uint32_t* out) {
 	for (int i = 0; i < width; i += 8) {
 		struct Seen first = lines[count - 1].seen, second = first;
@@ -883,6 +907,17 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 			shadow = ~above(last, one.look) & dotsPick(dark, all(1), ~seen & (uint16_t) x->shadowBit);
 			shadow = (Dots) (shadow != 0);
 		}
+		if (!blending && !adding) {
+			eightShown(ready, first.color, out + i);
+			uint64_t dark[2];
+			memcpy(dark, &shadow, sizeof(dark));
+			if (dark[0] | dark[1]) {
+				for (unsigned k = 0; k < 8; k++) {
+					out[i + (int) k] = shadow[k] ? out[i + (int) k] >> 1 & 0x787878 : out[i + (int) k];
+				}
+			}
+			continue;
+		}
 		Dots const color = looked(colors, first.color);
 		Signed c[3];
 		for (unsigned n = 0; n < 3; n++) {
@@ -909,11 +944,19 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 	}
 }
 
-static void mixLine(const struct Mixer* x, const uint16_t* colors, const uint16_t* const lines[LAYERS], unsigned there, bool flip, int width, uint32_t* out) {
+static bool isAdding(const struct Mixer* x) {
+	bool adding = false;
+	for (unsigned n = 0; n < 6; n++) {
+		adding |= x->offsets[n / 3][n % 3] != 0;
+	}
+	return adding;
+}
+
+static void mixLine(const struct Mixer* x, const uint16_t* colors, const uint32_t* ready, const uint16_t* const lines[LAYERS], unsigned there, bool flip, int width, uint32_t* out) {
 	// Without the layers that have nothing on this line
 	struct Line own[LAYERS];
 	unsigned count = 0;
-	bool blending = false, adding = false;
+	bool blending = false;
 	for (const struct Mixed* m = x->order;; m++) {
 		if (there >> m->layer & 1) {
 			own[count++] = (struct Line) { lines[m->layer], m, seenOf(m) };
@@ -924,9 +967,7 @@ static void mixLine(const struct Mixer* x, const uint16_t* colors, const uint16_
 		}
 	}
 	own[count - 1].seen.color = places(own[count - 1].layer, dotsLoad(lines[BACKGROUND]) & 0x1FFF);  // (which has one color in the whole line)
-	for (unsigned n = 0; n < 6; n++) {
-		adding |= x->offsets[n / 3][n % 3] != 0;
-	}
+	bool const adding = isAdding(x);
 	uint16_t turned[S32_WIDTH];
 	const uint16_t* sprites = lines[SPRITES];
 	if (flip) {
@@ -936,11 +977,11 @@ static void mixLine(const struct Mixer* x, const uint16_t* colors, const uint16_
 		sprites = turned;
 	}
 	if (blending) {
-		mixDots(x, colors, own, count, sprites, true, true, width, out);
+		mixDots(x, colors, ready, own, count, sprites, true, true, width, out);
 	} else if (adding) {
-		mixDots(x, colors, own, count, sprites, false, true, width, out);
+		mixDots(x, colors, ready, own, count, sprites, false, true, width, out);
 	} else {
-		mixDots(x, colors, own, count, sprites, false, false, width, out);
+		mixDots(x, colors, ready, own, count, sprites, false, false, width, out);
 	}
 }
 
@@ -955,6 +996,7 @@ static struct {
 	struct Layer layers[4];
 	struct Windows dots;
 	struct Mixer mixers[S32_SCREENS];
+	uint32_t shown[S32_SCREENS][S32_COLORS];
 } drawn;
 
 static void drawLines(int top, int bottom) {
@@ -989,7 +1031,7 @@ static void drawLines(int top, int bottom) {
 				continue;
 			}
 			lines[SPRITES] = v->dots[s][v->front][spriteLine];
-			mixLine(&drawn.mixers[s], v->colors[s], lines, there, v->latched[2] & 1, width, to);
+			mixLine(&drawn.mixers[s], v->colors[s], drawn.shown[s], lines, there, v->latched[2] & 1, width, to);
 		}
 	}
 }
@@ -1008,6 +1050,9 @@ void s32Draw(const struct S32Video* v, const struct S32Graphics* g, unsigned fir
 	for (unsigned s = first; s < end; s++) {
 		if (v->shown[s]) {
 			mixerSet(v->mixer[s], enabled, &drawn.mixers[s]);
+			if (!isAdding(&drawn.mixers[s])) {
+				shownSet(v->colors[s], drawn.shown[s]);
+			}
 			any = true;
 		}
 	}
