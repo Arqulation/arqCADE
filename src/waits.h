@@ -16,7 +16,7 @@
 
 extern bool arcWaitsRun;          // for tests: such loops are run after all
 
-enum { ARC_WAIT_NEAR = 64, ARC_WAIT_CPU = 320 };  // the longest such loop, in bytes, and the most that a processor's registers take
+enum { ARC_WAIT_NEAR = 128, ARC_WAIT_CPU = 320 };  // the longest such loop, in bytes, and the most that a processor's registers take
 struct ArcWait {                  // one for each kind of processor: a run starts with arcWaitStart
 	uint32_t at;                  // where the loop starts
 	bool whole;                   // cpu and clock are of this loop
