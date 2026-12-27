@@ -248,6 +248,10 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 			}
 		}
 	}
+	struct Row row, scaled;         // the last line's, which an enlarged sprite has again
+	uint32_t rowAt = 0;
+	bool rowKept = false;
+	int seenFrom = 0, seenTo = 0;   // (of the line's dots)
 	int part = 0;
 	for (int y = y0; y != endY && (stepY > 0 ? y <= in->bottom : y >= in->top); y += stepY) {
 		if (y >= in->top && y <= in->bottom) {
@@ -255,28 +259,30 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 			uint16_t* const line = buffer[y];
 			uint32_t at = address;
 			if (!deep) {
-				struct Row row, scaled;
-				int seenFrom = INT_MAX, seenTo = 0;  // (of the line's dots)
-				for (unsigned n = 0; n < columns && begin[n] < high; n += EIGHT, at++) {
-					if (begin[n + EIGHT] <= low && !nothing) {
-						continue;
+				if (!rowKept || rowAt != address) {
+					rowKept = true, rowAt = address;
+					seenFrom = INT_MAX, seenTo = 0;
+					for (unsigned n = 0; n < columns && begin[n] < high; n += EIGHT, at++) {
+						if (begin[n + EIGHT] <= low && !nothing) {
+							continue;
+						}
+						uint32_t const word = word32(source + 4 * (size_t) (at & mask));
+						if (!word && clear) {
+							memset(row.seen + n, 0, EIGHT * sizeof(row.seen[0]));
+						} else {
+							eightDecode(word, &table, row.dots + n, row.seen + n);
+							seenFrom = smaller(seenFrom, begin[n]), seenTo = begin[n + EIGHT];
+						}
+						if (nothing && (word & last) == nothing) {
+							break;  // the last dot says that the line ends here
+						}
 					}
-					uint32_t const word = word32(source + 4 * (size_t) (at & mask));
-					if (!word && clear) {
-						memset(row.seen + n, 0, EIGHT * sizeof(row.seen[0]));
-					} else {
-						eightDecode(word, &table, row.dots + n, row.seen + n);
-						seenFrom = smaller(seenFrom, begin[n]), seenTo = begin[n + EIGHT];
-					}
-					if (nothing && (word & last) == nothing) {
-						break;  // the last dot says that the line ends here
+					seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
+					for (int k = seenFrom; k < seenTo && !same; k++) {
+						scaled.dots[k] = row.dots[from[k]], scaled.seen[k] = row.seen[from[k]];
 					}
 				}
-				seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
 				const struct Row* const seen = same ? &row : &scaled;
-				for (int k = seenFrom; k < seenTo && !same; k++) {
-					scaled.dots[k] = row.dots[from[k]], scaled.seen[k] = row.seen[from[k]];
-				}
 				// The hole's part of it is left out
 				int holeFrom = seenTo, holeTo = seenTo;
 				if (hole && seenFrom < seenTo) {
