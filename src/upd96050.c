@@ -11,6 +11,7 @@
 #include <string.h>
 
 enum { PC_MASK = UPD96050_PROGRAM - 1, RP_MASK = UPD96050_TABLE - 1, DP_MASK = UPD96050_RAM - 1, UPPER = 0x2000 };
+enum { REGISTERS = offsetof(struct Upd96050, ram) - offsetof(struct Upd96050, stack) };
 enum { BYTES = 0x400, SECOND = 0x1000, REQUEST = 0x8000, KEPT = 0x907C };  // of the status: DRC, DRS, RQM, and what a program can't write
 
 // --- Instructions ---
@@ -19,7 +20,7 @@ static uint16_t statusRead(const struct Upd96050* p) {
 	return p->status & (p->status & BYTES ? (uint16_t) ~SECOND : 0xFFFF);
 }
 
-static void store(struct Upd96050* p, const struct Upd96050Rom* rom, unsigned to, uint16_t data) {
+static void store(struct Upd96050* p, const struct Upd96050Rom* rom, unsigned to, uint16_t data, bool* wrote) {
 	switch (to) {
 	case 1: p->a = data; break;
 	case 2: p->b = data; break;
@@ -34,7 +35,7 @@ static void store(struct Upd96050* p, const struct Upd96050Rom* rom, unsigned to
 	case 12: p->l = (int16_t) data, p->k = (int16_t) p->ram[p->dp | 0x40]; break;
 	case 13: p->l = (int16_t) data; break;
 	case 14: p->trb = data; break;
-	case 15: p->ram[p->dp] = data; break;
+	case 15: *wrote |= p->ram[p->dp] != data, p->ram[p->dp] = data; break;
 	default: break;
 	}
 }
@@ -96,14 +97,14 @@ static void compute(struct Upd96050* p, unsigned what, unsigned which, uint16_t 
 	*to = (uint16_t) r;
 }
 
-static void operate(struct Upd96050* p, const struct Upd96050Rom* rom, uint32_t op) {
+static void operate(struct Upd96050* p, const struct Upd96050Rom* rom, uint32_t op, bool* wrote) {
 	unsigned const what = op >> 16 & 15, step = op >> 13 & 3, to = op & 15;
 	uint16_t const moved = fetch(p, rom, op >> 4 & 15);
 	if (what) {
 		unsigned const by = op >> 20 & 3;
 		compute(p, what, op >> 15 & 1, by == 0 ? p->ram[p->dp] : by == 1 ? moved : (uint16_t) (by == 2 ? p->m : p->n));
 	}
-	store(p, rom, to, moved);
+	store(p, rom, to, moved, wrote);
 	if (to != 4) {
 		unsigned const column = p->dp & 15u;
 		p->dp = (uint16_t) (step ? (p->dp & 0xF0) + (step == 1 ? (column + 1) & 15 : step == 2 ? (column - 1) & 15 : 0) : p->dp);
@@ -162,26 +163,58 @@ static bool waits(uint32_t op) {  // a jump that changes nothing but the place i
 	return op >> 22 == 2 && when && (when & ~1u) != 0x140;
 }
 
+// Where a loop's last turn began, and all registers there. When it comes back with the same in all of them and has changed nothing in the RAM, it goes on
+// like that until the other processor does something.
+struct Turn {
+	int64_t clock;
+	uint16_t at;
+	bool kept;
+	uint8_t registers[REGISTERS];
+};
+
+static void turned(struct Upd96050* p, struct Turn* t, bool wrote, int64_t clock) {
+	const uint8_t* const now = (const uint8_t*) p + offsetof(struct Upd96050, stack);
+	if (t->at != p->pc) {
+		t->at = p->pc, t->kept = false;
+		return;
+	}
+	if (t->kept && !wrote && !memcmp(t->registers, now, REGISTERS)) {
+		int64_t const turn = p->clock - t->clock;
+		p->clock += p->clock < clock ? (clock - p->clock) / turn * turn : 0;
+	}
+	memcpy(t->registers, now, REGISTERS);
+	t->clock = p->clock, t->kept = true;
+}
+
 void upd96050To(struct Upd96050* p, const struct Upd96050Rom* rom, int64_t clock) {
+	struct Turn turn = { .at = UINT16_MAX };
+	bool wrote = false;
 	while (p->clock < clock) {
+		bool back = false;
 		uint16_t const at = p->pc;
 		uint32_t const op = rom->program[at];
 		p->pc = (at + 1) & PC_MASK;
 		p->clock++;
 		switch (op >> 22) {
-		case 0: operate(p, rom, op); break;
+		case 0: operate(p, rom, op, &wrote); break;
 		case 1:
-			operate(p, rom, op);
+			operate(p, rom, op, &wrote);
 			p->sp = (p->sp - 1) & 15;
 			p->pc = p->stack[p->sp] & PC_MASK;
 			break;
-		case 2: jump(p, op); break;
-		default: store(p, rom, op & 15, (uint16_t) (op >> 6)); break;
+		case 2:
+			jump(p, op);
+			back = p->pc < at;
+			break;
+		default: store(p, rom, op & 15, (uint16_t) (op >> 6), &wrote); break;
 		}
 		int32_t const product = (int32_t) p->k * p->l;  // a sign and 30 bits
 		p->m = (int16_t) (product >> 15), p->n = (int16_t) ((uint32_t) product << 1);
 		if (p->pc == at && waits(op)) {
 			p->clock = p->clock < clock ? clock : p->clock;  // (nothing happens until the other processor does something)
+		} else if (back) {
+			turned(p, &turn, wrote, clock);
+			wrote = false;
 		}
 	}
 }
