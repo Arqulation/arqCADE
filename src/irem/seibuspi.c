@@ -17,6 +17,7 @@
 #include "../cpu386.h"
 #include "../ds2404.h"
 #include "../eeprom.h"
+#include "../simd.h"
 #include "../tiles.h"
 #include "../ymf271.h"
 #include "../ymz280b.h"
@@ -178,6 +179,9 @@ static void mapDraw(unsigned l, int top, int bottom) {
 	for (int y = top; y < bottom; y = c.bottom) {
 		unsigned const line = byLines() ? half(board.maps + behind[l] + 2 * ((y + 19) & 511)) : 0;
 		c.top = y, c.bottom = byLines() ? y + 1 : bottom;
+		while (c.bottom < bottom && half(board.maps + behind[l] + 2 * ((c.bottom + 19) & 511)) == line) {
+			c.bottom++;                                  // (most lines are where the one above them is)
+		}
 		arcMap(&c, &hw.tiles, 32, 32, (scroll[0] + line) & 511, scroll[1] & 511, false, false, cellOf);
 	}
 }
@@ -217,10 +221,19 @@ static inline uint32_t mixed(uint32_t under, uint32_t over) {
 
 // The dots of a map, or of the sprites of one priority, over what is there already
 static void lay(const uint16_t* dots, unsigned kind, int top, int bottom) {
-	for (int i = top * WIDTH; i < bottom * WIDTH; i++) {
-		unsigned const pen = dots[i] & ((1u << PRIORITY) - 1);
-		if (dots[i] != ARC_CLEAR && dots[i] >> PRIORITY == kind) {
-			arcPicture[i] = hw.mixes[pen & 0x1FFF] ? mixed(arcPicture[i], hues[pen & 0x1FFF]) : hues[pen & 0x1FFF];
+	_Static_assert(WIDTH % 8 == 0, "eight at a time");
+	for (int i = top * WIDTH; i < bottom * WIDTH; i += 8) {
+		Dots const eight = dotsLoad(dots + i), here = (Dots) (eight >> PRIORITY == (uint16_t) kind) & (Dots) (eight != ARC_CLEAR);
+		uint64_t any[2];
+		memcpy(any, &here, sizeof(any));
+		if (!(any[0] | any[1])) {
+			continue;
+		}
+		for (int k = i; k < i + 8; k++) {
+			unsigned const pen = dots[k] & ((1u << PRIORITY) - 1);
+			if (dots[k] != ARC_CLEAR && dots[k] >> PRIORITY == kind) {
+				arcPicture[k] = hw.mixes[pen & 0x1FFF] ? mixed(arcPicture[k], hues[pen & 0x1FFF]) : hues[pen & 0x1FFF];
+			}
 		}
 	}
 }
