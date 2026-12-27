@@ -109,7 +109,7 @@ static int smaller(int a, int b) {
 // How many entries of the list it takes besides its own
 // --- A sprite's rows of 4-bit dots ---
 
-enum { EIGHT = 8, ROW = 1024 + EIGHT };
+enum { EIGHT = 8, ROW = 1024 + 2 * EIGHT };
 struct Dots16 {                  // what each of the 16 dots gives
 	uint16_t colors[16];
 	uint8_t inner[16], outer[16];  // FF for one that is seen: of a longword's inner six, and of its first and last
@@ -135,6 +135,31 @@ static void eightDecode(uint32_t word, const struct Dots16* t, uint16_t* dots, u
 		seen[i] = (uint16_t) ((i == 0 || i == EIGHT - 1 ? t->outer[dot] : t->inner[dot]) * 0x101);
 	}
 #endif
+}
+
+// Dots `at` to end-1 of a sized row: from says which of the stored row's each of them is, and never goes back
+static void rowSized(struct Row* sized, const struct Row* row, const int16_t* from, int at, int end) {
+	int k = at;
+#ifdef __aarch64__
+	while (k + EIGHT <= end) {
+		int const base = from[k];
+		if (from[k + EIGHT - 1] - base >= 2 * EIGHT) {      // (made less than half as wide)
+			for (int const next = k + EIGHT; k < next; k++) {
+				sized->dots[k] = row->dots[from[k]], sized->seen[k] = row->seen[from[k]];
+			}
+			continue;
+		}
+		uint16x8_t const which = vreinterpretq_u16_s16(vsubq_s16(vld1q_s16(from + k), vdupq_n_s16((int16_t) base)));
+		uint8x16_t const bytes = vreinterpretq_u8_u16(vmlaq_n_u16(vdupq_n_u16(0x0100), which, 0x0202));  // both of each dot
+		const uint8_t *const dots = (const uint8_t*) (row->dots + base), *const seen = (const uint8_t*) (row->seen + base);
+		vst1q_u16(sized->dots + k, vreinterpretq_u16_u8(vqtbl2q_u8((uint8x16x2_t) { { vld1q_u8(dots), vld1q_u8(dots + 16) } }, bytes)));
+		vst1q_u16(sized->seen + k, vreinterpretq_u16_u8(vqtbl2q_u8((uint8x16x2_t) { { vld1q_u8(seen), vld1q_u8(seen + 16) } }, bytes)));
+		k += EIGHT;
+	}
+#endif
+	for (; k < end; k++) {
+		sized->dots[k] = row->dots[from[k]], sized->seen[k] = row->seen[from[k]];
+	}
 }
 
 // count dots of a row onto a line, to the right from to on or to the left
@@ -215,12 +240,12 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 	// Where each of its columns begins, counted in dots from x0 on: the same on all lines
 	unsigned const dots = deep ? 4 : 8, bits = deep ? 8 : 4, last = (1u << bits) - 1;
 	int const count = (endX - x0) * stepX;
-	int16_t begin[1024 + 8];
+	int16_t begin[1024 + 8], from[ROW];  // from: which of the row's dots each of the line's is
 	unsigned columns = 0;
 	for (int k = 0, past = 0; k < count && columns < 1024; past -= 0x10000) {
 		begin[columns++] = (int16_t) k;
 		for (; past < 0x10000 && k < count; k++) {
-			past += across;
+			from[k] = (int16_t) (columns - 1), past += across;
 		}
 	}
 	for (unsigned i = 0; i < 8; i++) {
@@ -235,17 +260,11 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 		shown[dot] = indirect ? (pen.table[dot] & pen.seeThrough) != pen.seeThrough : dot != 0;
 	}
 	struct Dots16 table;
-	int16_t from[ROW];              // which of the row's dots each of the line's is
 	bool const same = across == 0x10000;
 	if (!deep) {
 		for (unsigned dot = 0; dot < 16; dot++) {
 			table.colors[dot] = colors[dot];
 			table.inner[dot] = shown[dot] && dot ? 0xFF : 0, table.outer[dot] = shown[dot] && dot != nothing ? 0xFF : 0;
-		}
-		for (unsigned n = 0; n < columns && !same; n++) {
-			for (int k = begin[n]; k < begin[n + 1]; k++) {
-				from[k] = (int16_t) n;
-			}
 		}
 	}
 	struct Row row, scaled;         // the last line's, which an enlarged sprite has again
@@ -278,8 +297,8 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 						}
 					}
 					seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
-					for (int k = seenFrom; k < seenTo && !same; k++) {
-						scaled.dots[k] = row.dots[from[k]], scaled.seen[k] = row.seen[from[k]];
+					if (!same && seenFrom < seenTo) {
+						rowSized(&scaled, &row, from, seenFrom, seenTo);
 					}
 				}
 				const struct Row* const seen = same ? &row : &scaled;
@@ -538,14 +557,10 @@ static bool tiles(const struct Layer* l, const struct S32Graphics* g, unsigned x
 		}
 		any = true;
 		uint16_t const color = (uint16_t) ((data >> 4 & 0x1FF) << 4);
-		if (data & 0x4000) {
-			for (unsigned i = 0; i < 16; i++) {
-				to[i] = from[15 - i] ? (uint16_t) (color | from[15 - i]) : 0;
-			}
-		} else {
-			for (unsigned i = 0; i < 16; i++) {
-				to[i] = from[i] ? (uint16_t) (color | from[i]) : 0;
-			}
+		bool const flip = data & 0x4000;
+		for (unsigned part = 0; part < 2; part++) {
+			Dots const dots = dotsTurned(from + 8 * (part ^ flip), flip);
+			dotsStore(to + 8 * part, (dots | color) & (Dots) (dots != 0));
 		}
 	}
 	*line += x & 15;
@@ -662,6 +677,8 @@ struct Mixed {              // a layer as the mixer has it
 struct Mixer {
 	struct Mixed order[LAYERS];      // from the front to the back, without the sprites
 	struct Mixed sprites[16];        // each of their groups
+	uint16_t looks[16], colors[16];  // the same for eight dots at once: how far to the front it is with what is added, and where its colors start
+	int16_t shifts[16];              // (to the left)
 	int offsets[3][3];               // what is added to red, green and blue
 	unsigned groups, groupShift, groupMask;
 	unsigned spriteMask, shadowDot, shadowBit;
@@ -731,6 +748,8 @@ static void mixerSet(const uint16_t* m, unsigned enabled, struct Mixer* x) {
 			.layer = SPRITES, .place = (uint8_t) ((own & 15) << 3 | 7), .colors = (uint16_t) (((sprites & 3) == 3 ? sprites : own) & 0xF0) << 6, .shift = own >> 8 & 3,
 			.offset = offsetOf(m, flags >> 6 & 1, sprites >> 15 & 1),
 		};
+		const struct Mixed* const one = &x->sprites[group];
+		x->looks[group] = (uint16_t) (one->place << 2 | one->offset), x->colors[group] = one->colors, x->shifts[group] = (int16_t) -one->shift;
 	}
 }
 
@@ -750,12 +769,19 @@ static inline Dots above(Dots a, Dots b) {
 }
 
 static inline Dots looked(const uint16_t* colors, Dots at) {
+#ifdef __aarch64__
+	uint64_t const low = vgetq_lane_u64((uint64x2_t) at, 0), high = vgetq_lane_u64((uint64x2_t) at, 1);
+	uint64_t const one = colors[low & 0xFFFF] | (uint64_t) colors[low >> 16 & 0xFFFF] << 16 | (uint64_t) colors[low >> 32 & 0xFFFF] << 32 | (uint64_t) colors[low >> 48] << 48;
+	uint64_t const two = colors[high & 0xFFFF] | (uint64_t) colors[high >> 16 & 0xFFFF] << 16 | (uint64_t) colors[high >> 32 & 0xFFFF] << 32 | (uint64_t) colors[high >> 48] << 48;
+	return (Dots) vcombine_u64(vcreate_u64(one), vcreate_u64(two));
+#else
 	uint16_t n[8], c[8];
 	dotsStore(n, at);
 	for (unsigned i = 0; i < 8; i++) {
 		c[i] = colors[n[i]];
 	}
 	return dotsLoad(c);
+#endif
 }
 
 // What is seen at each dot of eight, or what is behind it
@@ -814,8 +840,16 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 		if (some) {
 			Dots const seen = dotsLoad(sprites + i), dots = seen & (uint16_t) x->spriteMask;
 			struct Seen one = { .over = all(1u << (SPRITES + 8)), .overSprites = all(0) };
-			// Mostly they are all of the same group, but for those that are nothing at all: FFFF
 			Dots const which = seen >> (uint16_t) x->groupShift & (uint16_t) x->groupMask;
+#ifdef __aarch64__
+			uint8x16_t const at = (uint8x16_t) (which * 0x0202 + 0x0100);  // both bytes of a table's entry
+			one.look = (Dots) vqtbl2q_u8((uint8x16x2_t) { { (uint8x16_t) dotsLoad(x->looks), (uint8x16_t) dotsLoad(x->looks + 8) } }, at);
+			Dots const start = (Dots) vqtbl2q_u8((uint8x16x2_t) { { (uint8x16_t) dotsLoad(x->colors), (uint8x16_t) dotsLoad(x->colors + 8) } }, at);
+			int16x8_t const shift = (int16x8_t) vqtbl2q_u8((uint8x16x2_t) { { (uint8x16_t) vld1q_s16(x->shifts), (uint8x16_t) vld1q_s16(x->shifts + 8) } }, at);
+			one.color = (start + ((Dots) vshlq_u16((uint16x8_t) dots, shift) & 0xFFF0) + (dots & 15)) & (S32_COLORS - 1);
+			group = (Dots) vshlq_u16(vdupq_n_u16(1), (int16x8_t) which);
+#else
+			// Mostly they are all of the same group, but for those that are nothing at all: FFFF
 			uint64_t const half = look[look[0] == UINT64_MAX];
 			unsigned const common = (unsigned) (half >> (__builtin_ctzll(~half) & 48) & 0xFFFF) >> x->groupShift & x->groupMask;
 			Dots const others = (Dots) (which != (uint16_t) common) & (Dots) (seen != 0xFFFF);
@@ -835,6 +869,7 @@ static inline __attribute__((always_inline)) void mixDots(const struct Mixer* x,
 				}
 				one.look = dotsLoad(place), one.color = dotsLoad(color), group = dotsLoad(bit);
 			}
+#endif
 			Dots const there = (Dots) ((seen & 0x7FFF) != 0x7FFF), dark = there & (Dots) ((dots & 0x7FFE) == (uint16_t) x->shadowDot);
 			Dots const front = there & ~dark & above(one.look, first.look);
 			if (blending) {
