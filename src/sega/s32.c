@@ -698,6 +698,7 @@ static void select_(unsigned n) {
 }
 
 static void stateLoaded(void) {
+	arcV60Loaded();
 	for (unsigned n = 0; n < hw.sides; n++) {
 		select_(n);
 		b->cpu.dead &= 1;

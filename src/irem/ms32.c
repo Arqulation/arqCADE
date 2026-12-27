@@ -673,6 +673,7 @@ static void sizeSet(void) {                              // what the program has
 }
 
 static void stateLoaded(void) {
+	arcV70Loaded();
 	clocksSet();
 	sizeSet();
 	banksSet();

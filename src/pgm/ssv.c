@@ -547,6 +547,7 @@ static void banksSet(void) {
 }
 
 static void stateLoaded(void) {
+	arcV60Loaded();
 	clocksSet();
 	es5506Loaded(&board.voices);
 	upd96050Loaded(&board.dsp);

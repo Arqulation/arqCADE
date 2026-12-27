@@ -34,6 +34,7 @@ void arcV60Irq(struct ArcV60* p, bool line);  // at any time: taken after the in
 // While one runs, for the board's functions: its time, and its run ended after this instruction
 int64_t arcV60Now(void);
 void arcV60Stop(void);
+void arcV60Loaded(void);  // the memory may be another: after a state was loaded
 
 // The same with 26 of a V70's 32 address lines: 64 MiB, which such boards repeat (src/cpuv70.c). Its state is the same struct.
 enum { ARC_V70_PAGES = 1 << (26 - ARC_V60_PAGE) };
@@ -49,5 +50,6 @@ void arcV70Run(struct ArcV60* p, struct ArcV70Bus* b, int64_t until);
 void arcV70Irq(struct ArcV60* p, bool line);
 int64_t arcV70Now(void);
 void arcV70Stop(void);
+void arcV70Loaded(void);
 
 #endif
