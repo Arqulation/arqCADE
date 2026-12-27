@@ -137,7 +137,33 @@ static void keyOn(struct Ymf271Slot* s) {
 	s->volume = FIRST, s->state = ATTACK, s->active = 1;
 }
 
-static inline int32_t loudness(struct Ymf271Slot* s) {  // moves the volume and the LFO on by a sample; 65536 is the loudest
+typedef int32_t Four __attribute__((vector_size(16)));
+
+// What of a slot stays as it is for a whole block: its registers are only written between two
+struct Steady {
+	double tone;              // how far it goes with each sample, before the LFO
+	const float* bends;       // what the LFO does to that, or NULL
+	const uint8_t* trembles;  // and to the volume
+	const int16_t* wave;
+	Four sides;               // how loud it is in each output
+	uint32_t step, wobble;    // of its place without the LFO, and of the LFO
+	int32_t level;
+	int32_t modulation;       // how much the others move its wave
+	unsigned tremolo, held;
+};
+
+static struct Steady steadyOf(const struct Ymf271Slot* s) {
+	unsigned const depths = s->regs[LFO_DEPTHS], vibrato = depths >> 3 & 7, tremolo = depths >> 6;
+	double const step = tone(s);
+	return (struct Steady) {
+		.tone = step, .bends = vibrato ? bends[depths & 3][vibrato] : NULL, .trembles = trembles[depths & 3], .wave = waves[form(s)],
+		.sides = { sides[s->regs[OUTPUTS] >> 4], sides[s->regs[OUTPUTS] & 15], sides[s->regs[OUTPUTS2] >> 4], sides[s->regs[OUTPUTS2] & 15] },
+		.step = (uint32_t) step, .wobble = wobbles[s->regs[LFO_RATE]], .level = levels[s->regs[LEVEL] & 0x7F],
+		.modulation = 256 * modulations[s->regs[FORM] >> 4 & 7], .tremolo = tremolo, .held = 255 - held(s),
+	};
+}
+
+static inline int32_t loudness(struct Ymf271Slot* s, const struct Steady* c) {  // moves the volume and the LFO on by a sample; 65536 is the loudest
 	s->volume += s->steps[s->state];
 	if (s->state == ATTACK) {
 		if (s->volume >= LOUDEST) {
@@ -145,25 +171,23 @@ static inline int32_t loudness(struct Ymf271Slot* s) {  // moves the volume and 
 		}
 	} else if (s->volume <= 0) {
 		s->volume = 0, s->active = 0;
-	} else if (s->state == DECAY && s->volume >> 16 <= 255 - (int) held(s)) {
+	} else if (s->state == DECAY && s->volume >> 16 <= (int) c->held) {
 		s->state = SUSTAIN;
 	}
-	s->wobble += wobbles[s->regs[LFO_RATE]];
-	unsigned const depths = s->regs[LFO_DEPTHS], tremolo = depths >> 6;
-	unsigned const down = (255 - (unsigned) (s->volume >> 16)) * 4 + (tremolo ? (unsigned) trembles[depths & 3][s->wobble >> 24] << (tremolo - 1) : 0);
-	return (int32_t) ((int64_t) volumes[down] * levels[s->regs[LEVEL] & 0x7F] >> 16);
+	s->wobble += c->wobble;
+	unsigned const down = (255 - (unsigned) (s->volume >> 16)) * 4 + (c->tremolo ? (unsigned) c->trembles[s->wobble >> 24] << (c->tremolo - 1) : 0);
+	return (int32_t) ((int64_t) volumes[down] * c->level >> 16);
 }
 
-static inline void onward(struct Ymf271Slot* s, double tone) {
-	unsigned const depths = s->regs[LFO_DEPTHS], vibrato = depths >> 3 & 7;
-	s->place += (uint32_t) (vibrato ? tone * bends[depths & 3][vibrato][s->wobble >> 24] : tone);
+static inline void onward(struct Ymf271Slot* s, const struct Steady* c) {
+	s->place += c->bends ? (uint32_t) (c->tone * c->bends[s->wobble >> 24]) : c->step;
 }
 
-static inline void out(const struct Ymf271Slot* s, int32_t level, int32_t* mix) {
-	mix[0] += (int32_t) ((int64_t) level * sides[s->regs[OUTPUTS] >> 4] >> 16);
-	mix[1] += (int32_t) ((int64_t) level * sides[s->regs[OUTPUTS] & 15] >> 16);
-	mix[2] += (int32_t) ((int64_t) level * sides[s->regs[OUTPUTS2] >> 4] >> 16);
-	mix[3] += (int32_t) ((int64_t) level * sides[s->regs[OUTPUTS2] & 15] >> 16);
+static inline void out(const struct Steady* c, int32_t level, int32_t* mix) {  // (a level has 16 bits, and a side is 65536 at most)
+	Four sum;
+	memcpy(&sum, mix, sizeof(sum));
+	sum += level * c->sides >> 16;
+	memcpy(mix, &sum, sizeof(sum));
 }
 
 // --- Samples ---
@@ -190,7 +214,7 @@ static void sampled(struct Ymf271* y, const struct Ymf271Bus* bus, unsigned numb
 	if (!s->active || form(s) != SAMPLED) {
 		return;
 	}
-	double const step = tone(s);
+	struct Steady const c = steadyOf(s);
 	for (unsigned i = 0; i < n; i++) {
 		if (s->place >> 16 > s->end) {
 			looped(y, s, number);
@@ -204,55 +228,59 @@ static void sampled(struct Ymf271* y, const struct Ymf271Bus* bus, unsigned numb
 		} else {
 			level = (int16_t) (byteAt(bus, s->start + at) << 8);
 		}
-		out(s, (int32_t) ((int64_t) level * loudness(s) >> 16), mix[i]);
-		onward(s, step);
+		out(&c, (int32_t) ((int64_t) level * loudness(s, &c) >> 16), mix[i]);
+		onward(s, &c);
 	}
 }
 
 // --- FM ---
 
-static inline int32_t operator(struct Ymf271Slot* s, double tone, int64_t bent) {  // bent: by how much of 1/65536 of a step the others move its wave
-	int32_t const loud = loudness(s);
-	int32_t const level = (int32_t) ((int64_t) waves[form(s)][(s->place + (uint64_t) bent) >> 16 & (WAVE - 1)] * loud >> 16);
-	onward(s, tone);
+static inline int32_t operator(struct Ymf271Slot* s, const struct Steady* c, int64_t bent) {  // bent: by how much of 1/65536 of a step the others move its wave
+	int32_t const loud = loudness(s, c);
+	int32_t const level = (int32_t) ((int64_t) c->wave[(s->place + (uint64_t) bent) >> 16 & (WAVE - 1)] * loud >> 16);
+	onward(s, c);
 	return level;
 }
 
-static inline int64_t modulated(const struct Ymf271Slot* s, unsigned from, int32_t first, int32_t second, int32_t third) {
+static inline int64_t modulated(const struct Steady* c, unsigned from, int32_t first, int32_t second, int32_t third) {
 	int64_t const sum = (int64_t) (from & S1 ? first : 0) + (from & S2 ? second : 0) + (from & S3 ? third : 0);
-	return sum * 256 * modulations[s->regs[FORM] >> 4 & 7];
+	return sum * c->modulation;
 }
 
 // A voice of the slots s[0] to s[3]; the ones that are NULL have nothing to do with it
 static void voice(struct Ymf271Slot* const* s, const struct Way* w, int32_t (*mix)[4], unsigned n) {
-	double tones[4];
+	struct Steady c[4];
 	bool active = false;
 	for (unsigned o = 0; o < 4; o++) {
-		tones[o] = s[o] ? tone(s[o]) : 0;
 		active |= s[o] && s[o]->active;
 	}
 	if (!active) {
 		return;
 	}
+	for (unsigned o = 0; o < 4; o++) {
+		if (s[o]) {
+			c[o] = steadyOf(s[o]);
+		}
+	}
 	int const feedback = s[0]->regs[FORM] >> 4 & 7, back = feedback ? 1 << (feedback - 1) : 0;
 	for (unsigned i = 0; i < n; i++) {
 		int32_t const last = s[0]->back[1];
-		int32_t const first = operator(s[0], tones[0], ((int64_t) s[0]->back[0] + last) / 2);
-		int32_t const third = operator(s[2], tones[2], modulated(s[2], w->third, first, 0, 0));
-		int32_t const second = s[1] ? operator(s[1], tones[1], modulated(s[1], w->second, first, 0, third)) : 0;
-		int32_t const fourth = s[3] ? operator(s[3], tones[3], modulated(s[3], w->fourth, first, second, third)) : 0;
+		int32_t const first = operator(s[0], &c[0], ((int64_t) s[0]->back[0] + last) / 2);
+		int32_t const third = operator(s[2], &c[2], modulated(&c[2], w->third, first, 0, 0));
+		int32_t const second = s[1] ? operator(s[1], &c[1], modulated(&c[1], w->second, first, 0, third)) : 0;
+		int32_t const fourth = s[3] ? operator(s[3], &c[3], modulated(&c[3], w->fourth, first, second, third)) : 0;
 		s[0]->back[0] = last, s[0]->back[1] = (w->long_ ? third : first) * 16 * back;
 		if (w->heard & S1) {
-			out(s[0], first, mix[i]);
+			out(&c[0], first, mix[i]);
 		}
 		if (w->heard & S2) {
-			out(s[1], second, mix[i]);
+			out(&c[1], second, mix[i]);
 		}
 		if (w->heard & S3) {
-			out(s[2], third, mix[i]);
+			out(&c[2], third, mix[i]);
 		}
 		if (w->heard & S4) {
-			out(s[3], fourth, mix[i]);
+			out(&c[3], fourth, mix[i]);
 		}
 	}
 }
