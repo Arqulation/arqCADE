@@ -145,6 +145,7 @@ static uint8_t taken(void) {
 #define NEC_READ(a) read8(a)
 #define NEC_WRITE(a, data) write8((a), (uint8_t) (data))
 #define NEC_READ16(a) read16(a)
+#define NEC_FETCH16(a) read16(a)
 #define NEC_WRITE16(a, data) write16((a), (uint16_t) (data))
 #define NEC_IN(port) in8((uint16_t) (port))
 #define NEC_OUT(port, data) out8((uint16_t) (port), (uint8_t) (data))

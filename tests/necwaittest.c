@@ -69,11 +69,13 @@ static void event(int64_t now) {
 }
 
 static void program(void) {
-	static const uint8_t loops[][10] = {
+	static const uint8_t loops[][16] = {
 		{ 7, 0x80, 0x3E, 0, 4, 0, 0x74, 0xF9 }, { 7, 0x80, 0x3E, 0, 4, 0, 0x75, 0xF9 },       // CMP byte [0400],0 BE or BNE
 		{ 7, 0xA0, 0, 4, 0x0A, 0xC0, 0x74, 0xF9 }, { 2, 0xEB, 0xFE }, { 3, 0xFB, 0xEB, 0xFD }, // MOV AL,[0400] OR AL,AL BE; BR $; EI BR
 		{ 1, 0xF4 }, { 2, 0xFB, 0xF4 }, { 2, 0xE2, 0xFE },                                    // HALT, EI HALT, DBNZ $
 		{ 8, 0x40, 0x80, 0x3E, 0, 4, 0, 0x74, 0xF8 }, { 6, 0xE4, 0x10, 0x24, 1, 0x74, 0xFA },  // one that counts, one that asks a port
+		{ 13, 0xFE, 0xC0, 0x24, 3, 0x75, 0xFA, 0x80, 0x3E, 0, 4, 3, 0x75, 0xF3 },             // INC AL, AND AL,3 BNE; CMP BNE: the same every fourth time
+		{ 13, 0xB1, 5, 0xFE, 0xC9, 0x75, 0xFC, 0x80, 0x3E, 0, 4, 0, 0x74, 0xF3 },             // MOV CL,5; DEC CL BNE; CMP BE: two that end at different places
 	};
 	for (unsigned i = 0; i < sizeof(start); i++) {
 		start[i] = (uint8_t) roll(256);
