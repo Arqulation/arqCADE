@@ -13,6 +13,8 @@
 #include "m92.h"
 #include "../cpunec.h"
 #include "../pic8259.h"
+#include "../simd.h"
+#include "lines.h"
 #include "msm6295.h"
 #include "planes.h"
 #include "v35sound.h"
@@ -70,7 +72,6 @@ static struct {
 	const struct ArcMemory* samples;
 	uint32_t mapsAt;
 	struct ArcTiles tiles, bodies;
-	uint16_t kinds[2][3][16];          // of the last map and the others, by a tile's group and a dot's number: CLEAR and HIDES
 } hw;
 static struct ArcNecBus bus;
 static struct ArcStream spoken;            // the MSM6295's
@@ -145,6 +146,7 @@ static void bodyDraw(struct ArcCanvas* c) {
 	}
 }
 
+// (It writes whole tiles, so up to seven dots more on both sides)
 static void mapLine(uint16_t* to, unsigned layer, unsigned line) {
 	unsigned const how = board.master[layer];
 	bool const wide = how & 4, copy = hw.machine->kind & COPY;
@@ -158,28 +160,24 @@ static void mapLine(uint16_t* to, unsigned layer, unsigned line) {
 	unsigned const moved = how & 0x40 ? word(board.maps + 0xF400 + 0x400 * layer + 2 * down) : board.scroll[layer][SCROLL_X];
 	unsigned across = moved + iremDot(turned(), LEFT, WIDTH, 2 * (int) layer) - (copy ? 11 : 0) + (wide ? 256 : 0);
 	unsigned const row = (how & 3) * 0x4000 + (down >> 3) * (wide ? 512 : 256), last = wide ? 127 : 63, high = (board.look >> 7 & 0x180u) << 4;
-	for (int x = 0; x < WIDTH;) {
+	uint16_t const clear = layer == LAYERS - 1 ? 0 : CLEAR;
+	for (int x = -(int) (across & 7); x < WIDTH; x += 8, across += 8) {
 		const uint8_t* const cell = board.maps + ((row + (across >> 3 & last) * 4) & (MAPS - 1));
 		unsigned const look = word(cell + 2), code = word(cell) | (look & 0x8000) << 1, color = (look & 0x7F) << 4 | high;
-		const uint16_t* const kinds = hw.kinds[layer == LAYERS - 1][look & 0x100 ? 2 : look >> 7 & 1];
-		const uint8_t* const from = hw.tiles.dots + (size_t) (code % hw.tiles.count) * 64 + (look & 0x400 ? ~down & 7 : down & 7) * 8;
-		int n = 8 - (int) (across & 7), at = look & 0x200 ? (int) (~across & 7) : (int) (across & 7);
-		int const move = look & 0x200 ? -1 : 1;
-		n = n < WIDTH - x ? n : WIDTH - x;
-		for (int i = 0; i < n; i++, at += move) {
-			to[x + i] = (uint16_t) (color | from[at] | kinds[from[at]]);
-		}
-		x += n, across += (unsigned) n;
+		uint16_t const below = look & 0x100 ? 0 : look & 0x80 ? 7 : 15;  // the last of its numbers that don't hide sprites
+		const uint8_t* const from = hw.tiles.dots + (size_t) (code < hw.tiles.count ? code : code % hw.tiles.count) * 64 + (look & 0x400 ? ~down & 7 : down & 7) * 8;
+		Dots const eight = dotsTurned(from, look & 0x200);
+		dotsStore(to + x, eight | (uint16_t) color | ((Dots) (eight > below) & HIDES) | ((Dots) (eight == 0) & clear));
 	}
 }
 
 static void lineDraw(int y) {
-	uint16_t line[LAYERS][WIDTH];
+	uint16_t line[LAYERS][WIDTH + 16];
 	for (unsigned l = 0; l < LAYERS; l++) {
-		mapLine(line[l], l, (unsigned) y + TOP);
+		mapLine(line[l] + 8, l, (unsigned) y + TOP);
 	}
 	for (int x = 0; x < WIDTH; x++) {
-		uint16_t const a = line[0][x], b = line[1][x], c = line[2][x], body = bodies[y][x];
+		uint16_t const a = line[0][x + 8], b = line[1][x + 8], c = line[2][x + 8], body = bodies[y][x];
 		uint16_t const dot = !(a & CLEAR) ? a : !(b & CLEAR) ? b : c & CLEAR ? 0 : c;
 		dots[y][x] = (body && (body & FREE || !((a | b | c) & HIDES)) ? body : dot) & NUMBER;
 	}
@@ -198,13 +196,7 @@ static void paint(int from, int to) {
 	}
 }
 
-static void drawTo(int until) {
-	until = until < HEIGHT ? until : HEIGHT;
-	if (until <= drawn) {
-		return;
-	}
-	int const from = turned() ? HEIGHT - until : drawn, end = turned() ? HEIGHT - drawn : until;
-	drawn = until;
+static void linesDraw(int from, int end) {
 	struct ArcCanvas canvas = { .dots = bodies[0], .width = WIDTH, .height = HEIGHT, .left = 0, .top = from, .right = WIDTH, .bottom = end };
 	memset(bodies[from], 0, sizeof(bodies[0]) * (size_t) (end - from));
 	if (!(board.look & 0x80)) {
@@ -216,6 +208,16 @@ static void drawTo(int until) {
 	if (!arcMameLike) {
 		paint(from, end);
 	}
+}
+
+static void drawTo(int until) {
+	until = until < HEIGHT ? until : HEIGHT;
+	if (until <= drawn) {
+		return;
+	}
+	int const from = turned() ? HEIGHT - until : drawn, end = turned() ? HEIGHT - drawn : until;
+	drawn = until;
+	iremLines(linesDraw, from, end);
 }
 
 // Before something changes that the picture is made of: what the screen has shown is drawn. (MAME draws at the lines that interrupt, and
@@ -505,14 +507,6 @@ static bool load(char* problem, size_t size) {
 	}
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(tags[i]);
-	}
-	for (unsigned last = 0; last < 2; last++) {
-		for (unsigned dot = 0; dot < 16; dot++) {
-			uint16_t const nothing = dot || last ? 0 : CLEAR;
-			hw.kinds[last][0][dot] = nothing;
-			hw.kinds[last][1][dot] = dot >= 8 ? HIDES : nothing;
-			hw.kinds[last][2][dot] = dot ? HIDES : nothing;
-		}
 	}
 
 	hw.program = program->data;
