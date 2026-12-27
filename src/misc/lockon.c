@@ -306,18 +306,34 @@ static void mainWrite(uint32_t at, uint16_t data, uint16_t mask) {
 
 // --- The frame buffer ---
 
+static bool seen[WHOLE];                           // the frame buffer's lines that the picture shows some of: only they are drawn
+
+// Eight dots of three bits, a byte each: that of the lowest bits is the lowest byte
+static inline uint64_t eightOf(unsigned a, unsigned b, unsigned c) {
+	uint64_t const ones = UINT64_C(0x0101010101010101), places = UINT64_C(0x8040201008040201), carry = UINT64_C(0x7F7F7F7F7F7F7F7F);
+	uint64_t const first = ((a * ones & places) + carry) >> 7 & ones, second = ((b * ones & places) + carry) >> 7 & ones;
+	return first | second << 1 | (((c * ones & places) + carry) >> 7 & ones) << 2;
+}
+
+static bool isGround(const struct Lists* l, unsigned y) {  // it covers all of the line, or nothing
+	return !(word(l->ground, 3 * y + 3) & 0x8000);
+}
+
 static void sky(const struct Lists* l) {
 	const uint8_t* const rom = hw.sky->data;
 	unsigned const from = (l->across - 8u) & 0x1FF;
 	for (unsigned y = 0; y < HIGH; y++) {
 		unsigned const row = (y + l->down) & 0x1FF, mask = l->down & 0x8000 && row & 0x100 ? 7 : 0x7FF;  // (so that no second one shows as it turns)
 		uint16_t* const to = hw.dots + y * WHOLE;
+		if (!seen[y] || isGround(l, y)) {
+			continue;
+		}
 		for (int x = -(int) (from & 7), column = (int) (from >> 3); x < WIDE; x += 8, column = (column + 1) & 63) {
 			unsigned const cell = word(l->sky, ((row & ~7u) << 3 | (unsigned) column) & mask), at = (cell & 0xFFF) << 3 | (row & 7);
 			unsigned const color = FROM_SKY + ((rom[0x30000 + (cell & 0x7FFF)] & 0x3Fu) << 3), a = rom[at], b = rom[0x10000 + at], c = rom[0x20000 + at];
+			uint64_t const eight = eightOf(a, b, c);
 			for (int i = x < 0 ? -x : 0, end = x > WIDE - 8 ? WIDE - x : 8; i < end; i++) {
-				unsigned const bit = 7u - (unsigned) i;
-				to[x + i] = (uint16_t) (color + ((c >> bit & 1) << 2 | (b >> bit & 1) << 1 | (a >> bit & 1)));
+				to[x + i] = (uint16_t) (color + (eight >> 8 * (7 - i) & 7));
 			}
 		}
 	}
@@ -329,14 +345,14 @@ static void ground(const struct Lists* l) {
 	unsigned const bank = (l->banks & 3u) << 14, colorBank = (l->banks & 0x70u) << 8, shapeBank = (l->banks & 0x40u) << 9;
 	for (unsigned y = 0; y < HIGH; y++) {
 		unsigned const where = word(l->ground, 3 * y + 3), start = word(l->ground, 3 * y + 4), step = word(l->ground, 3 * y + 5);
-		if (where & 0x8000) {
+		if (!seen[y] || !isGround(l, y)) {
 			continue;
 		}
 		uint16_t* const to = hw.dots + y * WHOLE;
 		unsigned const line = where & 7, strip = where >> 3 & 3, row = bank + ((where & 0x7FE0) >> 1);
 		uint8_t at = (uint8_t) (start >> 8), part = (uint8_t) start;
 		unsigned bit = (at & 3u) << 1 | part >> 7, before = bit;
-		uint8_t rows[3] = { 0, 0, 0 };
+		uint64_t eight = 0;
 		unsigned color = FROM_GROUND;
 		bool fetch = bit != 0;                     // (a line that begins at a tile's first dot hasn't any until the next one)
 		for (unsigned x = 0; x < WIDE; x++) {
@@ -344,11 +360,11 @@ static void ground(const struct Lists* l) {
 			if (fetch || bit < before) {
 				unsigned const tile = table[row + (at >> 4)], shape = shapeBank | tile << 7 | strip << 5 | (at & 0xCu) << 1 | line;
 				color = FROM_GROUND + ((unsigned) colors[(tile << 4 | colorBank | strip << 2 | (at & 0xCu) >> 2) & 0xFFFF] << 3);
-				rows[0] = shapes[shape], rows[1] = shapes[0x10000 + shape], rows[2] = shapes[0x20000 + shape];
+				eight = eightOf(shapes[shape], shapes[0x10000 + shape], shapes[0x20000 + shape]);
 				fetch = false;
 			}
 			before = bit;
-			to[x] = (uint16_t) (color + ((rows[2] >> bit & 1u) << 2 | (rows[1] >> bit & 1u) << 1 | (rows[0] >> bit & 1u)));
+			to[x] = (uint16_t) (color + (eight >> 8 * bit & 7));
 			unsigned const sum = part + (step & 0xFF);
 			part = (uint8_t) sum;
 			at = (uint8_t) (at + (sum > 0xFF || step & 0x100));
@@ -377,6 +393,8 @@ static void object(const struct Lists* l, unsigned n) {
 			continue;
 		} else if (down >= lines) {
 			break;
+		} else if (!seen[y]) {
+			continue;
 		}
 		unsigned const at = (hw.shapes->data[scale << 8 | down] & 0x7Fu) ^ (flipY ? 7 : 0), row = at & 7;
 		uint8_t part = (uint8_t) (at >> 3 << wide);
@@ -433,21 +451,39 @@ static inline void walk(struct Walk* w, unsigned step, bool whole, bool up) {
 	w->at += on ? up ? 1u : ~0u : 0;
 }
 
-static void turned(void) {
+static struct {
+	uint32_t across[HEIGHT], down[HEIGHT];             // where each line of the picture begins, in 256ths of a dot
+	uint32_t right, below;                             // and what each dot adds
+} turn;
+
+static void turnSet(void) {
 	const uint16_t* const t = board.turn;
 	bool const lineRight = t[0] >> 8 & 1, dotDown = t[7] >> 9 & 1;
 	struct Walk x = { t[0] & 0xFF, (uint8_t) t[1] }, y = { t[4] & 0x1FF, (uint8_t) t[5] };
-	uint16_t* to = hw.picture;
+	turn.right = t[3] >> 8 & 1 ? 256 : t[3] & 0xFF, turn.below = (t[7] >> 8 & 1 ? 256 : t[7] & 0xFFu) * (dotDown ? 1u : ~0u);
+	memset(seen, 0, sizeof(seen));
 	for (unsigned line = 0; line < HEIGHT; line++) {
-		struct Walk across = x, down = y;
-		for (unsigned i = 0; i < WIDTH; i++) {
-			*to++ = hw.dots[(down.at & 0x1FF) * WHOLE + (across.at & 0x1FF)];
-			walk(&across, t[3] & 0xFF, t[3] >> 8 & 1, true);
-			walk(&down, t[7] & 0xFF, t[7] >> 8 & 1, dotDown);
+		uint32_t down = turn.down[line] = (uint32_t) y.at << 8 | y.part;
+		turn.across[line] = (uint32_t) x.at << 8 | x.part;
+		for (unsigned i = 0; i < WIDTH; i++, down += turn.below) {
+			seen[down >> 8 & (WHOLE - 1)] = true;
+			if (!turn.below) {
+				break;
+			}
 		}
 		walk(&x, t[2] & 0xFF, t[2] >> 8 & 1, lineRight);
 		walk(&y, t[6] & 0xFF, t[6] >> 8 & 1, true);
 		x.at &= 0xFF, y.at &= 0x1FF;
+	}
+}
+
+static void turned(void) {
+	uint16_t* to = hw.picture;
+	for (unsigned line = 0; line < HEIGHT; line++) {
+		uint32_t across = turn.across[line], down = turn.down[line];
+		for (unsigned i = 0; i < WIDTH; i++, across += turn.right, down += turn.below) {
+			*to++ = hw.dots[(down >> 8 & (WHOLE - 1)) * WHOLE + (across >> 8 & (WHOLE - 1))];
+		}
 	}
 }
 
@@ -500,10 +536,11 @@ static void show(void) {
 	}
 	struct ArcCanvas canvas = { .dots = hw.picture, .width = WIDTH, .height = HEIGHT, .right = WIDTH, .bottom = HEIGHT };
 	uint32_t colors[COLORS];
-	buffer();
 	if (!(board.control & SHOWN)) {
 		memset(arcPicture, 0, WIDTH * HEIGHT * sizeof(*arcPicture));
 	} else {
+		turnSet();
+		buffer();
 		turned();
 		arcMap(&canvas, &hw.letters, 64, 32, 0, 0, false, false, letter);
 		glass();
