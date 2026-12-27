@@ -14,6 +14,7 @@
 
 #include "ms32.h"
 #include "../cpuv60.h"
+#include "../simd.h"
 #include "../ymf271.h"
 
 #include <stdio.h>
@@ -132,6 +133,25 @@ static inline uint32_t within(const struct Sheet* t, uint32_t number) {
 	return number < t->count ? number : number % t->count;
 }
 
+// n dots side by side in a tile's line, over what the maps have
+static inline void dotsOnMaps(const uint8_t* from, unsigned n, uint16_t color, uint8_t bit, uint16_t* map, uint8_t* seen) {
+	unsigned i = 0;
+	for (; i + 8 <= n; i += 8) {
+		uint64_t eight;
+		memcpy(&eight, from + i, sizeof(eight));
+		if (eight) {
+			Dots const dots = dotsWide(from + i), where = (Dots) (dots != 0);
+			dotsStore(map + i, dotsPick(where, dots + color, dotsLoad(map + i)));
+			dotsMark(seen + i, where & bit);
+		}
+	}
+	for (; i < n; i++) {
+		if (from[i]) {
+			map[i] = (uint16_t) (color + from[i]), seen[i] |= bit;
+		}
+	}
+}
+
 static void mapDraw(const struct Sheet* t, const uint16_t* ram, unsigned size, unsigned columns, unsigned rows, unsigned scrollX, unsigned scrollY,
 		uint16_t pens, uint8_t bit) {
 	for (unsigned y = 0; y < hw.down; y++) {
@@ -141,11 +161,9 @@ static void mapDraw(const struct Sheet* t, const uint16_t* ram, unsigned size, u
 			const uint16_t* const tile = ram + 2 * (row * columns + column);
 			const uint8_t* const from = t->dots + within(t, tile[0]) * size * size + line * size;
 			uint16_t const color = (uint16_t) (pens + (tile[1] & 15) * 256);
-			for (unsigned i = first; i < size && x < hw.across; i++, x++) {
-				if (from[i]) {
-					maps[y][x] = (uint16_t) (color + from[i]), has[y][x] |= bit;
-				}
-			}
+			unsigned const n = size - first < hw.across - x ? size - first : hw.across - x;
+			dotsOnMaps(from + first, n, color, bit, &maps[y][x], &has[y][x]);
+			x += n;
 		}
 	}
 }
@@ -168,6 +186,16 @@ static void turningDraw(const struct Side* from, const struct Wires* w) {
 			du = wide(r + 4, 17) << 8, dv = wide(r + 6, 17) << 8;
 			u += y * (wide(r + 10, 17) << 8), v += y * (wide(r + 8, 17) << 8);
 		}
+		if (du == 1u << 16 && !dv) {                     // neither turned nor sized: whole tiles
+			for (unsigned x = 0, at = u >> 16; x < hw.across;) {
+				unsigned const first = at & 15, n = 16 - first < hw.across - x ? 16 - first : hw.across - x;
+				const uint16_t* const tile = from->turning + 2 * ((v >> 20 & 127) * 128 + (at >> 4 & 127));
+				const uint8_t* const dots = w->turning.dots + within(&w->turning, tile[0]) * 256 + (v >> 12 & 0xF0);
+				dotsOnMaps(dots + first, n, (uint16_t) (w->turningPens + (tile[1] & 15) * 256), TURNING_BIT, &maps[y][x], &has[y][x]);
+				x += n, at += n;
+			}
+			continue;
+		}
 		for (unsigned x = 0; x < hw.across; x++, u += du, v += dv) {
 			unsigned const column = u >> 20 & 127, row = v >> 20 & 127;
 			const uint16_t* const tile = from->turning + 2 * (row * 128 + column);
@@ -175,6 +203,36 @@ static void turningDraw(const struct Side* from, const struct Wires* w) {
 			if (dot) {
 				maps[y][x] = (uint16_t) (w->turningPens + (tile[1] & 15) * 256 + dot), has[y][x] |= TURNING_BIT;
 			}
+		}
+	}
+}
+
+// A sprite's line from its dot i on, onto the picture's from x on
+static void lineDraw(const uint8_t* from, unsigned left, unsigned width, unsigned i, bool flip, uint32_t color, uint16_t* to, unsigned x) {
+	if (x >= hw.across || i >= width) {
+		return;
+	}
+	uint8_t line[2 * 256];                               // (what is beyond the sheet's 256 dots is clear)
+	unsigned const last = left + width - 1;
+	for (unsigned block = left >> 3; block <= last >> 3; block++) {
+		uint64_t const eight = 0;
+		memcpy(line + 8 * block, block < 32 ? from + 64 * block : (const uint8_t*) &eight, 8);
+	}
+	unsigned const n = width - i < hw.across - x ? width - i : hw.across - x;
+	unsigned k = 0;
+	for (; k + 8 <= n; k += 8) {
+		const uint8_t* const at = flip ? line + last - i - k - 7 : line + left + i + k;
+		uint64_t eight;
+		memcpy(&eight, at, sizeof(eight));
+		if (eight) {
+			Dots const dots = dotsTurned(at, flip), old = dotsLoad(to + x + k);
+			dotsStore(to + x + k, dotsPick((Dots) (dots != 0) & (Dots) ((old & 0xFF) == 0), dots | (uint16_t) color, old));
+		}
+	}
+	for (; k < n; k++) {
+		uint8_t const dot = line[flip ? last - i - k : left + i + k];
+		if (dot && !(to[x + k] & 0xFF)) {
+			to[x + k] = (uint16_t) (color | dot);
 		}
 	}
 }
@@ -201,6 +259,10 @@ static void bodyDraw(const uint16_t* s, const struct Sheet* t) {
 			continue;
 		}
 		const uint8_t* const from = sheet + (row >> 3) * 0x800 + (row & 7) * 8;
+		if (s[6] == 0x100) {                             // as wide as it is stored
+			lineDraw(from, left, width >> 8, u0 >> 8, s[0] & 1, color, bodies[y], (unsigned) x0);
+			continue;
+		}
 		for (unsigned x = (unsigned) x0, u = u0; x < hw.across && u < width; x++, u += s[6]) {
 			uint32_t const column = left + ((s[0] & 1 ? width - u - 1 : u) >> 8);
 			uint8_t const dot = column > 0xFF ? 0 : from[(column >> 3) * 64 + (column & 7)];
