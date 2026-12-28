@@ -6,6 +6,7 @@
  * After MAME's konami/konamigx_v.cpp, k053246_k053247_k055673.cpp and k054338.cpp (BSD-3-Clause). */
 
 #include "gxmix.h"
+#include "../simd.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -142,6 +143,21 @@ static unsigned brightOf(const struct GxChips* c, unsigned code) {
 
 // --- The maps ---
 
+// Eight dots that lie on what is there, but for those that are clear
+static inline void eightPut(uint32_t* to, const uint32_t* colors, unsigned last, Dots dots) {
+	uint32_t shown[8], there[8];
+	uint16_t at[8];
+	dotsStore(at, dots & (uint16_t) last);
+	for (unsigned i = 0; i < 8; i++) {
+		shown[i] = colors[at[i]];
+	}
+	Dots const seen = (Dots) (dots != ARC_CLEAR);
+	dotsPixels(there, seen, seen);
+	for (unsigned i = 0; i < 8; i++) {
+		to[i] = (shown[i] & there[i]) | (to[i] & ~there[i]);
+	}
+}
+
 static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors, unsigned map, unsigned asked) {
 	static uint16_t dots[WIDEST];
 	static uint8_t kinds[WIDEST];
@@ -177,6 +193,9 @@ static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct Konam
 			uint64_t two[2];
 			if (x + 8 <= p->width && (memcpy(two, dots + x, sizeof(two)), (two[0] & two[1]) == UINT64_MAX)) {
 				_Static_assert(ARC_CLEAR == 0xFFFF, "eight clear dots are all ones");
+				x += 7;
+			} else if (plain && x + 8 <= p->width) {
+				eightPut(to + x, colors, last, dotsLoad(dots + x));
 				x += 7;
 			} else if (dots[x] != ARC_CLEAR) {
 				uint32_t const color = colors[dots[x] & last];

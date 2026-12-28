@@ -227,7 +227,13 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 		Dots const pens = dotsTurned(cell->dots + (r->isLines ? 0 : ((at & 7) ^ cell->turnY) * 8), cell->turnX), dot = pens + cell->color;
 		dotsStore(room + 8 * i, r->solid ? dot : dotsPick((Dots) (pens != 0), dot, (Dots) { 0 } + (uint16_t) ARC_CLEAR));
 		if (kinds) {
-			int const from = 8 * (int) i - (int) first, start = from > 0 ? from : 0, end = from + 8 < r->width ? from + 8 : r->width;
+			int const from = 8 * (int) i - (int) first;
+			if (from >= 0 && from + 8 <= r->width) {
+				uint64_t const eight = cell->kind * UINT64_C(0x0101010101010101);
+				memcpy(kinds + (r->turnX ? r->width - from - 8 : from), &eight, sizeof(eight));
+				continue;
+			}
+			int const start = from > 0 ? from : 0, end = from + 8 < r->width ? from + 8 : r->width;
 			memset(kinds + (r->turnX ? r->width - end : start), cell->kind, (size_t) (end - start));
 		}
 	}
