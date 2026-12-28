@@ -6,11 +6,12 @@
  * After MAME's dataeast/deco16ic.cpp (BSD-3-Clause). */
 
 #include "deco16.h"
+#include "../simd.h"
 
 enum { ACROSS = 1, DOWN = 2, STYLES = 5, MODES = 6, BANKS = 7 };  // the registers; the first two are followed by the second playfield's
 enum { ON = 0x80 };                                                // in STYLES, over how many lines and how many columns one number is for
 enum { SMALL = 0x80, BY_ROWS = 0x40, BY_COLUMNS = 0x20, FLIP_Y = 2, FLIP_X = 1 };  // in MODES
-enum { COLUMNS = 0x200, SCREEN = 256 };
+enum { COLUMNS = 0x200, SCREEN = 256, WIDEST = 512 };                 // (WIDEST: of the lines asked for)
 
 uint16_t deco16Read(const struct Deco16* d, unsigned field, enum Deco16Part part, unsigned word) {
 	switch (part) {
@@ -44,32 +45,33 @@ static bool fieldOf(const struct Deco16* d, unsigned n, const struct Deco16Look*
 	return f->tiles && f->tiles->count;
 }
 
-struct Piece {                     // of a line, within a tile
-	const uint8_t* dots;
-	int step;
-	uint16_t colors;
-};
+static inline uint32_t within(uint32_t code, uint32_t count) {  // (nearly every code is, and to divide takes long)
+	return code < count ? code : code % count;
+}
 
-static inline struct Piece pieceAt(const struct Field* f, unsigned x, unsigned y) {
+// The tile's dots that lie at (x, y) of the map and right of it, eight of them, or sixteen of a large one: x is where such a piece begins
+static inline void pieceTo(const struct Field* f, unsigned x, unsigned y, unsigned length, uint16_t* to) {
 	unsigned const size = 1u << f->shift, column = x >> f->shift, row = y >> f->shift;
 	unsigned const at = f->shift == 3 ? column + row * f->columns : (column & 31) + ((row & 31) << 5) + ((column & 32) << 5) + ((row & 32) << 6);
 	uint32_t code = f->map[at & 0xFFF];
 	unsigned color = code >> 12, inX = x & (size - 1), inY = y & (size - 1);
-	struct Piece p = { .step = 1 };
+	bool flip = false;
 	if (color & 8 && f->modes & (FLIP_X | FLIP_Y)) {
 		color &= 7;
 		inY = f->modes & FLIP_Y ? size - 1 - inY : inY;
-		if (f->modes & FLIP_X) {
-			inX = size - 1 - inX, p.step = -1;
-		}
+		flip = f->modes & FLIP_X;
 	}
 	code &= 0xFFF;
 	if (f->look->tile) {
 		f->look->tile(&code, &color);
 	}
-	p.colors = (uint16_t) (f->colors + ((color & f->look->mask) << f->look->planes));
-	p.dots = f->tiles->dots + ((size_t) ((code + f->bank) % f->tiles->count) << 2 * f->shift) + (inY << f->shift) + inX;
-	return p;
+	uint16_t const colors = (uint16_t) (f->colors + ((color & f->look->mask) << f->look->planes));
+	const uint8_t* const dots = f->tiles->dots + ((size_t) within(code + f->bank, f->tiles->count) << 2 * f->shift) + (inY << f->shift);
+	uint16_t const solid = DECO16_SOLID;
+	for (unsigned i = 0; i < length; i += 8) {
+		Dots const eight = dotsTurned(dots + (flip ? size - 8 - inX - i : inX + i), flip);
+		dotsStore(to + i, (eight + colors) | ((Dots) (eight != 0) & solid));
+	}
 }
 
 static bool lineOf(const struct Deco16* d, const struct Field* f, const struct Field* second, unsigned n, bool flipped, int y, unsigned width,
@@ -87,29 +89,34 @@ static bool lineOf(const struct Deco16* d, const struct Field* f, const struct F
 		unsigned const style = f->styles >> 3 & 15;
 		across += scrolls[arcMameLike && high == 1024 && !byColumns ? down >> 1 >> style : (down & (COLUMNS - 1)) >> style];
 	}
-	unsigned const columnShift = 3 + (f->styles & 7);
-	uint16_t* to = flipped ? dots + width - 1 : dots;
-	int const forward = flipped ? -1 : 1;
-	for (unsigned x = 0; x < width;) {
-		unsigned const from = (across + x) & (wide - 1);
-		unsigned count = 8 - (from & 7);
-		count = count < width - x ? count : width - x;
-		x += count;
+	unsigned const columnShift = 3 + (f->styles & 7), length = byColumns ? 8 : 1u << f->shift, before = across & (length - 1);
+	static uint16_t one[WIDEST + 2 * 16], two[WIDEST + 2 * 16];  // whole pieces, so some dots left and right of the line too
+	for (unsigned x = 0; x < before + width; x += length) {
+		unsigned const from = (across - before + x) & (wide - 1);
 		unsigned const line = (down + (byColumns ? scrolls[COLUMNS + ((from & 0x1FF) >> columnShift)] : 0)) & (high - 1);
-		struct Piece const p = pieceAt(f, from, line);
-		const uint8_t* dot = p.dots;
+		pieceTo(f, from, line, length, one + x);
 		if (second) {
-			struct Piece const q = pieceAt(second, from, line);
-			const uint8_t* other = q.dots;
-			for (; count; count--, to += forward, dot += p.step, other += q.step) {
-				unsigned const one = p.colors + *dot, two = q.colors + *other;
-				*to = (uint16_t) ((mix ? mix(one, two) : one | (two & 15) << 4) | (*dot || *other ? DECO16_SOLID : 0));
-			}
-		} else {
-			for (; count; count--, to += forward, dot += p.step) {
-				*to = (uint16_t) ((p.colors + *dot) | (*dot ? DECO16_SOLID : 0));
-			}
+			pieceTo(second, from, line, length, two + x);
 		}
+	}
+	uint16_t* const line = one + before;
+	const uint16_t* const other = two + before;
+	if (second && mix) {
+		for (unsigned x = 0; x < width; x++) {
+			unsigned const a = line[x], b = other[x];
+			line[x] = (uint16_t) (mix(a & ~DECO16_SOLID, b & ~DECO16_SOLID) | ((a | b) & DECO16_SOLID));
+		}
+	} else if (second) {
+		for (unsigned x = 0; x < width; x++) {
+			line[x] = (uint16_t) (line[x] | (other[x] & 15) << 4 | (other[x] & DECO16_SOLID));
+		}
+	}
+	if (flipped) {
+		for (unsigned x = 0; x < width; x++) {
+			dots[width - 1 - x] = line[x];
+		}
+	} else {
+		memcpy(dots, line, width * sizeof(dots[0]));
 	}
 	return true;
 }

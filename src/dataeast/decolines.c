@@ -8,14 +8,17 @@
 
 #include "decolines.h"
 #include "decoace.h"
+#include "../simd.h"
 
 #include <string.h>
 
 struct DecoLines deco;
 
 void decoFill(uint32_t* out, unsigned color) {
-	for (unsigned x = 0; x < deco.width; x++) {
-		out[x] = deco.hues[color];
+	uint32_t const hue = deco.hues[color];
+	unsigned const width = deco.width;
+	for (unsigned x = 0; x < width; x++) {
+		out[x] = hue;
 	}
 	memset(deco.level, 0, sizeof(deco.level));
 }
@@ -28,17 +31,52 @@ bool decoBoth(unsigned chip, int y, uint16_t (*mix)(unsigned one, unsigned two))
 	return deco16Both(&deco.chips[chip], &deco.look[2 * chip], deco.turned, y, deco.width, mix, deco.dots[2 * chip]);
 }
 
+// Whether one of eight dots is anything: most of a line of sprites is nothing
+static inline bool dotsAny(const uint16_t dots[8]) {
+	uint64_t two[2];
+	memcpy(two, dots, sizeof(two));
+	return two[0] | two[1];
+}
+
+// Which of eight dots have this bit, a byte for each; dots and level come in eights, and out is as wide
+static inline uint64_t solidOf(Dots dots) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	Bytes const b = __builtin_convertvector((Dots) ((dots & 0x8000) != 0), Bytes);
+	uint64_t eight;
+	memcpy(&eight, &b, sizeof(eight));
+	return eight;
+}
+
 void decoPut(const uint16_t* from, uint32_t* out, uint8_t as) {
-	for (unsigned x = 0; x < deco.width; x++) {
-		if (from[x] & DECO16_SOLID) {
-			out[x] = deco.hues[from[x] & (DECO_HUES - 1)], deco.level[x] |= as;
+	_Static_assert(DECO52_WIDE % 8 == 0, "level is read in eights");
+	uint64_t const all = as * UINT64_C(0x0101010101010101);
+	for (unsigned x = 0; x < deco.width; x += 8) {
+		uint64_t const solid = solidOf(dotsLoad(from + x));
+		if (!solid) {
+			continue;
+		}
+		uint64_t level;
+		memcpy(&level, deco.level + x, sizeof(level));
+		level |= solid & all;
+		memcpy(deco.level + x, &level, sizeof(level));
+		if (solid == UINT64_MAX) {
+			for (unsigned i = x; i < x + 8; i++) {
+				out[i] = deco.hues[from[i] & (DECO_HUES - 1)];
+			}
+		} else {
+			for (unsigned i = x; i < x + 8; i++) {
+				out[i] = from[i] & DECO16_SOLID ? deco.hues[from[i] & (DECO_HUES - 1)] : out[i];
+			}
 		}
 	}
 }
 
 void decoPutAll(const uint16_t* from, uint32_t* out, uint8_t as) {
 	for (unsigned x = 0; x < deco.width; x++) {
-		out[x] = deco.hues[from[x] & (DECO_HUES - 1)], deco.level[x] |= as;
+		out[x] = deco.hues[from[x] & (DECO_HUES - 1)];
+	}
+	for (unsigned x = 0; x < DECO52_WIDE; x++) {
+		deco.level[x] |= as;
 	}
 }
 
@@ -57,7 +95,10 @@ void decoUnder(unsigned n, int y, uint32_t* out, uint8_t as) {
 void decoSprites(unsigned chip, int y, uint32_t* out, uint16_t mask, uint16_t is, unsigned colors, unsigned bits, unsigned seen) {
 	const uint16_t* const from = decoSpriteLine(chip, y);
 	for (unsigned x = 0; x < deco.width; x++) {
-		if (from[x] && (from[x] & mask) == is) {
+		while (!(x & 7) && x < deco.width && !dotsAny(from + x)) {
+			x += 8;
+		}
+		if (x < deco.width && from[x] && (from[x] & mask) == is) {
 			uint32_t const hue = deco.hues[decoHue(from[x], colors, bits, 4)];
 			out[x] = seen < 256 ? decoBlend(out[x], hue, seen) : hue;
 		}
@@ -67,7 +108,10 @@ void decoSprites(unsigned chip, int y, uint32_t* out, uint16_t mask, uint16_t is
 void decoSpritesAmong(unsigned chip, int y, uint32_t* out, const uint8_t behind[4], unsigned shift, unsigned colors, unsigned bits, unsigned planes) {
 	const uint16_t* const from = decoSpriteLine(chip, y);
 	for (unsigned x = 0; x < deco.width; x++) {
-		if (from[x] && !(deco.level[x] & behind[from[x] >> shift & 3])) {
+		while (!(x & 7) && x < deco.width && !dotsAny(from + x)) {
+			x += 8;
+		}
+		if (x < deco.width && from[x] && !(deco.level[x] & behind[from[x] >> shift & 3])) {
 			out[x] = deco.hues[decoHue(from[x], colors, bits, planes)];
 		}
 	}
@@ -86,7 +130,7 @@ bool decoSetLoad(struct ArcTiles* tiles, const struct DecoSet* set) {
 	};
 	const struct ArcMemory* const from = set->kind == DECO_NO_TILES ? NULL : arcMemory(set->tag);
 	if (!from || !from->size) {
-		*tiles = (struct ArcTiles) { NULL, 0, 0, 0 };
+		*tiles = (struct ArcTiles) { NULL, 0, 0, 0, 0 };
 		return set->kind == DECO_NO_TILES;
 	}
 	if (set->kind == DECO_LARGE_NIBBLES) {

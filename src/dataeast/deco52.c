@@ -6,6 +6,7 @@
  * After MAME's shared/decospr.cpp (BSD-3-Clause). */
 
 #include "deco52.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -27,7 +28,12 @@ static void tileDraw(uint32_t code, uint16_t color, bool flipX, bool flipY, int 
 	for (int j = y < to.top ? to.top - y : 0; j < last; j++) {
 		const uint8_t* const from = its + (flipY ? SIZE - 1 - j : j) * SIZE;
 		uint16_t* const line = to.dots + (y + j) * to.width + x;
-		if (flipX) {
+		if (right - left == SIZE) {
+			for (unsigned half = 0; half < 2; half++) {
+				Dots const its = dotsTurned(from + 8 * (half ^ flipX), flipX);
+				dotsStore(line + 8 * half, dotsPick((Dots) (its != 0), its | color, dotsLoad(line + 8 * half)));
+			}
+		} else if (flipX) {
 			for (int i = left; i < right; i++) {
 				if (from[SIZE - 1 - i]) {
 					line[i] = (uint16_t) (color | from[SIZE - 1 - i]);
