@@ -11,6 +11,7 @@
 
 #include "yboard.h"
 #include "maths.h"
+#include "../simd.h"
 #include "s16video.h"
 #include "../strips.h"
 #include "s5296.h"
@@ -163,20 +164,18 @@ static void drawLines(int top, int bottom) {
 		uint16_t* const o = hw.picture + y * S16_WIDTH;
 		const uint16_t* const front = s16Dots((unsigned) y);
 		uint32_t atX = startX, atY = startY;
-		for (unsigned x = 0; x < S16_WIDTH; x++, atX += rightRight, atY += downRight) {
-			unsigned const row = atY >> 14 & 0x1FF;
-			uint16_t const dot = hw.field[row][atX >> 14 & 0x1FF];
-			unsigned behind = 0x1F;
-			if (dot == NONE) {
-				o[x] = (uint16_t) row;  // each row has a color of its own
-			} else {
-				o[x] = (uint16_t) ((dot & 0x1FF) | (dot >> 6 & 0x200) | (dot >> 3 & 0xC00) | 0x1000);
-				behind = (dot >> 8 & 0x1F) | 1;
+		for (unsigned x = 0; x < S16_WIDTH; x += 8) {
+			uint16_t rows[8], dots[8];
+			for (unsigned i = 0; i < 8; i++, atX += rightRight, atY += downRight) {
+				rows[i] = atY >> 14 & 0x1FF;
+				dots[i] = hw.field[rows[i]][atX >> 14 & 0x1FF];
 			}
-			uint16_t const over = front[x];
-			if (over != NONE && (over >> 11 & 0x1Eu) < behind) {
-				o[x] = (over & 15) == 14 ? (uint16_t) (o[x] + COLORS) : (uint16_t) (0x800 | (over & 0x7FF));
-			}
+			Dots const dot = dotsLoad(dots), none = (Dots) (dot == NONE), over = dotsLoad(front + x);
+			// (Where no sprite is, each row has a color of its own.)
+			Dots const under = dotsPick(none, dotsLoad(rows), (dot & 0x1FF) | (dot >> 6 & 0x200) | (dot >> 3 & 0xC00) | 0x1000);
+			Dots const behind = dotsPick(none, (Dots) { 0 } + 0x1F, (dot >> 8 & 0x1F) | 1);
+			Dots const seen = (Dots) (over != NONE) & (Dots) ((over >> 11 & 0x1E) < behind), shadow = (Dots) ((over & 15) == 14);
+			dotsStore(o + x, dotsPick(seen, dotsPick(shadow, under + COLORS, 0x800 | (over & 0x7FF)), under));
 		}
 	}
 }
