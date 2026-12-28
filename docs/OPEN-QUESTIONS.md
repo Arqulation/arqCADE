@@ -213,6 +213,15 @@ No maker's document was found for any of these, so each of the lists below is wh
 - **`slither`**: MAME has noise in its first two seconds.
 - **A constant offset** in MAME's recordings, as `kabukiz` has from its converter, or a thump at the start, makes them look louder than they are.
 
+## Sets in the table that don't run yet
+
+49 that MAME doesn't mark as not working, tried with their real files on December 28, 2026. arqCADE says so when one is opened.
+
+- **No board yet:** `lhb`, `lhbv33c`, `dbc`, `ryukobou`, `lhb2`, `nkishusp`, `wlcc`, `xymg`; `reelquak`, `telpacfl`, `endrichs`, `endrichsa`, `endrichsb`; `brickzn`, `brickzn11`, `brickznv4`, `brickznv5`; `prosoccr`, `prosport`, `prosporta`; `realpunc`, `realpuncj`; `rocknms`, `rocknms10`; `setaroul`, `setaroula`; `blockcarb`, `bonkadv`, `cninjabl2`, `combatscb`, `madsharkbl`, `meosism`, `mustangb3`, `ppsatan`; and `skns`, which is a BIOS and no game.
+- **Two boards linked in one cabinet:** `gprider`, `gpriderj`, `gprideru`.
+- **Pictures from a laserdisc:** `mach3`, `mach3a`, `mach3b`, `cobram3`, `cobram3a`, `usvsthem`. `kokoroj2` needs its CD, and wasn't tried with it.
+- **Files missing in the sets that were tried:** `tharrierb`, `thunderlbl`, `thunderlbl2`, `wbeachvla`. Whether they would run with them isn't known.
+
 ## Licenses
 
 - The older CPS-B chips' register places come from MAME's table. The study (its versions page) only says that they are fixed in each version.
