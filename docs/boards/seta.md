@@ -27,5 +27,6 @@ The boards with an X1-001 and X1-012, those of `kiwame`, those with an X1-020 (a
 - **Boards with an X1-020**: a tile that is drawn smaller or larger has no gaps between it and the next, and a tile at the edge of a window is cut there. MAME draws it whole.
 - **`deerhunt`, `turkhunt`, `wschamp`, `trophyh`**: the second row of switches is read through the TMP68301's port. MAME has them at the lines that are written, so they do nothing there.
 - **`gdfs`**: a sprite of the ST-0020 is grown or shrunk as a whole and not tile by tile; its gun converter starts when its line falls.
+- **SSV, the interrupts' enable register**: a cause that came while it was off isn't heard of as soon as it is let in, only with the next event. That is MAME's guess, and `koikois2` and three more need it.
 - **SSV**: a strip of a layer is 64 lines high. MAME draws one more. Only the causes that a program lets in ask for an interrupt.
 

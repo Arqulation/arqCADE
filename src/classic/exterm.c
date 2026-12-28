@@ -105,6 +105,7 @@ static uint16_t ballRead(unsigned which) {
 
 static uint16_t readOther(uint32_t address) {
 	switch (address >> 23 & 7) {
+	case 0: return video[address >> 4 & (VIDEO - 1)];    // (behind its registers)
 	case 2:
 		if (address & 0x400000) {
 			unsigned const port = address >> 18 & 15;
@@ -135,6 +136,7 @@ static void outputWrite(uint16_t data) {
 
 static void writeOther(uint32_t address, uint16_t data) {
 	switch (address >> 23 & 7) {
+	case 0: video[address >> 4 & (VIDEO - 1)] = data; break;
 	case 2:
 		if (!(address & 0x400000)) {
 			drawerTo();
@@ -157,12 +159,12 @@ static void writeOther(uint32_t address, uint16_t data) {
 	}
 }
 
-static uint16_t drawerNone(uint32_t address) {
-	(void) address;
-	return 0;
+// All of the second one's memory is mapped, but for what is behind its registers
+static uint16_t drawerRead(uint32_t address) {
+	return otherVideo[address >> 4 & (VIDEO - 1)];
 }
-static void drawerNowhere(uint32_t address, uint16_t data) {
-	(void) address, (void) data;
+static void drawerWrite(uint32_t address, uint16_t data) {
+	otherVideo[address >> 4 & (VIDEO - 1)] = data;
 }
 
 // A row of either's video memory has 256 words
@@ -462,6 +464,9 @@ static void mapSet(const uint16_t* program) {
 	memset(&drawerBus, 0, sizeof(drawerBus));
 	for (uint64_t at = 0; at < UINT64_C(1) << 32; at += 0x10000) {  // much of an address isn't looked at
 		uint32_t const page = (uint32_t) at, end = page + 0xFFFF;
+		if (page == 0xC0000000) {                                    // the processors' own registers
+			continue;
+		}
 		switch (page >> 23 & 7) {
 		case 0: arc34010Map(&bus, page, end, video + (page >> 4 & (VIDEO - 1)), video + (page >> 4 & (VIDEO - 1))); break;
 		case 1: arc34010Map(&bus, page, end, ram + (page >> 4 & (RAM - 1)), ram + (page >> 4 & (RAM - 1))); break;
@@ -472,7 +477,7 @@ static void mapSet(const uint16_t* program) {
 		arc34010Map(&drawerBus, page, end, place, place);
 	}
 	bus.readOther = readOther, bus.writeOther = writeOther, bus.rowRead = mainRow, bus.rowWrite = mainRowBack, bus.draw = draw;
-	drawerBus.readOther = drawerNone, drawerBus.writeOther = drawerNowhere, drawerBus.rowRead = drawerRow, drawerBus.rowWrite = drawerRowBack;
+	drawerBus.readOther = drawerRead, drawerBus.writeOther = drawerWrite, drawerBus.rowRead = drawerRow, drawerBus.rowWrite = drawerRowBack;
 	drawerBus.halted = true;
 	bus.clock = drawerBus.clock = &hw.clock, bus.videoTicks = drawerBus.videoTicks = DOT, bus.dots = drawerBus.dots = 1;
 }
