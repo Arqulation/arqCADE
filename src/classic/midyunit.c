@@ -12,6 +12,7 @@
 
 #include "midunit.h"
 #include "williamssound.h"
+#include "../simd.h"
 #include "../adc0844.h"
 #include "../oki6295.h"
 
@@ -96,6 +97,30 @@ static struct ArcStream samples;
 
 // --- The chip that draws ---
 
+// A row's dots, all of which are inside the picture's row and the ROM. zeros, others: 1 the ROM's dots, 4 the color instead, 0 none
+static void rowDraw(uint16_t* to, const uint8_t* from, int count, bool flipped, unsigned zeros, unsigned others, uint16_t palette, uint16_t color) {
+	Dots const none = { 0 }, seenZeros = none - (uint16_t) (zeros != 0), seenOthers = none - (uint16_t) (others != 0);
+	Dots const zero = none + (uint16_t) (zeros & 4 ? color : palette);
+	int k = 0;
+	for (; k + 8 <= count; k += 8) {
+		uint64_t all;
+		memcpy(&all, from + k, sizeof(all));
+		if (!all && !zeros) {
+			continue;
+		}
+		uint16_t* const at = flipped ? to - k - 7 : to + k;
+		Dots const dots = dotsTurned(from + k, flipped), isZero = (Dots) (dots == 0);
+		Dots const colors = dotsPick(isZero, zero, others & 4 ? none + color : dots | palette);
+		dotsStore(at, dotsPick(dotsPick(isZero, seenZeros, seenOthers), colors, dotsLoad(at)));
+	}
+	for (; k < count; k++) {
+		unsigned const how = from[k] ? others : zeros;
+		if (how) {
+			*(flipped ? to - k : to + k) = how & 4 ? color : palette | from[k];
+		}
+	}
+}
+
 static void blit(unsigned command) {
 	int const width = mid.blit[WIDTH], height = mid.blit[HEIGHT];
 	int row = (int16_t) mid.blit[ROW_BYTES], x = (int16_t) mid.blit[X], y = (int16_t) mid.blit[Y], wide = width, high = height;
@@ -132,17 +157,16 @@ static void blit(unsigned command) {
 	uint16_t const palette = (uint16_t) (mid.blit[PALETTE] << 8), color = palette | (mid.blit[COLOR] & 0xFF);
 	int const step = flipped ? -1 : 1;
 	unsigned const zeros = command & 5, others = command >> 1 & 5;  // each: 1 the ROM's dots, 4 the color instead
-	for (int i = 0; i < high && (command & 15); i++, start += (uint32_t) row) {
+	for (int i = 0; i < high && wide > 0 && (command & 15); i++, start += (uint32_t) row) {
 		uint16_t* const to = midVideo + ((size_t) (y + i) & (MID_ROW - 1)) * MID_ROW;
 		if (start >= 0x06000000 && (command & 15) < 12) {
 			continue;
 		}
-		for (int k = 0, at = x; k < wide; k++, at += step) {
-			uint8_t const dot = hw.rom[(start + (uint32_t) k) & (ROM_SIZE - 1)];
-			unsigned const how = dot ? others : zeros;
-			if (how) {
-				to[at & (MID_ROW - 1)] = how & 4 ? color : palette | dot;
-			}
+		uint32_t const place = start & (ROM_SIZE - 1);
+		int const before = (uint32_t) wide > ROM_SIZE - place ? (int) (ROM_SIZE - place) : wide;  // the ROM's end
+		rowDraw(to + x, hw.rom + place, before, flipped, zeros, others, palette, color);
+		if (before < wide) {
+			rowDraw(to + x + before * step, hw.rom, wide - before, flipped, zeros, others, palette, color);
 		}
 	}
 	midBlit((int64_t) wide * high);
@@ -283,15 +307,15 @@ static void memoryWrite(uint32_t at, uint16_t data) {
 }
 
 static void rowRead(uint32_t at, uint16_t* row) {
-	for (unsigned i = 0; i < 2 * MID_ROW; i++) {
-		row[i] = midVideo[((at >> 3) + i) & (VIDEO - 1)];
-	}
+	uint32_t const from = at >> 3 & (VIDEO - 1), before = VIDEO - from < 2 * MID_ROW ? VIDEO - from : 2 * MID_ROW;
+	memcpy(row, midVideo + from, before * sizeof(*row));
+	memcpy(row + before, midVideo, (2 * MID_ROW - before) * sizeof(*row));
 }
 
 static void rowWrite(uint32_t at, const uint16_t* row) {
-	for (unsigned i = 0; i < 2 * MID_ROW; i++) {
-		midVideo[((at >> 3) + i) & (VIDEO - 1)] = row[i];
-	}
+	uint32_t const to = at >> 3 & (VIDEO - 1), before = VIDEO - to < 2 * MID_ROW ? VIDEO - to : 2 * MID_ROW;
+	memcpy(midVideo + to, row, before * sizeof(*row));
+	memcpy(midVideo, row + before, (2 * MID_ROW - before) * sizeof(*row));
 }
 
 // --- The picture ---
@@ -304,10 +328,19 @@ static void clearLine(int row) {
 
 static void lineDraw(const struct Arc34010Line* line, uint16_t* colors) {
 	const uint16_t* const from = midVideo + ((size_t) line->row << 9 & (VIDEO - MID_ROW));
-	unsigned at = (unsigned) line->column << 1;
-	for (int x = line->left; x < line->right; x++, at++) {
-		unsigned const dot = from[at & (MID_ROW - 1)];
-		*colors++ = (uint16_t) (hw.init->bits == 4 ? (dot & 0xF000) >> 8 | (dot & 15) : hw.init->bits == 6 ? (dot & 0xC000) >> 8 | (dot & 0xF3F) : dot & 0x1FFF);
+	uint16_t const low = hw.init->bits == 4 ? 15 : hw.init->bits == 6 ? 0xF3F : 0x1FFF, high = hw.init->bits == 4 ? 0xF0 : hw.init->bits == 6 ? 0xC0 : 0;
+	unsigned at = ((unsigned) line->column << 1) & (MID_ROW - 1);
+	for (int left = line->right - line->left; left > 0; at = 0) {
+		int const count = left < (int) (MID_ROW - at) ? left : (int) (MID_ROW - at);
+		int i = 0;
+		for (; i + 8 <= count; i += 8) {
+			Dots const dots = dotsLoad(from + at + i);
+			dotsStore(colors + i, (dots & low) | (dots >> 8 & high));
+		}
+		for (; i < count; i++) {
+			colors[i] = (uint16_t) ((from[at + (unsigned) i] & low) | (from[at + (unsigned) i] >> 8 & high));
+		}
+		colors += count, left -= count;
 	}
 	clearLine((int) line->row - 1);
 	board.last = line->line == mid.screen.bottom ? line->row : board.last;  // (the line after it, which isn't seen, clears that one)
