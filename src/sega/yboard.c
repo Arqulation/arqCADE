@@ -99,6 +99,11 @@ static void drawField(int start, int end) {
 		unsigned const step = s[5] & 0x7FF ? s[5] & 0x7FF : 1, whole = 0x2000 / step, left16 = 0x2000 % step;
 		uint16_t const look = (uint16_t) (s[6] << 1 & 0xFE00);
 		int const pitch = (int8_t) (s[6] & 0xFF);
+		uint16_t pen[16];
+		for (unsigned i = 0; i < 16; i++) {
+			pen[i] = colors[i] < 0x1FE ? look | colors[i] : NONE;
+		}
+		unsigned const order = backward ? 0 : 15;
 		uint16_t at = s[3];
 		unsigned rest = 0;
 		for (int y = top, rows = s[4]; rows > 0; rows--, y += down) {
@@ -123,18 +128,17 @@ static void drawField(int start, int end) {
 							}
 							continue;
 						}
-						unsigned dot = 0;
-						for (unsigned k = 0; k < 16; k++) {
-							dot = dots >> (backward ? 4 * k : 60 - 4 * k) & 15;
-							uint16_t const color = colors[dot];
-							bool const seen = color < 0x1FE;
-							for (; over < 0x200; over += step, x += right) {
-								if (seen && x >= from && x <= to) {
-									o[x] = look | color;
-								}
-							}
-							over -= 0x200;
+						// For each of those of the field, which of the sixteen it is: a dot's place, times 200h, is `at16`
+						int const before = right > 0 ? from - x : x - to, behind = right > 0 ? to - x : x - from;
+						int const begin = before > 0 ? before : 0, end16 = behind + 1 < count ? behind + 1 : count;
+						uint32_t at16 = over + (uint32_t) begin * step;
+						uint16_t* to16 = o + x + right * begin;
+						for (int k = begin; k < end16; k++, at16 += step, to16 += right) {
+							uint16_t const color = pen[dots >> ((at16 >> 9 ^ order) * 4) & 15];
+							*to16 = color == NONE ? *to16 : color;
 						}
+						over += (unsigned) count * step - 0x2000, x = next16;
+						unsigned const dot = backward ? dots >> 60 : dots & 15;
 						if (dot == 15) {
 							break;
 						}
