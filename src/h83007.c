@@ -8,6 +8,7 @@
 #include "h83007.h"
 
 #include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 
 enum { F_I = 0x80, F_UI = 0x40, F_H = 0x20, F_U = 0x10, F_N = 0x08, F_Z = 0x04, F_V = 0x02, F_C = 0x01, EXR_I = 0x07, EXR_NC = 0x78 };
@@ -21,6 +22,17 @@ enum { REST, START, BIT, CHECK, STOP, LAST };                          // what a
 enum { SENDS = 1, RECEIVES = 2 };
 enum { DOG_ON = 0x20, DOG_RESETS = 0x40, DOG_OVER = 0x80 };
 static const struct H83007Bus* bus;
+// A loop that waits is gone round without doing it: once a round has left all as it was (the processor, its memory and the rest of the chip), and asked nobody
+// whose answer may change, all further ones do too, until something is due or the board says that something is different (its bus's `changes`).
+// Only the watchdog may have been told each time that all is well
+static struct {
+	struct H83007 was;
+	const struct H83007* chip;           // NULL: there is no copy
+	uint32_t changes;
+	int64_t length;                      // of a round, once it has been the same (0: not yet)
+	bool busy, fed;                      // in this round
+	unsigned left, rest, pause;          // instructions until it's given up, and until the next try
+} watch;
 
 // --- Interrupts ---
 
@@ -311,6 +323,7 @@ void h83007Line(struct H83007* c, unsigned serial, bool level) {
 		}
 	}
 	s->line = level;
+	watch.chip = NULL;
 }
 static uint8_t serialRead(struct H83007Serial* s, unsigned reg) {
 	switch (reg) {
@@ -375,7 +388,47 @@ static void plan(struct H83007* c) {
 	}
 	c->due = due == INT64_MAX ? 0 : due;
 }
-static void catchUp(struct H83007* c) {
+static bool sameAgain(const struct H83007* c) {
+	const uint8_t* const a = (const uint8_t*) c;
+	const uint8_t* const b = (const uint8_t*) &watch.was;
+	size_t const from = offsetof(struct H83007, asked);  // (behind the clock, and the times that are the watchdog's)
+	return !memcmp(c->R, watch.was.R, sizeof(c->R)) && !memcmp(a + from, b + from, sizeof(*c) - from);
+}
+
+static void look(struct H83007* c, int64_t until) {
+	if (!watch.chip) {
+		if (watch.rest) {
+			watch.rest--;
+			return;
+		}
+		watch.was = *c, watch.chip = c, watch.changes = bus->changes, watch.length = 0, watch.busy = watch.fed = false, watch.left = 1000;
+		return;
+	}
+	if (c->PC == watch.was.PC && sameAgain(c)) {
+		if (!watch.length && !watch.busy) {
+			watch.length = c->clock - watch.was.clock, watch.pause = 0;
+		}
+		int64_t const end = c->due && c->due < until ? c->due : until;
+		if (watch.length && end > c->clock) {
+			int64_t const passed = (end - 1 - c->clock) / watch.length * watch.length;
+			c->clock += passed;
+			if (watch.fed && passed) {
+				c->dogCounted += passed;
+				plan(c);
+			}
+		}
+		if (watch.length) {
+			watch.left = 1000;
+			return;
+		}
+	}
+	if (!--watch.left || watch.busy) {
+		watch.chip = NULL, watch.pause = watch.pause < 8192 ? 2 * watch.pause + 64 : watch.pause, watch.rest = watch.pause;
+	}
+}
+
+static __attribute__((noinline)) void catchUpNow(struct H83007* c) {
+	watch.chip = NULL, watch.rest = 0;
 	while (c->due && c->clock >= c->due) {
 		int64_t const now = c->due;
 		for (unsigned n = 0; n < H83007_SERIALS; n++) {
@@ -391,6 +444,11 @@ static void catchUp(struct H83007* c) {
 		plan(c);
 	}
 }
+static inline void catchUp(struct H83007* c) {
+	if (__builtin_expect(c->clock >= c->due, 0) && c->due) {
+		catchUpNow(c);
+	}
+}
 
 // --- Ports and registers ---
 
@@ -399,6 +457,7 @@ static uint8_t portRead(struct H83007* c, enum H83007Port n) {
 	uint8_t const ways = c->direction[n];
 	uint8_t value = (uint8_t) (portFixed[n] | (c->data[n] & ways));
 	if ((ways | portFixed[n]) != 0xFF) {
+		watch.busy |= !bus->still || !bus->still(n);
 		value |= (uint8_t) (bus->in(n) & ~ways);
 	}
 	return value;
@@ -408,6 +467,7 @@ static void portShow(struct H83007* c, enum H83007Port n) {
 	uint16_t const all = (uint16_t) ((c->direction[n] & ~portFixed[n]) << 8 | data);
 	if (all != c->shown[n]) {
 		c->shown[n] = all;
+		watch.busy = true;
 		bus->out(n, data);
 	}
 }
@@ -434,6 +494,7 @@ static uint8_t ownRead(struct H83007* c, uint32_t at) {
 		case 0: return t->control;
 		case 1: return 0;
 		case 2: case 3:
+			watch.busy = true;
 			timerTo(c, n, c->clock);
 			return (uint8_t) (t->count >> (at & 1 ? 0 : 8));
 		default: return (uint8_t) (t->match[at >> 1 & 1] >> (at & 1 ? 0 : 8));
@@ -453,15 +514,18 @@ static uint8_t ownRead(struct H83007* c, uint32_t at) {
 		return value;
 	}
 	case 0xFFFF8C:
+		watch.busy = true;
 		dogTo(c, c->clock);
 		return c->dog | 0x18;
 	case 0xFFFF8D:
+		watch.busy = true;
 		dogTo(c, c->clock);
 		return c->dogCount;
 	}
 	return *kept(c, at);
 }
 static void timerWrite(struct H83007* c, uint32_t at, uint16_t data, uint16_t mask) {  // at: a word's address
+	watch.busy = true;
 	unsigned const n = (at - 0xFFFF68) >> 3;
 	struct H83007Timer* const t = &c->timer[n];
 	timerTo(c, n, c->clock);
@@ -485,6 +549,7 @@ static void ownWrite(struct H83007* c, uint32_t at, uint8_t data) {
 		return;
 	}
 	if (at >= 0xFFFFB0 && at < 0xFFFFC0) {
+		watch.busy = true;
 		serialWrite(c, at >> 3 & 1, at & 7, data);
 		plan(c);
 		return;
@@ -502,6 +567,7 @@ static void ownWrite(struct H83007* c, uint32_t at, uint8_t data) {
 	case 0xFEE018: c->priority = (uint16_t) ((c->priority & 0xFF00) | data); break;
 	case 0xFEE019: c->priority = (uint16_t) ((c->priority & 0x00FF) | data << 8); break;
 	case 0xFFFF60:
+		watch.busy = true;
 		c->started = data;
 		for (unsigned n = 0; n < H83007_TIMERS; n++) {
 			timerTo(c, n, c->clock);
@@ -511,6 +577,7 @@ static void ownWrite(struct H83007* c, uint32_t at, uint8_t data) {
 		plan(c);
 		break;
 	case 0xFFFF64: case 0xFFFF65: case 0xFFFF66: {
+		watch.busy = true;
 		uint8_t const bit = (uint8_t) (1U << (at & 3));
 		for (unsigned n = 0; n < H83007_TIMERS; n++) {
 			struct H83007Timer* const t = &c->timer[n];
@@ -528,12 +595,14 @@ static void ownWrite(struct H83007* c, uint32_t at, uint8_t data) {
 }
 static void dogWrite(struct H83007* c, uint16_t data) {
 	if (data >> 8 == 0xA5) {
+		watch.busy = true;
 		dogTo(c, c->clock);
 		if (!(c->dog & DOG_ON) && (data & DOG_ON)) {
 			c->dogCounted = c->clock;
 		}
 		c->dog = (uint8_t) ((c->dog & data & DOG_OVER) | (data & 0x7F));
 	} else if (data >> 8 == 0x5A && (c->dog & DOG_ON)) {
+		watch.fed = true;
 		c->dogCount = (uint8_t) data;
 		c->dogCounted = c->clock;
 	}
@@ -557,6 +626,7 @@ static void store(struct H83007* c, uint32_t at, uint8_t data) {
 	} else if (own(at)) {
 		ownWrite(c, at, data);
 	} else if (at > bus->romMask) {
+		watch.busy |= bus->read(at) != data;
 		bus->write(at, data);
 	}
 }
@@ -569,6 +639,12 @@ static uint8_t read8(struct H83007* c, uint32_t at) {
 static uint16_t read16(struct H83007* c, uint32_t at) {
 	c->clock += 2;
 	at &= 0xFFFFFE;
+	const uint8_t* const plain = at < bus->romMask ? bus->rom + at : at - RAM_AT < RAM_END - RAM_AT ? c->ram + (at - RAM_AT) : NULL;
+	if (__builtin_expect(plain != NULL, 1)) {
+		uint16_t const word = (uint16_t) (plain[0] << 8 | plain[1]);
+		catchUp(c);
+		return word;
+	}
 	uint16_t const data = (uint16_t) (load(c, at) << 8);
 	uint16_t const all = data | load(c, at + 1);
 	catchUp(c);
@@ -758,6 +834,9 @@ void h83007Run(struct H83007* c, const struct H83007Bus* with, int64_t until) {
 	if (!firstOf[0xFFFF]) {
 		makeTable();
 	}
+	if (watch.chip != c || watch.changes != bus->changes) {
+		watch.chip = NULL;
+	}
 	catchUp(c);
 	while (c->clock < until) {
 		if (c->next == NEXT_RESET) {
@@ -778,6 +857,7 @@ void h83007Run(struct H83007* c, const struct H83007Bus* with, int64_t until) {
 			c->next = NEXT_ONE;
 			state_irq(c);
 		} else {
+			look(c, until);
 			step(c);
 		}
 	}

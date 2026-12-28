@@ -63,6 +63,10 @@ struct H83007Bus {
 	void (*write)(uint32_t at, uint8_t data);
 	uint8_t (*in)(enum H83007Port port);
 	void (*out)(enum H83007Port port, uint8_t data);
+	// For loops that wait. still: `in` gives the same time after time, and does nothing else. changes: another number once what `read` or `in` gives may have
+	// changed by anything but the processor itself. (`read` may do nothing but tell)
+	bool (*still)(enum H83007Port port);
+	uint32_t changes;
 };
 
 void h83007Power(struct H83007* c);

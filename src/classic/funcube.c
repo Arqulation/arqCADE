@@ -193,6 +193,7 @@ static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
 		videoWrite((at - VIDEO_REGS) / 2, data, mask);
 	} else if (mask & 0xFF) {
 		if (at - SHARED_AT < SHARED_SPACE) {
+			subBus.changes += board.shared[(at - SHARED_AT) / 2] != (uint8_t) data;
 			board.shared[(at - SHARED_AT) / 2] = (uint8_t) data;
 		} else if ((at & ~2u) == 0x500000) {
 			soundWrite(at >> 1 & 1, (uint8_t) data);
@@ -233,6 +234,7 @@ static void fireWrite(uint32_t at, uint32_t data, uint32_t mask) {
 		if (mask >> shift & 0xFF) {
 			uint8_t const byte = (uint8_t) (data >> shift);
 			if (at - SHARED_AT < SHARED_SPACE) {
+				subBus.changes += board.shared[(at - SHARED_AT) / 2 + half] != byte;
 				board.shared[(at - SHARED_AT) / 2 + half] = byte;
 			} else if (at == 0x600000) {
 				soundWrite(half, byte);
@@ -276,6 +278,9 @@ static uint8_t subIn(enum H83007Port n) {
 	case H83007_PA: return board.outputs;
 	default: return 0xFF;
 	}
+}
+static bool subStill(enum H83007Port n) {
+	return n != H83007_P7 || (!board.coinFrom && *hw.switches & 1);  // (a coin that passes is timed)
 }
 static void subOut(enum H83007Port n, uint8_t data) {
 	if (n == H83007_PA) {
@@ -399,7 +404,7 @@ static bool load(char* problem, size_t size) {
 	guardLeft((uint16_t*) (void*) program->data);
 	x1020Load(&hw.tiles, tiles->data, tiles->size);
 	hw.samples = (struct Msm9810Rom) { samples->data, (uint32_t) samples->size };
-	subBus = (struct H83007Bus) { sub->data, (uint32_t) sub->size - 1, subRead, subWrite, subIn, subOut };
+	subBus = (struct H83007Bus) { sub->data, (uint32_t) sub->size - 1, subRead, subWrite, subIn, subOut, subStill, 0 };
 	hw.debug = arcPort("DEBUG"), hw.switches = arcPort("SWITCH"), hw.battery = arcPort("BATTERY");
 	hw.touch = arcPort("TOUCH_BTN"), hw.touchX = arcPort("TOUCH_X"), hw.touchY = arcPort("TOUCH_Y");
 	for (unsigned i = 0; i < sizeof(shades) / sizeof(shades[0]); i++) {
@@ -525,6 +530,7 @@ static void frame(void) {
 	clocksSet();
 	drawn = 0;
 	board.frames++;
+	subBus.changes++;
 	board.medal = !(board.outputs & 1) && !(board.frames % MEDAL_FRAMES);   // (it goes on past the eye when the motor stops)
 	if (!board.late) {
 		board.blank = TICKS_BLANK;
