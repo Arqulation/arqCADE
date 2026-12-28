@@ -210,10 +210,15 @@ static void memoryWrite(uint32_t at, uint16_t data) {
 }
 
 static void lineDraw(const struct Arc34010Line* line, uint16_t* colors) {
-	uint32_t at = ((uint32_t) line->row << 16 | (uint32_t) line->column) >> 3;
+	uint32_t const at = ((uint32_t) line->row << 16 | (uint32_t) line->column) >> 3;
 	const uint16_t* const from = midVideo + (at & 0x3FE00);
-	for (int x = line->left; x < line->right; x++) {
-		*colors++ = from[at++ & (MID_ROW - 1)] & 0x7FFF;
+	unsigned x = at & (MID_ROW - 1);
+	for (int left = line->right - line->left; left > 0; x = 0) {  // (past the row's end it starts again)
+		int const count = left < (int) (MID_ROW - x) ? left : (int) (MID_ROW - x);
+		for (int i = 0; i < count; i++) {
+			colors[i] = from[x + (unsigned) i] & 0x7FFF;
+		}
+		colors += count, left -= count;
 	}
 }
 
