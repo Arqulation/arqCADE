@@ -59,14 +59,39 @@ static const uint8_t* fetch(const struct CpsVideoConfig* c, unsigned use, uint32
 	return NULL;
 }
 
-// Each bit of a plane's byte to the lowest bit of its own byte, the leftmost dot to the lowest byte
-static inline uint64_t spread(uint8_t plane) {
-	uint64_t const x = plane * UINT64_C(0x0101010101010101) & UINT64_C(0x0102040810204080);
-	return (x + UINT64_C(0x7F7F7F7F7F7F7F7F)) >> 7 & UINT64_C(0x0101010101010101);
+// The same for many addresses of one layer: most are in the first range that has it, whose place is found once
+struct Fetch {
+	const struct CpsVideoConfig* config;
+	const uint8_t* rom;
+	size_t size, at;
+	unsigned use;
+	uint32_t start, length, mask;  // in units of 64 bytes; length 0 if there is no such range
+};
+
+static struct Fetch fetchFrom(const struct CpsVideoConfig* c, unsigned use, const uint8_t* rom, size_t size) {
+	struct Fetch f = { .config = c, .rom = rom, .size = size, .use = use };
+	for (unsigned i = 0; i < CPSVIDEO_RANGES && c->range[i].uses; ++i) {
+		unsigned const bank = c->range[i].bank & 3;
+		if (c->range[i].uses & use) {
+			if (c->bank[bank] && c->range[i].end >= c->range[i].start) {
+				f.start = c->range[i].start, f.length = (uint32_t) c->range[i].end - c->range[i].start + 1, f.mask = c->bank[bank] - 1;
+				for (unsigned k = 0; k < bank; ++k) {
+					f.at += c->bank[k];
+				}
+			}
+			break;
+		}
+	}
+	return f;
 }
 
-static inline uint64_t pens(const uint8_t* data) {
-	return spread(data[0]) | spread(data[1]) << 1 | spread(data[2]) << 2 | spread(data[3]) << 3;
+static inline const uint8_t* fetchAt(const struct Fetch* f, uint32_t address) {
+	uint32_t const unit = address >> 3;
+	if (unit - f->start >= f->length) {
+		return fetch(f->config, f->use, address, f->rom, f->size);
+	}
+	size_t const at = (f->at + (unit & f->mask)) * 64 + (address & 7) * 8;
+	return at + 8 <= f->size ? f->rom + at : NULL;
 }
 
 // Eight dots at once, in a vector that compilers make NEON's or SSE's
@@ -82,23 +107,32 @@ static inline void store(Dot* at, Dots d) {
 	memcpy(at, &d, sizeof(d));
 }
 
+static inline bool any(Dots d) {
+	uint64_t half[2];
+	memcpy(half, &d, sizeof(half));
+	return half[0] | half[1];
+}
+
 // The dots of over where they aren't clear, and of under where they are
 static inline Dots merge(Dots under, Dots over) {
 	Dots const clear = (Dots) ((over & 15) == CLEAR);
 	return (under & clear) | (over & ~clear);
 }
 
+// Eight dots of a tile: a byte for each of the four planes, the leftmost dot in its highest bit
 static inline Dots eight(const uint8_t* data, unsigned color, bool flip) {
-	typedef uint8_t Bytes __attribute__((vector_size(8)));
-	uint64_t const p = flip ? __builtin_bswap64(pens(data)) : pens(data);
-	Bytes bytes;
-	memcpy(&bytes, &p, 8);
-	return __builtin_convertvector(bytes, Dots) | (Dot) color;
+	static const Dots places[2] = { { 128, 64, 32, 16, 8, 4, 2, 1 }, { 1, 2, 4, 8, 16, 32, 64, 128 } };
+	Dots const none = { 0 }, at = places[flip];
+	Dots d = none + (Dot) color;
+	for (unsigned plane = 0; plane < 4; ++plane) {
+		d |= (Dots) (((none + (Dot) data[plane]) & at) != 0) & (Dot) (1u << plane);
+	}
+	return d;
 }
 
 // One line of a tile layer. scale: tiles are 8 << scale dots.
 static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const uint16_t* ram, const uint8_t* rom, size_t size, Dot* out) {
-	unsigned const use = CPSVIDEO_SCROLL1 << scale;
+	struct Fetch const from = fetchFrom(&v->config, CPSVIDEO_SCROLL1 << scale, rom, size);
 	uint32_t const map = base(v->a[A_SCROLL1 + scale], 0xFFC0);
 	unsigned x = v->a[A_SCROLL1_X + scale * 2] + (unsigned) v->config.moved[scale] + DOTS_LEFT;
 	unsigned const y = v->a[A_SCROLL1_Y + scale * 2] + line;
@@ -127,7 +161,7 @@ static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const
 			flip = attribute & 0x20;
 			color = (attribute >> 7 & 3) << DOT_GROUP | (scale + 1) << 9 | (attribute & 31) << 4;
 			address = scale == 2 ? (tile & 0x3FFF) << 6 | down << 1 : tile << (3 + scale) | down;
-			data = scale < 2 ? fetch(&v->config, use, address, rom, size) : NULL;
+			data = scale < 2 ? fetchAt(&from, address) : NULL;
 		}
 		// An 8x8 tile is in the half of the ROM's 16 dots that its column's place on the map says
 		unsigned half = column & 1;
@@ -136,7 +170,7 @@ static void tiles(const struct CpsVideo* v, unsigned line, unsigned scale, const
 			half = part & 1;
 		}
 		if (scale == 2) {
-			data = fetch(&v->config, use, address | part >> 1, rom, size);
+			data = fetchAt(&from, address | part >> 1);
 		}
 		store(to, data ? eight(data + half * 4, color, flip) : (Dots) { 0 } + (Dot) (color | CLEAR));
 	}
@@ -181,6 +215,19 @@ static void stars(const struct CpsVideo* v, unsigned line, unsigned field, const
 		if ((star & 31) != 15 && at < CPSVIDEO_WIDTH) {
 			out[PAD + at] = (Dot) (0x800 | field << 9 | (star & 0xE0) >> 1 | (star & 0x80 ? v->star15 : v->star16));
 		}
+	}
+}
+
+static void show(const struct CpsVideo* v, const Dot* sum, bool turned, uint32_t* out) {
+	if (turned || v->config.likeMame) {
+		for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+			unsigned const color = sum[i] & DOT_COLOR;
+			out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
+		}
+		return;
+	}
+	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
+		out[i] = v->color[sum[i] & DOT_COLOR];
 	}
 }
 
@@ -237,10 +284,7 @@ static inline __attribute__((always_inline)) void drawLine(const struct CpsVideo
 		}
 		below = NULL;
 	}
-	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
-		unsigned const color = sum[PAD + i] & DOT_COLOR;
-		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
-	}
+	show(v, sum + PAD, turned, out);
 }
 
 void cpsVideoLine(const struct CpsVideo* v, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize, uint32_t* out) {
@@ -354,17 +398,20 @@ void cps2VideoLine(const struct CpsVideo* v, const struct Cps2Sprites* s, unsign
 			bool const all = p <= rank[0] && p <= rank[1] && p <= rank[2];
 			behind[p] = (uint8_t) (all ? 0xFE : (p <= rank[0] ? back : 0) | (p <= rank[1] ? middle : 0) | (p <= rank[2] ? 0xF0 : 0));
 		}
-		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; ++i) {
-			Dot const d = dots[i];
-			if ((d & 15) != CLEAR && !(behind[d >> SPRITE_PRIORITY & 7] >> shown[i] & 1)) {
-				sum[i] = d & 0x1FF;
+		for (unsigned i = PAD; i < PAD + CPSVIDEO_WIDTH; i += 8) {
+			Dots const d = load(dots + i), there = ~(Dots) ((d & 15) == CLEAR);
+			if (!any(there)) {
+				continue;
 			}
+			Dot hidden[8];
+			for (unsigned k = 0; k < 8; ++k) {
+				hidden[k] = behind[dots[i + k] >> SPRITE_PRIORITY & 7] >> shown[i + k] & 1;
+			}
+			Dots const seen = there & (Dots) (load(hidden) == 0);
+			store(sum + i, (d & 0x1FF & seen) | (load(sum + i) & ~seen));
 		}
 	}
-	for (unsigned i = 0; i < CPSVIDEO_WIDTH; ++i) {
-		unsigned const color = sum[PAD + i] & DOT_COLOR;
-		out[turned ? CPSVIDEO_WIDTH - 1 - i : i] = v->config.likeMame ? color : v->color[color];
-	}
+	show(v, sum + PAD, turned, out);
 }
 
 // A color word: 4 bits each of brightness, red, green and blue. The DAC's level is about
