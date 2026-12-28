@@ -72,20 +72,30 @@ static __attribute__((noinline)) uint16_t otherRead(unsigned upper, unsigned low
 
 static inline uint16_t pageRead(const uint8_t* const* pages, unsigned upper, unsigned lower, uint32_t address) {
 	const uint8_t* const page = pages[address >> ARC_68K_PAGE];
-	uint16_t data;
-	if (__builtin_expect(page != NULL, 1)) {
-		memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
-	} else {
-		data = otherRead(upper, lower, address);
+	if (__builtin_expect(page == NULL, 0)) {
+		return last = otherRead(upper, lower, address);
 	}
+	uint16_t data;
+	memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
 	return last = data;
 }
 
-static inline uint16_t programRead(uint32_t address) {
-	if (__builtin_expect(program_[address >> ARC_68K_PAGE] == NULL, 0) && bus->encrypted && bus->opcodes) {
+// (By itself, for the usual way to need nothing kept: it is gone for each word of a program.)
+static __attribute__((noinline, cold)) uint16_t programOther(uint32_t address) {
+	if (bus->encrypted && bus->opcodes) {
 		bus->fetch[address >> ARC_68K_PAGE] = bus->opcodes(address >> ARC_68K_PAGE);
 	}
 	return pageRead(program_, 1, 1, address);
+}
+
+static inline uint16_t programRead(uint32_t address) {
+	const uint8_t* const page = program_[address >> ARC_68K_PAGE];
+	if (__builtin_expect(page == NULL, 0)) {
+		return programOther(address);
+	}
+	uint16_t data;
+	memcpy(&data, page + (address & ((1 << ARC_68K_PAGE) - 2)), 2);
+	return last = data;
 }
 
 static inline uint16_t busRead(unsigned upper, unsigned lower, uint32_t address) {
