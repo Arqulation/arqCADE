@@ -295,6 +295,10 @@ bool v60BackendInit(struct Jit* j) {
 	if (!j->code) {
 		return false;
 	}
+#ifdef __x86_64__
+	static uint64_t* slots;                  // the same for all processors, as the stubs that are in use are the last one's
+	slots = slots ? slots : A64Slots, A64Slots = slots;
+#endif
 	struct A64 e = { .p = CODE(j->code), .end = CODE(j->code + STUBS) };
 	stubs(j, &e);
 	if (e.full) {

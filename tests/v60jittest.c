@@ -27,10 +27,10 @@ struct Side {
 	uint64_t asked;
 	uint32_t noise;
 	bool line;
-} side[2];
+} side[3];                   // (the third is recompiled as well: two processors take turns)
 static struct Side* now;
-static struct ArcV60Bus bus60[2];
-static struct ArcV70Bus bus70[2];
+static struct ArcV60Bus bus60[3];
+static struct ArcV70Bus bus70[3];
 static bool wide;
 
 static bool loud;
@@ -284,7 +284,7 @@ static bool differs(uint64_t round, unsigned part) {
 
 static void run(unsigned n, int64_t until) {
 	now = &side[n];
-	v60JitOn = n;
+	v60JitOn = n != 0;
 	if (wide) {
 		arcV70Run(&now->cpu, &bus70[n], until);
 	} else {
@@ -337,7 +337,7 @@ int main(int count, char** args) {
 	bool const only = count > 3;
 	unsigned dead = 0;
 	uint64_t clocks = 0;
-	for (unsigned n = 0; n < 2; n++) {
+	for (unsigned n = 0; n < 3; n++) {
 		bus60[n].readOther = bus70[n].readOther = readOther, bus60[n].writeOther = bus70[n].writeOther = writeOther, bus60[n].vector = bus70[n].vector = vector;
 		map(0, side[n].low, true, n), map(CODE, side[n].code, true, n), map(DATA, side[n].data, true, n), map(HIGH, side[n].high, true, n);
 		map(MIRROR, side[n].data, true, n), map(ROM, side[n].rom, false, n);
@@ -369,7 +369,7 @@ int main(int count, char** args) {
 		s->cpu.cpu.reg[V60_PSW] = any(3) ? 0x10040000 : 0x10000000;
 		s->cpu.cpu.reg[V60_PC] = any(2) ? CODE : ROM;
 		s->noise = any(1 << 30);
-		side[1] = side[0];
+		side[1] = side[2] = side[0];
 		unsigned const parts = 4 + any(20);
 		int64_t until = 0;
 		for (unsigned part = 0; part < parts; part++) {
@@ -377,7 +377,7 @@ int main(int count, char** args) {
 			bool const line = any(6) == 0;
 			uint32_t const change = any(16) ? 0 : 1 + any(0x200), to = any(256);
 			before = side[0];
-			for (unsigned n = 0; n < 2; n++) {
+			for (unsigned n = 0; n < 3; n++) {
 				now = &side[n];
 				if (line) {
 					ask(true);
@@ -390,6 +390,10 @@ int main(int count, char** args) {
 				}
 				run(n, until);
 			}
+			if (memcmp(&side[1], &side[2], sizeof(side[1]))) {
+				printf("the two that are recompiled are apart in round %lu, part %u\n", round, part);
+				return 1;
+			}
 			if (differs(round, part)) {
 				search(until, line, change, to);
 				return 1;
@@ -400,12 +404,12 @@ int main(int count, char** args) {
 			}
 			for (unsigned n = 16; n < 24; n++) {  // the pointers are lost soon
 				if (any(3) == 0) {
-					side[0].cpu.cpu.reg[n] = side[1].cpu.cpu.reg[n] = place();
+					side[0].cpu.cpu.reg[n] = side[1].cpu.cpu.reg[n] = side[2].cpu.cpu.reg[n] = place();
 				}
 			}
 			if (any(3) == 0) {
-				side[0].cpu.cpu.reg[V60_PC] = side[1].cpu.cpu.reg[V60_PC] = any(2) ? CODE : ROM;
-				side[0].cpu.cpu.reg[V60_SP] = side[1].cpu.cpu.reg[V60_SP] = HIGH + 0x4000;
+				side[0].cpu.cpu.reg[V60_PC] = side[1].cpu.cpu.reg[V60_PC] = side[2].cpu.cpu.reg[V60_PC] = any(2) ? CODE : ROM;
+				side[0].cpu.cpu.reg[V60_SP] = side[1].cpu.cpu.reg[V60_SP] = side[2].cpu.cpu.reg[V60_SP] = HIGH + 0x4000;
 			}
 		}
 		clocks += (uint64_t) side[0].cpu.clock;
