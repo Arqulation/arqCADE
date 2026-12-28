@@ -614,10 +614,9 @@ static bool textLine(const struct S32Video* v, unsigned line, int width, uint16_
 		}
 		any = true;
 		uint16_t const color = (uint16_t) ((data >> 9) << 4);
-		for (unsigned i = 0; i < 8; i++) {
-			unsigned const dot = from[i >> 2] >> ((i & 3) ^ 1) * 4 & 15;
-			to[flip ? 7 - i : i] = dot ? (uint16_t) (color | dot) : 0;
-		}
+		uint32_t const pairs = from[0] | (uint32_t) from[1] << 16;  // (of each two, the left one is the upper)
+		Dots const dots = dotsOf((pairs >> 4 & 0x0F0F0F0F) | (pairs & 0x0F0F0F0F) << 4, flip);
+		dotsStore(to, (dots | color) & (Dots) (dots != 0));
 	}
 	return any;
 }
@@ -630,15 +629,32 @@ static bool dotsLine(const struct S32Video* v, const struct Windows* w, unsigned
 	unsigned const scroll = REG(0x1FF88) & 0x1FF, y = line + (REG(0x1FF8A) & 0x1FF);
 	unsigned const color = (unsigned) REG(0x1FF8C) << 4 & (deep ? 0x1FF00 : 0x1FFF0);
 	const uint16_t* const from = &v->ram[deep ? 256 * (y & 0xFF) : 128 * (y & 0x1FF)];
-	bool any = false;
-	for (int i = 0; i < width; i++) {
-		unsigned const x = ((unsigned) i + scroll) & 0x1FF;
-		unsigned const dot = deep ? from[x >> 1] >> (x & 1) * 8 & 0xFF : from[x >> 2] >> (x & 3) * 4 & 15;
-		out[i] = dot ? (uint16_t) (color + dot) : 0;
-		any |= dot != 0;
+	uint16_t room[S32_WIDTH + 8];  // from the eight on in which the line starts
+	uint64_t any = 0;
+	unsigned const count = (unsigned) width + (scroll & 7);
+	for (unsigned i = 0; i < count; i += 8) {
+		unsigned const x = (i + (scroll & ~7u)) & 0x1FF;
+		uint64_t eight = 0;
+		if (deep) {
+			const uint16_t* const p = from + (x >> 1);
+			eight = p[0] | (uint64_t) p[1] << 16 | (uint64_t) p[2] << 32 | (uint64_t) p[3] << 48;
+		} else {
+			eight = from[x >> 2] | (uint64_t) from[(x >> 2) + 1] << 16;
+		}
+		any |= eight;
+		if (!eight) {
+			memset(room + i, 0, 8 * sizeof(*room));
+			continue;
+		}
+		Dots const dots = deep ? dotsBytes(eight) : dotsOf((uint32_t) eight, false);
+		dotsStore(room + i, (dots + (uint16_t) color) & (Dots) (dots != 0));
 	}
+	if (!any) {
+		return false;
+	}
+	memcpy(out, room + (scroll & 7), (size_t) width * sizeof(*out));
 	cut(w, line, width, out);
-	return any;
+	return true;
 }
 
 // --- The mixer ---
