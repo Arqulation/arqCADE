@@ -357,6 +357,31 @@ static uint8_t* straighten(const uint8_t* rom, size_t size) {
 	return to;
 }
 
+enum { SIDE = 16, WIDEST = 64 };  // dots of a piece, and the most it is drawn with
+static uint8_t places[2][WIDEST + 1][WIDEST + SIDE];  // which dot of its line each of a piece's is, for each width it is drawn with; and turned round
+
+static void placesSet(void) {
+	for (int w = 1; w <= WIDEST; w++) {
+		for (int i = 0; i < w; i++) {
+			places[0][w][i] = places[1][w][w - 1 - i] = (uint8_t) (i * ((SIDE << 16) / w) >> 16);
+		}
+	}
+}
+
+enum { ROWS_KNOWN = 1 << 17 };
+static uint16_t rows[ROWS_KNOWN];  // a bit for each line of a piece that has a dot
+
+static void rowsLook(void) {
+	memset(rows, 0, sizeof(rows));
+	for (uint32_t i = 0; i < hw.pieceCount && i < ROWS_KNOWN; i++) {
+		for (unsigned y = 0; y < SIDE; y++) {
+			uint64_t some[2];
+			memcpy(some, hw.pieces + ((size_t) i * SIDE + y) * SIDE, sizeof(some));
+			rows[i] |= (uint16_t) ((some[0] | some[1] ? 1 : 0) << y);
+		}
+	}
+}
+
 static bool pictures(char* problem, size_t size) {
 	const struct Machine* const m = hw.machine;
 	struct ArcMemory* const pieces = arcMemory("sprites");
@@ -379,6 +404,8 @@ static bool pictures(char* problem, size_t size) {
 	hw.pieceCount = (uint32_t) (pieces->size / (m->deep ? 160 : 128));
 	free(pieces->data);  // (these take their place)
 	hw.pieces = pieces->data = dots, pieces->size = (size_t) hw.pieceCount * 256;
+	placesSet();
+	rowsLook();
 	hw.lists = (const uint16_t*) (const void*) lists->data, hw.listMask = 0x3FFFF;
 	hw.listsHigh = listsHigh && listsHigh->size >= 0x40000 ? listsHigh->data : NULL;
 	hw.big.x = m->x, hw.big.y = m->y, hw.big.textX = -1, hw.big.textY = m->textY, hw.big.turnedX = m->narrow ? -1 : 0;
@@ -516,31 +543,71 @@ static void power(void) {
 
 // --- The picture ---
 
-static uint16_t picture[LINES][WIDTH];
-static uint8_t over[LINES][WIDTH];  // a bit for each of the sprites' priorities that is under what is there, and TAKEN once a sprite is, seen or not
+static uint16_t picture[LINES + 1][WIDTH];  // (a line more than there is, for what is written behind the last one's edge)
+static uint8_t over[LINES + 1][WIDTH];  // a bit for each of the sprites' priorities that is under what is there, and TAKEN once a sprite is, seen or not
 enum { TAKEN = 0x80 };
 
-// A piece at any size: a sprite's own dots that are under something keep the later sprites out all the same
+typedef uint8_t Bytes __attribute__((vector_size(16)));
+static inline Bytes bytesAt(Bytes from, Bytes which) {
+#ifdef __clang__
+	Bytes b;
+	for (unsigned i = 0; i < SIDE; i++) {
+		b[i] = from[which[i]];
+	}
+	return b;
+#else
+	return __builtin_shuffle(from, which);
+#endif
+}
+
+// The first eight of two rows of bytes by turns, or the last
+static inline Dots bytesPaired(Bytes low, Bytes high, bool last) {
+#ifdef __clang__
+	return last ? (Dots) __builtin_shufflevector(low, high, 8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31)
+		: (Dots) __builtin_shufflevector(low, high, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23);
+#else
+	return last ? (Dots) __builtin_shuffle(low, high, (Bytes) { 8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31 })
+		: (Dots) __builtin_shuffle(low, high, (Bytes) { 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23 });
+#endif
+}
+
+// A piece at any size: a sprite's own dots that are under something keep the later sprites out all the same. Sixteen dots at a time:
+// what is behind the right edge is written as it was.
 static void piece(uint32_t number, uint16_t color, bool flipX, bool flipY, int x, int y, int w, int h, int bottom, uint8_t under) {
 	int const top = hw.machine->top;
 	if (w < 1 || h < 1 || x >= WIDTH || x + w <= 0 || y >= bottom || y + h <= top) {
 		return;
 	}
-	const uint8_t* const from = hw.pieces + (size_t) (number % hw.pieceCount) * 256;
-	int const stepX = (16 << 16) / w, stepY = (16 << 16) / h;
+	number %= hw.pieceCount;
+	unsigned const some = number < ROWS_KNOWN ? rows[number] : 0xFFFF;
+	if (!some) {
+		return;
+	}
+	const uint8_t* const from = hw.pieces + (size_t) number * (SIDE * SIDE);
+	int const stepY = (SIDE << 16) / h;
 	int const firstX = x < 0 ? -x : 0, endX = x + w > WIDTH ? WIDTH - x : w;
+	const uint8_t* const which = places[flipX][w];
+	Bytes const zeros = { 0 }, taken = zeros + (uint8_t) TAKEN, hides = zeros + under, marks = taken | hides;
+	Bytes const lanes = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+	Dots const colors = (Dots) { 0 } + color;
 	for (int j = y < top ? top - y : 0; j < h && y + j < bottom; j++) {
-		const uint8_t* const dots = from + ((flipY ? h - 1 - j : j) * stepY >> 16) * 16;
-		uint16_t* const to = picture[y + j];
-		uint8_t* const mark = over[y + j];
-		for (int i = firstX; i < endX; i++) {
-			unsigned const dot = dots[(flipX ? w - 1 - i : i) * stepX >> 16];
-			if (dot && !(mark[x + i] & TAKEN)) {
-				if (!(mark[x + i] & under)) {
-					to[x + i] = color + (uint16_t) dot;
-				}
-				mark[x + i] |= TAKEN | under;
-			}
+		int const row = (flipY ? h - 1 - j : j) * stepY >> 16;
+		if (!(some >> row & 1)) {
+			continue;
+		}
+		Bytes dots;
+		memcpy(&dots, from + row * SIDE, sizeof(dots));
+		for (int i = firstX; i < endX; i += SIDE) {
+			uint16_t* const to = picture[y + j] + x + i;
+			uint8_t* const mark = over[y + j] + x + i;
+			Bytes at, there;
+			memcpy(&at, which + i, sizeof(at)), memcpy(&there, mark, sizeof(there));
+			Bytes const dot = bytesAt(dots, at);
+			Bytes const open = (Bytes) (dot != 0) & (Bytes) (there < TAKEN) & (Bytes) (lanes < (uint8_t) (endX - i)), seen = open & (Bytes) ((there & hides) == 0);
+			there |= open & marks;
+			memcpy(mark, &there, sizeof(there));
+			dotsStore(to, dotsPick(bytesPaired(seen, seen, false), bytesPaired(dot, zeros, false) + colors, dotsLoad(to)));
+			dotsStore(to + 8, dotsPick(bytesPaired(seen, seen, true), bytesPaired(dot, zeros, true) + colors, dotsLoad(to + 8)));
 		}
 	}
 }
