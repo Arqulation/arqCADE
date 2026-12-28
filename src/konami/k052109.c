@@ -7,6 +7,8 @@
 
 #include "k052109.h"
 
+#include "../simd.h"
+
 #include <string.h>
 
 enum {
@@ -135,6 +137,8 @@ static void shownMake(const struct K052109* k, const struct K052109Wiring* w, un
 	s->drawn = kind == K052109_ALL || kind == cell.kind;
 }
 
+typedef uint8_t Eight __attribute__((vector_size(8)));
+
 void k052109Draw(const struct K052109* k, const struct K052109Wiring* w, struct KonamiPicture* p, unsigned layer, int kind, bool opaque, uint8_t mark) {
 	static struct Shown shown[COLUMNS * ROWS];
 	uint32_t made[COLUMNS * ROWS / 32];
@@ -168,7 +172,13 @@ void k052109Draw(const struct K052109* k, const struct K052109Wiring* w, struct 
 			int in = (int) (mapX & 7);
 			int count = turned ? in + 1 : TILE - in;
 			count = count < p->width - x ? count : p->width - x;
-			if (s->drawn) {
+			if (s->drawn && count == TILE) {
+				Dots const pens = dotsTurned(from, turned != (s->turnX != 0)), where = opaque ? ~(Dots) { 0 } : (Dots) (pens != 0);
+				dotsStore(to, dotsPick(where, pens + s->color, dotsLoad(to)));
+				Dots const old = dotsWide(marks);
+				Eight const eight = __builtin_convertvector(dotsPick(where, (old & keeps) | leaves, old), Eight);
+				memcpy(marks, &eight, sizeof(eight));
+			} else if (s->drawn) {
 				for (int i = 0; i < count; i++) {
 					uint8_t const dot = from[(turned ? in - i : in + i) ^ s->turnX];
 					if (dot || opaque) {
