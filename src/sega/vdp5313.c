@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "vdp5313.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -154,11 +155,11 @@ uint16_t vdp5313Read(struct Vdp5313* v, unsigned n, unsigned line, unsigned dot)
 static void tileRow(const struct Vdp5313* v, uint16_t name, unsigned y, uint8_t dots[8]) {
 	unsigned const at = (name & 0x7FFu) << 4 | (name & 0x1000 ? 7 - y : y) << 1;
 	uint32_t const row = (uint32_t) v->vram[at] << 16 | v->vram[at + 1];
-	uint8_t const look = (uint8_t) ((name >> 8 & HIGH) | (name >> 9 & 0x30));
-	for (unsigned x = 0; x < 8; x++) {
-		uint8_t const dot = (uint8_t) (row >> (name & 0x800 ? 4 * x : 28 - 4 * x) & 15);
-		dots[x] = dot ? look | dot : look & HIGH;
-	}
+	uint16_t const high = name >> 8 & HIGH, color = name >> 9 & 0x30;
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	Dots const dot = dotsOf(row, !(name & 0x800));
+	Bytes const all = __builtin_convertvector(dot | high | ((Dots) (dot != 0) & color), Bytes);
+	memcpy(dots, &all, sizeof(all));
 }
 
 // Where the window is on this line, in dots
@@ -181,18 +182,17 @@ static void plane(const struct Vdp5313* v, unsigned which, unsigned y, unsigned 
 	uint32_t const places = (v->regs[13] & 0x3Fu) << 9;
 	unsigned const right = v->vram[(places + (y & lines[v->regs[11] & 3]) * 2 + which) & 0x7FFF] & 0x3FF;
 	bool const columns = v->regs[11] & 4;
-	for (unsigned x = 0; x < width;) {
-		unsigned const vx = (x - right) & (across * 8 - 1);
+	uint8_t line[VDP5313_WIDTH + 16];            // whole tiles, the first of which may begin 7 dots before the line
+	unsigned const before = (0 - right) & 7;
+	for (unsigned at = 0; at < before + width; at += 8) {
+		unsigned const x = at > before ? at - before : 0, vx = (x - right) & (across * 8 - 1);
 		// (With columns of their own scroll, a part of one at the left's edge has what the last has.)
 		unsigned column = x < (right & 15) ? 19 : (x - (right & 15)) / 16;
 		column = columns ? column : 0;
 		unsigned const vy = (y + v->vsram[column * 2 + which]) & (down * 8 - 1);
-		uint8_t dots[8];
-		tileRow(v, v->vram[(table + (vy >> 3) * across + (vx >> 3)) & 0x7FFF], vy & 7, dots);
-		for (unsigned i = vx & 7; i < 8 && x < width; i++, x++) {
-			out[x] = dots[i];
-		}
+		tileRow(v, v->vram[(table + (vy >> 3) * across + (vx >> 3)) & 0x7FFF], vy & 7, line + at);
 	}
+	memcpy(out, line + before, width);
 }
 
 static void window(const struct Vdp5313* v, unsigned y, unsigned width, uint8_t* out) {
@@ -265,15 +265,20 @@ void vdp5313Line(struct Vdp5313* v, unsigned y, uint8_t out[VDP5313_WIDTH]) {
 	plane(v, 1, y, width, back);
 	window(v, y, width, front);
 	sprites(v, y, width, over);
-	for (unsigned x = 0; x < width; x++) {
-		uint8_t const all[3] = { over[x], front[x], back[x] };
-		uint8_t dot = 0;
-		for (unsigned i = 0; i < 6 && !dot; i++) {
-			uint8_t const d = all[i % 3];
-			dot = (d & 15) && (i >= 3 || (d & HIGH)) ? d : 0;
+	typedef uint8_t Sixteen __attribute__((vector_size(16)));
+	const uint8_t* const layers[3] = { back, front, over };
+	for (unsigned x = 0; x < width; x += sizeof(Sixteen)) {
+		Sixteen low = { 0 }, high = { 0 };           // from the back to the front, those that are before all others by themselves
+		for (unsigned i = 0; i < 3; i++) {
+			Sixteen d;
+			memcpy(&d, layers[i] + x, sizeof(d));
+			Sixteen const there = (Sixteen) ((d & 15) != 0), first = there & (Sixteen) (d >= HIGH);
+			low = (d & there) | (low & ~there), high = (d & first) | (high & ~first);
 		}
-		if (dot) {
-			out[x] = (uint8_t) ((dot & VDP5313_COLOR) | VDP5313_SOLID);
-		}
+		Sixteen const before = (Sixteen) (high != 0), dot = high | (low & ~before), there = (Sixteen) (dot != 0);
+		Sixteen o;
+		memcpy(&o, out + x, sizeof(o));
+		o = (((dot & VDP5313_COLOR) | VDP5313_SOLID) & there) | (o & ~there);
+		memcpy(out + x, &o, sizeof(o));
 	}
 }
