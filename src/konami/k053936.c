@@ -7,6 +7,8 @@
 
 #include "k053936.h"
 
+#include "../simd.h"
+
 enum { X, Y, LINE_X, LINE_Y, DOT_X, DOT_Y, COARSE, HOW, LEFT, RIGHT, TOP, BOTTOM };  // the registers
 enum { COARSE_LINE = 0x4000, COARSE_DOT = 0x0040, COARSE_TABLE_X = 0x8000, COARSE_TABLE_Y = 0x0080 };
 enum { BY_LINES = 0x0040, WINDOW = 0x0002 };
@@ -23,30 +25,50 @@ static int32_t step(uint16_t word, bool coarse) {
 
 static inline __attribute__((always_inline)) void walkTiles(const struct K053936Wiring* w, struct KonamiPicture* p, const struct Walk* a, int line, int from, int to, bool solid, uint8_t mark,
 		unsigned tile) {
-	struct K053936Cell cell = { 0 };
+	typedef uint8_t Eight __attribute__((vector_size(8)));
+	// (Copies: as far as the compiler knows, the marks that are written could be any of these)
+	const uint8_t* tileDots = NULL;
+	uint32_t color = 0;
+	uint8_t turnX = 0;
+	uint8_t const clear = w->clear;
+	bool const endless = w->endless, clips = w->clips;
+	unsigned const fromX = w->fromX, toX = w->toX, fromY = w->fromY, toY = w->toY, columns = w->columns;
+	uint32_t const stepX = a->stepX, stepY = a->stepY;
 	unsigned last = UINT32_MAX;
 	unsigned const width = w->columns * tile, height = w->rows * tile;
 	uint32_t x = a->x + (uint32_t) from * a->stepX, y = a->y + (uint32_t) from * a->stepY;
 	uint16_t* const dots = p->dots + (size_t) line * (size_t) p->width;
 	uint8_t* const marks = p->marks + (size_t) line * (size_t) p->width;
-	for (int i = from; i < to; i++, x += a->stepX, y += a->stepY) {
+	for (int i = from, count; i < to; i += count, x += (uint32_t) count * stepX, y += (uint32_t) count * stepY) {
 		unsigned mapX = x >> FRACTION, mapY = y >> FRACTION;
-		if (w->endless) {
+		// Where the map is neither turned nor resized: eight dots at once
+		bool const eight = stepX == 1u << FRACTION && !stepY && !clips && !(mapX & 7) && i + 8 <= to;
+		count = eight ? 8 : 1;
+		if (endless) {
 			mapX &= width - 1, mapY &= height - 1;
 		} else if (mapX >= width || mapY >= height) {
 			continue;
 		}
-		if (w->clips && (mapX < w->fromX || mapX > w->toX || mapY < w->fromY || mapY > w->toY)) {
+		if (clips && (mapX < fromX || mapX > toX || mapY < fromY || mapY > toY)) {
 			continue;
 		}
-		unsigned const place = mapY / tile * w->columns + mapX / tile;
+		unsigned const place = mapY / tile * columns + mapX / tile;
 		if (place != last) {
+			struct K053936Cell cell = { 0 };
 			w->cell(mapX / tile, mapY / tile, &cell);
+			tileDots = cell.dots, color = cell.color, turnX = cell.turnX;
 			last = place;
 		}
-		uint8_t const dot = cell.dots[mapY % tile * tile + (mapX % tile ^ cell.turnX)];
-		if (dot != w->clear || solid) {
-			dots[i] = (uint16_t) (cell.color + dot), marks[i] |= mark;
+		const uint8_t* const at = tileDots + mapY % tile * tile + (mapX % tile ^ turnX);
+		if (eight) {
+			Dots const d = dotsTurned(at - (turnX ? 7 : 0), turnX != 0), seen = solid ? ~(Dots) { 0 } : (Dots) (d != clear);
+			Eight m;
+			memcpy(&m, marks + i, sizeof(m));
+			m |= __builtin_convertvector(seen & mark, Eight);
+			memcpy(marks + i, &m, sizeof(m));
+			dotsStore(dots + i, dotsPick(seen, d + (uint16_t) color, dotsLoad(dots + i)));
+		} else if (*at != clear || solid) {
+			dots[i] = (uint16_t) (color + *at), marks[i] |= mark;
 		}
 	}
 }

@@ -9,6 +9,8 @@
 
 #include <string.h>
 
+#include "../simd.h"
+
 enum { COLUMNS = 32, TILE = 16, SIDE = COLUMNS * TILE, COLORS = 0x400, FRACTION = 11 };
 enum { SETUP = 14, ROM_LOW = 12, ROM_HIGH = 13, NO_ROM = 1, TURN_X = 2, TURN_Y = 4, TILE_TURN_X = 0x40, TILE_TURN_Y = 0x80 };
 
@@ -73,24 +75,46 @@ void k051316Draw(const struct K051316* k, const struct K051316Wiring* w, struct 
 	uint32_t startY = (uint32_t) (256 * word(k, 6) + below * lineY + aside * dotY);
 	// 24 bits are counted, of which the upper 13 are the dot. (MAME counts 27.)
 	uint32_t const counted = arcMameLike ? 0x7FFFFFF : 0xFFFFFF;
-	uint16_t* to = p->dots + (size_t) p->from * (size_t) p->width;
-	uint8_t* marks = p->marks + (size_t) p->from * (size_t) p->width;
+	typedef uint8_t Eight __attribute__((vector_size(8)));
+	bool const endless = k->endless;
+	uint8_t const halves = w->halves;
+	int const width = p->width;
 	memset(shown, 0, sizeof(shown));
 	for (int line = p->from; line < p->to; line++, startX += (uint32_t) lineX, startY += (uint32_t) lineY) {
 		uint32_t x = startX, y = startY;
-		for (int i = 0; i < p->width; i++, to++, marks++, x += (uint32_t) dotX, y += (uint32_t) dotY) {
+		uint16_t* const to = p->dots + (size_t) line * (size_t) width;
+		uint8_t* const marks = p->marks + (size_t) line * (size_t) width;
+		struct Shown s = { 0 };
+		unsigned last = COLUMNS * COLUMNS;
+		for (int i = 0, count; i < width; i += count, x += (uint32_t) count * (uint32_t) dotX, y += (uint32_t) count * (uint32_t) dotY) {
 			uint32_t const mapX = (x & counted) >> FRACTION, mapY = (y & counted) >> FRACTION;
-			if (!k->endless && ((mapX | mapY) >= SIDE)) {
+			// Where the map is neither turned nor resized: eight dots at once
+			bool const eight = dotX == 1 << FRACTION && !dotY && !(mapX & 7) && i + 8 <= width;
+			count = eight ? 8 : 1;
+			if (!endless && ((mapX | mapY) >= SIDE)) {
 				continue;
 			}
 			unsigned const place = (mapY & (SIDE - 1)) / TILE * COLUMNS + (mapX & (SIDE - 1)) / TILE;
-			struct Shown* const s = &shown[place];
-			if (!s->made) {
-				shownMake(k, w, place, s);
+			if (place != last) {
+				if (!shown[place].made) {
+					shownMake(k, w, place, &shown[place]);
+				}
+				s = shown[place], last = place;
 			}
-			uint8_t const dot = s->dots[((mapY & 15) ^ s->turnY) * TILE + ((mapX & 15) ^ s->turnX)];
-			if (part == K051316_ALL || (part == K051316_SEEN ? dot != 0 : ((dot & w->halves) == w->halves) == (part == K051316_FRONT))) {
-				*to = (uint16_t) (s->color + dot), *marks |= mark;
+			const uint8_t* const at = s.dots + ((mapY & 15) ^ s.turnY) * TILE + ((mapX & 15) ^ s.turnX);
+			if (eight) {
+				Dots const d = dotsTurned(at - (s.turnX ? 7 : 0), s.turnX != 0), front = (Dots) ((d & halves) == halves);
+				Dots const seen = part == K051316_ALL ? ~(Dots) { 0 } : part == K051316_SEEN ? (Dots) (d != 0) : part == K051316_FRONT ? front : ~front;
+				Eight m;
+				memcpy(&m, marks + i, sizeof(m));
+				m |= __builtin_convertvector(seen & mark, Eight);
+				memcpy(marks + i, &m, sizeof(m));
+				dotsStore(to + i, dotsPick(seen, d + (uint16_t) s.color, dotsLoad(to + i)));
+				continue;
+			}
+			uint8_t const dot = *at;
+			if (part == K051316_ALL || (part == K051316_SEEN ? dot != 0 : ((dot & halves) == halves) == (part == K051316_FRONT))) {
+				to[i] = (uint16_t) (s.color + dot), marks[i] |= mark;
 			}
 		}
 	}
