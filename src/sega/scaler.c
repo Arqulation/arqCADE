@@ -6,6 +6,7 @@
  * After MAME's sega/sega16sp.cpp (BSD-3-Clause). */
 
 #include "scaler.h"
+#include "../simd.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -81,6 +82,33 @@ void scalerSharrier(uint16_t* sprite, unsigned words, const struct ScalerRom* ro
 	shrinking(sprite, words, rom, true, dots);
 }
 
+// Which of eight dots each of eight is
+static inline Dots picked(Dots from, Dots which) {
+#ifdef __clang__
+	Dots to;
+	for (unsigned i = 0; i < 8; i++) {
+		to[i] = from[which[i] & 7];
+	}
+	return to;
+#else
+	return __builtin_shuffle(from, which);
+#endif
+}
+
+// Eight dots of the ROM as `count` of the picture, all of which and the rest of the last eight are inside its row. The nth of them shows the dot that
+// `part` is in after n times `wide`, 200h for each.
+static inline void spread(uint16_t* row, uint32_t group, bool backward, unsigned look, unsigned part, unsigned wide, int count, bool leftward) {
+	static const Dots steps = { 0, 1, 2, 3, 4, 5, 6, 7 };
+	Dots const from = dotsOf(group, !backward);
+	Dots places = steps * (uint16_t) wide + (uint16_t) part;
+	for (; count > 0; count -= 8, places += (uint16_t) (8 * wide), row += leftward ? -8 : 8) {
+		Dots const which = places >> 9, dots = picked(from, which);
+		Dots const seen = (Dots) (which < 8) & (Dots) (dots != 0) & (Dots) (dots != 15), now = dots | (uint16_t) look;
+		uint16_t* const to = leftward ? row - 7 : row;
+		dotsStore(to, leftward ? dotsPick(dotsReversed(seen), dotsReversed(now), dotsLoad(to)) : dotsPick(seen, now, dotsLoad(to)));
+	}
+}
+
 void scalerChip(uint16_t* sprite, unsigned words, const struct ScalerRom* rom, int xboard, ScalerDots dots) {
 	int const left = xboard ? 190 : 189;
 	memset(dots, 0xFF, sizeof(ScalerDots));
@@ -115,6 +143,9 @@ void scalerChip(uint16_t* sprite, unsigned words, const struct ScalerRom* rom, i
 					// Eight dots are 1000h of `part`, and as many dots of the picture as `wide` is in what is left of it.
 					int const count = (int) (whole + (left8 > part)), end = x + across * count;
 					if (!group || (across > 0 ? end <= 0 : end >= SCALER_WIDTH - 1)) {
+						part += (unsigned) count * wide - 0x1000, x = end;
+					} else if (across > 0 ? x >= 0 && x + ((count + 7) & ~7) <= SCALER_WIDTH : x < SCALER_WIDTH && x - ((count + 7) & ~7) >= -1) {
+						spread(row + x, group, backward, look, part, wide, count, across < 0);
 						part += (unsigned) count * wide - 0x1000, x = end;
 					} else if (x >= 0 && end >= 0 && x < SCALER_WIDTH && end <= SCALER_WIDTH) {
 						for (unsigned i = 0; i < 8; i++) {
