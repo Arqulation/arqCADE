@@ -16,6 +16,7 @@
 #include "../cpuarm2.h"
 #include "../cpush2.h"
 #include "../eeprom.h"
+#include "../simd.h"
 #include "../tiles.h"
 #include "../ymz280b.h"
 
@@ -327,46 +328,76 @@ struct Strip {                         // one tile's part of a line
 	uint8_t shade;                     // of enum Mark
 };
 
-static uint64_t eight(const void* from) {
-	uint64_t v;
-	memcpy(&v, from, sizeof(v));
-	return v;
+// Which lines of a tile have dots, a bit each. The tiles are many megabytes, and many are empty: this is in the cache when they aren't
+enum { ROWS_KNOWN = 1 << 17 };
+static uint16_t rows[ROWS_KNOWN];
+
+static bool isEmpty(uint32_t tile, unsigned y) {
+	return tile < ROWS_KNOWN && !(rows[tile] >> y & 1);
 }
 
-static void stripDraw(const struct Strip* s, int left, int right, uint32_t* out, uint8_t* marks) {
-	enum { TILE = 16, MEANT = 0xC0, ONE = 1 << 16 };
-	const uint8_t *const dots = s->dots, *const upper = s->upper;
-	uint64_t const some = eight(dots) | eight(dots + 8) | (upper ? eight(upper) | eight(upper + 8) : 0);
-	if (!some) {
+typedef uint8_t Row __attribute__((vector_size(16)));   // a line of a tile
+typedef uint32_t Places __attribute__((vector_size(16)));
+
+// A line while it is drawn: which color each dot has, and its marks. A strip may write what it finds behind the right edge once more
+struct Line {
+	uint16_t color[WIDE + 8], marks[WIDE + 8];
+};
+
+static inline Dots upperHalves(Places a, Places b) {
+#ifdef __clang__
+	return __builtin_shufflevector((Dots) a, (Dots) b, 1, 3, 5, 7, 9, 11, 13, 15);
+#else
+	return __builtin_shuffle((Dots) a, (Dots) b, (Dots) { 1, 3, 5, 7, 9, 11, 13, 15 });
+#endif
+}
+
+static inline Dots dotsAt(Row row, Dots which) {   // which: 0 to 15 each
+#ifdef __clang__
+	Dots d;
+	for (unsigned i = 0; i < 8; i++) {
+		d[i] = row[which[i]];
+	}
+	return d;
+#else
+	return (Dots) __builtin_shuffle(row, (Row) which) & 0xFF;
+#endif
+}
+
+static void stripDraw(const struct Strip* s, int left, int right, struct Line* line) {
+	enum { TILE = 16, MEANT = 0xC0 };
+	Row dots, upper = { 0 };
+	memcpy(&dots, s->dots, TILE);
+	if (s->upper) {
+		memcpy(&upper, s->upper, TILE);
+	}
+	uint64_t some[2];
+	Row const both = dots | upper;
+	memcpy(some, &both, TILE);
+	int const wide = (s->step * TILE + (s->from & 0xFFFF)) >> 16, start = s->from >> 16;
+	int const end = start + wide > right + 1 ? right + 1 - start : wide;
+	int i = start < left ? left - start : 0;
+	if (!(some[0] | some[1]) || i >= end) {
 		return;
 	}
-	int const wide = (s->step * TILE + (s->from & 0xFFFF)) >> 16, start = s->from >> 16;
-	int const step = wide ? (TILE << 16) / wide : 0, end = start + wide > right + 1 ? right + 1 - start : wide;
-	bool const onlyShade = s->shade && board.orders[SHADES] & MEANT, turned = s->turned;
-	uint8_t const mark = onlyShade ? s->shade : s->shade | COVERED;
-	unsigned const colors = s->colors;
-	const uint32_t* const hue = hues;
-	int i = start < left ? left - start : 0;
-	while (i < end) {
-		int stop = i + 8 < end ? i + 8 : end;
-		if (stop - i == 8) {             // (eight that are covered, or have nothing to show, are passed over)
-			uint64_t const covers = UINT64_C(0x8080808080808080);
-			int const from = turned ? TILE - 8 - i : i;
-			if ((eight(marks + start + i) & covers) == covers || (step == ONE && !(eight(dots + from) | (upper ? eight(upper + from) : 0)))) {
-				i = stop;
-				continue;
-			}
-		}
-		for (; i < stop; i++) {
-			unsigned const at = (unsigned) ((turned ? wide - 1 - i : i) * step) >> 16;
-			unsigned const dot = upper ? (unsigned) upper[at] << 4 | dots[at] : dots[at];
-			if (dot && !(marks[start + i] & COVERED)) {
-				marks[start + i] |= mark;
-				if (!onlyShade) {
-					out[start + i] = hue[(colors + dot) & (COLORS - 1)];
-				}
-			}
-		}
+	bool const onlyShade = s->shade && board.orders[SHADES] & MEANT;
+	uint32_t const step = (uint32_t) ((TILE << 16) / wide), by = s->turned ? 0 - step : step;
+	Dots const none = { 0 }, mark = none + (uint16_t) (onlyShade ? s->shade : s->shade | COVERED), painted = none + (uint16_t) (onlyShade ? 0 : 0xFFFF), colors = none + (uint16_t) s->colors;
+	uint32_t const first = (uint32_t) (s->turned ? wide - 1 - i : i) * step;
+	Places at = first + by * (Places) { 0, 1, 2, 3 };
+	Dots lane = (uint16_t) i + (Dots) { 0, 1, 2, 3, 4, 5, 6, 7 };
+	for (; i < end; i += 8, at += 8 * by, lane += 8) {
+		Dots const which = upperHalves(at, at + 4 * by) & 15;
+		Dots const low = dotsAt(dots, which), high = dotsAt(upper, which);
+		Dots const dot = high << 4 | low;
+		Dots marks, color;
+		memcpy(&marks, line->marks + start + i, sizeof(marks));
+		memcpy(&color, line->color + start + i, sizeof(color));
+		Dots const open = (Dots) (dot != 0) & (Dots) ((marks & COVERED) == 0) & (Dots) (lane < (uint16_t) end), paint = open & painted;
+		marks |= open & mark;
+		color = (color & ~paint) | (((colors + dot) & (COLORS - 1)) & paint);
+		memcpy(line->marks + start + i, &marks, sizeof(marks));
+		memcpy(line->color + start + i, &color, sizeof(color));
 	}
 }
 
@@ -430,13 +461,14 @@ static unsigned blocksTake(void) {
 }
 
 // The part of one block that is in a line
-static void blockLine(const struct Block* t, uint32_t bank, int y, uint32_t* out, uint8_t* marks) {
+static void blockLine(const struct Block* t, uint32_t bank, int y, struct Line* to) {
 	enum { TILE = 16, TILE_DOTS = TILE * TILE };
 	struct Shape s = t->shape;
 	unsigned const planes = hw.machine->planes;
 	unsigned line = (unsigned) (((y - t->top) << 16) / t->stepY);
 	line = t->turnsY ? s.high * TILE - 1 - line : line;
 	s.bank = bank;
+	int const ahead = t->turnsY ? -64 : 64;    // (what the next lines will need)
 	struct Strip strip = { .step = t->stepX, .turned = t->turnsX, .shade = t->shade };
 	for (unsigned i = 0; i < s.wide; i++) {
 		strip.from = t->from + (int32_t) (i * TILE) * t->stepX;
@@ -450,35 +482,40 @@ static void blockLine(const struct Block* t, uint32_t bank, int y, uint32_t* out
 			tile = listedTile(&s, tile, &more);
 			lower = t->isLower && s.inRom ? listedTile(&s, lower, &unused) : 0;
 		}
-		const uint8_t* const upper = hw.tiles.dots + (size_t) (tile % hw.tiles.count) * TILE_DOTS + line % TILE * TILE;
-		strip.dots = t->isLower ? hw.tiles.dots + (size_t) (lower % hw.tiles.count) * TILE_DOTS + line % TILE * TILE : upper;
+		tile %= hw.tiles.count, lower = t->isLower ? lower % hw.tiles.count : tile;
+		if (isEmpty(tile, line % TILE) && isEmpty(lower, line % TILE)) {
+			continue;
+		}
+		const uint8_t* const upper = hw.tiles.dots + (size_t) tile * TILE_DOTS + line % TILE * TILE;
+		strip.dots = hw.tiles.dots + (size_t) lower * TILE_DOTS + line % TILE * TILE;
 		strip.upper = t->isLower ? upper : NULL;
+		__builtin_prefetch(strip.dots + ahead);
 		strip.colors = (t->colors + more) << planes;
-		stripDraw(&strip, t->left, t->right, out, marks);
+		stripDraw(&strip, t->left, t->right, to);
 	}
 }
 
 static void lineDraw(int y, unsigned count, uint32_t* out) {  // the nearest block first
 	enum { HALF = 0xFEFEFE, HALF_WHITE = 0x808080 };
-	uint8_t marks[WIDE];
+	struct Line line;
 	uint32_t bank = 0;
 	unsigned shades = 0;
-	memset(marks, 0, sizeof(marks));
-	for (unsigned x = 0; x < WIDE; x++) {
-		out[x] = hues[0];
-	}
+	memset(&line, 0, sizeof(line));
 	for (const struct Block *t = blocks, *const end = blocks + count; t < end; t++) {
 		if (y < t->windowTop || y > t->windowBottom) {
 			continue;
 		}
 		bank = t->givesBank ? t->shape.bank : bank;
 		if (y >= t->top && y <= t->bottom) {
-			blockLine(t, bank, y, out, marks);
+			blockLine(t, bank, y, &line);
 			shades |= t->shade;
 		}
 	}
+	for (unsigned x = 0; x < WIDE; x++) {
+		out[x] = hues[line.color[x]];
+	}
 	for (unsigned x = 0; shades && x < WIDE; x++) {
-		unsigned const shade = marks[x] & (SHADED | LIT);
+		unsigned const shade = line.marks[x] & (SHADED | LIT);
 		if (shade == SHADED || shade == LIT) {
 			out[x] = (out[x] & HALF) >> 1 | (shade == LIT ? HALF_WHITE : 0);
 		}
@@ -538,6 +575,18 @@ static void unload(void) {
 	memset(&hw, 0, sizeof(hw));
 }
 
+static void rowsLook(void) {
+	enum { SIDE = 16 };
+	memset(rows, 0, sizeof(rows));
+	for (uint32_t i = 0; i < hw.tiles.count && i < ROWS_KNOWN; i++) {
+		for (unsigned y = 0; y < SIDE; y++) {
+			uint64_t some[2];
+			memcpy(some, hw.tiles.dots + ((size_t) i * SIDE + y) * SIDE, sizeof(some));
+			rows[i] |= (uint16_t) ((some[0] | some[1] ? 1 : 0) << y);
+		}
+	}
+}
+
 static bool tilesLoad(const struct Machine* m) {
 	enum { SIDE = 16 };
 	const struct ArcMemory* const from = arcMemory("gfx1");
@@ -554,7 +603,11 @@ static bool tilesLoad(const struct Machine* m) {
 	for (unsigned i = 0; i < SIDE; i++) {
 		l.x[i] = SIDE - 1 - i, l.y[i] = i * row;
 	}
-	return arcTilesLoad(&hw.tiles, from, &l);
+	if (!arcTilesLoad(&hw.tiles, from, &l)) {
+		return false;
+	}
+	rowsLook();
+	return true;
 }
 
 // (Its shapes are longwords here, whose halves would lie the wrong way round for it. So they go through the functions, as the chips do.)
