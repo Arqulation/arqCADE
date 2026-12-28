@@ -312,16 +312,22 @@ static void huesSet(unsigned from, unsigned to) {
 
 // --- The transfers out of the 386's RAM ---
 
-static void copy(uint8_t* to, uint32_t from, uint32_t length) {
-	for (uint32_t i = 0; i < length; i++) {
-		to[i] = board.ram[(from + i) % RAM];
+// Games also send what is there already, some of them again and again: then the picture stays as it is, and nothing has to be drawn before
+static bool copy(uint8_t* to, uint32_t from, uint32_t length) {
+	from %= RAM;
+	uint32_t const before = RAM - from < length ? RAM - from : length;
+	if (!memcmp(to, board.ram + from, before) && !memcmp(to + before, board.ram, length - before)) {
+		return false;
 	}
+	changes();
+	memcpy(to, board.ram + from, before);
+	memcpy(to + before, board.ram, length - before);
+	return true;
 }
 
 static void mapsTransfer(void) {
 	static const uint16_t order[LAYERS] = { BACK, FORE, MID }, behind[LAYERS] = { 0x0800, 0x2800, 0x1800 };
 	uint32_t from = board.from & ~3u;
-	changes();
 	for (unsigned i = 0; i < LAYERS; i++, from += 0x800) {
 		copy(board.maps + placeOf(order[i]), from, 0x800);
 		if (byLines()) {
@@ -334,13 +340,12 @@ static void mapsTransfer(void) {
 
 static void colorsTransfer(void) {
 	uint32_t const room = has(ALONE) ? 0x4000 : 0x3000, length = (board.length + 1) * 2 & ~3u;
-	changes();
-	copy(board.colors, board.from & ~3u, length < room ? length : room);
-	huesSet(0, COLORS);
+	if (copy(board.colors, board.from & ~3u, length < room ? length : room)) {
+		huesSet(0, COLORS);
+	}
 }
 
 static void bodiesTransfer(void) {
-	changes();
 	copy(board.bodies, board.from & ~3u, has(ALONE) ? 0x2000 : 0x1000);
 }
 
