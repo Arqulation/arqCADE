@@ -21,7 +21,7 @@ static struct Jit* now = &jits[0];           // the one of the processor that ru
 // --- Decoding ---
 
 static uint32_t reached(const struct Jit* j, uint32_t pc) {
-	return pc & ((1u << j->host.reach) - 1);
+	return pc & (UINT32_MAX >> (32 - j->host.reach));
 }
 
 // Where the program is in the host's memory, and how many bytes there are from pc on
@@ -39,12 +39,22 @@ static const uint8_t* sourceOf(const struct Jit* j, uint32_t pc, uint32_t* room)
 	return from + in;
 }
 
+static void forgetKinds(struct Jit* j) {
+	unsigned const all = j->host.reach ? 1u << (j->host.reach - PAGE_BITS) : 0;
+	memset(j->kind, 0, all < ENDS ? all : ENDS);
+	if (all > ENDS) {
+		memset(j->kind + all - ENDS, 0, ENDS);
+	}
+}
+
 // May the processor write to what it reads at pc, there or anywhere else?
 static bool changes(struct Jit* j, uint32_t pc) {
 	uint32_t const page = reached(j, pc) >> PAGE_BITS;
 	if (!j->kind[page]) {
 		j->kind[page] = 1;
-		for (unsigned n = 0; n < 1u << (j->host.reach - PAGE_BITS); n++) {
+		unsigned const all = 1u << (j->host.reach - PAGE_BITS);
+		for (unsigned n = 0; n < all; n++) {
+			n = n == ENDS && all > 2 * ENDS ? all - ENDS : n;
 			if (j->host.write[n] == j->host.read[page]) {
 				j->kind[page] = 2;
 				break;
@@ -370,7 +380,7 @@ static void flush(struct Jit* j) {
 		j->pages[p] = NULL;
 	}
 	memset(j->map, 0, sizeof(j->map));
-	memset(j->kind, 0, sizeof(j->kind));
+	forgetKinds(j);
 	for (unsigned n = 0; n < 1u << LOOKUP_BITS; n++) {
 		j->lookup[n] = (struct Lookup) { .pc = (uint32_t) NOWHERE, .code = j->miss };
 	}
@@ -529,7 +539,7 @@ static void verify(struct Jit* j) {
 			}
 		}
 	}
-	memset(j->kind, 0, sizeof(j->kind));
+	forgetKinds(j);
 	j->remapped = false;
 }
 
@@ -641,7 +651,7 @@ static bool begin(struct Jit* j, const struct M20Host* h) {
 		j->stretchSize = tiny ? SMALL_STRETCH : STRETCH, j->stretches = tiny ? SMALL_STRETCHES : STRETCHES;
 		j->ready = !j->failed;
 	}
-	if (!j->ready || h->reach > 26) {
+	if (!j->ready || h->reach > 32) {
 		return false;
 	}
 	j->host = *h;

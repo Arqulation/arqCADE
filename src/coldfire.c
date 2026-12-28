@@ -6,6 +6,7 @@
  * After MAME's devices/cpu/m68000/mcf5206e.cpp (BSD-3-Clause). */
 
 #include "coldfire.h"
+#include "m20jit.h"
 
 #include <string.h>
 
@@ -23,13 +24,25 @@ enum { SOURCES = 15, TIMER_SOURCE = 9 };
 static struct M68020 cpu;
 static struct Coldfire* self;
 static struct ColdfireBus* bus;
-static int64_t clock_, until_;
+static int64_t clock_, until_, begun_;       // begun_: when the instruction did
 static struct {  // as in cpu68020.c: a loop that only reads memory is gone round without doing it
 	struct M68020 cpu;
 	int64_t clock;
 	uint32_t at;
 	bool whole, busy;
 } turn;
+
+static struct {  // the pages of all 32 address lines, for compiled code: the board's 16 MiB, and its own memory at the end
+	const uint8_t* read[1 << (32 - ARC_68K_PAGE)];
+	uint8_t* write[1 << (32 - ARC_68K_PAGE)];
+	const struct ColdfireBus* bus;
+	const struct Coldfire* chip;
+} wide;
+static struct {
+	bool given;
+	uint32_t value;
+	bool refused;
+} again;         // what compiled code has read already; or refused: that it is to be read by the instruction itself
 
 // --- Interrupts and timers ---
 
@@ -68,16 +81,24 @@ static void timerStart(struct Coldfire* c, unsigned n) {
 	c->round[n] = (how & STARTS_OVER ? (last ? last : 0x10000) : 0x10000) * each;
 	c->due[n] = clock_ + (last ? last : 0x10000) * each;
 }
-static void timerTo(struct Coldfire* c, unsigned n) {
+// Does its end change nothing? It has ended before, and the program hasn't taken note: some leave a timer running that ends every few clocks. The
+// processor isn't stopped for those, and they are only counted once somebody looks
+static bool isQuiet(const struct Coldfire* c, unsigned n) {
 	unsigned const at = TIMER + n * TIMER_SIZE;
-	while (c->due[n] <= clock_) {
-		c->own[at + TIMER_EVENT] |= ENDED;
-		if (numberOf(c, at + TIMER_MODE) & TELLS) {
-			c->asked |= (uint16_t) (1u << (TIMER_SOURCE + n));
-		}
-		c->since[n] = numberOf(c, at + TIMER_MODE) & STARTS_OVER ? c->due[n] : c->since[n];
-		c->due[n] += c->round[n];
+	return c->own[at + TIMER_EVENT] & ENDED && (!(numberOf(c, at + TIMER_MODE) & TELLS) || c->asked >> (TIMER_SOURCE + n) & 1);
+}
+static void timerTo(struct Coldfire* c, unsigned n, int64_t now) {
+	unsigned const at = TIMER + n * TIMER_SIZE;
+	if (c->due[n] > now) {
+		return;
 	}
+	c->own[at + TIMER_EVENT] |= ENDED;
+	if (numberOf(c, at + TIMER_MODE) & TELLS) {
+		c->asked |= (uint16_t) (1u << (TIMER_SOURCE + n));
+	}
+	int64_t const last = c->due[n] + (now - c->due[n]) / c->round[n] * c->round[n];
+	c->since[n] = numberOf(c, at + TIMER_MODE) & STARTS_OVER ? last : c->since[n];
+	c->due[n] = last + c->round[n];
 }
 
 // --- Its registers ---
@@ -88,6 +109,9 @@ static uint8_t anything(struct Coldfire* c) {
 }
 static uint8_t ownRead(struct Coldfire* c, unsigned reg) {
 	unsigned const n = (reg - TIMER) / TIMER_SIZE;
+	if (n < COLDFIRE_TIMERS) {
+		timerTo(c, n, begun_);
+	}
 	if (n < COLDFIRE_TIMERS && ((reg - TIMER) % TIMER_SIZE & ~1u) == TIMER_COUNT) {
 		unsigned const how = numberOf(c, TIMER + n * TIMER_SIZE);
 		int64_t const each = (int64_t) ((how >> 8) + 1) * (how & SLOW ? 16 : 1);
@@ -112,6 +136,8 @@ static void ownWrite(struct Coldfire* c, unsigned reg, uint8_t data) {
 	unsigned const n = (reg - TIMER) / TIMER_SIZE;
 	if (n < COLDFIRE_TIMERS) {
 		unsigned const at = (reg - TIMER) % TIMER_SIZE;
+		timerTo(c, n, begun_);
+		until_ = clock_;      // (its next end may count now, or be another one)
 		if (at == TIMER_EVENT) {
 			c->own[reg] &= (uint8_t) ~data;
 			c->asked &= (uint16_t) ~(1u << (TIMER_SOURCE + n));
@@ -131,7 +157,6 @@ static void ownWrite(struct Coldfire* c, unsigned reg, uint8_t data) {
 				choose(c);
 			}
 			timerStart(c, n);
-			until_ = clock_;  // (the next end may be another one)
 		}
 		return;
 	}
@@ -185,6 +210,10 @@ static bool isOwn(uint32_t address) {
 static uint32_t otherRead(int size, uint32_t address) {
 	uint32_t v = 0;
 	turn.busy = true;
+	if (__builtin_expect(again.given, 0)) {
+		again.given = false;
+		return again.value;
+	}
 	if (isOwn(address)) {
 		for (int i = 0; i < size; i++) {
 			v = v << 8 | ownRead(self, (address + (uint32_t) i) & (COLDFIRE_OWN - 1));
@@ -218,6 +247,13 @@ static void otherWrite(int size, uint32_t address, uint32_t data) {
 	}
 }
 
+static inline void programWritten(const uint8_t* page, uint32_t address, unsigned size) {
+	const uint8_t* const at = page + (address & OFFSET);
+	if (__builtin_expect(m20CodeAt(at), 0)) {
+		m20JitWritten(at, size);
+	}
+}
+
 static uint32_t byteRead(uint32_t at) {
 	const uint8_t* const page = pageRead(at);
 	return page ? wordAt(page, at) >> (at & 1 ? 0 : 8) & 0xFF : otherRead(1, at);
@@ -227,6 +263,7 @@ static void byteWrite(uint32_t at, uint32_t data) {
 	if (page) {
 		uint32_t const word = wordAt(page, at);
 		wordTo(page, at, at & 1 ? (word & 0xFF00) | (data & 0xFF) : (word & 0x00FF) | (data & 0xFF) << 8);
+		programWritten(page, at & ~1u, 2);
 	} else {
 		otherWrite(1, at, data & 0xFF);
 	}
@@ -264,9 +301,11 @@ static inline void busWrite(int size, uint32_t address, uint32_t data) {
 		otherWrite(size, address, data);
 	} else if (size == 2) {
 		wordTo(page, address, data);
+		programWritten(page, address, 2);
 	} else {
 		wordTo(page, address, data >> 16);
 		wordTo(page, address + 2, data);
+		programWritten(page, address, 4);
 	}
 }
 static inline uint32_t programRead(uint32_t address) {
@@ -311,6 +350,7 @@ static void turnEnds(void) {
 		int64_t const length = clock_ - turn.clock;
 		clock_ += (until_ - 1 - clock_) / length * length;
 		turn.whole = false;
+		m20JitWaited(cpu.pc);
 	} else {
 		memcpy(&turn.cpu, &cpu, sizeof(cpu));
 		turn.clock = clock_, turn.whole = true;
@@ -324,6 +364,8 @@ void coldfireMap(struct ColdfireBus* b, uint32_t start, uint32_t end, const void
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;
 		b->write[page] = write ? (uint8_t*) write + at : NULL;
 	}
+	wide.bus = NULL;
+	m20JitLoaded();
 }
 
 static void enter(struct Coldfire* c, struct ColdfireBus* b) {
@@ -351,6 +393,7 @@ void coldfireReset(struct Coldfire* c, struct ColdfireBus* b) {
 }
 void coldfirePower(struct Coldfire* c, struct ColdfireBus* b) {
 	memset(c, 0, sizeof(*c));
+	m20JitForget();
 	c->random = 0x9D14ABD7;
 	enter(c, b);
 	m68020Power();
@@ -358,25 +401,88 @@ void coldfirePower(struct Coldfire* c, struct ColdfireBus* b) {
 	coldfireReset(c, b);
 }
 
+// --- For compiled code (as in cpu68020.c) ---
+
+static bool isDue(void) {
+	return self->level > cpu.i || self->level != cpu.level || cpu.slow;
+}
+static int32_t leftOf(void) {
+	int64_t const left = until_ - clock_;
+	return (int32_t) (left < INT32_MIN / 2 ? INT32_MIN / 2 : left);
+}
+static int32_t step(int32_t room, bool* leaves) {
+	clock_ = begun_ = until_ - room;
+	if (!ownMove()) {
+		m68020Instruction();
+	}
+	*leaves = isDue();
+	return leftOf();
+}
+static uint32_t load(uint32_t address, unsigned size, int32_t* room, bool* leaves) {
+	if (isOwn(address) && (address & (COLDFIRE_OWN - 1)) - TIMER + size <= COLDFIRE_TIMERS * TIMER_SIZE + size - 1) {
+		again.refused = *leaves = true;      // (it matters there when the instruction began)
+		return 0;
+	}
+	int64_t const at = clock_ = until_ - *room, end = until_;
+	uint32_t const value = otherRead((int) size, address);
+	*leaves = isDue() || clock_ != at || until_ != end;
+	*room = leftOf();
+	return value;
+}
+static void loadAgain(uint32_t value) {
+	again.given = !again.refused, again.value = value, again.refused = false;
+}
+static void widen(void) {
+	if (wide.bus == bus && wide.chip == self) {
+		return;
+	}
+	memcpy(wide.read, bus->read, sizeof(bus->read));
+	memcpy(wide.write, bus->write, sizeof(bus->write));
+	for (uint32_t at = RAM_AT; at >= RAM_AT; at += OFFSET + 1) {
+		wide.read[at >> ARC_68K_PAGE] = pageRead(at), wide.write[at >> ARC_68K_PAGE] = pageWrite(at);
+	}
+	wide.bus = bus, wide.chip = self;
+	m20JitLoaded();
+}
+
 void coldfireRun(struct Coldfire* c, struct ColdfireBus* b, int64_t until) {
 	enter(c, b);
+	widen();
+	struct M20Host const host = { .cpu = &cpu, .read = wide.read, .write = wide.write, .reach = 32, .id = c, .step = step, .load = load, .again = loadAgain };
+	bool const compiles = m20JitTurn(&host);
+	bool jumped = true;
+	cpu.held = 1;
 	turn.at = NOWHERE;
 	while (clock_ < until) {
 		until_ = until;
 		for (unsigned n = 0; n < COLDFIRE_TIMERS; n++) {
-			until_ = c->due[n] < until_ ? c->due[n] : until_;
+			until_ = c->due[n] < until_ && !isQuiet(c, n) ? c->due[n] : until_;
 		}
 		while (clock_ < until_) {
+			if (compiles && jumped && !isDue() && until_ - clock_ < INT32_MAX) {
+				int32_t room = (int32_t) (until_ - clock_);
+				int64_t const from = clock_;
+				bool const goes = m20JitRun(&host, &room);
+				if (until_ - room != from) {
+					clock_ = until_ - room;
+					turn.at = NOWHERE, turn.busy = false;
+				}
+				if (goes) {
+					continue;
+				}
+			}
+			jumped = false, begun_ = clock_;
 			if (ownMove()) {
 				continue;
 			}
 			m68020Instruction();
+			jumped = cpu.held == 1;
 			if (__builtin_expect(cpu.start - cpu.pc < NEAR, 0) && clock_ < until_) {
 				turnEnds();
 			}
 		}
-		timerTo(c, 0);
-		timerTo(c, 1);
+		timerTo(c, 0, clock_);
+		timerTo(c, 1, clock_);
 		choose(c);
 	}
 	leave();
@@ -396,6 +502,7 @@ void coldfireFrame(struct Coldfire* c, int64_t cycles) {
 
 void coldfireLoaded(struct Coldfire* c) {
 	enum { LONGEST = 0x10000 * 256 * 16 };
+	m20JitLoaded();
 	cpu = c->cpu;
 	m68020Loaded();
 	c->cpu = cpu;

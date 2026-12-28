@@ -585,7 +585,7 @@ static struct Place page(struct Ctx* x, const struct Where* w, unsigned size, un
 	struct A64* const e = &x->e;
 	struct Place p = { .known = w->known, .in = w->at & (PAGE - 1) };
 	if (w->known) {
-		uint32_t const n = (w->at & ((1u << x->reach) - 1)) >> PAGE_BITS;
+		uint32_t const n = (w->at & (UINT32_MAX >> (32 - x->reach))) >> PAGE_BITS;
 		if (n * 8 <= 32760) {
 			a64_ldr_x(e, W1, table, n * 8);
 		} else {

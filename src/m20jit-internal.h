@@ -21,7 +21,8 @@ enum {
 	PAGES = 1 << 12,           // of 1 KiB, as far as the map goes until it starts again
 	PAGE_BITS = 12,            // of the processor's memory
 	PAGE = 1 << PAGE_BITS,
-	MOST_PAGES = 1 << 14,
+	MOST_PAGES = 1 << 20,
+	ENDS = 1 << 12,            // pages at either end of what a processor reaches: memory is only there
 	CODE_SIZE = 8 << 20,
 	STUBS = 4096,
 	STRETCH = 1 << 20,         // of which the first half is blocks' bodies, and the rest their cold code
