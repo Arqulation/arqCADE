@@ -82,22 +82,6 @@ struct Pen {
 	uint16_t color, seeThrough;
 	bool indirect, shadow, deep;
 };
-static inline void put(uint16_t* to, const struct Pen* p, unsigned dot) {
-	unsigned color;
-	if (!p->indirect) {
-		if (!dot) {
-			return;
-		}
-		color = p->color | dot;
-	} else {
-		color = p->deep ? p->table[dot >> 4] | (dot & 15) : p->table[dot];
-		if ((color & p->seeThrough) == p->seeThrough) {
-			return;
-		}
-	}
-	*to = p->shadow ? *to & 0x7FFF : (uint16_t) color;
-}
-
 static int larger(int a, int b) {
 	return a > b ? a : b;
 }
@@ -135,6 +119,17 @@ static void eightDecode(uint32_t word, const struct Dots16* t, uint16_t* dots, u
 		seen[i] = (uint16_t) ((i == 0 || i == EIGHT - 1 ? t->outer[dot] : t->inner[dot]) * 0x101);
 	}
 #endif
+}
+
+// The same for a longword of four dots with 8 bits each
+static inline void fourDecode(uint32_t word, const struct Pen* p, unsigned nothing, uint16_t* dots, uint16_t* seen) {
+	for (unsigned i = 0; i < 4; i++) {
+		unsigned const dot = word >> (24 - 8 * i) & 0xFF;
+		uint16_t const color = p->indirect ? (uint16_t) (p->table[dot >> 4] | (dot & 15)) : (uint16_t) (p->color | dot);
+		bool const shown = p->indirect ? (color & p->seeThrough) != p->seeThrough : dot != 0;
+		dots[i] = color;
+		seen[i] = shown & (dot != (i == 0 || i == 3 ? nothing : 0)) ? 0xFFFF : 0;
+	}
 }
 
 // Dots `at` to end-1 of a sized row: from says which of the stored row's each of them is, and never goes back
@@ -277,67 +272,47 @@ static unsigned sprite(struct S32Video* v, const struct S32Graphics* g, const ui
 			bool const hole = y >= out->top && y <= out->bottom;
 			uint16_t* const line = buffer[y];
 			uint32_t at = address;
-			if (!deep) {
-				if (!rowKept || rowAt != address) {
-					rowKept = true, rowAt = address;
-					seenFrom = INT_MAX, seenTo = 0;
-					for (unsigned n = 0; n < columns && begin[n] < high; n += EIGHT, at++) {
-						if (begin[n + EIGHT] <= low && !nothing) {
-							continue;
-						}
-						uint32_t const word = word32(source + 4 * (size_t) (at & mask));
-						if (!word && clear) {
-							memset(row.seen + n, 0, EIGHT * sizeof(row.seen[0]));
-						} else {
-							eightDecode(word, &table, row.dots + n, row.seen + n);
-							seenFrom = smaller(seenFrom, begin[n]), seenTo = begin[n + EIGHT];
-						}
-						if (nothing && (word & last) == nothing) {
-							break;  // the last dot says that the line ends here
-						}
-					}
-					seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
-					if (!same && seenFrom < seenTo) {
-						rowSized(&scaled, &row, from, seenFrom, seenTo);
-					}
-				}
-				const struct Row* const seen = same ? &row : &scaled;
-				// The hole's part of it is left out
-				int holeFrom = seenTo, holeTo = seenTo;
-				if (hole && seenFrom < seenTo) {
-					holeFrom = larger(stepX > 0 ? out->left - x0 : x0 - out->right, seenFrom), holeTo = smaller(stepX > 0 ? out->right - x0 + 1 : x0 - out->left + 1, seenTo);
-					if (holeFrom >= holeTo) {
-						holeFrom = holeTo = seenTo;
-					}
-				}
-				if (seenFrom < holeFrom) {
-					rowPlace(&line[x0 + stepX * seenFrom], seen->dots + seenFrom, seen->seen + seenFrom, holeFrom - seenFrom, stepX < 0, pen.shadow);
-				}
-				if (holeTo < seenTo) {
-					rowPlace(&line[x0 + stepX * holeTo], seen->dots + holeTo, seen->seen + holeTo, seenTo - holeTo, stepX < 0, pen.shadow);
-				}
-			}
-			for (unsigned n = 0; n < columns && deep; n += dots, at++) {
-				uint32_t const word = word32(source + 4 * (size_t) (at & mask));
-				if (begin[n] >= high) {
-					break;
-				}
-				for (unsigned i = 0; i < dots && begin[n + dots] > low && (word || !clear); i++) {
-					unsigned const dot = word >> (32 - bits * (i + 1)) & last;
-					if (dot == (i == 0 || i == dots - 1 ? nothing : 0)) {
+			if (!rowKept || rowAt != address) {
+				rowKept = true, rowAt = address;
+				seenFrom = INT_MAX, seenTo = 0;
+				for (unsigned n = 0; n < columns && begin[n] < high; n += dots, at++) {
+					if (begin[n + dots] <= low && !nothing) {
 						continue;
 					}
-					for (int k = larger(begin[n + i], low), end = smaller(begin[n + i + 1], high); k < end; k++) {
-						int const x = x0 + stepX * k;
-						if (hole && x >= out->left && x <= out->right) {
-							continue;
+					uint32_t const word = word32(source + 4 * (size_t) (at & mask));
+					if (!word && clear) {
+						memset(row.seen + n, 0, dots * sizeof(row.seen[0]));
+					} else {
+						if (deep) {
+							fourDecode(word, &pen, nothing, row.dots + n, row.seen + n);
+						} else {
+							eightDecode(word, &table, row.dots + n, row.seen + n);
 						}
-						put(&line[x], &pen, dot);
+						seenFrom = smaller(seenFrom, begin[n]), seenTo = begin[n + dots];
+					}
+					if (nothing && (word & last) == nothing) {
+						break;  // the last dot says that the line ends here
 					}
 				}
-				if (nothing && (word & last) == nothing) {
-					break;  // the last dot says that the line ends here
+				seenFrom = larger(seenFrom, low), seenTo = smaller(seenTo, high);
+				if (!same && seenFrom < seenTo) {
+					rowSized(&scaled, &row, from, seenFrom, seenTo);
 				}
+			}
+			const struct Row* const seen = same ? &row : &scaled;
+			// The hole's part of it is left out
+			int holeFrom = seenTo, holeTo = seenTo;
+			if (hole && seenFrom < seenTo) {
+				holeFrom = larger(stepX > 0 ? out->left - x0 : x0 - out->right, seenFrom), holeTo = smaller(stepX > 0 ? out->right - x0 + 1 : x0 - out->left + 1, seenTo);
+				if (holeFrom >= holeTo) {
+					holeFrom = holeTo = seenTo;
+				}
+			}
+			if (seenFrom < holeFrom) {
+				rowPlace(&line[x0 + stepX * seenFrom], seen->dots + seenFrom, seen->seen + seenFrom, holeFrom - seenFrom, stepX < 0, pen.shadow);
+			}
+			if (holeTo < seenTo) {
+				rowPlace(&line[x0 + stepX * holeTo], seen->dots + holeTo, seen->seen + holeTo, seenTo - holeTo, stepX < 0, pen.shadow);
 			}
 		}
 		part += down;
