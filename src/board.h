@@ -69,6 +69,9 @@ struct Arc68kBus {
 	void (*resets)(void);               // its RESET instruction is about to run, which resets what is around it; may be NULL.
 	                                    // (No processor of this kind may be run or reset from here: arc68kStop, and do it after.)
 	bool isTen;                         // it is an MC68010
+	// Whether a word that readOther or writeOther gets may be read, or written with the same again, any number of times until the run's end, and it is as
+	// if it were once; NULL: none may
+	bool (*still)(uint32_t address, bool isWrite);
 };
 enum { ARC_68K_KEY_RETURN = -1, ARC_68K_KEY_INTERRUPT = -2 };  // or the word its program gave
 struct Arc68k {
@@ -120,6 +123,9 @@ struct Arc68020Bus {
 	uint32_t (*readOther)(uint32_t address, uint32_t mask);
 	void (*writeOther)(uint32_t address, uint32_t data, uint32_t mask);
 	void (*acknowledge)(int level);  // an interrupt is taken (autovectored); NULL for nothing to do
+	// Whether a longword that readOther or writeOther gets may be read, or written with the same again, any number of times until the run's end, and it is
+	// as if it were once; NULL: none may
+	bool (*still)(uint32_t address, bool isWrite);
 };
 struct Arc68020 {
 	struct M68020 cpu;

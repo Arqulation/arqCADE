@@ -172,6 +172,12 @@ static void coinSlots(unsigned n, uint32_t data) {
 	board.coin[n] = (uint16_t) (data >> 16);
 }
 
+// The inputs, and the watchdog
+static bool still(uint32_t address, bool isWrite) {
+	unsigned const n = address >> 2 & 7;
+	return address >> 5 == 0x4A0000 >> 5 && (isWrite ? n == 0 : n == 0 ? microseconds(nowTicks()) >= eeprom.busy : n < 6);
+}
+
 static void writeOther(uint32_t address, uint32_t data, uint32_t mask) {
 	if (address >> 5 == 0x4A0000 >> 5) {
 		switch (address >> 2 & 7) {
@@ -360,7 +366,7 @@ static bool load(char* problem, size_t size) {
 	}
 
 	memset(&bus, 0, sizeof(bus));
-	bus.readOther = readOther, bus.writeOther = writeOther, bus.acknowledge = acknowledge;
+	bus.readOther = readOther, bus.writeOther = writeOther, bus.still = still, bus.acknowledge = acknowledge;
 	arc68020Map(&bus, 0x000000, 0x1FFFFF, program->data, NULL);
 	arc68020Map(&bus, 0x400000, 0x400000 + RAM - 1, board.ram, board.ram);
 	arc68020Map(&bus, 0x420000, 0x420000 + RAM - 1, board.ram, board.ram);
