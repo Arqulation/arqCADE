@@ -16,6 +16,7 @@
 #include "../msm6242.h"
 #include "../sets.h"
 #include "../tiles.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -398,6 +399,25 @@ static void turnedDraw(const struct ArcCanvas* c, uint16_t color, bool sixteen, 
 	}
 }
 
+// Eight dots of a row, those whose bits are set in the outline (the left one's is the highest)
+static inline void eightDots(uint16_t* to, uint8_t* mark, const uint8_t* from, unsigned outline, uint16_t color, bool four, uint8_t priority) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	static const Dots bits = { 128, 64, 32, 16, 8, 4, 2, 1 };
+	static const Bytes marks = { 128, 64, 32, 16, 8, 4, 2, 1 };
+	Dots const dots = (dotsWide(from) & (uint16_t) (four ? 15 : 255)) + color;
+	if (outline == 0xFF) {
+		dotsStore(to, dots);
+		memset(mark, priority, 8);
+		return;
+	}
+	Bytes m;
+	memcpy(&m, mark, sizeof(m));
+	Bytes const seen = (Bytes) ((marks & (uint8_t) outline) != 0);
+	m = (m & ~seen) | (seen & priority);
+	memcpy(mark, &m, sizeof(m));
+	dotsStore(to, dotsPick((Dots) ((bits & (uint16_t) outline) != 0), dots, dotsLoad(to)));
+}
+
 static void lineOfDots(const struct ArcCanvas* c, int y, unsigned from) {   // straight out of the map's memory
 	for (int x = 0; x < WIDTH; x++) {
 		uint16_t const two = board.video[(from + (unsigned) x / 2) & (VIDEO / 2 - 1)];
@@ -428,6 +448,15 @@ static void mapDraw(const struct ArcCanvas* c, unsigned which, uint16_t color, b
 		for (int x = c->left; x < c->right; x++) {
 			unsigned const fromX = ((unsigned) x + scrollX) & 0x1FF;
 			uint16_t const code = map[(fromY >> 3) << 6 | fromX >> 3];
+			if (!(fromX & 7) && x + 8 <= c->right) {     // a whole tile's row
+				unsigned const row = (code & 0xFFFu) * 8 + (fromY & 7), outline = code & 0x8000 ? 0xFF : board.outlines[row];
+				if (outline) {
+					eightDots(&dots[y * WIDTH + x], &layers[y * WIDTH + x], &board.dots[row * 8], outline,
+						(uint16_t) (color + (sixteen ? (code >> 12 & 7) << 4 : 0)), sixteen, priority);
+				}
+				x += 7;
+				continue;
+			}
 			mapDot(&dots[y * WIDTH + x], &layers[y * WIDTH + x], code, code & 0xFFF, fromX & 7, fromY & 7, color, sixteen, priority);
 		}
 	}
