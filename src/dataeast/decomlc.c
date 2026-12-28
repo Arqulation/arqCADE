@@ -327,20 +327,45 @@ struct Strip {                         // one tile's part of a line
 	uint8_t shade;                     // of enum Mark
 };
 
+static uint64_t eight(const void* from) {
+	uint64_t v;
+	memcpy(&v, from, sizeof(v));
+	return v;
+}
+
 static void stripDraw(const struct Strip* s, int left, int right, uint32_t* out, uint8_t* marks) {
-	enum { TILE = 16, MEANT = 0xC0 };
+	enum { TILE = 16, MEANT = 0xC0, ONE = 1 << 16 };
+	const uint8_t *const dots = s->dots, *const upper = s->upper;
+	uint64_t const some = eight(dots) | eight(dots + 8) | (upper ? eight(upper) | eight(upper + 8) : 0);
+	if (!some) {
+		return;
+	}
 	int const wide = (s->step * TILE + (s->from & 0xFFFF)) >> 16, start = s->from >> 16;
 	int const step = wide ? (TILE << 16) / wide : 0, end = start + wide > right + 1 ? right + 1 - start : wide;
-	bool const onlyShade = s->shade && board.orders[SHADES] & MEANT;
-	for (int i = start < left ? left - start : 0; i < end; i++) {
-		unsigned const at = (unsigned) ((s->turned ? wide - 1 - i : i) * step) >> 16;
-		unsigned const dot = s->upper ? (unsigned) s->upper[at] << 4 | s->dots[at] : s->dots[at];
-		if (!dot || marks[start + i] & COVERED) {
-			continue;
+	bool const onlyShade = s->shade && board.orders[SHADES] & MEANT, turned = s->turned;
+	uint8_t const mark = onlyShade ? s->shade : s->shade | COVERED;
+	unsigned const colors = s->colors;
+	const uint32_t* const hue = hues;
+	int i = start < left ? left - start : 0;
+	while (i < end) {
+		int stop = i + 8 < end ? i + 8 : end;
+		if (stop - i == 8) {             // (eight that are covered, or have nothing to show, are passed over)
+			uint64_t const covers = UINT64_C(0x8080808080808080);
+			int const from = turned ? TILE - 8 - i : i;
+			if ((eight(marks + start + i) & covers) == covers || (step == ONE && !(eight(dots + from) | (upper ? eight(upper + from) : 0)))) {
+				i = stop;
+				continue;
+			}
 		}
-		marks[start + i] |= s->shade;
-		if (!onlyShade) {
-			out[start + i] = hues[(s->colors + dot) & (COLORS - 1)], marks[start + i] |= COVERED;
+		for (; i < stop; i++) {
+			unsigned const at = (unsigned) ((turned ? wide - 1 - i : i) * step) >> 16;
+			unsigned const dot = upper ? (unsigned) upper[at] << 4 | dots[at] : dots[at];
+			if (dot && !(marks[start + i] & COVERED)) {
+				marks[start + i] |= mark;
+				if (!onlyShade) {
+					out[start + i] = hue[(colors + dot) & (COLORS - 1)];
+				}
+			}
 		}
 	}
 }
@@ -349,78 +374,110 @@ static int signedPlace(uint32_t word) {
 	return (int) (word & 0x7FF) - (word & 0x400 ? 0x800 : 0);
 }
 
-// The part of one block that is in a line. `below` is the block before it, if that has the lower four bits of its dots
-static void blockLine(const uint16_t* b, const uint16_t* below, uint32_t* bank, int y, uint32_t* out, uint8_t* marks) {
-	enum { BENT = 0x400, TILE = 16, TILE_DOTS = TILE * TILE, USUAL = 0x100, SHAPES = 0x7FFF };
+// A block of the list, as all lines need it that are drawn before anything changes
+struct Block {
+	struct Shape shape;
+	int windowTop, windowBottom, left, right;  // the first and last that its window shows
+	int top, bottom;                           // its own first and last line; none if it is behind the first
+	int32_t from, stepX, stepY;                // its left edge, and how large a dot is, in 1/65536
+	uint32_t lowerTile;                        // of the block before it, if that has the lower four bits of its dots
+	unsigned colors;
+	uint8_t shade;                             // of enum Mark
+	bool isLower, turnsX, turnsY, givesBank;
+};
+static struct Block blocks[LIST_WORDS / BLOCK_WORDS];
+
+static bool blockTake(struct Block* t, const uint16_t* b, const uint16_t* below) {
+	enum { BENT = 0x400, TILE = 16, USUAL = 0x100, SHAPES = 0x7FFF, IN_ROM = 0x4000 };
 	unsigned const look = b[1], planes = hw.machine->planes, bend = look >> 7 & 3;
 	const uint32_t* const window = board.windows[(look >> 9 & 1) | (look >> 7 & 2) | (look >> 9 & 4)];
-	if (y < (int) window[0] || y > (int) window[1]) {
-		return;
+	struct Shape const s = shapeAt(b[0] & SHAPES, 0);
+	if ((s.flickers && board.frames & 1) || (int) window[0] > (int) window[1]) {
+		return false;
 	}
-	struct Shape const s = shapeAt(b[0] & SHAPES, *bank);
-	if (s.flickers && board.frames & 1) {
-		return;
-	}
-	*bank = s.bank;
-	uint32_t const lowerTile = below ? shapeAt(below[0] & SHAPES, 0).tile : 0;
 	int x = signedPlace(b[3]), top = signedPlace(b[2]);
-	int32_t stepX = b[5] & 0x3FF, stepY = (b[4] & 0x3FF) << 8;  // how large a dot is, in 1/65536
+	int32_t stepX = b[5] & 0x3FF, stepY = (b[4] & 0x3FF) << 8;
 	if (look & BENT && bend) {
 		const uint32_t* const o = &board.orders[BENDS + 3 * (bend - 1)];
 		top += signedPlace(o[0]), x += signedPlace(o[1]), stepX *= (int32_t) (o[2] & 0x3FF);
 	} else {
 		stepX *= USUAL;
 	}
-	if (!stepX || !stepY) {
-		return;
-	}
-	bool const turnedX = (look >> 15 & 1) != s.turnsX, turnedY = (look >> 14 & 1) != s.turnsY;
-	int32_t const above = turnedY ? (s.above - 15) - (int) (s.high - 1) * TILE : -s.above, before = turnedX ? (s.left - 15) - (int) (s.wide - 1) * TILE : -s.left;
-	int const down = y - ((top * 65536 + above * stepY) >> 16);
-	unsigned line = down < 0 ? s.high * TILE : (unsigned) ((down << 16) / stepY);
-	if (line >= s.high * TILE) {
-		return;
-	}
-	line = turnedY ? s.high * TILE - 1 - line : line;
-
-	unsigned const colors = below ? below[1] & 0x7F : look & ((COLORS >> planes) - 1);
-	int const left = (int) window[2] > 0 ? (int) window[2] : 0, right = (int) window[3] < WIDE ? (int) window[3] : WIDE - 1;
-	struct Strip strip = { .step = stepX, .turned = turnedX, .shade = (look & 0xFF) >> (11 - planes) & 3 };
-	for (unsigned i = 0; i < s.wide; i++) {
-		uint32_t const count = line / TILE * s.wide + (turnedX ? s.wide - 1 - i : i);
-		uint32_t tile = s.tile + count, lower = lowerTile + count;
-		unsigned more = 0, unused;
-		if (s.listed) {
-			tile = listedTile(&s, tile, &more);
-			lower = below && s.inRom ? listedTile(&s, lower, &unused) : 0;
-		}
-		const uint8_t* const upper = hw.tiles.dots + (size_t) (tile % hw.tiles.count) * TILE_DOTS + line % TILE * TILE;
-		strip.dots = below ? hw.tiles.dots + (size_t) (lower % hw.tiles.count) * TILE_DOTS + line % TILE * TILE : upper;
-		strip.upper = below ? upper : NULL;
-		strip.colors = (colors + more) << planes;
-		strip.from = x * 65536 + (before + (int) i * TILE) * stepX;
-		stripDraw(&strip, left, right, out, marks);
-	}
+	bool const turnsX = (look >> 15 & 1) != s.turnsX, turnsY = (look >> 14 & 1) != s.turnsY;
+	int32_t const above = turnsY ? (s.above - 15) - (int) (s.high - 1) * TILE : -s.above, before = turnsX ? (s.left - 15) - (int) (s.wide - 1) * TILE : -s.left;
+	int const first = (top * 65536 + above * stepY) >> 16, lines = ((int32_t) s.high * TILE * stepY + 0xFFFF) >> 16;
+	*t = (struct Block) { .shape = s, .windowTop = (int) window[0], .windowBottom = (int) window[1],
+		.left = (int) window[2] > 0 ? (int) window[2] : 0, .right = (int) window[3] < WIDE ? (int) window[3] : WIDE - 1,
+		.top = first, .bottom = stepX && stepY ? first + lines - 1 : first - 1, .from = x * 65536 + before * stepX, .stepX = stepX, .stepY = stepY,
+		.lowerTile = below ? shapeAt(below[0] & SHAPES, 0).tile : 0, .colors = below ? below[1] & 0x7F : look & ((COLORS >> planes) - 1),
+		.shade = (look & 0xFF) >> (11 - planes) & 3, .isLower = below, .turnsX = turnsX, .turnsY = turnsY, .givesBank = !(b[0] & IN_ROM) };
+	return true;
 }
 
-static void lineDraw(int y, uint32_t* out) {  // the nearest block first
-	enum { SHOWN = 0x8000, FLICKERS = 0x2000, HAS_BOTH = 0x1000, HALF = 0xFEFEFE, HALF_WHITE = 0x808080 };
-	uint8_t marks[WIDE];
-	uint32_t bank = 0;
-	memset(marks, 0, sizeof(marks));
-	for (unsigned x = 0; x < WIDE; x++) {
-		out[x] = hues[0];
-	}
+static unsigned blocksTake(void) {
+	enum { SHOWN = 0x8000, FLICKERS = 0x2000, HAS_BOTH = 0x1000 };
+	unsigned count = 0;
 	for (unsigned at = 0; at < LIST_WORDS; at += BLOCK_WORDS) {
 		const uint16_t *b = &board.shown[at], *below = NULL;
 		if (at + BLOCK_WORDS < LIST_WORDS && b[BLOCK_WORDS] & SHOWN && b[BLOCK_WORDS + 1] & HAS_BOTH) {
 			below = b, b += BLOCK_WORDS, at += BLOCK_WORDS;
 		}
 		if (b[0] & SHOWN && !(b[1] & FLICKERS && board.frames & 1)) {
-			blockLine(b, below, &bank, y, out, marks);
+			count += blockTake(&blocks[count], b, below);
 		}
 	}
+	return count;
+}
+
+// The part of one block that is in a line
+static void blockLine(const struct Block* t, uint32_t bank, int y, uint32_t* out, uint8_t* marks) {
+	enum { TILE = 16, TILE_DOTS = TILE * TILE };
+	struct Shape s = t->shape;
+	unsigned const planes = hw.machine->planes;
+	unsigned line = (unsigned) (((y - t->top) << 16) / t->stepY);
+	line = t->turnsY ? s.high * TILE - 1 - line : line;
+	s.bank = bank;
+	struct Strip strip = { .step = t->stepX, .turned = t->turnsX, .shade = t->shade };
+	for (unsigned i = 0; i < s.wide; i++) {
+		strip.from = t->from + (int32_t) (i * TILE) * t->stepX;
+		if (strip.from >> 16 > t->right) {
+			break;
+		}
+		uint32_t const count = line / TILE * s.wide + (t->turnsX ? s.wide - 1 - i : i);
+		uint32_t tile = s.tile + count, lower = t->lowerTile + count;
+		unsigned more = 0, unused;
+		if (s.listed) {
+			tile = listedTile(&s, tile, &more);
+			lower = t->isLower && s.inRom ? listedTile(&s, lower, &unused) : 0;
+		}
+		const uint8_t* const upper = hw.tiles.dots + (size_t) (tile % hw.tiles.count) * TILE_DOTS + line % TILE * TILE;
+		strip.dots = t->isLower ? hw.tiles.dots + (size_t) (lower % hw.tiles.count) * TILE_DOTS + line % TILE * TILE : upper;
+		strip.upper = t->isLower ? upper : NULL;
+		strip.colors = (t->colors + more) << planes;
+		stripDraw(&strip, t->left, t->right, out, marks);
+	}
+}
+
+static void lineDraw(int y, unsigned count, uint32_t* out) {  // the nearest block first
+	enum { HALF = 0xFEFEFE, HALF_WHITE = 0x808080 };
+	uint8_t marks[WIDE];
+	uint32_t bank = 0;
+	unsigned shades = 0;
+	memset(marks, 0, sizeof(marks));
 	for (unsigned x = 0; x < WIDE; x++) {
+		out[x] = hues[0];
+	}
+	for (const struct Block *t = blocks, *const end = blocks + count; t < end; t++) {
+		if (y < t->windowTop || y > t->windowBottom) {
+			continue;
+		}
+		bank = t->givesBank ? t->shape.bank : bank;
+		if (y >= t->top && y <= t->bottom) {
+			blockLine(t, bank, y, out, marks);
+			shades |= t->shade;
+		}
+	}
+	for (unsigned x = 0; shades && x < WIDE; x++) {
 		unsigned const shade = marks[x] & (SHADED | LIT);
 		if (shade == SHADED || shade == LIT) {
 			out[x] = (out[x] & HALF) >> 1 | (shade == LIT ? HALF_WHITE : 0);
@@ -440,8 +497,9 @@ static void drawTo(int bottom) {
 		}
 		huesOld = false;
 	}
+	unsigned const count = drawn < to ? blocksTake() : 0;
 	for (; drawn < to; drawn++) {
-		lineDraw(drawn, arcPicture + (size_t) (drawn - TOP) * WIDE);
+		lineDraw(drawn, count, arcPicture + (size_t) (drawn - TOP) * WIDE);
 	}
 }
 
