@@ -388,15 +388,62 @@ struct Loop {              // the last short way back that was taken, with the s
 	int64_t clock;
 };
 
-// Nothing was written, no function asked, and all registers are as they were the last time: it goes on like that until something else happens.
-static inline void loopLook(struct Loop* l, struct ArcArm2* p) {
-	if (l->pc == p->pc && l->changes == changes) {
-		if (l->flags == p->flags && !memcmp(l->r, p->r, sizeof(l->r))) {
-			int64_t const length = p->clock - l->clock;
-			if (stop > p->clock) {
-				p->clock += (stop - p->clock) / length * length;
+// Whether register n does no more in a loop than count its rounds, by so much each: one instruction adds that, and no other has to do with it
+static bool onlyCounts(uint32_t from, uint32_t end, unsigned n, uint32_t by) {
+	enum { SUB = 2, ADD = 4, TST = 8, CMN = 11, MOV = 13, MVN = 15 };
+	unsigned counts = 0;
+	for (uint32_t at = from; at < end; at += 4) {
+		const uint8_t* const page = at < ARC_ARM2_TOP ? bus->read[at / ARC_ARM2_PAGE] : NULL;
+		if (!page) {
+			return false;
+		}
+		uint32_t const op = load32(page + at % ARC_ARM2_PAGE);
+		unsigned const what = op >> 21 & 15, one = op >> 16 & 15, to = op >> 12 & 15;
+		bool const has = op >> 25 & 1;       // a number in a calculation, a register in an access
+		if (to == 15 || (op >> 26 & 3) > 1) {
+			return false;
+		} else if (op >> 26 & 1) {
+			if (!(op >> 20 & 1) || one == n || to == n || (has && (op & 15) == n)) {
+				return false;
 			}
-		} else {
+			continue;
+		}
+		if (!has && ((op & 0x90) == 0x90 || (op & 15) == n || (op & 0x10 && (op >> 8 & 15) == n))) {
+			return false;
+		}
+		bool const only = what >= TST && what <= CMN;
+		if (!only && to == n) {
+			uint32_t const number = op & 0xFF;
+			unsigned const turn = op >> 7 & 30;
+			uint32_t const value = turn ? number >> turn | number << (32 - turn) : number;
+			if (op >> 28 != 14 || op >> 20 & 1 || !has || one != n || !(what == ADD ? by == value : what == SUB && by == 0 - value)) {
+				return false;
+			}
+			counts++;
+		} else if (one == n && what != MOV && what != MVN) {
+			return false;
+		}
+	}
+	return counts == 1;
+}
+
+// Nothing was written, no function asked, and all registers are as they were the last time: it goes on like that until something else happens. One of them
+// may count the rounds.
+static inline void loopLook(struct Loop* l, struct ArcArm2* p, uint32_t to) {
+	if (l->pc == p->pc && l->changes == changes) {
+		unsigned n = 0, others = l->flags == p->flags ? 0 : 2;
+		for (unsigned i = 0; i < 15 && others < 2; i++) {
+			if (l->r[i] != p->r[i]) {
+				n = i, others++;
+			}
+		}
+		uint32_t const by = p->r[n] - l->r[n];
+		if (stop > p->clock && (!others || (others == 1 && onlyCounts(to, p->pc, n, by)))) {
+			int64_t const length = p->clock - l->clock, rounds = (stop - p->clock) / length;
+			p->clock += rounds * length;
+			p->r[n] += (uint32_t) rounds * by;
+		}
+		if (others) {
 			l->flags = p->flags;
 			memcpy(l->r, p->r, sizeof(l->r));
 		}
@@ -464,7 +511,7 @@ void arcArm2Run(struct ArcArm2* p, const struct ArcArm2Bus* b, int64_t until) {
 			uint32_t const to = (pc + 8 + ((uint32_t) ((int32_t) (op << 8) >> 6))) & ADDRESS;
 			p->clock += 3;
 			if (to <= pc && pc - to <= SHORT_LOOP) {
-				loopLook(&loop, p);
+				loopLook(&loop, p, to);
 			}
 			p->pc = to;
 			continue;
