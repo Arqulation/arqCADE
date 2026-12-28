@@ -412,6 +412,41 @@ static void registerWrite(unsigned at, uint16_t data, uint16_t mask) {
 	}
 }
 
+// The guard and the main 68000 take turns, GUARDED_SLICES of them in a line. But the guard only hears of the 68000 when that comes to its port, and all
+// that the 68000 notices by itself is an interrupt. So the guard does a whole line ahead, the slices in which it asks are noted, and the 68000 runs up to
+// the next of those. If it does come to the port, the guard is put back and does the line up to there again, and the rest of it is done in turns.
+static struct {
+	bool on, again;
+	unsigned done, to;               // slices: up to where the 68000 has heard of the guard's asking, and where it runs to
+	uint64_t line, asks;             // the line's start; a bit for a slice
+	struct Tlcs90 mcu;
+	uint8_t ram[MCU_RAM];
+	uint16_t guard;
+} ahead;
+static uint64_t sliceEnd(unsigned n) {
+	return ahead.line + n * hw.raster->line / GUARDED_SLICES;
+}
+static unsigned sliceOf(const struct ArcClock* clock, int64_t now) {  // (from 1 on)
+	unsigned n = 1;
+	while (n <= GUARDED_SLICES && arcCycles(clock, sliceEnd(n)) <= now) {
+		n++;
+	}
+	return n;
+}
+
+static void guardAsks(void) {
+	if (ahead.on || ahead.again) {
+		unsigned const n = sliceOf(&board.mcuClock, board.mcu.clock);
+		if (ahead.on) {
+			ahead.asks |= 1ull << n;
+			return;
+		} else if (n <= ahead.done) {
+			return;                      // (it has been heard)
+		}
+	}
+	ask(2);
+}
+
 // The TMP91640. Its data bus is the ports' where its program looks beyond the first 64 KiB, a bank for each
 static uint8_t mcuRead(uint32_t address) {
 	static const uint8_t ports[8] = { PORTS, PLAYER1, PLAYER2, SWITCHES_1, SWITCHES_2, SYSTEM, PORTS, PORTS };
@@ -420,7 +455,7 @@ static uint8_t mcuRead(uint32_t address) {
 		return board.mcuRam[address - MCU_RAM_AT];
 	}
 	if (bank == 7) {
-		ask(2);
+		guardAsks();
 	}
 	return bank < 8 && ports[bank] < PORTS ? (uint8_t) *hw.port[ports[bank]] : 0;
 }
@@ -445,6 +480,35 @@ static void mcuTo(uint64_t ticks) {
 	tlcs90Run(&board.mcu, &mcuBus, arcCycles(&board.mcuClock, ticks));
 }
 
+static void guardAhead(void) {
+	ahead.mcu = board.mcu, ahead.guard = board.guard;
+	memcpy(ahead.ram, board.mcuRam, sizeof(ahead.ram));
+	ahead.asks = 0, ahead.done = 0, ahead.on = true;
+	mcuTo(sliceEnd(GUARDED_SLICES));
+}
+
+// The 68000 comes to its port
+static void guardNow(void) {
+	uint64_t const now = nowTicks();
+	if (ahead.on) {
+		unsigned const n = sliceOf(&board.clock, arcCycles(&board.clock, now));
+		ahead.on = false;
+		for (unsigned i = ahead.done + 1; i < n; i++) {
+			if (ahead.asks >> i & 1) {
+				ask(2);
+			}
+		}
+		board.mcu = ahead.mcu, board.guard = ahead.guard;
+		memcpy(board.mcuRam, ahead.ram, sizeof(ahead.ram));
+		ahead.done = n - 1, ahead.again = true;
+		mcuTo(sliceEnd(n - 1));
+		ahead.again = false;
+		ahead.to = n < ahead.to ? n : ahead.to;
+		arc68kStop();
+	}
+	mcuTo(now);
+}
+
 static uint16_t portsRead(uint32_t address) {
 	static const uint8_t orders[2][5] = { { PLAYER1, PLAYER2, SWITCHES_1, SWITCHES_2, SYSTEM }, { SYSTEM, PLAYER1, PLAYER2, SWITCHES_1, SWITCHES_2 } };
 	unsigned const at = (address & 0xFFF) >> 1;
@@ -459,14 +523,14 @@ static uint16_t portsRead(uint32_t address) {
 		return at >= 1 && at < 6 ? (uint16_t) *hw.port[orders[hw.machine->kind & OTHER_PORTS ? 1 : 0][at - 1]] : 0;
 	}
 	if (hw.machine->kind & GUARDED && !at) {
-		mcuTo(nowTicks());
+		guardNow();
 	}
 	return at ? 0 : board.guard;
 }
 
 static void guardWrite(uint16_t data, uint16_t mask) {
 	if (hw.machine->kind & GUARDED) {
-		mcuTo(nowTicks());
+		guardNow();
 		board.toGuard = (uint8_t) data;
 		tlcs90Set(&board.mcu, TLCS90_INT0, true), tlcs90Set(&board.mcu, TLCS90_INT0, false);  // (its program has it look at the edge)
 		return;
@@ -797,25 +861,58 @@ static void lineAsks(unsigned line) {
 	}
 }
 
+static void stopped(void) {              // the sound's side has to get there before it hears of it
+	if (board.stops) {
+		ms1SoundTo(arcTicks(&board.clock, board.cpu.clock));
+		if (board.stops & RESET) {
+			ms1SoundHold(board.screenHow & SILENCE);
+		}
+		if (board.stops & WORD) {
+			ms1SoundSend(board.sent, hw.machine->system == SYSTEM_C ? 2 : 4);
+		}
+		board.stops = 0;
+	}
+}
+
 static void runTo(uint64_t ticks) {
 	int64_t const until = arcCycles(&board.clock, ticks);
 	while (board.cpu.clock < until) {
 		arc68kRun(&board.cpu, &bus, until);
-		if (board.stops) {               // the sound's side has to get there before it hears of it
-			ms1SoundTo(arcTicks(&board.clock, board.cpu.clock));
-			if (board.stops & RESET) {
-				ms1SoundHold(board.screenHow & SILENCE);
-			}
-			if (board.stops & WORD) {
-				ms1SoundSend(board.sent, hw.machine->system == SYSTEM_C ? 2 : 4);
-			}
-			board.stops = 0;
-		}
+		stopped();
 	}
 	ms1SoundTo(ticks);
 	if (hw.machine->kind & GUARDED) {
 		mcuTo(ticks);
 	}
+}
+
+static void guardedLine(uint64_t start) {
+	unsigned const sound = hw.machine->system == SYSTEM_C ? GUARDED_SLICES / SLICES : GUARDED_SLICES;  // (system B's 68000 hears nothing of it)
+	ahead.line = start;
+	guardAhead();
+	for (unsigned at = 0; at < GUARDED_SLICES; at = ahead.to) {
+		ahead.to = at + 1;
+		while (ahead.on && ahead.to % sound && !(ahead.asks >> ahead.to & 1)) {
+			ahead.to++;
+		}
+		int64_t until;
+		while (board.cpu.clock < (until = arcCycles(&board.clock, sliceEnd(ahead.to)))) {
+			arc68kRun(&board.cpu, &bus, until);
+			stopped();
+		}
+		if (ahead.to % sound == 0) {
+			ms1SoundTo(sliceEnd(ahead.to));
+		}
+		if (!ahead.on) {
+			mcuTo(sliceEnd(ahead.to));
+		} else {
+			if (ahead.asks >> ahead.to & 1) {
+				ask(2);
+			}
+			ahead.done = ahead.to;
+		}
+	}
+	ahead.on = false;
 }
 
 // From one blank's start to the next
@@ -828,6 +925,10 @@ static void frame(void) {
 		unsigned const line = (BLANK + n) % hw.raster->lines;
 		if (!board.late || n) {
 			lineAsks(line);
+		}
+		if (hw.machine->kind & GUARDED && !arcMameLike) {
+			guardedLine((uint64_t) n * hw.raster->line);
+			continue;
 		}
 		for (unsigned i = 1; i <= slices; i++) {
 			runTo((uint64_t) n * hw.raster->line + i * hw.raster->line / slices);
