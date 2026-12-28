@@ -7,6 +7,8 @@
 
 #include "namcovideo.h"
 
+#include "../simd.h"
+
 // --- C116 ---
 
 enum { PART = 0x1800, PAGE = 0x7FF };                 // which of the three colors an address is of, and where in it
@@ -79,6 +81,10 @@ static void mapDraw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const str
 			uint8_t const mask = v->masks[(v->mask ? v->mask(code) : code) % v->maskCount * 8 + (line & 7)];
 			if (mask) {
 				const uint8_t* from = &v->tiles[(size_t) ((v->tile ? v->tile(code) : code) % v->count) * 64 + (line & 7) * 8 + in];
+				if (end - x == 8) {
+					dotsOutlined(from - (turned ? 7 : 0), mask, turned, pens, mark, to + x, marked ? marked + x : NULL);
+					x = end;
+				}
 				for (unsigned bit = 0x80u >> in; x < end; x++, from += step, bit = turned ? bit << 1 : bit >> 1) {
 					if (mask & bit) {
 						to[x] = (uint16_t) (pens + *from);

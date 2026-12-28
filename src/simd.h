@@ -151,4 +151,16 @@ static inline void dotsTake(uint16_t* restrict line, uint8_t* restrict over, con
 	}
 }
 
+// Eight dots that have a byte each, where their bit is set, the first one's the highest (or from right to left); marks: a byte that each gets, or NULL
+static inline void dotsOutlined(const uint8_t from[8], uint8_t outline, bool flip, uint16_t color, uint8_t mark, uint16_t* to, uint8_t* marks) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	static const Dots places[2] = { { 128, 64, 32, 16, 8, 4, 2, 1 }, { 1, 2, 4, 8, 16, 32, 64, 128 } };
+	Dots const none = { 0 }, where = (Dots) (((none + outline) & places[flip]) != 0);
+	dotsStore(to, dotsPick(where, dotsTurned(from, flip) + color, dotsLoad(to)));
+	if (marks) {
+		Bytes const b = __builtin_convertvector(dotsPick(where, none + mark, dotsWide(marks)), Bytes);
+		memcpy(marks, &b, sizeof(b));
+	}
+}
+
 #endif

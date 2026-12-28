@@ -7,6 +7,8 @@
 
 #include "namcoroz.h"
 
+#include "../simd.h"
+
 enum {
 	FIELDS = 2, EACH = 8, SIDE = 4096, HIDDEN = 0x8000, BY_LINES = 0x8000,
 	LINES_AT = 0xE080 / 2, GROUP = 0x100 / 2,   // the numbers for each line, eight words of them, in groups of eight lines
@@ -41,7 +43,29 @@ static void linesDraw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const u
 		uint8_t* const marked = marks + y * c->width;
 		unsigned known = SIDE * SIDE;           // the tile whose dots these are
 		const uint8_t *tile = NULL, *outline = NULL;
-		for (int x = c->left; x < c->right; x++, x0 += t->acrossX, y0 += t->acrossY) {
+		int begin = c->left;
+		// A line of the field as it is: eight dots at a time, from one such group of the field on
+		for (int count; t->acrossX == 0x10000 && !t->acrossY && begin < c->right; begin += count, x0 += (uint32_t) count << 16) {
+			unsigned const fromX = ((x0 >> 16 & mask) + t->left) & (SIDE - 1), fromY = ((y0 >> 16 & mask) + t->top) & (SIDE - 1), in = fromX & 7;
+			unsigned const column = fromX >> 4, at = ((column & 0x80) << 8 | (fromY >> 4) << 7 | (column & 0x7F)) & (v->words - 1);
+			uint16_t const code = ram[at] & 0x3FFF;
+			count = 8 - (int) in < c->right - begin ? 8 - (int) in : c->right - begin;
+			uint8_t const bits = v->masks[(size_t) ((v->mask ? v->mask(code, field) : code) % v->maskCount) * 32 + (fromY & 15) * 2 + (fromX >> 3 & 1)];
+			if (!bits) {
+				continue;
+			}
+			const uint8_t* const from = v->tiles + (size_t) ((v->tile ? v->tile(code, field) : code) % v->count) * 256 + (fromY & 15) * 16 + (fromX & 15);
+			if (count == 8) {
+				dotsOutlined(from, bits, false, t->color, mark, to + begin, marked + begin);
+				continue;
+			}
+			for (int i = 0; i < count; i++) {
+				if (bits & 0x80 >> (in + (unsigned) i)) {
+					to[begin + i] = (uint16_t) (t->color + from[i]), marked[begin + i] = mark;
+				}
+			}
+		}
+		for (int x = begin; x < c->right; x++, x0 += t->acrossX, y0 += t->acrossY) {
 			unsigned const fromX = ((x0 >> 16 & mask) + t->left) & (SIDE - 1), fromY = ((y0 >> 16 & mask) + t->top) & (SIDE - 1);
 			unsigned const column = fromX >> 4, row = fromY >> 4, at = ((column & 0x80) << 8 | row << 7 | (column & 0x7F)) & (v->words - 1);
 			if (at != known) {
