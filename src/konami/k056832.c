@@ -6,6 +6,7 @@
  * After MAME's konami/k054156_k054157_k056832.cpp and .h (BSD-3-Clause). */
 
 #include "k056832.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -213,30 +214,29 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 	// (MAME finds a turned map's page as if the picture's middle were always at line 128.)
 	unsigned const row = arcMameLike && r->turnY ? around(HEIGHT - 1 - y + r->down, high) / HEIGHT : at / HEIGHT;
 	unsigned x = around((r->left + scrollOf(r, line, y) + r->right) & 0xFFFFFF, across);
-	int const step = r->turnX ? -1 : 1;
-	uint16_t* to = r->turnX ? dots + r->width - 1 : dots;
-	uint8_t* kind = kinds && r->turnX ? kinds + r->width - 1 : kinds;
-	for (int left = r->width; left > 0; ) {
-		unsigned const page = pageAt(r->chip, r->layer, row, x / WIDTH), dot = x & 7;
-		int const count = left < (int) (8 - dot) ? left : (int) (8 - dot);
-		if (r->has[page] && (!r->isLines || r->wiring->lines)) {
-			const struct K056832Known* const cell = cellAt(r, page, at % HEIGHT, x % WIDTH / 8);
-			const uint8_t* const from = cell->dots + (r->isLines ? 0 : ((at & 7) ^ cell->turnY) * 8);
-			for (unsigned n = dot; n < dot + (unsigned) count; n++, to += step) {
-				unsigned const pen = from[n ^ cell->turnX];
-				*to = pen || r->solid ? (uint16_t) (cell->color + pen) : ARC_CLEAR;
-			}
-			for (int n = 0; kinds && n < count; n++, kind += step) {
-				*kind = cell->kind;
-			}
-		} else {
-			for (int n = 0; n < count; n++, to += step) {
-				*to = ARC_CLEAR;
-			}
-			kind = kinds ? kind + step * count : kind;
+	uint16_t room[WIDEST + 16];                           // whole tiles, from the left or, if it is turned, from the right
+	unsigned const first = x & 7, tiles = (first + (unsigned) r->width + 7) >> 3;
+	x &= ~7u;
+	for (unsigned i = 0; i < tiles; i++, x = x + 8 == across ? 0 : x + 8) {
+		unsigned const page = pageAt(r->chip, r->layer, row, x / WIDTH);
+		if (!r->has[page] || (r->isLines && !r->wiring->lines)) {
+			dotsStore(room + 8 * i, (Dots) { 0 } + (uint16_t) ARC_CLEAR);
+			continue;
 		}
-		left -= count, x += (unsigned) count;
-		x -= x >= across ? across : 0;
+		const struct K056832Known* const cell = cellAt(r, page, at % HEIGHT, x % WIDTH / 8);
+		Dots const pens = dotsTurned(cell->dots + (r->isLines ? 0 : ((at & 7) ^ cell->turnY) * 8), cell->turnX), dot = pens + cell->color;
+		dotsStore(room + 8 * i, r->solid ? dot : dotsPick((Dots) (pens != 0), dot, (Dots) { 0 } + (uint16_t) ARC_CLEAR));
+		if (kinds) {
+			int const from = 8 * (int) i - (int) first, start = from > 0 ? from : 0, end = from + 8 < r->width ? from + 8 : r->width;
+			memset(kinds + (r->turnX ? r->width - end : start), cell->kind, (size_t) (end - start));
+		}
+	}
+	if (r->turnX) {
+		for (int i = 0; i < r->width; i++) {
+			dots[i] = room[first + (unsigned) (r->width - 1 - i)];
+		}
+	} else {
+		memcpy(dots, room + first, (size_t) r->width * sizeof(*dots));
 	}
 }
 
@@ -251,7 +251,14 @@ static void draw(const struct K056832* k, const struct K056832Wiring* w, struct 
 		uint16_t* const to = p->dots + first;
 		uint8_t* const marks = p->marks + first;
 		k056832Line(&r, p->top + line, dots, kind);
-		for (int x = 0; x < p->width; x++) {
+		int x = 0;
+		for (; x + 8 <= p->width && !mixed; x += 8) {
+			Dots const dot = dotsLoad(dots + x), wanted = ((Dots) { 0 } + (uint16_t) kinds) >> (dotsWide(kind + x) & 15) & 1;
+			Dots const seen = (Dots) (dot != ARC_CLEAR) & (Dots) (wanted != 0);
+			dotsStore(to + x, dotsPick(seen, dot, dotsLoad(to + x)));
+			dotsMark(marks + x, seen & mark);
+		}
+		for (; x < p->width; x++) {
 			if (dots[x] != ARC_CLEAR && kinds >> kind[x] & 1) {
 				if (mixed) {
 					p->beneath[first + (size_t) x] = to[x], dots[x] |= KONAMI_MIXED;
