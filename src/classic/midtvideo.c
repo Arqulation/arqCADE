@@ -7,6 +7,8 @@
 
 #include "midtvideo.h"
 
+#include "../simd.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -37,8 +39,72 @@ struct Object {
 	bool flipX, flipY;
 };
 
+// Eight dots of 1 to 8 bits each, a byte for each, the first in the lowest; those that aren't in the ROM are 0
+static inline uint64_t eightAt(uint32_t at, unsigned bits) {
+	uint32_t const n = at >> 3, shift = at & 7;
+	uint64_t v = 0;
+	if (n < hw.size && hw.size - n > 8) {
+		memcpy(&v, hw.rom + n, sizeof(v));
+		v = v >> shift | (shift ? (uint64_t) hw.rom[n + 8] << (64 - shift) : 0);
+	} else {
+		for (unsigned i = 0; i < 8; i++) {
+			v |= (uint64_t) (bitsAt(at + i * bits) & ((1u << bits) - 1)) << (i * bits);
+		}
+	}
+	uint64_t const four = (UINT64_C(1) << 4 * bits) - 1;
+	uint64_t const two = ((UINT64_C(1) << 2 * bits) - 1) * UINT64_C(0x0000000100000001), one = ((UINT64_C(1) << bits) - 1) * UINT64_C(0x0001000100010001);
+	v = (v & four) | (v >> 4 * bits & four) << 32;
+	v = (v & two) | (v >> 2 * bits & two) << 16;
+	return (v & one) | (v >> bits & one) << 8;
+}
+
+// `count` of a row's dots into places next to each other, from `x` on. The first is `along` / 256 dots from the one at `from`.
+static inline void rowDraw(const struct Object* o, uint16_t* to, int x, uint32_t from, int along, int step, int count) {
+	static const uint16_t some[16] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };
+	Dots const none = { 0 }, palette = none + o->palette, color = none + o->color, ofZero = o->zeros & 4 ? color : palette;
+	Dots const zeros = none + (uint16_t) (o->zeros ? 0xFFFF : 0), others = none + (uint16_t) (o->others ? 0xFFFF : 0);
+	bool const plain = !(o->others & 4);
+	for (int k = 0; k < count; k += 8, along += 8 * step) {
+		uint32_t const at = from + (uint32_t) (along >> 8) * o->bits;
+		uint64_t eight = 0;
+		if (step == ONE) {
+			eight = eightAt(at, o->bits);
+		} else if (step < 2 * ONE) {
+			uint64_t const two[2] = { eightAt(at, o->bits), step > ONE ? eightAt(at + 8 * o->bits, o->bits) : 0 };
+			for (int i = 0, part = along & (ONE - 1); i < 8; i++, part += step) {
+				eight |= (two[part >> 11] >> (part >> 8 & 7) * 8 & 0xFF) << 8 * i;
+			}
+		} else {
+			for (int i = 0; i < 8; i++) {
+				eight |= (uint64_t) (bitsAt(from + (uint32_t) ((along + i * step) >> 8) * o->bits) & ((1u << o->bits) - 1)) << 8 * i;
+			}
+		}
+		if (!eight && !o->zeros) {
+			continue;
+		}
+		Dots const dots = dotsWide((const uint8_t*) &eight), zero = (Dots) (dots == 0);
+		Dots out = dotsPick(zero, ofZero, plain ? palette | dots : color), where = dotsPick(zero, zeros, others);
+		where &= count - k < 8 ? dotsLoad(some + 8 - (count - k)) : ~none;
+		ptrdiff_t first = to - midVideo + x + k;
+		if (o->flipX) {
+			out = dotsReversed(out), where = dotsReversed(where), first = to - midVideo + x - k - 7;
+		}
+		if (first < 0) {                               // (the last ones of the first line, from right to left)
+			for (int i = (int) -first; i < 8; i++) {
+				midVideo[first + i] = where[i] ? out[i] : midVideo[first + i];
+			}
+			continue;
+		}
+		uint16_t* const place = midVideo + first;
+		dotsStore(place, dotsPick(where, out, dotsLoad(place)));
+	}
+}
+
+static inline int least(int a, int b) {
+	return a < b ? a : b;
+}
+
 static inline void draw(const struct Object* o, bool skips, bool isScaled) {
-	unsigned const mask = (1u << o->bits) - 1;
 	int const step = isScaled ? o->stepX : ONE, across = o->flipX ? -1 : 1;
 	uint32_t row = o->from;
 	int y = o->y;
@@ -58,19 +124,18 @@ static inline void draw(const struct Object* o, bool skips, bool isScaled) {
 				int const more = ((o->start << 8) - along) / step * step;
 				along += more, from += (uint32_t) (more >> 8) * o->bits;
 			}
-			width = width >> 8 > o->width - o->end ? (o->width - o->end) << 8 : width;
+			width = width >> 8 > o->width - o->end ? (o->width - o->end) * ONE : width;
 			uint16_t* const to = midVideo + (size_t) y * MID_ROW;
-			while (along < width) {
-				if (x >= o->left && x <= o->right) {
-					unsigned const dot = bitsAt(from) & mask, how = dot ? o->others : o->zeros;
-					if (how) {
-						to[x] = how & 4 ? o->color : (uint16_t) (o->palette | dot);
-					}
+			// The places that are inside, up to where they go around
+			for (int left = along < width ? (width - 1 - along) / step + 1 : 0; left > 0;) {
+				int const here = least(left, o->flipX ? x + 1 : X_MASK + 1 - x), begin = o->flipX ? x - o->right : o->left - x;
+				int const skipped = begin < 0 ? 0 : least(begin, here), end = least(here, (o->flipX ? x - o->left : o->right - x) + 1);
+				if (skipped < end) {
+					rowDraw(o, to, x + across * skipped, from - (uint32_t) (along >> 8) * o->bits, along + skipped * step, step, end - skipped);
 				}
-				x = (x + across) & X_MASK;
-				int const next = along + step;
+				int const next = along + here * step;
 				from += (uint32_t) ((next >> 8) - (along >> 8)) * o->bits;
-				along = next;
+				along = next, left -= here, x = (x + across * here) & X_MASK;
 			}
 		}
 		y = (y + (o->flipY ? -1 : 1)) & Y_MASK;
@@ -171,16 +236,20 @@ static void rowRead(uint32_t at, uint16_t* row) {
 }
 
 static void rowWrite(uint32_t at, const uint16_t* row) {
-	for (unsigned i = 0; i < 2 * MID_ROW; i++) {
-		midVideo[((at >> 3) + i) & (VIDEO - 1)] = row[i];
-	}
+	uint32_t const to = at >> 3 & (VIDEO - 1), before = VIDEO - to < 2 * MID_ROW ? VIDEO - to : 2 * MID_ROW;
+	memcpy(midVideo + to, row, before * sizeof(*row));
+	memcpy(midVideo, row + before, (2 * MID_ROW - before) * sizeof(*row));
 }
 
 void midTLineDraw(const struct Arc34010Line* line, uint16_t* colors) {
 	const uint16_t* const from = midVideo + ((size_t) line->row << 9 & 0x3FE00);
-	unsigned at = (unsigned) line->column << 1;
-	for (int x = line->left; x < line->right; x++) {
-		*colors++ = from[at++ & (MID_ROW - 1)] & 0x7FFF;
+	unsigned at = (unsigned) line->column << 1 & (MID_ROW - 1);
+	for (int left = line->right - line->left; left > 0; at = 0) {
+		int const count = least(left, (int) (MID_ROW - at));
+		for (int i = 0; i < count; i++) {
+			colors[i] = from[at + (unsigned) i] & 0x7FFF;
+		}
+		colors += count, left -= count;
 	}
 }
 
