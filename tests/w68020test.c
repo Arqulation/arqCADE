@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 // The 68020's waiting loops, skipped and not: those of some programs, and others put together from what such loops do, run in long runs, where
-// src/cpu68020.c skips what it can, and an instruction at a time, where it never does. All of the processor's state, the clock and memory have to be the same.
+// src/cpu68020.c skips what it can, and an instruction at a time, where it never does. Every other program is compiled in the long runs. All of the processor's state, the clock and memory have to be the same.
 
 #include "board.h"
+#include "../src/m20jit.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { PORTS = 0x100000, PROGRAMS = 12000, RUN = 9000, RUNS = 14, MEMORY = 0x10000, PROGRAM = 0x400, HANDLER = 0x800, DATA = 0x4000, STACK = 0xF000 };
+enum { PORTS = 0x100000, PROGRAMS = 24000, RUN = 9000, RUNS = 14, MEMORY = 0x10000, PROGRAM = 0x400, HANDLER = 0x800, DATA = 0x4000, STACK = 0xF000 };
 
 static uint32_t rolled = 1;
 static unsigned roll(unsigned below) {
@@ -173,6 +174,20 @@ static void toMemory(uint16_t* m, uint32_t address, unsigned byte) {
 	*w = (uint16_t) (address & 1 ? (*w & 0xFF00) | byte : (*w & 0x00FF) | byte << 8);
 }
 
+static unsigned codes(const struct M68020* c) {
+	return (c->x & 1) << 4 | (c->n >> 31) << 3 | (unsigned) !c->z << 2 | (c->v >> 31) << 1 | (c->c & 1);
+}
+// All of the processor; or what a program can tell of it, if one was compiled: that keeps the condition codes in another way, and holds no longword
+static bool same(const struct Arc68020* p, const struct Arc68020* q, bool compiled) {
+	if (!compiled) {
+		return !memcmp(p, q, sizeof(*p));
+	}
+	const struct M68020* const a = &p->cpu;
+	const struct M68020* const b = &q->cpu;
+	return !memcmp(a->r, b->r, sizeof(a->r)) && !memcmp(a->sp, b->sp, sizeof(a->sp)) && a->pc == b->pc && codes(a) == codes(b) && a->i == b->i && a->s == b->s
+		&& a->level == b->level && a->stopped == b->stopped && p->clock == q->clock && p->irq == q->irq;
+}
+
 int main(int argc, char** argv) {
 	unsigned const programs = argc > 1 ? (unsigned) atoi(argv[1]) : PROGRAMS;
 	rolled = argc > 2 ? (uint32_t) atoi(argv[2]) : rolled;
@@ -185,6 +200,7 @@ int main(int argc, char** argv) {
 		roll(3) ? mixture(&count, &look) : program(&count, &look);
 		memset(asked, 0, sizeof(asked)), memset(port, 0, sizeof(port));
 		static struct Arc68020 cpu[2];
+		bool const compiled = n & 1;
 		uint32_t const first = roll(3) ? roll(50) : roll(2) ? 0u - roll(400) : 0xFFFFu - roll(400);
 		for (unsigned i = 0; i < 2; i++) {
 			memcpy(memory[i], start, sizeof(start));
@@ -198,14 +214,14 @@ int main(int argc, char** argv) {
 		int64_t until = 0;
 		for (unsigned k = 0; k < RUNS; k++) {
 			until += 1 + roll(k & 1 ? 250 : RUN);  // (some boards' runs are short)
-			which = 0;
+			which = 0, m20JitOn = compiled;
 			arc68020Run(&cpu[0], &bus[0], until);
-			which = 1;
+			which = 1, m20JitOn = false;
 			while (cpu[1].clock < until) {
 				arc68020Run(&cpu[1], &bus[1], cpu[1].clock + 1);
 			}
-			if (memcmp(&cpu[0], &cpu[1], sizeof(cpu[0])) || memcmp(memory[0], memory[1], sizeof(memory[0])) || asked[0] != asked[1] || port[0] != port[1]) {
-				printf("w68020: program %u, run %u: not the same (clock %lld and %lld, pc %X and %X)\n", n, k, (long long) cpu[0].clock, (long long) cpu[1].clock,
+			if (!same(&cpu[0], &cpu[1], compiled) || memcmp(memory[0], memory[1], sizeof(memory[0])) || asked[0] != asked[1] || port[0] != port[1]) {
+				printf("w68020: program %u%s, run %u: not the same (clock %lld and %lld, pc %X and %X)\n", n, compiled ? ", compiled" : "", k, (long long) cpu[0].clock, (long long) cpu[1].clock,
 					(unsigned) cpu[0].cpu.pc, (unsigned) cpu[1].cpu.pc);
 				return 1;
 			}
