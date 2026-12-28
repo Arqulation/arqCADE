@@ -746,7 +746,7 @@ static void power(void) {
 	}
 	sp0250Power(&board.speech);
 	reset();
-	board.late = arcMameLike;                                // (MAME's screens start at a blank that nobody is told of)
+	board.late = 1;                                          // (the blank that it starts in has begun already: its interrupt would come before the program has a stack)
 }
 
 static void frame(void) {
