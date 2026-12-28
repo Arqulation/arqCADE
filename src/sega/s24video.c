@@ -14,6 +14,13 @@
 
 enum { NOWHERE = 0x7000, HIGH = 0x8000, LAYERS = 4, PRIORITIES = 12, SPRITES = 0x2000, BLACK = 0xFFFF };
 
+// Eight dots' marks, a byte for each
+static inline void dotsNarrow(uint8_t to[8], Dots marks) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	Bytes const b = __builtin_convertvector(marks, Bytes);
+	memcpy(to, &b, sizeof(b));
+}
+
 static uint8_t taken[S24_HEIGHT][S24_WIDTH];  // which of the priorities a dot has been drawn with, all of them for a sprite's
 
 // --- Layers ---
@@ -36,6 +43,10 @@ static void place(const uint16_t* row, unsigned from, unsigned to, unsigned righ
 	}
 }
 
+static bool isOff(const struct S24Video* v, unsigned which) {
+	return v->tile[0x5004 + which] & 0x8000 || (v->tile[0x5004 + (which & 2)] >> 13 & 3 && which & 1);
+}
+
 // A layer's dots of a line, NOWHERE for those it hasn't. Returns whether its register splits it between two maps, with an edge
 // that scrolls, instead of by its window.
 static bool layerLine(const struct S24Video* v, unsigned which, unsigned y, uint16_t* o) {
@@ -43,11 +54,7 @@ static bool layerLine(const struct S24Video* v, unsigned which, unsigned y, uint
 	uint16_t const down = v->tile[0x5004 + which], mode = v->tile[0x5004 + (which & 2)] >> 13 & 3;
 	uint16_t const across = v->tile[0x5000 + which] & 0x8000 ? v->tile[0x4000 + 0x200 * which + y] : v->tile[0x5000 + which];
 	unsigned const right = (0u - across) & 0x1FF;
-	if ((down & 0x8000) || (mode && (which & 1))) {
-		for (unsigned x = 0; x < S24_WIDTH; x++) {
-			o[x] = NOWHERE;
-		}
-	} else if (mode == 1) {  // one above the other
+	if (mode == 1) {  // one above the other
 		unsigned const edge = (0u - down) & 0x3FF;
 		mapRow(v, which ^ !(edge & 0x200) ^ (y >= (edge & 0x1FF)), y + down, row[0]);
 		place(row[0], 0, S24_WIDTH, right, o);
@@ -222,8 +229,17 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 	for (unsigned y = from; y < to; y++) {
 		uint16_t dots[LAYERS][S24_WIDTH];
 		uint16_t* const o = out + (size_t) y * S24_WIDTH;
+		struct {
+			const uint16_t* dots;
+			uint16_t but, high, mark;
+		} under[LAYERS], over[2 * LAYERS];       // the layers' first colors, and their tiles, from the back to the front
+		unsigned unders = 0, overs = 0;
 		bool split[LAYERS], has[LAYERS][2];      // (has: tiles without the priority and with it, that aren't clear all over)
 		for (unsigned n = 0; n < LAYERS; n++) {
+			has[n][0] = has[n][1] = false;
+			if (isOff(v, n)) {
+				continue;
+			}
 			split[n] = layerLine(v, n, y, dots[n]);
 			Dots low = { 0 }, high = { 0 };
 			for (unsigned x = 0; x < S24_WIDTH; x += 8) {
@@ -236,36 +252,32 @@ void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* ou
 				has[n][k] = (two[k][0] | two[k][1]) & UINT64_C(0x000F000F000F000F);
 			}
 		}
-		memset(o, 0, S24_WIDTH * sizeof(*o));
-		memset(taken[y], 0, S24_WIDTH);
 		// Where nothing else is, the hindmost layer has its tiles' first color
 		for (unsigned n = PRIORITIES; n--;) {
-			if (turn[n] < 8 && !(turn[n] & 1)) {
-				const uint16_t* const d = dots[turn[n] >> 1];
-				uint16_t const but = split[turn[n] >> 1] ? HIGH : 0;
-				for (unsigned x = 0; x < S24_WIDTH; x += 8) {
-					Dots const dot = dotsLoad(d + x), there = (Dots) (dot != NOWHERE) & (Dots) ((dot & but) == 0);
-					dotsStore(o + x, dotsPick(there, dot & 0xFFF, dotsLoad(o + x)));
-				}
+			if (turn[n] < 8 && !(turn[n] & 1) && !isOff(v, turn[n] >> 1)) {
+				under[unders].dots = dots[turn[n] >> 1], under[unders++].but = split[turn[n] >> 1] ? HIGH : 0;
 			}
 		}
 		level = 0;
 		for (unsigned n = 0; n < PRIORITIES; n++) {
 			if (turn[n] >= 8) {
 				level++;
-				continue;
+			} else if (has[turn[n] >> 1][turn[n] & 1]) {
+				over[overs].dots = dots[turn[n] >> 1], over[overs].high = turn[n] & 1 ? HIGH : 0, over[overs++].mark = (uint16_t) (1 << level);
 			}
-			if (!has[turn[n] >> 1][turn[n] & 1]) {
-				continue;
+		}
+		for (unsigned x = 0; x < S24_WIDTH; x += 8) {
+			Dots all = { 0 }, marks = { 0 };
+			for (unsigned n = 0; n < unders; n++) {
+				Dots const dot = dotsLoad(under[n].dots + x);
+				all = dotsPick((Dots) (dot != NOWHERE) & (Dots) ((dot & under[n].but) == 0), dot, all);
 			}
-			const uint16_t* const d = dots[turn[n] >> 1];
-			uint16_t const high = turn[n] & 1 ? HIGH : 0;
-			uint8_t const mark = (uint8_t) (1 << level);
-			for (unsigned x = 0; x < S24_WIDTH; x += 8) {
-				Dots const dot = dotsLoad(d + x), there = (Dots) ((dot & 15) != 0) & (Dots) ((dot & HIGH) == high);
-				dotsStore(o + x, dotsPick(there, dot & 0xFFF, dotsLoad(o + x)));
-				dotsMark(&taken[y][x], there & mark);
+			for (unsigned n = 0; n < overs; n++) {
+				Dots const dot = dotsLoad(over[n].dots + x), there = (Dots) ((dot & 15) != 0) & (Dots) ((dot & HIGH) == over[n].high);
+				all = dotsPick(there, dot, all), marks |= there & over[n].mark;
 			}
+			dotsStore(o + x, all & 0xFFF);
+			dotsNarrow(&taken[y][x], marks);
 		}
 	}
 	sprites(v, before, (int) from, (int) to, out);
