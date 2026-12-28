@@ -10,6 +10,7 @@
 #include "../simd.h"
 
 #include <stddef.h>
+#include <stdlib.h>
 
 enum { WIDE = 0x10, TURNED = 1 };
 enum { MOST = 1024, EIGHT = 8 };  // dots: of a line, and of a tile
@@ -38,15 +39,16 @@ static uint32_t romDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row
 	return dots;
 }
 
-// The two upper bits of the same eight dots, for a chip with six
-static uint32_t highDots(const struct Tc0100Rom* rom, uint32_t code, unsigned row) {
-	const uint8_t* const p = rom->high + code % rom->count * 16 + row * 2;
-	uint32_t const bits = (uint32_t) p[0] << 8 | p[1];
-	uint32_t dots = 0;
-	for (unsigned i = 0; i < 8; i++) {
-		dots |= (bits >> (2 * i) & 3) << (4 * i);
+uint8_t* tc0100Joined(const uint8_t* tiles, const uint8_t* high, uint32_t count) {
+	uint8_t* const joined = malloc((size_t) count * TC0100_JOINED);
+	if (!joined) {
+		return NULL;
 	}
-	return dots;
+	for (size_t at = 0; at < (size_t) count * TC0100_JOINED; at++) {
+		unsigned const low = tiles[at >> 1] >> (at & 1 ? 0 : 4) & 15, two = high[at >> 2] >> (6 - 2 * (at & 3)) & 3;
+		joined[at] = (uint8_t) (two << 4 | low);
+	}
+	return joined;
 }
 
 static uint32_t textDots(uint16_t word) {
@@ -93,23 +95,28 @@ static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t,
 		uint16_t const attribute = text ? map[place] : map[2 * place];
 		unsigned const tileY = attribute & 0x8000 ? ~cy & 7 : cy & 7;
 		bool const straight = !(attribute & 0x4000);
-		uint32_t dots, high = 0;  // (a clear tile's are 0 whichever way it is turned)
+		uint32_t dots = 0;  // (a clear tile's are 0 whichever way it is turned)
+		uint64_t joined = 0;
 		uint16_t color;
 		if (text) {
 			dots = textDots(characters[(attribute & 0xFF) * 8 + tileY]);
 			color = (uint16_t) (rom->colors[layer] + ((attribute >> 8 & 0x3F) << shift));
 		} else {
 			uint16_t const code = map[2 * place + 1];
-			dots = romDots(rom, t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code, tileY);
-			high = six ? highDots(rom, code, tileY) : 0;
+			uint32_t const number = t->banked ? (code & 0x7FFFu) | (uint32_t) t->bank << 15 : code;
+			if (six) {
+				memcpy(&joined, rom->joined + (size_t) (number < rom->count ? number : number % rom->count) * TC0100_JOINED + tileY * EIGHT, sizeof(joined));
+			} else {
+				dots = romDots(rom, number, tileY);
+			}
 			color = (uint16_t) (rom->colors[layer] + ((attribute & 0xFF) << shift));
 		}
-		any |= dots | high;
-		if (!(dots | high | whole)) {
+		any |= dots | (joined != 0);
+		if (!(dots | whole) && !joined) {
 			dotsStore(room + at, (Dots) { 0 });
 			continue;
 		}
-		Dots const each = six ? dotsOf(dots, straight) | dotsOf(high, straight) << 4 : dotsOf(dots, straight);
+		Dots const each = six && !text ? dotsBytes(straight ? joined : __builtin_bswap64(joined)) : dotsOf(dots, straight);
 		dotsStore(room + at, ((Dots) (each != 0) | all) & (each + color));
 	}
 	if (!any) {
@@ -132,7 +139,7 @@ static inline __attribute__((always_inline)) void lineOf(const struct Tc0100* t,
 void tc0100Line(const struct Tc0100* t, const struct Tc0100Rom* rom, unsigned layer, int y, int width, bool whole, uint16_t* line, uint8_t* over, uint8_t bit) {
 	if (t->control[6] >> layer & 1) {
 		return;
-	} else if (rom->high) {
+	} else if (rom->joined) {
 		lineOf(t, rom, layer, y, width, whole, line, over, bit, true);
 	} else {
 		lineOf(t, rom, layer, y, width, whole, line, over, bit, false);

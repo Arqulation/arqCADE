@@ -14,12 +14,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { TC0100_RAM = 0x14000, TC0100_TEXT = 2, TC0100_LAYERS = 3 };
+enum { TC0100_RAM = 0x14000, TC0100_TEXT = 2, TC0100_LAYERS = 3, TC0100_JOINED = 64 };  // (the last: bytes of a tile)
 // How one is wired up: its ROM, and where a board's picture starts in its own
 struct Tc0100Rom {
 	const uint8_t* tiles;
 	uint32_t count;
-	const uint8_t* high;    // the TC0620SCC's other ROM, with two bits more for each dot; or NULL
+	const uint8_t* joined;  // the TC0620SCC's two ROMs as tc0100Joined makes them, of `count` tiles; or NULL
 	bool oneBit;            // the ROM has a bit to a dot, not four
 	bool second;            // the second of two, whose picture is 2 dots and 7 lines from the first's
 	int8_t wideX;           // or this many dots from it, while the backgrounds are of twice the width
@@ -36,6 +36,8 @@ struct Tc0100 {             // part of a board's state
 };
 
 bool tc0100RomSet(struct Tc0100Rom* rom, const uint8_t* tiles, uint32_t size, bool oneBit);  // false for no ROM at all
+// A TC0620SCC's dots have six bits: four in one ROM, and two in another. This gives a byte for each, in new memory (NULL: there is none).
+uint8_t* tc0100Joined(const uint8_t* tiles, const uint8_t* high, uint32_t count);
 void tc0100Write(struct Tc0100* t, unsigned n, uint16_t data, uint16_t mask);  // to its registers
 static inline unsigned tc0100Bottom(const struct Tc0100* t) {  // which background is behind the other
 	return t->control[6] >> 3 & 1;

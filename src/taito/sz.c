@@ -388,7 +388,7 @@ static bool pictures(char* problem, size_t size) {
 	const struct ArcMemory* const lists = arcMemory("spritemap");
 	const struct ArcMemory* const listsHigh = arcMemory("spritemaphi");
 	const struct ArcMemory* const back = arcMemory("tc0480scp");
-	const struct ArcMemory* const more = arcMemory("tc0620scc");
+	struct ArcMemory* const more = arcMemory("tc0620scc");
 	const struct ArcMemory* const moreHigh = arcMemory("tc0620scc:hi_gfx");
 	bool const two = m->mix != MIX_ONE_CHIP;
 	if (!pieces || pieces->size < 0x1000 || !lists || lists->size < 0x80000 || !back || !tc0480RomSet(&hw.big, back->data, (uint32_t) back->size)
@@ -411,7 +411,14 @@ static bool pictures(char* problem, size_t size) {
 	hw.big.x = m->x, hw.big.y = m->y, hw.big.textX = -1, hw.big.textY = m->textY, hw.big.turnedX = m->narrow ? -1 : 0;
 	hw.big.colors = m->mix == MIX_CHOSEN ? 0x1000 : 0;
 	if (two) {
-		hw.tiles.high = moreHigh->data, hw.tiles.x = 50, hw.tiles.y = 8;
+		uint8_t* const joined = tc0100Joined(more->data, moreHigh->data, hw.tiles.count);
+		if (!joined) {
+			snprintf(problem, size, "There isn't enough memory for this set");
+			return false;
+		}
+		free(more->data);  // (it takes their place)
+		hw.tiles.tiles = hw.tiles.joined = more->data = joined, more->size = (size_t) hw.tiles.count * TC0100_JOINED;
+		hw.tiles.x = 50, hw.tiles.y = 8;
 	}
 	return true;
 }
