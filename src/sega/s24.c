@@ -38,6 +38,7 @@ enum {
 };
 enum { MAIN, SUB, PROCESSORS };
 // The interrupts' bits in the chip that allows them; each has the level that is one higher
+enum { SPRITES_AT = 0x600000, SPRITES_END = 0x800000 };
 enum { BY_OPM = 1, BY_TIMER = 2, BY_BLANK = 3, BY_SPRITES = 4, BY_FREE = 5 };
 enum Kind { NOTHING, PROGRAM, MAIN_RAM, SUB_RAM, TILES, DOTS, SPRITES, COLOR_RAM, MIXER, PINS, SLOT_PINS, OPM, TIMERS, DISK, BANK, LATCHES, SLOT };
 enum Slot { SLOT_NONE, SLOT_DIALS, SLOT_PEDALS };  // what is on the board for the controls
@@ -55,6 +56,7 @@ static struct {
 	const uint32_t* in[8];
 	uint32_t made[2];           // ports A and C, where more than switches is on them
 	const uint32_t *swing, *port1, *dial[4], *pedal[4], *keys[8];
+	bool listed;                // the sprites' list is as their memory is, which the 68000s can't write by themselves then
 	bool subReset, retimed;     // since the 68000 that runs was started: the second's reset ended, or the timer was set
 	unsigned drawn;             // lines of this picture made so far
 	uint16_t picture[S24_WIDTH * S24_HEIGHT];
@@ -173,12 +175,39 @@ static void timerStart(uint8_t old, int64_t now) {
 	arc68kStop();
 }
 
+static enum Kind kindAt(unsigned which, uint32_t address, uint32_t* at);
+
+// The sprites' memory is written straight, or by spriteWrite, which then hears of it
+static void spritesOpen(bool open) {
+	for (unsigned which = 0; which < PROCESSORS; which++) {
+		for (uint32_t page = SPRITES_AT >> ARC_68K_PAGE; page < SPRITES_END >> ARC_68K_PAGE; page++) {
+			uint32_t at = 0;
+			if (kindAt(which, page << ARC_68K_PAGE, &at) == SPRITES) {
+				bus[which].write[page] = open ? (uint8_t*) board.video.sprite + at : NULL;
+			}
+		}
+	}
+	hw.listed = !open;
+}
+
+static void spriteWrite(uint32_t at, uint16_t data, uint16_t mask) {
+	uint16_t* const to = &board.video.sprite[at >> 1];
+	*to = (uint16_t) ((*to & ~mask) | (data & mask));
+	spritesOpen(true);
+}
+
 static void drawLines(int top, int bottom) {
 	s24Lines(&board.video, hw.drawn + (unsigned) top, hw.drawn + (unsigned) bottom, hw.picture);
 }
 
 static void drawTo(unsigned line) {
 	line = line > S24_HEIGHT ? S24_HEIGHT : line;
+	if (hw.drawn < line && !hw.listed) {
+		s24List(&board.video);
+		if (line < S24_HEIGHT) {             // (or it is of no more use)
+			spritesOpen(false);
+		}
+	}
 	if (line == S24_HEIGHT && !hw.drawn) {
 		arcStrips(drawLines, S24_HEIGHT);
 		hw.drawn = line;
@@ -481,6 +510,9 @@ static uint16_t otherRead(uint32_t address, uint16_t mask) {
 static void otherWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	uint32_t at = 0;
 	switch (kindAt(running, address, &at)) {
+	case SPRITES:
+		spriteWrite(at, data, mask);
+		break;
 	case MIXER: {
 		uint16_t* const m = &board.video.mixer[at >> 1 & 15];
 		*m = (uint16_t) ((*m & ~mask) | (data & mask));
@@ -549,6 +581,7 @@ static void mapAll(void) {
 			bus[which].read[page] = read, bus[which].write[page] = write;
 		}
 	}
+	hw.listed = false;
 	s16CipherMap();
 }
 
@@ -787,6 +820,9 @@ static void power(void) {
 static void frame(void) {
 	clock_.hertz = (uint64_t) MAIN_HERTZ * arcCpuPercent / 100;
 	hw.drawn = 0;
+	if (hw.listed) {                         // (what isn't a 68000 may have written since)
+		spritesOpen(true);
+	}
 	for (unsigned line = 0; line < LINES; line++) {
 		board.inSprites = line == 0 && !board.fresh;
 		board.inBlank = line == LINE_BLANK;

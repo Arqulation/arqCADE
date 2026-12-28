@@ -20,6 +20,9 @@ struct S24Video {
 	uint16_t mixer[16];
 };
 
+// The sprites in their order, of which s24Lines draws those that are there: whenever their memory has changed
+void s24List(const struct S24Video* v);
+
 // Lines from..to-1 as color numbers, S24_COLORS more for one in a shadow, 0xFFFF for black. out is the whole picture.
 void s24Lines(const struct S24Video* v, unsigned from, unsigned to, uint16_t* out);
 void s24Show(const struct S24Video* v, const uint16_t* picture);  // arcPicture from that

@@ -117,18 +117,52 @@ static int signed12(uint16_t w) {
 	return (w & 0x7FF) - (w & 0x800);
 }
 
+// Sixteen bytes picked from sixteen
+typedef uint8_t Sixteen __attribute__((vector_size(16)));
+static inline Sixteen pickOf(Sixteen from, Sixteen which) {
+#ifdef __clang__
+	Sixteen to;
+	for (unsigned i = 0; i < 16; i++) {
+		to[i] = from[which[i] & 15];
+	}
+	return to;
+#else
+	return __builtin_shuffle(from, which);
+#endif
+}
+
+// Eight dots of a sprite in its own size: looks and hidden are those of its sixteen colors
+static inline void eightDots(Dots dots, Sixteen looks, Sixteen hidden, uint16_t* o, uint8_t* mine) {
+	uint64_t two[2] = { 0, 0 };
+	dotsNarrow((uint8_t*) two, dots);
+	Sixteen which;
+	memcpy(&which, two, sizeof(which));
+	Sixteen const look = pickOf(looks, which), hide = pickOf(hidden, which);
+	Dots const its = dotsWide((const uint8_t*) &look), but = dotsWide((const uint8_t*) &hide), there = dotsWide(mine), below = dotsLoad(o);
+	Dots const seen = (Dots) (its != 0) & (Dots) ((there & but) == 0);
+	dotsStore(o, dotsPick(seen, dotsPick((Dots) (its == 1), below | S24_COLORS, its | 0x1000), below));
+	dotsNarrow(mine, there | (seen & 0xFF));
+}
+
 static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct Clip* c, const uint8_t* before, uint16_t* out) {
 	unsigned const growY = (s[1] & 0xFF ? s[1] & 0xFF : 0x3F) + 1u, both = s[0] & 0x2000 ? s[1] >> 8 : s[1] & 0xFF, growX = (both ? both : 0x3F) + 1u;
 	unsigned const wide = 1u << (s[5] >> 12 & 7), high = 1u << (s[4] >> 12 & 7);
 	bool const flipX = s[5] & 0x8000, flipY = s[4] & 0x8000;
 	int const left = signed12(s[5]) - 8;
+	int y = signed12(s[4]);
+	if (y > c->bottom || y + (int) ((0x20 + 8 * high * growY) >> 6) <= c->top) {
+		return;
+	}
 	uint32_t const data = (s[2] & 0x7FFFu) << 4;
 	const uint16_t* const looks = v->sprite + ((s[3] & 0x3FFF) << 3);
 	uint16_t color[16];
 	uint8_t hidden[16];
+	Sixteen allLooks, allHidden;
+	bool const own = growX == 0x40;
 	for (unsigned n = 0; n < 16; n++) {
 		uint8_t const look = (uint8_t) (n & 1 ? looks[n >> 1] : looks[n >> 1] >> 8);
 		hidden[n] = before[look >> 6];
+		allLooks[n] = look, allHidden[n] = hidden[n];
 		color[n] = look > 1 ? 0x1000 | look : look;
 	}
 	// Where each of its columns is, which is the same on all lines, and those that are seen at all
@@ -147,7 +181,6 @@ static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct
 		return;
 	}
 	begin[first] = begin[first] < c->left ? (int16_t) c->left : begin[first];
-	int y = signed12(s[4]);
 	unsigned rest = 0x20;
 	for (unsigned row = 0; row < 8 * high && y <= c->bottom; row++) {
 		unsigned const line = flipY ? 8 * high - 1 - row : row;
@@ -163,6 +196,11 @@ static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct
 				// (A list may ask for dots past the end of its RAM.)
 				uint32_t const eight = (uint32_t) v->sprite[piece & 0x1FFFF] << 16 | v->sprite[(piece + 1) & 0x1FFFF];
 				if (eight == (eight >> 28) * 0x11111111u && !color[eight >> 28]) {
+					column = next;
+					continue;
+				}
+				if (own && next - column == 8) {
+					eightDots(dotsOf(eight, !flipX), allLooks, allHidden, o + begin[column], mine + begin[column]);
 					column = next;
 					continue;
 				}
@@ -184,11 +222,14 @@ static void drawSprite(const struct S24Video* v, const uint16_t* s, const struct
 }
 
 // Each entry of the list has the number of the next, and may be a sprite or a clip for those after it. The last is in front.
-static void sprites(const struct S24Video* v, const uint8_t* before, int from, int to, uint16_t* out) {
-	struct {
-		uint16_t at, clip;
-	} seen[SPRITES];
-	unsigned count = 0, next = 0, clip = SPRITES;
+static struct {
+	uint16_t at, clip;
+} seen[SPRITES];
+static unsigned count;
+
+void s24List(const struct S24Video* v) {
+	unsigned next = 0, clip = SPRITES;
+	count = 0;
 	for (unsigned n = 0; n < SPRITES; n++) {
 		uint16_t const word = v->sprite[next << 3];
 		unsigned const at = next;
@@ -205,9 +246,12 @@ static void sprites(const struct S24Video* v, const uint8_t* before, int from, i
 			}
 		}
 	}
-	while (count--) {
-		struct Clip const c = clipOf(seen[count].clip < SPRITES ? v->sprite + (seen[count].clip << 3) : NULL, from, to);
-		drawSprite(v, v->sprite + (seen[count].at << 3), &c, before, out);
+}
+
+static void sprites(const struct S24Video* v, const uint8_t* before, int from, int to, uint16_t* out) {
+	for (unsigned n = count; n--;) {
+		struct Clip const c = clipOf(seen[n].clip < SPRITES ? v->sprite + (seen[n].clip << 3) : NULL, from, to);
+		drawSprite(v, v->sprite + (seen[n].at << 3), &c, before, out);
 	}
 }
 
