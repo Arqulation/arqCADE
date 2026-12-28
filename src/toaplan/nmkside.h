@@ -52,6 +52,7 @@ struct NmkSound {
 	uint8_t missing;           // 0, or an enum NmkMissing
 };
 
+bool nmkSideNeedsRom(const struct NmkSound* s);           // the NMK004 has a ROM inside, and it wasn't found
 bool nmkSideLoad(const struct NmkSound* s, uint32_t ticks);  // ticks: the board's, a second. false if a memory is missing
 void nmkSideUnload(void);
 void nmkSidePower(void);

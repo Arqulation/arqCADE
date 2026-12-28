@@ -902,6 +902,11 @@ static bool load(char* problem, size_t size) {
 		hw.screen = screens[hw.machine->times];
 		hw.look = *hw.machine->look;
 	}
+	if (hw.machine && hw.machine->sound && nmkSideNeedsRom(hw.machine->sound)) {
+		unload();
+		snprintf(problem, size, "NMK's NMK004 needs its own ROM: nmk004.zip, with nmk004.bin, beside the set or in the system folder");
+		return false;
+	}
 	if (!hw.machine || !partsLoad()) {
 		unload();
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", arcGame.set->machine);

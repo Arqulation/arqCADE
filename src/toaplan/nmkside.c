@@ -334,6 +334,12 @@ static void clockSet(void) {
 	board.clock.hertz = hw.with.clock, board.clock.base = hw.ticks;
 }
 
+bool nmkSideNeedsRom(const struct NmkSound* s) {
+	uint8_t* const rom = s->player == NMK_004 ? arcChipFile("nmk004", INNER_CRC, INNER) : NULL;
+	free(rom);
+	return s->player == NMK_004 && !rom;
+}
+
 static bool ownLoad(void) {
 	memset(&hw.bus, 0, sizeof(hw.bus));
 	hw.bus.readOther = ownRead, hw.bus.writeOther = ownWrite, hw.bus.out = ownOut, hw.bus.event = ownEvent;
