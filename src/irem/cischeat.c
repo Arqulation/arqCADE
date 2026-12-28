@@ -11,6 +11,7 @@
 // to 7 that say what lies in front.
 
 #include "cischeat.h"
+#include "../simd.h"
 #include "../ym2151.h"
 #include "jalbodies.h"
 #include "jalgate.h"
@@ -156,10 +157,9 @@ static void mapDraw(unsigned l) {
 	uint16_t row[WIDTH];
 	for (unsigned y = TOP; y < TOP + (unsigned) hw.machine->height; y++) {
 		jalMapLine(&board.maps[l], &hw.maps[l], y, row, WIDTH);
-		for (unsigned x = 0; x < WIDTH; x++) {
-			if ((row[x] & 15) != JAL_CLEAR) {
-				dots[y][x] = (uint16_t) (hw.machine->maps[l] + row[x]);
-			}
+		for (unsigned x = 0; x < WIDTH; x += 8) {
+			Dots const dot = dotsLoad(row + x);
+			dotsStore(dots[y] + x, dotsPick((Dots) ((dot & 15) != JAL_CLEAR), dot + (uint16_t) hw.machine->maps[l], dotsLoad(dots[y] + x)));
 		}
 	}
 }

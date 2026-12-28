@@ -16,6 +16,7 @@
 #include "jalgate.h"
 #include "jalmaps.h"
 #include "ms1sound.h"
+#include "../simd.h"
 #include "../tlcs90.h"
 
 #include <stdio.h>
@@ -214,6 +215,38 @@ static void lineDraw(int y) {
 			memset(map[l], 0xFF, sizeof(map[l]));
 		}
 	}
+#ifndef __clang__
+	// Sixteen dots at once, as bytes: the order's number of each, then which of the four it says is seen
+	typedef uint8_t Bytes __attribute__((vector_size(16)));
+	Bytes const each = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+	Bytes orders[2];
+	memcpy(orders, pick, sizeof(orders));
+	_Static_assert(WIDTH % 16 == 0, "whole groups of sixteen");
+	for (int x = 0; x < WIDTH; x += 16) {
+		Bytes body, maps[LAYERS];
+		memcpy(&body, &board.trails[line][x], sizeof(body));
+		Bytes const there = (Bytes) ((body & 15) != CLEAR) & (uint8_t) (shown & 8 ? 0xFF : 0);
+		Bytes at = (body >> 7 & (uint8_t) split) | (there & 16);
+		for (unsigned l = 0; l < LAYERS; l++) {
+			Bytes one, two;
+			memcpy(&one, &map[l][x], sizeof(one)), memcpy(&two, &map[l][x + 8], sizeof(two));
+			maps[l] = __builtin_shuffle(one, two, each * 2);  // (the lower halves)
+			at |= (Bytes) ((maps[l] & 15) != JAL_CLEAR) & (uint8_t) (shown >> l & 1 ? 2u << l : 0);
+		}
+		Bytes const which = __builtin_shuffle(orders[0], orders[1], at);
+		Bytes low = (Bytes) (which >= BODY) & there & body & (uint8_t) (split ? 0x7F : 0xFF), high = (Bytes) (which >= BODY) & there & (uint8_t) (first[BODY] >> 8);
+		for (unsigned l = 0; l < LAYERS; l++) {
+			low |= (Bytes) (which == (uint8_t) l) & maps[l], high |= (Bytes) (which == (uint8_t) l) & (uint8_t) (first[l] >> 8);
+		}
+		if (turned) {
+			low = __builtin_shuffle(low, 15 - each), high = __builtin_shuffle(high, 15 - each);
+		}
+		Bytes const zip = (each >> 1) + (each & 1) * 16;
+		Bytes const one = __builtin_shuffle(low, high, zip), two = __builtin_shuffle(low, high, zip + 8);
+		uint16_t* const to = &dots[y][turned ? WIDTH - 16 - x : x];
+		memcpy(to, &one, sizeof(one)), memcpy(to + 8, &two, sizeof(two));
+	}
+#else
 	for (int x = 0; x < WIDTH; x++) {
 		uint8_t const body = board.trails[line][x];
 		unsigned const low = split && body & 0x80, there = shown & 8 && (body & 15) != CLEAR;
@@ -226,6 +259,7 @@ static void lineDraw(int y) {
 			: there ? (uint16_t) (first[BODY] + (body & (split ? 0x7F : 0xFF))) : 0;
 		dots[y][turned ? WIDTH - 1 - x : x] = dot;
 	}
+#endif
 }
 
 static void paint(int from, int to) {

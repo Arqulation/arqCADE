@@ -13,7 +13,7 @@
 
 #include "../tiles.h"
 
-enum { JAL_MAP = 0x2000, JAL_CLEAR = 15 };  // words; the number of a dot through which what is below can be seen
+enum { JAL_MAP = 0x2000, JAL_CLEAR = 15, JAL_WIDEST = 256 };  // words; the number of a dot through which what is below can be seen; the widest line
 struct JalMap {                 // part of a board's state
 	uint16_t ram[JAL_MAP];
 	uint16_t scroll[3];         // across, down, and how the map is laid out

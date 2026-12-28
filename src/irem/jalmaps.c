@@ -6,6 +6,7 @@
  * After MAME's jaleco/ms1_tmap.cpp (BSD-3-Clause). */
 
 #include "jalmaps.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -37,8 +38,10 @@ void jalMapLine(const struct JalMap* m, const struct JalMapWires* w, unsigned li
 	bool const small = m->scroll[2] & SMALL;
 	unsigned const wide = pages[small][m->scroll[2] & 3].across, high = pages[small][m->scroll[2] & 3].down;
 	unsigned const y = (line + m->scroll[1]) & (high * PAGE - 1), row = y >> 3, shift = 16 - w->colorBits;
-	for (unsigned x = 0; x < width;) {
-		unsigned const at = (x + m->scroll[0]) & (wide * PAGE - 1), column = at >> 3;
+	unsigned const left = m->scroll[0] & 7, tiles = (left + width + 7) >> 3, first = m->scroll[0] >> 3;
+	uint16_t room[JAL_WIDEST + 16];
+	for (unsigned i = 0; i < tiles; i++) {
+		unsigned const column = (first + i) & (wide * PAGE / 8 - 1);
 		unsigned word, tile;
 		if (small) {                       // (both count down a page's columns first, one after the other)
 			word = m->ram[((column & 31) * 32 + ((row >> 5) * wide + (column >> 5)) * 1024 + (row & 31)) & (JAL_MAP - 1)];
@@ -47,10 +50,8 @@ void jalMapLine(const struct JalMap* m, const struct JalMapWires* w, unsigned li
 			word = m->ram[((column >> 1 & 15) * 16 + ((row >> 5) * wide + (column >> 5)) * 256 + (row >> 1 & 15)) & (JAL_MAP - 1)];
 			tile = ((word & 0xFFF) + m->bank * 4096u) * w->large + (row & 1) + (column & 1) * 2;
 		}
-		const uint8_t* const from = w->tiles.dots + (size_t) (tile % w->tiles.count) * 64 + (y & 7) * 8;
-		unsigned const color = word >> shift << 4, first = at & 7;
-		for (unsigned i = first; i < 8 && x < width; i++, x++) {
-			to[x] = (uint16_t) (color | from[i]);
-		}
+		const uint8_t* const from = w->tiles.dots + (size_t) (tile < w->tiles.count ? tile : tile % w->tiles.count) * 64 + (y & 7) * 8;
+		dotsStore(room + 8 * i, dotsWide(from) | (uint16_t) (word >> shift << 4));
 	}
+	memcpy(to, room + left, width * sizeof(*to));
 }

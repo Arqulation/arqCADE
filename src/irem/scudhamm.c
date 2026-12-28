@@ -12,6 +12,7 @@
 
 #include "scudhamm.h"
 #include "../adc0804.h"
+#include "../simd.h"
 #include "jalbodies.h"
 #include "jalmaps.h"
 #include "msm6295.h"
@@ -90,10 +91,9 @@ static void mapDraw(unsigned l) {
 	uint16_t row[WIDTH];
 	for (unsigned y = TOP; y < TOP + HEIGHT; y++) {
 		jalMapLine(&board.maps[l], &hw.maps[l], y, row, WIDTH);
-		for (unsigned x = 0; x < WIDTH; x++) {
-			if ((row[x] & 15) != JAL_CLEAR) {
-				dots[y][x] = (uint16_t) (mapColors[l] + row[x]);
-			}
+		for (unsigned x = 0; x < WIDTH; x += 8) {
+			Dots const dot = dotsLoad(row + x);
+			dotsStore(dots[y] + x, dotsPick((Dots) ((dot & 15) != JAL_CLEAR), dot + (uint16_t) mapColors[l], dotsLoad(dots[y] + x)));
 		}
 	}
 }
