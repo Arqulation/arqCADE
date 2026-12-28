@@ -488,10 +488,9 @@ static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
 		board.asked &= (uint8_t) ~(1u << (at >> 4 & 7));
 		asks();
 	} else if (at == 0x260000) {
+		// (A cause that came while it was off isn't heard of until another one comes, or one is answered. As in MAME, and koikois2 counts on it: it
+		// switches the vertical blank's on before it has said where to go then, with one still waiting from the start.)
 		board.enabled = mixed(board.enabled, data, mask);
-		if (!arcMameLike) {
-			asks();
-		}
 	} else {
 		ownWrite(at, data, mask);
 	}
