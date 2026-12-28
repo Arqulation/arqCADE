@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { M20C_LONGEST = 12, M20C_NONE = 0xFF };  // the bytes that have to be there for an instruction
+enum { M20C_LONGEST = 14, M20C_NONE = 0xFF };  // the bytes that have to be there for an instruction
 
 // Where an operand is. Registers are 0 to 15: D0 to D7, A0 to A7
 struct M20Operand {
@@ -26,6 +26,8 @@ struct M20Operand {
 	uint8_t reg, index, shift, step;
 	bool wide;           // the index is a longword; or else a word with its sign
 	uint32_t by;
+	uint8_t field, bytes;  // where `by` is in the instruction, if it is there as it is (bytes is 0 otherwise)
+	bool live;           // it is to be read there each time, as the program changes it (this is the recompiler's)
 };
 
 enum M20Kind {
@@ -64,7 +66,8 @@ struct M20Inst {
 struct M20Reader {
 	const uint8_t* p;    // words in the host's order, as the 68000s' memory is
 	uint32_t pc, at;
-	bool bad;
+	unsigned more;       // clocks that the longer forms of an index take besides the table's
+	bool bad, full;      // full: there was such a one
 };
 
 static inline uint32_t m20cWord(struct M20Reader* r) {
@@ -93,6 +96,7 @@ static inline void m20cOperand(struct M20Reader* r, unsigned mode, unsigned n, u
 	unsigned const column = m20cMode(mode, n);
 	uint32_t const here = r->pc + r->at;     // what is relative to the program is so to its own extension word
 	*o = (struct M20Operand) { .kind = M20C_MEM, .reg = (uint8_t) (8 + n), .index = M20C_NONE, .step = (uint8_t) (size == 1 && n == 7 ? 2 : size) };
+	unsigned const field = r->at;
 	switch (column) {
 	case 0: o->kind = M20C_REG, o->reg = (uint8_t) n; break;
 	case 1: o->kind = M20C_REG; break;
@@ -105,9 +109,19 @@ static inline void m20cOperand(struct M20Reader* r, unsigned mode, unsigned n, u
 	case 9: o->reg = M20C_NONE, o->by = here + (uint32_t) (int16_t) m20cWord(r); break;
 	case 6: case 10: {
 		uint32_t const w = m20cWord(r);
-		r->bad |= w >> 8 & 1;                // (the longer forms are the processor's own)
 		o->index = (uint8_t) (w >> 12), o->wide = w >> 11 & 1, o->shift = w >> 9 & 3;
 		o->by = (uint32_t) (int8_t) w;
+		if (w & 0x100) {
+			r->full = true, r->bad |= w & 7;  // (those by way of memory are the processor's own)
+			unsigned const bytes = (w & 0x30) == 0x20 ? 2 : (w & 0x30) == 0x30 ? 4 : 0;
+			o->by = bytes == 2 ? (uint32_t) (int16_t) m20cWord(r) : bytes ? m20cLong(r) : 0;
+			r->more += bytes == 2 ? 2 : bytes ? 6 : 0;
+			o->index = w & 0x40 ? M20C_NONE : o->index;
+			if (w & 0x80) {
+				o->reg = M20C_NONE;
+				break;
+			}
+		}
 		if (column == 10) {
 			o->reg = M20C_NONE, o->by += here;
 		}
@@ -115,6 +129,9 @@ static inline void m20cOperand(struct M20Reader* r, unsigned mode, unsigned n, u
 	}
 	case 11: o->kind = M20C_IMM, o->by = m20cNumber(r, size); break;
 	default: r->bad = true;
+	}
+	if (column == 5 || column == 7 || column == 8 || column == 11) {
+		o->field = (uint8_t) field, o->bytes = (uint8_t) (r->at - field);
 	}
 }
 
@@ -129,7 +146,7 @@ enum { M20C_DATA = 0xFFD, M20C_ALL = 0xFFF, M20C_CHANGED = 0x1FD, M20C_MEMORY = 
 
 static inline void m20cDecode(const uint8_t* p, uint32_t pc, struct M20Inst* i) {
 	static const uint8_t sizes[4] = { 1, 2, 4, 0 };
-	struct M20Reader r = { p, pc, 0, false };
+	struct M20Reader r = { .p = p, .pc = pc };
 	uint32_t const op = m20cWord(&r);
 	unsigned const mode = op >> 3 & 7, n = op & 7, x = op >> 9 & 7, column = m20cMode(mode, n), size = sizes[op >> 6 & 3];
 	bool const inMemory = column >= 2 && column <= 10;
@@ -139,7 +156,7 @@ static inline void m20cDecode(const uint8_t* p, uint32_t pc, struct M20Inst* i) 
 	unsigned kind = M20C_OTHER, places = 0, clocks = 0;
 	*i = (struct M20Inst) { .pc = pc, .size = (uint8_t) size, .a = quick, .b = dy };
 #define PLACE(o, bytes) m20cOperand(&r, mode, n, (bytes), &(o))
-#define TIME(way) (column < 12 ? m20cClocks[way][column] + (column == 11 && i->size == 4 && (way) < M20C_WHERE ? 2u : 0u) : 0u)
+#define TIME(way) (column < 12 ? m20cClocks[way][column] + (column == 11 && i->size == 4 && (way) < M20C_WHERE ? 2u : 0u) + (r.full && (way) >= M20C_WHERE ? 2u : 0u) : 0u)
 #define CHANGE(way) (inMemory ? TIME(way) + 1 : ((way) != M20C_FETCH ? TIME(way) : 0) + 2)
 	switch (op >> 12) {
 	case 0: {
@@ -164,7 +181,7 @@ static inline void m20cDecode(const uint8_t* p, uint32_t pc, struct M20Inst* i) 
 			clocks = !column ? 4 : TIME(way) + (kind == M20C_BTST ? 4 : 1);
 		} else if (size && kinds[x]) {
 			kind = kinds[x], places = kind == M20C_CMP ? M20C_CHANGED | 0x600 : M20C_CHANGED;
-			i->a.by = m20cNumber(&r, size);
+			i->a.by = m20cNumber(&r, size), i->a.field = 2, i->a.bytes = size == 4 ? 4 : 2;
 			PLACE(i->b, size);
 			unsigned const way = size == 4 ? M20C_FETCHL : M20C_FETCHW;
 			clocks = kind == M20C_CMP ? TIME(way) + 2 : CHANGE(way);
@@ -181,7 +198,9 @@ static inline void m20cDecode(const uint8_t* p, uint32_t pc, struct M20Inst* i) 
 		}
 		PLACE(i->a, i->size);
 		clocks = TIME(M20C_FETCH);
+		r.full = false;
 		m20cOperand(&r, to, x, i->size, &i->b);
+		r.more += r.full;
 		bool const kept = !inMemory;
 		clocks += to < 2 ? 2 : target == 8 ? 2 + kept : target == 6 ? (column < 2 ? 4 : 2) : !kept ? 0 : target == 4 || target == 5 ? 2 : 1;
 		break;
@@ -334,7 +353,7 @@ static inline void m20cDecode(const uint8_t* p, uint32_t pc, struct M20Inst* i) 
 #undef TIME
 #undef CHANGE
 	kind = r.bad || !(places >> column & 1) ? M20C_OTHER : kind;
-	i->kind = (uint8_t) kind, i->clocks = (uint8_t) clocks, i->length = (uint8_t) (kind == M20C_OTHER ? 0 : r.at);
+	i->kind = (uint8_t) kind, i->clocks = (uint8_t) (clocks + r.more), i->length = (uint8_t) (kind == M20C_OTHER ? 0 : r.at);
 }
 
 // The bus cycles that it takes, if none of its operands is across two longwords

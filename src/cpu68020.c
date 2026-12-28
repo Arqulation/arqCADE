@@ -5,6 +5,7 @@
 // Every board's 68EC020, on one compiled copy of Arqulators' (cpu/m68020). The one that runs is kept in `cpu`.
 
 #include "board.h"
+#include "m20jit.h"
 
 #include <string.h>
 
@@ -60,7 +61,16 @@ static inline void wordTo(uint8_t* page, uint32_t address, uint32_t data) {
 }
 
 // What isn't plain memory, a longword of the bus at a time
+static struct {
+	bool given;
+	uint32_t value;
+} again;                                     // what compiled code has read already
+
 static uint32_t otherRead(int size, uint32_t address) {
+	if (__builtin_expect(again.given, 0)) {
+		again.given = false;
+		return again.value;
+	}
 	if (__builtin_expect(watch.page && address >> ARC_68K_PAGE == watch.number, 0)) {
 		uint32_t v = 0;
 		for (unsigned i = 0; i < (unsigned) size; i++) {
@@ -115,6 +125,13 @@ static inline void byteTo(uint8_t* page, uint32_t address, uint32_t data) {
 	wordTo(page, address, address & 1 ? (word & 0xFF00) | (data & 0xFF) : (word & 0x00FF) | (data & 0xFF) << 8);
 }
 
+static inline void programWritten(const uint8_t* page, uint32_t address, int size) {
+	const uint8_t* const at = page + (address & OFFSET);
+	if (__builtin_expect(m20CodeAt(at), 0)) {
+		m20JitWritten(at, (unsigned) size);
+	}
+}
+
 static __attribute__((noinline)) void crossingWrite(int size, uint32_t address, uint32_t data) {
 	turn.changes += 2;                       // (more than a loop that is skipped may have)
 	for (int i = 0; i < size; i++) {
@@ -122,6 +139,7 @@ static __attribute__((noinline)) void crossingWrite(int size, uint32_t address, 
 		uint8_t* const page = bus->write[at >> ARC_68K_PAGE];
 		if (page) {
 			byteTo(page, at, byte);
+			programWritten(page, at & ~1u, 2);
 		} else {
 			otherWrite(1, at, byte);
 		}
@@ -166,15 +184,18 @@ static inline void busWrite(int size, uint32_t address, uint32_t data) {
 		uint32_t const old = wordAt(page, address);
 		byteTo(page, address, data);
 		turn.changes += 2 * (wordAt(page, address) != old);
+		programWritten(page, address & ~1u, 2);
 	} else if (__builtin_expect(address & 1, 0)) {
 		crossingWrite(size, address, data);
 	} else if (size == 2) {
 		changed(address, 2, wordAt(page, address) != (data & 0xFFFF));
 		wordTo(page, address, data);
+		programWritten(page, address, 2);
 	} else {
 		changed(address, 4, longAt(page, address) != data);
 		wordTo(page, address, data >> 16);
 		wordTo(page, address + 2, data);
+		programWritten(page, address, 4);
 	}
 }
 
@@ -342,6 +363,7 @@ static bool registerCounts(void) {
 			int64_t const length = clock_ - turn.clock, fit = (until_ - 1 - clock_) / length, rounds = fit < left ? fit : left;
 			*d = (*d & 0xFFFF0000) | ((down ? value - (uint32_t) rounds : value + (uint32_t) rounds) & 0xFFFF);
 			clock_ += rounds * length;
+			m20JitWaited(at);
 			if (up) {
 				(void) m20_compare(2, limit, *d & 0xFFFF);
 			}
@@ -379,6 +401,7 @@ static inline struct Known* knownOf(const struct Arc68020* p) {
 }
 
 static void waited(uint32_t at, unsigned changes, uint32_t where, int size) {
+	m20JitWaited(at);
 	*knownOf(self) = (struct Known) { self, at, changes, where, size };
 	tired.at = NOWHERE;
 }
@@ -443,6 +466,7 @@ void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;
 		b->write[page] = write ? (uint8_t*) write + at : NULL;
 	}
+	m20JitLoaded();
 }
 
 static void enter(struct Arc68020* p, struct Arc68020Bus* b) {
@@ -457,6 +481,7 @@ static void leave(void) {
 
 void arc68020Power(struct Arc68020* p, struct Arc68020Bus* b) {
 	memset(p, 0, sizeof(*p));
+	m20JitForget();
 	enter(p, b);
 	m68020Power();
 	leave();
@@ -467,6 +492,30 @@ void arc68020Reset(struct Arc68020* p, struct Arc68020Bus* b) {
 	enter(p, b);
 	m68020Reset();
 	leave();
+}
+
+static bool isDue(void) {
+	return self->irq > cpu.i || self->irq != cpu.level || cpu.slow;
+}
+
+static int32_t step(int32_t room, bool* leaves) {
+	clock_ = until_ - room;
+	m68020Instruction();
+	*leaves = isDue();
+	int64_t const left = until_ - clock_;
+	return (int32_t) (left < INT32_MIN / 2 ? INT32_MIN / 2 : left);
+}
+
+static uint32_t load(uint32_t address, unsigned size, int32_t* room, bool* leaves) {
+	int64_t const at = clock_ = until_ - *room, end = until_;
+	uint32_t const value = otherRead((int) size, address & 0xFFFFFF);
+	*leaves = isDue() || clock_ != at || until_ != end;
+	*room = (int32_t) (until_ - clock_);
+	return value;
+}
+
+static void loadAgain(uint32_t value) {
+	again.given = true, again.value = value;
 }
 
 void arc68020Run(struct Arc68020* p, struct Arc68020Bus* b, int64_t until) {
@@ -480,8 +529,28 @@ void arc68020Run(struct Arc68020* p, struct Arc68020Bus* b, int64_t until) {
 	enter(p, b);
 	until_ = until;
 	turn.at = knownOf(p)->who == p ? knownOf(p)->at : NOWHERE, turn.whole = turn.asked = false, turn.changes = 0;
+	struct M20Host const host = { .cpu = &cpu, .read = b->read, .write = b->write, .reach = 24, .id = p, .step = step, .load = load, .again = loadAgain };
+	bool const compiles = m20JitTurn(&host);
+	cpu.held = 1;
+	bool jumped = true;                      // (the program is looked for among what is compiled then)
 	while (clock_ < until_) {
+		if (compiles && jumped && !isDue() && until_ - clock_ < INT32_MAX) {
+			int32_t room = (int32_t) (until_ - clock_);
+			int64_t const from = clock_;
+			bool const goes = m20JitRun(&host, &room);
+			if (until_ - room != from) {     // (it may have come some way before it left the rest to the processor itself)
+				clock_ = until_ - room;
+				turn.at = NOWHERE, turn.whole = turn.asked = false, turn.changes = 0;
+			}
+			if (goes) {
+				continue;
+			}
+		}
 		m68020Instruction();
+		jumped = cpu.held == 1;
+		if (__builtin_expect(m20Fresh, 0)) {
+			cpu.held = 1;
+		}
 		if (__builtin_expect(cpu.start - cpu.pc < NEAR, 0) && clock_ < until_) {
 			turnEnds();
 		}
@@ -506,6 +575,7 @@ void arc68020Frame(struct Arc68020* p, int64_t cycles) {
 }
 
 void arc68020Loaded(struct Arc68020* p) {
+	m20JitLoaded();
 	cpu = p->cpu;
 	m68020Loaded();
 	p->cpu = cpu;
