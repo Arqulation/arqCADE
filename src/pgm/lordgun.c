@@ -14,6 +14,7 @@
 #include "../classic/blank.h"
 #include "../eeprom.h"
 #include "../ppi.h"
+#include "../simd.h"
 #include "../ym3812.h"
 #include "../ymf278b.h"
 
@@ -338,7 +339,8 @@ static const struct Layer {
 	uint8_t memory, color;
 } layerKinds[LAYERS] = { { 3, 8, 6, 0, 0x14 }, { 4, 7, 5, 1, 0x18 }, { 5, 6, 4, 1, 0x1C }, { 3, 6, 5, 0, 0x10 } };
 
-static void layerLine(unsigned which, unsigned line, uint16_t* to) {
+// Whole strips from `room` on: gives back where in it the line starts
+static const uint16_t* layerLine(unsigned which, unsigned line, uint16_t room[WIDE + STRIP]) {
 	const struct Layer* const l = &layerKinds[which];
 	const uint16_t* const maps[LAYERS] = { board.far, board.layers, board.layers + 0x2000, board.text };
 	const uint8_t* const dots = hw.dots[l->memory];
@@ -347,17 +349,18 @@ static void layerLine(unsigned which, unsigned line, uint16_t* to) {
 	unsigned const y = (line + board.scroll[1][which]) & ((1u << (l->side + l->rows)) - 1);
 	unsigned x = board.scroll[0][which] + (which == 1 ? board.lines[2 * y + 1] : 0);
 	const uint16_t* const row = maps[which] + ((size_t) (y >> l->side) << l->columns) * 2;
-	for (int at = -(int) (x & 7); at < WIDE; at += STRIP, x = (x | 7) + 1) {
+	unsigned const inside = x & 7;
+	x &= ~7u;
+	for (unsigned at = 0; at < inside + WIDE; at += STRIP, x += STRIP) {
 		const uint16_t* const cell = row + (x >> l->side & columns) * 2;
-		unsigned const turnX = bit(cell[0], 15) ? 7 : 0, down = (y & last) ^ (bit(cell[0], 14) ? last : 0), across = (x & last) ^ (bit(cell[0], 15) ? last : 0);
+		bool const turned = bit(cell[0], 15);
+		unsigned const down = (y & last) ^ (bit(cell[0], 14) ? last : 0), across = (x & last) ^ (turned ? last : 0);
 		uint32_t const from = ((((uint32_t) cell[1] << (l->side - 3)) + (across >> 3)) << l->side) + down;
-		const uint8_t* const eight = dots + (size_t) (from & strips) * STRIP;
 		uint16_t const pens = (uint16_t) ((cell[0] >> 9 & 7) << 11 | (l->color + (cell[0] >> 4 & 3)) << 6);
-		for (int i = at < 0 ? -at : 0, end = WIDE - at < STRIP ? WIDE - at : STRIP; i < end; i++) {
-			uint8_t const dot = eight[(unsigned) i ^ turnX];
-			to[at + i] = dot == HOLE ? HOLE : pens | dot;
-		}
+		Dots const eight = dotsTurned(dots + (size_t) (from & strips) * STRIP, turned);
+		dotsStore(room + at, eight | (pens & (Dots) (eight != HOLE)));
 	}
+	return room + inside;
 }
 
 static void spritesDraw(uint16_t* to) {
@@ -384,10 +387,16 @@ static void spritesDraw(uint16_t* to) {
 				unsigned const across = flipX ? 2 * wide - 1 - strip : strip;
 				uint32_t const code = (uint16_t) (s[2] + (across >> 1) * 0x10 + (down >> 4));
 				const uint8_t* const eight = hw.dots[2] + (size_t) ((code * SPRITE_ROWS + (across & 1) * SPRITE_SIDE + (down & 15)) & hw.strips[2]) * STRIP;
+				uint16_t* const at = to + y * WIDE + x;
+				if (x >= 0 && x <= WIDE - STRIP) {
+					Dots const dots = dotsTurned(eight, flipX);
+					dotsStore(at, dotsPick((Dots) (dots != HOLE), dots | pens, dotsLoad(at)));
+					continue;
+				}
 				for (int k = x < 0 ? -x : 0, end = WIDE - x < STRIP ? WIDE - x : STRIP; k < end; k++) {
 					uint8_t const dot = eight[flipX ? 7 - k : k];
 					if (dot != HOLE) {
-						to[y * WIDE + x + k] = pens | dot;
+						at[k] = pens | dot;
 					}
 				}
 			}
@@ -400,7 +409,7 @@ static void draw(void) {
 		return;
 	}
 	static uint16_t sprites[WIDE * HIGH];
-	static uint16_t rows[LAYERS][WIDE];
+	uint16_t rooms[LAYERS][WIDE + STRIP];
 	static uint32_t colors[COLORS];
 	static const uint8_t shown[8] = { 0, 0, 0, 4, 3, 0, 1, 2 };  // what each number in the priorities stands for: a map, or 4 for the sprites
 	if (board.white) {
@@ -414,22 +423,38 @@ static void draw(void) {
 	spritesDraw(sprites);
 	for (unsigned y = 0; y < HIGH; y++) {
 		uint32_t* const to = arcPicture + y * WIDE;
+		const uint16_t* pens[LAYERS + 1] = { [LAYERS] = sprites + y * WIDE };
 		for (unsigned i = 0; i < LAYERS; i++) {
-			layerLine(i, y, rows[i]);
+			pens[i] = layerLine(i, y, rooms[i]);
 		}
-		for (unsigned x = 0; x < WIDE; x++) {
-			uint16_t const pens[LAYERS + 1] = { rows[0][x], rows[1][x], rows[2][x], rows[3][x], sprites[y * WIDE + x] };
-			unsigned const holes = (pens[0] == HOLE) | (pens[1] == HOLE) << 1 | (pens[2] == HOLE) << 2 | (pens[4] == HOLE) << 3 | (pens[3] == HOLE) << 4;
-			unsigned const at = holes | (pens[1] >> 11) << 5 | (pens[4] >> 11) << 8 | (pens[0] >> 11) << 11 | (pens[3] >> 11) << 14;
-			to[x] = colors[pens[shown[board.priorities[at & 0x7FFF] & 7]] & 0x7FF];
+		for (unsigned x = 0; x < WIDE; x += 8) {
+			static const uint8_t hole[LAYERS + 1] = { 0, 1, 2, 4, 3 }, priority[LAYERS + 1] = { 11, 5, 16, 14, 8 };  // their places in the address (the third's: none)
+			Dots at = { 0 };
+			for (unsigned i = 0; i <= LAYERS; i++) {
+				Dots const eight = dotsLoad(pens[i] + x);
+				at |= (Dots) (eight == HOLE) & (uint16_t) (1u << hole[i]);
+				at |= i == 2 ? at : eight >> 11 << priority[i];
+			}
+			uint16_t place[8], dots[8];
+			dotsStore(place, at & 0x7FFF);
+			Dots const other = (Dots) ((at & 0x7FFF) != place[0]);
+			uint64_t others[2];
+			memcpy(others, &other, sizeof(others));
+			if (!(others[0] | others[1])) {      // as mostly: one layer is in front for all eight
+				memcpy(dots, pens[shown[board.priorities[place[0]] & 7]] + x, sizeof(dots));
+			} else {
+				for (unsigned k = 0; k < 8; k++) {
+					dots[k] = pens[shown[board.priorities[place[k]] & 7]][x + k];
+				}
+			}
+			for (unsigned k = 0; k < 8; k++) {
+				to[x + k] = colors[dots[k] & 0x7FF];
+			}
 		}
 	}
 }
 
-// --- Loading ---
-
-// Six bits to a dot, two in each third of the memory: there a row of eight dots is two bytes, the higher bit's in the second.
-static bool dotsLoad(unsigned which, const char* tag) {
+static bool stripsLoad(unsigned which, const char* tag) {
 	const struct ArcMemory* const m = arcMemory(tag);
 	uint32_t const third = m ? (uint32_t) (m->size / 3) : 0, strips = third / 2;
 	if (!third || (strips & (strips - 1))) {
@@ -518,7 +543,7 @@ static bool load(char* problem, size_t size) {
 	struct ArcMemory *const program = arcMemory("maincpu"), *const sound = arcMemory("soundcpu");
 	const struct ArcMemory *const samples[2] = { arcMemory("oki1"), arcMemory("oki2") }, *const waves = arcMemory("ymf"), *const first = arcMemory("eeprom");
 	if (!program || program->size < 0x100000 || !sound || sound->size < 0x10000 || !samples[0] || (!hw.guns && (!samples[1] || !waves))
-			|| !dotsLoad(0, "tiles0") || !dotsLoad(1, "tiles1") || !dotsLoad(2, "sprites")) {
+			|| !stripsLoad(0, "tiles0") || !stripsLoad(1, "tiles1") || !stripsLoad(2, "sprites")) {
 		snprintf(problem, size, "A memory of this set is missing");
 		unload();
 		return false;
