@@ -6,6 +6,8 @@
  * After MAME's devices/video/x1_020_dx_101.cpp (BSD-3-Clause). */
 
 #include "x1020.h"
+
+#include "simd.h"
 #include "board.h"
 
 #include <string.h>
@@ -101,6 +103,17 @@ static inline void dot(uint16_t* to, unsigned pen, const struct Look* l) {
 static void plainLine(uint16_t* line, const uint8_t* dots, int x, bool turned, const struct Frame* f, const struct Look* l, int from, int to, int width) {
 	int const at = x - f->across;
 	from = from - f->across < 0 ? f->across : from, to = to - f->across > width ? width + f->across : to;
+	if (x >= from && x + TILE <= to) {
+		_Static_assert(TILE == 8, "a tile's line is eight dots");
+		Dots const pens = (dotsTurned(dots, turned) & l->mask) >> l->down;
+		uint64_t any[2];
+		memcpy(any, &pens, sizeof(any));
+		if (l->solid || any[0] | any[1]) {
+			Dots const old = dotsLoad(line + at), now = ((old & l->keep) + (pens << l->up) + l->color) & (uint16_t) (X1020_COLORS - 1);
+			dotsStore(line + at, l->solid ? now : dotsPick((Dots) (pens != 0), now, old));
+		}
+		return;
+	}
 	for (int i = from > x ? from - x : 0; i < TILE && x + i < to; i++) {
 		dot(&line[at + i], dots[turned ? TILE - 1 - i : i], l);
 	}
