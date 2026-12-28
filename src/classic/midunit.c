@@ -7,6 +7,8 @@
 
 #include "midunit.h"
 
+#include "../simd.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -123,22 +125,48 @@ static void draw(const struct Arc34010Line* line) {
 	if (y < 0 || y >= SHOWN_HEIGHT) {
 		return;
 	}
-	for (int x = 0; x < SHOWN_WIDTH; x++) {
-		bool const isSeen = x >= left && x - left < count && count <= MOST;
-		shown[y][x] = isSeen ? dots[x - left] : NOTHING;
-		if (!arcMameLike) {                        // (MAME gives a whole picture the colors that there are at its end)
-			shown[y][x] = colorOf(shown[y][x]);
+	uint32_t* const to = shown[y];
+	int const from = count > 0 && count <= MOST ? (left < 0 ? 0 : left < SHOWN_WIDTH ? left : SHOWN_WIDTH) : 0;
+	int const end = count > 0 && count <= MOST && left + count > from ? (left + count < SHOWN_WIDTH ? left + count : SHOWN_WIDTH) : from;
+	if (arcMameLike) {                             // (MAME gives a whole picture the colors that there are at its end)
+		for (int x = 0; x < SHOWN_WIDTH; x++) {
+			to[x] = x >= from && x < end ? dots[x - left] : NOTHING;
 		}
+		return;
 	}
+	memset(to, 0, (size_t) from * sizeof(*to));
+	int x = from;
+	for (; x + 8 <= end; x += 8) {
+		const uint16_t* const eight = dots + (x - left);
+		uint16_t words[8];
+		for (unsigned i = 0; i < 8; i++) {
+			words[i] = mid.colors[eight[i] & (MID_COLORS - 1)];
+		}
+		dotsColors(to + x, dotsLoad(words) & (Dots) (dotsLoad(eight) != NOTHING));
+	}
+	for (; x < end; x++) {
+		to[x] = colorOf(dots[x - left]);
+	}
+	memset(to + end, 0, (size_t) (SHOWN_WIDTH - end) * sizeof(*to));
 }
 
 static void show(void) {
 	int const width = mid.screen.right - mid.screen.left + 1, height = mid.screen.bottom - mid.screen.top + 1;
 	arcOutput.width = width < SHOWN_WIDTH ? width : SHOWN_WIDTH, arcOutput.height = height < SHOWN_HEIGHT ? height : SHOWN_HEIGHT;
+	int const across = arcOutput.width;
 	uint32_t* to = arcPicture;
-	for (int y = 0; y < arcOutput.height; y++) {
-		for (int x = 0; x < arcOutput.width; x++) {
-			*to++ = arcMameLike ? colorOf(shown[y][x]) : shown[y][hw.m->mirrored ? arcOutput.width - 1 - x : x];
+	for (int y = 0; y < arcOutput.height; y++, to += across) {
+		const uint32_t* const from = shown[y];
+		if (arcMameLike) {
+			for (int x = 0; x < across; x++) {
+				to[x] = colorOf(from[x]);
+			}
+		} else if (hw.m->mirrored) {
+			for (int x = 0; x < across; x++) {
+				to[x] = from[across - 1 - x];
+			}
+		} else if (across > 0) {
+			memcpy(to, from, (size_t) across * sizeof(*to));
 		}
 	}
 }
