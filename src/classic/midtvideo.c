@@ -82,7 +82,7 @@ static inline void rowDraw(const struct Object* o, uint16_t* to, int x, uint32_t
 		if (!eight && !o->zeros) {
 			continue;
 		}
-		Dots const dots = dotsWide((const uint8_t*) &eight), zero = (Dots) (dots == 0);
+		Dots const dots = dotsBytes(eight), zero = (Dots) (dots == 0);
 		Dots out = dotsPick(zero, ofZero, plain ? palette | dots : color), where = dotsPick(zero, zeros, others);
 		where &= count - k < 8 ? dotsLoad(some + 8 - (count - k)) : ~none;
 		ptrdiff_t first = to - midVideo + x + k;

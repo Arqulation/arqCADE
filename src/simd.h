@@ -48,19 +48,23 @@ static inline Dots dotsWide(const uint8_t at[8]) {
 	return __builtin_convertvector(b, Dots);
 }
 
-// The same, the last one first if that is asked for
-static inline Dots dotsTurned(const uint8_t at[8], bool flip) {
+// The same out of a number, the first one the lowest. (Between zeros, and not as dotsWide does it: GCC 10 would take the bytes one by one.)
+static inline Dots dotsBytes(uint64_t eight) {
 	typedef uint8_t Bytes __attribute__((vector_size(16)));
 	typedef uint64_t Halves __attribute__((vector_size(16)));
-	uint64_t eight;
-	memcpy(&eight, at, sizeof(eight));
-	// (Between zeros, and not as dotsWide does it: from a number, GCC 10 would take the bytes one by one.)
-	Bytes const bytes = (Bytes) (Halves) { flip ? __builtin_bswap64(eight) : eight, 0 }, zeros = { 0 };
+	Bytes const bytes = (Bytes) (Halves) { eight, 0 }, zeros = { 0 };
 #ifdef __clang__
 	return (Dots) __builtin_shufflevector(bytes, zeros, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23);
 #else
 	return (Dots) __builtin_shuffle(bytes, zeros, (Bytes) { 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23 });
 #endif
+}
+
+// Dots that have a byte each, the last one first if that is asked for
+static inline Dots dotsTurned(const uint8_t at[8], bool flip) {
+	uint64_t eight;
+	memcpy(&eight, at, sizeof(eight));
+	return dotsBytes(flip ? __builtin_bswap64(eight) : eight);
 }
 
 // Sets bits in eight bytes

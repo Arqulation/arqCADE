@@ -173,7 +173,7 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 				dotsStore(to + i, dotsPick((Dots) (found != ARC_CLEAR), found, dotsLoad(to + i)));
 				continue;
 			}
-			Dots const dots = dotsWide((const uint8_t*) &eight), now = dots + start;
+			Dots const dots = dotsBytes(eight), now = dots + start;
 			dotsStore(to + i, kind == SLOPE ? now : dotsPick((Dots) (dots != clear), now, dotsLoad(to + i)));
 		}
 		for (; i < right; i++) {
