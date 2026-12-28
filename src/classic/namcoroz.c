@@ -36,7 +36,11 @@ static struct Turn turnOf(const uint16_t w[EACH], const struct NamcoC169View* v)
 
 static void linesDraw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const uint16_t* ram, const struct NamcoC169View* v, const struct Turn* t,
 	unsigned field, int top, int bottom) {
-	uint32_t const mask = t->size - 1;
+	// (Copies: as far as the compiler knows, the marks that are written could be any of these)
+	uint32_t const mask = t->size - 1, words = v->words - 1, tiles = v->count, outlines = v->maskCount;
+	uint32_t const acrossX = t->acrossX, acrossY = t->acrossY, left = t->left, above = t->top;
+	uint16_t const color = t->color;
+	int const right = c->right;
 	for (int y = top; y < bottom; y++) {
 		uint32_t x0 = t->x + (uint32_t) c->left * t->acrossX + (uint32_t) y * t->downX, y0 = t->y + (uint32_t) c->left * t->acrossY + (uint32_t) y * t->downY;
 		uint16_t* const to = c->dots + y * c->width;
@@ -65,17 +69,18 @@ static void linesDraw(struct ArcCanvas* c, uint8_t* marks, uint8_t mark, const u
 				}
 			}
 		}
-		for (int x = begin; x < c->right; x++, x0 += t->acrossX, y0 += t->acrossY) {
-			unsigned const fromX = ((x0 >> 16 & mask) + t->left) & (SIDE - 1), fromY = ((y0 >> 16 & mask) + t->top) & (SIDE - 1);
-			unsigned const column = fromX >> 4, row = fromY >> 4, at = ((column & 0x80) << 8 | row << 7 | (column & 0x7F)) & (v->words - 1);
+		for (int x = begin; x < right; x++, x0 += acrossX, y0 += acrossY) {
+			unsigned const fromX = ((x0 >> 16 & mask) + left) & (SIDE - 1), fromY = ((y0 >> 16 & mask) + above) & (SIDE - 1);
+			unsigned const column = fromX >> 4, row = fromY >> 4, at = ((column & 0x80) << 8 | row << 7 | (column & 0x7F)) & words;
 			if (at != known) {
 				uint16_t const code = ram[at] & 0x3FFF;
+				uint32_t const which = v->tile ? v->tile(code, field) : code, its = v->mask ? v->mask(code, field) : code;
 				known = at;
-				tile = v->tiles + (size_t) ((v->tile ? v->tile(code, field) : code) % v->count) * 256;
-				outline = v->masks + (size_t) ((v->mask ? v->mask(code, field) : code) % v->maskCount) * 32;
+				tile = v->tiles + (size_t) (which < tiles ? which : which % tiles) * 256;
+				outline = v->masks + (size_t) (its < outlines ? its : its % outlines) * 32;
 			}
 			if (outline[(fromY & 15) * 2 + (fromX >> 3 & 1)] & 0x80 >> (fromX & 7)) {
-				to[x] = (uint16_t) (t->color + tile[(fromY & 15) * 16 + (fromX & 15)]);
+				to[x] = (uint16_t) (color + tile[(fromY & 15) * 16 + (fromX & 15)]);
 				marked[x] = mark;
 			}
 		}
