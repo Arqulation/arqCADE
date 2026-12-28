@@ -5,6 +5,7 @@
 #include "mixprom.h"
 
 #include "../board.h"
+#include "../simd.h"
 
 enum { ROM = 0x100, WHO = 3, UNDIMMED = 4, SOLID = 32, SHADOW = KONAMI_DARK / MIX_COLORS };
 
@@ -44,9 +45,8 @@ void konamiMixerFree(struct KonamiMixer* m) {
 	m->rom = NULL;
 }
 
-void konamiMix(struct KonamiPicture* p, const struct KonamiMixer* m, unsigned lines) {
-	size_t const end = (size_t) p->width * (size_t) p->to;
-	for (size_t at = (size_t) p->width * (size_t) p->from; at < end; at++) {
+static void mixed(struct KonamiPicture* p, const struct KonamiMixer* m, unsigned lines, size_t at, size_t end) {
+	for (; at < end; at++) {
 		unsigned address = 0;
 		for (unsigned i = 0; i < MIX_PARTS; i++) {
 			unsigned const dot = m->part[i].dots[at];
@@ -55,4 +55,28 @@ void konamiMix(struct KonamiPicture* p, const struct KonamiMixer* m, unsigned li
 		unsigned const says = m->rom[(address ^ m->turned) | lines];
 		p->dots[at] = (uint16_t) ((m->part[says & WHO].dots[at] & (MIX_COLORS - 1)) | (says & UNDIMMED ? 0 : KONAMI_DARK));
 	}
+}
+
+void konamiMix(struct KonamiPicture* p, const struct KonamiMixer* m, unsigned lines) {
+	size_t const end = (size_t) p->width * (size_t) p->to;
+	size_t at = (size_t) p->width * (size_t) p->from;
+	for (; at + 8 <= end; at += 8) {
+		Dots dots[MIX_PARTS], apart = { 0 };
+		unsigned address = 0;
+		for (unsigned i = 0; i < MIX_PARTS; i++) {
+			dots[i] = dotsLoad(m->part[i].dots + at);
+			Dots const which = dots[i] / MIX_COLORS | ((Dots) ((dots[i] & m->dots[i]) != 0) & SOLID);
+			apart |= which ^ which[0];
+			address |= m->lines[i][which[0]];
+		}
+		uint64_t half[2];
+		memcpy(half, &apart, sizeof(half));
+		if (half[0] | half[1]) {
+			mixed(p, m, lines, at, at + 8);
+			continue;
+		}
+		unsigned const says = m->rom[(address ^ m->turned) | lines];  // the PROM is asked the same for all eight
+		dotsStore(p->dots + at, (dots[says & WHO] & (MIX_COLORS - 1)) | (uint16_t) (says & UNDIMMED ? 0 : KONAMI_DARK));
+	}
+	mixed(p, m, lines, at, end);
 }
