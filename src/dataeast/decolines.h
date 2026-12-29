@@ -14,6 +14,7 @@
 
 #include "deco16.h"
 #include "deco52.h"
+#include "../simd.h"
 
 enum { DECO_HUES = 0x1000, DECO_TOP = 8, DECO_BOTTOM = 248 };  // the picture's lines
 struct DecoLines {
@@ -31,7 +32,7 @@ extern struct DecoLines deco;
 
 void decoFill(uint32_t* out, unsigned color);        // begins a line
 bool decoField(unsigned n, int y);                   // a line of a playfield into deco.dots[n]; false if it is switched off
-bool decoBoth(unsigned chip, int y, uint16_t (*mix)(unsigned one, unsigned two));  // or of a chip's two as one, into the first's
+bool decoBoth(unsigned chip, int y, Dots (*mix)(Dots one, Dots two));  // or of a chip's two as one, into the first's
 void decoPut(const uint16_t* from, uint32_t* out, uint8_t as);     // over what is there. as: its bit in deco.level
 void decoPutAll(const uint16_t* from, uint32_t* out, uint8_t as);  // the transparent ones too
 void decoOver(unsigned n, int y, uint32_t* out, uint8_t as);       // a playfield, by the one or the other

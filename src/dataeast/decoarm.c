@@ -22,6 +22,7 @@
 #include "../cpuarm2.h"
 #include "../eeprom.h"
 #include "../ymz280b.h"
+#include "../simd.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -708,8 +709,17 @@ static void lineFghthist(int y, uint32_t* out) {
 	}
 }
 
-static uint16_t eightPlanes(unsigned one, unsigned two) {  // the second chip's playfields as one
-	return (uint16_t) (((one & 0x70F) + (((one & 0x30) | (two & 0x0F)) << 4)) & 0x7FF);
+static Dots eightPlanes(Dots one, Dots two) {  // the second chip's playfields as one
+	return ((one & 0x70F) + (((one & 0x30) | (two & 0x0F)) << 4)) & 0x7FF;
+}
+
+// Whether none of eight dots has a sprite of either chip or is in the playfield that is seen through
+static inline bool noneSeen(const uint16_t* one, const uint16_t* two, const uint16_t* glass) {
+	Dots all = dotsLoad(one) | dotsLoad(two);
+	uint64_t halves[2];
+	all |= glass ? dotsLoad(glass) & DECO16_SOLID : (Dots) { 0 };
+	memcpy(halves, &all, sizeof(halves));
+	return !(halves[0] | halves[1]);
 }
 
 // nslasher: the first sprite chip's dots have 5 planes. The second's are half seen through, as the fader's registers say, and so is one of the
@@ -740,6 +750,10 @@ static inline void lineMixed(int y, uint32_t* out, bool tattass) {
 	}
 	const uint16_t *const ones = decoSpriteLine(0, y), *const twos = decoSpriteLine(1, y);
 	for (unsigned x = 0; x < WIDE; x++) {
+		if (!(x & 7) && noneSeen(ones + x, twos + x, glass ? glass + x : NULL)) {
+			x += 7;
+			continue;
+		}
 		uint16_t const one = ones[x], two = twos[x];
 		unsigned const placeOne = one >> PLACE & 3, placeTwo = two >> PLACE & 3, level = deco.level[x];
 		bool const clear = !glass || !(glass[x] & DECO16_SOLID);

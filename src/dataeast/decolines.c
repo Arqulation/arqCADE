@@ -27,7 +27,7 @@ bool decoField(unsigned n, int y) {
 	return deco16Line(&deco.chips[n >> 1], n & 1, &deco.look[n], deco.turned, y, deco.width, deco.dots[n]);
 }
 
-bool decoBoth(unsigned chip, int y, uint16_t (*mix)(unsigned one, unsigned two)) {
+bool decoBoth(unsigned chip, int y, Dots (*mix)(Dots one, Dots two)) {
 	return deco16Both(&deco.chips[chip], &deco.look[2 * chip], deco.turned, y, deco.width, mix, deco.dots[2 * chip]);
 }
 

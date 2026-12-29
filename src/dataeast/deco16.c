@@ -75,7 +75,7 @@ static inline void pieceTo(const struct Field* f, unsigned x, unsigned y, unsign
 }
 
 static bool lineOf(const struct Deco16* d, const struct Field* f, const struct Field* second, unsigned n, bool flipped, int y, unsigned width,
-	uint16_t (*mix)(unsigned one, unsigned two), uint16_t* dots) {
+	Dots (*mix)(Dots one, Dots two), uint16_t* dots) {
 	if (!(f->styles & ON)) {
 		return false;
 	}
@@ -102,9 +102,10 @@ static bool lineOf(const struct Deco16* d, const struct Field* f, const struct F
 	uint16_t* const line = one + before;
 	const uint16_t* const other = two + before;
 	if (second && mix) {
-		for (unsigned x = 0; x < width; x++) {
-			unsigned const a = line[x], b = other[x];
-			line[x] = (uint16_t) (mix(a & ~DECO16_SOLID, b & ~DECO16_SOLID) | ((a | b) & DECO16_SOLID));
+		uint16_t const solid = DECO16_SOLID, color = (uint16_t) ~solid;
+		for (unsigned x = 0; x < width; x += 8) {  // (there is room for some more than the line)
+			Dots const a = dotsLoad(line + x), b = dotsLoad(other + x);
+			dotsStore(line + x, mix(a & color, b & color) | ((a | b) & solid));
 		}
 	} else if (second) {
 		for (unsigned x = 0; x < width; x++) {
@@ -126,7 +127,7 @@ bool deco16Line(const struct Deco16* d, unsigned field, const struct Deco16Look*
 	return fieldOf(d, field, look, &f) && lineOf(d, &f, NULL, field, flipped, y, width, NULL, dots);
 }
 
-bool deco16Both(const struct Deco16* d, const struct Deco16Look looks[2], bool flipped, int y, unsigned width, uint16_t (*mix)(unsigned one, unsigned two),
+bool deco16Both(const struct Deco16* d, const struct Deco16Look looks[2], bool flipped, int y, unsigned width, Dots (*mix)(Dots one, Dots two),
 	uint16_t* dots) {
 	struct Field one, two;
 	if (!fieldOf(d, 0, &looks[0], &one) || !fieldOf(d, 1, &looks[1], &two) || one.modes & SMALL || !two.look->large || !two.look->large->count) {

@@ -808,8 +808,8 @@ static void lineDassault(int y, uint32_t* out) {
 	decoOver(0, y, out, 0);
 }
 
-static uint16_t mixSshangha(unsigned one, unsigned two) {
-	return (uint16_t) ((two & 0x300) ^ ((one & 0x10) << 5 | (one & 15) | (two & 15) << 4));
+static Dots mixSshangha(Dots one, Dots two) {
+	return (two & 0x300) ^ ((one & 0x10) << 5 | (one & 15) | (two & 15) << 4);
 }
 
 // pktgaldxb: no such chips. The playfields are lists of single tiles as the sprites are, one after the other in the RAM: the farther one first

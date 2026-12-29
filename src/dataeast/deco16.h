@@ -13,6 +13,7 @@
 #define ARQCADE_DECO16_H
 
 #include "../tiles.h"
+#include "../simd.h"
 
 enum { DECO16_SOLID = 0x8000 };    // of a dot: it isn't its tile's transparent one
 enum Deco16Part { DECO16_CONTROL, DECO16_ROWS, DECO16_MAP };
@@ -41,7 +42,7 @@ void deco16Write(struct Deco16* d, unsigned field, enum Deco16Part part, unsigne
 // A line of a playfield; false if it is switched off, and then dots stay as they are
 bool deco16Line(const struct Deco16* d, unsigned field, const struct Deco16Look* look, bool flipped, int y, unsigned width, uint16_t* dots);
 // A line of both of them as one, whose tiles are large and scroll as the first says. mix: a color's number out of theirs, or NULL
-bool deco16Both(const struct Deco16* d, const struct Deco16Look looks[2], bool flipped, int y, unsigned width, uint16_t (*mix)(unsigned one, unsigned two),
+bool deco16Both(const struct Deco16* d, const struct Deco16Look looks[2], bool flipped, int y, unsigned width, Dots (*mix)(Dots one, Dots two),
 	uint16_t* dots);
 
 #endif
