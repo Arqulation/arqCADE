@@ -174,6 +174,22 @@ static void drawnMark(bool steep, int from, int to, int top, int bottom) {  // b
 	}
 }
 
+static struct {                                      // the list that the picture shows, if nothing else was changed since
+	struct List list;
+	bool valid;
+} seen;
+
+static bool seenAlready(void) {
+	size_t const size = list.count * sizeof(struct Point);
+	bool const same = seen.valid && !arcPictureTouched && !arcMameLike && drawn.width == arcOutput.width && drawn.height == arcOutput.height &&
+		seen.list.count == list.count && !memcmp(seen.list.point, list.point, size);
+	if (!same) {
+		seen.valid = !arcMameLike, seen.list.count = list.count;
+		memcpy(seen.list.point, list.point, size);
+	}
+	return same;
+}
+
 static void drawnClear(void) {
 	int const width = arcOutput.width, height = arcOutput.height;
 	if (arcPictureTouched || arcMameLike || drawn.width != width || drawn.height != height) {
@@ -195,6 +211,84 @@ static void drawnClear(void) {
 		}
 	}
 	memset(drawn.block, 0, sizeof(drawn.block));
+}
+
+// The same light added to so many dots in a row, and a row's own to each of them. As 'added'.
+typedef uint8_t Bytes __attribute__((vector_size(16)));
+
+static inline Bytes bytesAdded(Bytes to, Bytes light) {
+	Bytes const sum = to + light;
+	return sum | (Bytes) (sum < to);
+}
+
+static void rowLit(uint32_t* to, int count, uint32_t light) {
+	uint32_t const four[4] = { light, light, light, light };
+	Bytes lights, dots;
+	memcpy(&lights, four, sizeof(lights));
+	for (; count >= 4; count -= 4, to += 4) {
+		memcpy(&dots, to, sizeof(dots));
+		dots = bytesAdded(dots, lights);
+		memcpy(to, &dots, sizeof(dots));
+	}
+	for (; count > 0; count--, to++) {
+		*to = added(*to, light);
+	}
+}
+
+static void dotsLit(uint32_t* to, const uint32_t* light, int count) {
+	Bytes lights, dots;
+	int i = 0;
+	for (; i + 4 <= count; i += 4) {
+		memcpy(&dots, to + i, sizeof(dots)), memcpy(&lights, light + i, sizeof(lights));
+		dots = bytesAdded(dots, lights);
+		memcpy(to + i, &dots, sizeof(dots));
+	}
+	for (; i < count; i++) {
+		to[i] = added(to[i], light[i]);
+	}
+}
+
+// A line along the picture's edge: across it the light is the same all along, but at its ends
+enum { ACROSS_MOST = 64 };                           // dots, at the widest look
+
+static void straight(bool steep, int first, int last, int start, int count, int32_t far, double from, double longer, double spread, uint32_t light) {
+	int const width = arcOutput.width;
+	unsigned part[ACROSS_MOST];
+	uint32_t lit[ACROSS_MOST];
+	for (int i = 0; i < count; i++) {
+		part[i] = levelAt(far + i * 4096);
+		lit[i] = part[i] == FULL ? light : dimmed(light, part[i]);
+	}
+	int64_t const whole = (int64_t) (longer * 4096);
+	int inside = last + 1, after = last + 1;          // where its even part begins and ends
+	for (int x = first; x <= last; x++) {
+		double const gone = x + 0.5 - from;
+		if (gone > spread && gone < longer - spread) {
+			inside = x < inside ? x : inside;
+			continue;
+		}
+		after = inside <= last && x > inside && after > last ? x : after;
+		int64_t const past = (int64_t) (gone * 4096);
+		unsigned const end = past < 0 ? levelAt((int32_t) past) : past > whole ? levelAt((int32_t) (past - whole)) : FULL;
+		uint32_t* dot = steep ? arcPicture + x * width + start : arcPicture + start * width + x;
+		for (int i = 0; i < count; i++, dot += steep ? 1 : width) {
+			unsigned const here = part[i] * end >> 8;
+			if (here) {
+				*dot = added(*dot, here == FULL ? light : dimmed(light, here));
+			}
+		}
+	}
+	if (steep) {
+		for (int x = inside; x < after; x++) {
+			dotsLit(arcPicture + x * width + start, lit, count);
+		}
+	} else {
+		for (int i = 0; i < count && inside < after; i++) {
+			if (part[i]) {
+				rowLit(arcPicture + (start + i) * width + inside, after - inside, lit[i]);
+			}
+		}
+	}
 }
 
 // The beam goes at an even speed, so its light is the same all along a line, and ends with the beam's own shape.
@@ -219,6 +313,17 @@ static void beam(double x0, double y0, double x1, double y1, uint32_t light) {
 		double const top = (here < there ? here : there) - spread - 1, bottom = (here < there ? there : here) + spread + 1;
 		if (bottom >= 0 && top < high) {
 			drawnMark(steep, x, end, top > 0 ? (int) top : 0, bottom < high - 1 ? (int) bottom : high - 1);
+		}
+	}
+	if (slope == 0 && cosine == 1) {
+		double const top = middle - spread, bottom = middle + spread;
+		int const start = top > 0 ? (int) top : 0, stop = bottom < high ? (int) bottom : high - 1;
+		if (bottom <= 0 || top >= high) {
+			return;
+		}
+		if (longer > 0 && stop - start < ACROSS_MOST) {
+			straight(steep, first, last, start, stop - start + 1, (int32_t) ((start + 0.5 - middle) * 4096), from, longer, spread, light);
+			return;
 		}
 	}
 	for (int x = first; x <= last; x++, middle += slope) {
@@ -270,6 +375,7 @@ static void sizeSet(void) {
 	acrossScale = arcOutput.width / (65536.0 * (screen.area.right - screen.area.left + 1));
 	downScale = arcOutput.height / (65536.0 * (screen.area.bottom - screen.area.top + 1));
 	lookSet();
+	seen.valid = false;
 }
 
 static void listLoaded(void) {
@@ -313,6 +419,9 @@ void arcVectorShow(void) {
 	static const struct Point corner;
 	const struct Point* before = &corner;
 	if (arcPictureSkipped) {
+		return;
+	}
+	if (seenAlready()) {
 		return;
 	}
 	drawnClear();
