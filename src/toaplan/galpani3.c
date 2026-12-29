@@ -225,6 +225,18 @@ static const struct Order {
 	uint8_t chip[CHIPS], plain;
 } orders[] = { { { 0, 1, 2 }, 0 }, { { 2, 0, 1 }, 0 }, { { 0, 1, 2 }, 2 }, { { 1, 0, 2 }, 0 } };
 
+static void aroundTo(uint16_t* to, const uint16_t* row, unsigned at) {  // a line of the screen out of one that goes around
+	unsigned const first = SIDE - at % SIDE < WIDTH ? SIDE - at % SIDE : WIDTH;
+	memcpy(to, row + at % SIDE, first * sizeof(*to));
+	memcpy(to + first, row, (WIDTH - first) * sizeof(*to));
+}
+
+static inline bool eightClear(const uint16_t* dots) {      // in their lower halves
+	uint64_t parts[2];
+	memcpy(parts, dots, sizeof(parts));
+	return !((parts[0] | parts[1]) & UINT64_C(0x00FF00FF00FF00FF));
+}
+
 static void draw(void) {
 	uint32_t ready[CHIPS][CHIP_COLORS + 1];
 	rleDraw(&sprites, &hw.sprites, board.list, SPRITES, board.registers);
@@ -238,26 +250,48 @@ static void draw(void) {
 	}
 	for (int y = 0; y < HEIGHT; y++) {
 		const uint16_t* const sprite = rleLine(&sprites, y);
-		const uint16_t* const order = board.order + (y + board.orderDown + FIRST_LINE) % SIDE * SIDE;
+		uint16_t order[WIDTH], rows[CHIPS][WIDTH];
+		uint8_t depths[WIDTH / 8 + 1] = { 0 };             // of each eight dots of the sprites: which of the four they have
+		aroundTo(order, board.order + (y + board.orderDown + FIRST_LINE) % SIDE * SIDE, board.orderRight + FIRST_ORDER);
+		for (unsigned i = 0; i < CHIPS; i++) {
+			if (graps[i].shown) {
+				aroundTo(rows[i], graps[i].dots + (y + graps[i].down + FIRST_LINE) % SIDE * SIDE, graps[i].right + FIRST_DOT);
+			}
+		}
+		for (int x = 0; x < WIDTH; x++) {
+			if (!(x & 7) && x + 8 <= WIDTH && eightClear(sprite + x)) {
+				x += 7;
+				continue;
+			}
+			depths[x / 8] |= sprite[x] & 0xFF ? 1 << (sprite[x] >> 14) : 0;
+		}
 		uint32_t* const out = arcPicture + y * WIDTH;
 		for (int x = 0, end; x < WIDTH; x = end) {
 			// The dots up to where the order is another
-			unsigned const kind = order[(x + board.orderRight + FIRST_ORDER) % SIDE] & 0xFF;
-			for (end = x + 1; end < WIDTH && (order[(end + board.orderRight + FIRST_ORDER) % SIDE] & 0xFF) == kind; end++) {
+			unsigned const kind = order[x] & 0xFF;
+			for (end = x + 1; end < WIDTH && (order[end] & 0xFF) == kind; end++) {
 			}
 			const struct Order* const o = &orders[kind == 0x0F ? 1 : kind == 0xCF ? 2 : kind == 0x30 ? 3 : 0];
 			uint32_t line[WIDTH];
 			memset(line, 0, sizeof(line[0]) * (size_t) (end - x));
 			for (unsigned i = 0; i <= CHIPS; i++) {
 				for (int k = x; k < end; k++) {
+					if (!(depths[k / 8] >> i & 1)) {
+						k |= 7;
+						continue;
+					}
 					line[k - x] = sprite[k] & 0xFF && sprite[k] >> 14 == i ? colorOf(board.color[sprite[k] & (COLORS - 1)]) : line[k - x];
 				}
 				const struct Grap* const g = i < CHIPS ? &graps[o->chip[i]] : NULL;
 				if (g && g->shown) {
-					const uint16_t* const from = g->dots + (y + g->down + FIRST_LINE) % SIDE * SIDE;
+					const uint16_t* const from = rows[o->chip[i]];
 					const uint32_t* const colors = ready[o->chip[i]];
 					for (int k = x; k < end; k++) {
-						unsigned const n = i < o->plain ? CHIP_COLORS : from[(k + g->right + FIRST_DOT) % SIDE] & 0xFF;
+						if (i && i >= o->plain && k + 8 <= end && eightClear(from + k)) {
+							k += 7;
+							continue;
+						}
+						unsigned const n = i < o->plain ? CHIP_COLORS : from[k] & 0xFF;
 						line[k - x] = n || !i ? grapOver(line[k - x], colors[n]) : line[k - x];
 					}
 				}

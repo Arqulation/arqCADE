@@ -6,6 +6,7 @@
  * After MAME's kaneko/kaneko_rlespr.cpp (BSD-3-Clause). */
 
 #include "rlespr.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -53,7 +54,7 @@ static uint32_t unpack(const struct RleWiring* w, uint32_t at, int size, uint8_t
 static int stretch(int32_t place, int32_t dots, uint32_t from, uint32_t to, bool turned, int end, uint8_t* source, int16_t* target) {
 	uint32_t const size = (uint32_t) dots << 16;
 	int32_t const last = (int32_t) end << 16;
-	int64_t at = (int64_t) place << 10;
+	int64_t at = (int64_t) place * 1024;
 	uint32_t in = 0;
 	int n = 0;
 	if (turned ? at >= last : at < 0) {
@@ -97,7 +98,13 @@ static void drawPlain(uint16_t (*dots)[RLE_WIDTH], const struct Sprite* s) {
 		const uint8_t* const from = s->dots + j * s->wide;
 		uint16_t* const to = dots[line];
 		for (int i = 0; i < s->wide; i++) {
-			int const at = first + i * across;
+			int const at = first + i * across, left = s->turned[0] ? at - 7 : at;
+			if (!(i & 7) && left >= 0 && left + 8 <= RLE_WIDTH) {
+				Dots const eight = dotsTurned(from + i, s->turned[0]);
+				dotsStore(to + left, dotsPick((Dots) (eight != 0), eight + s->color, dotsLoad(to + left)));
+				i += 7;
+				continue;
+			}
 			if (from[i] && at >= 0 && at < RLE_WIDTH) {
 				to[at] = s->color + from[i];
 			}
