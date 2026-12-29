@@ -9,6 +9,7 @@
 
 #include "silkroad.h"
 #include "plain.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -118,14 +119,16 @@ static void draw(void) {
 			spritesDraw(&c);
 		}
 	}
-	for (unsigned i = 0; i < WIDTH * HEIGHT; i++) {
-		uint16_t const back = dots[0][i], middle = dots[1][i], front = dots[2][i], sprite = dots[MAPS][i];
-		if (front != ARC_CLEAR) {
-			arcPicture[i] = colors[front];
-		} else if (sprite != ARC_CLEAR && (sprite >> 12 || middle == ARC_CLEAR)) {
-			arcPicture[i] = colors[sprite & (COLORS - 1)];
-		} else {
-			arcPicture[i] = colors[middle != ARC_CLEAR ? middle : back != ARC_CLEAR ? back : BEHIND];
+	_Static_assert(WIDTH * HEIGHT % 8 == 0, "eight dots at a time");
+	for (unsigned i = 0; i < WIDTH * HEIGHT; i += 8) {
+		uint16_t const clear = ARC_CLEAR;
+		Dots const back = dotsLoad(dots[0] + i), middle = dotsLoad(dots[1] + i), front = dotsLoad(dots[2] + i), sprite = dotsLoad(dots[MAPS] + i);
+		Dots const isMiddle = (Dots) (middle != clear), above = (Dots) (sprite != clear) & ((Dots) (sprite >= COLORS) | ~isMiddle);
+		Dots const maps = dotsPick(isMiddle, middle, dotsPick((Dots) (back != clear), back, (Dots) { 0 } + BEHIND));
+		uint16_t seen[8];
+		dotsStore(seen, dotsPick((Dots) (front != clear), front, dotsPick(above, sprite & (COLORS - 1), maps)));
+		for (unsigned k = 0; k < 8; k++) {
+			arcPicture[i + k] = colors[seen[k]];
 		}
 	}
 }
