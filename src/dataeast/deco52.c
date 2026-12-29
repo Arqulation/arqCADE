@@ -117,6 +117,9 @@ void deco52Draw(const uint16_t* list, unsigned words, const struct Deco52Look* l
 	}
 	to.tiles = look->tiles, to.dots = dots, to.width = look->width, to.top = top, to.bottom = bottom;
 	for (unsigned at = 0; at + 4 <= words; at += 4) {
+		if (at && !memcmp(list + at, list + at - 4, 4 * sizeof(list[0]))) {
+			continue;                              // the one before it once more, as a list that is still empty has: it changes nothing
+		}
 		if (look->other) {
 			second(list + at, flipped, odd);
 		} else {
