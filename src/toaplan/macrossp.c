@@ -11,6 +11,7 @@
 #include "macrossp.h"
 #include "../es5506.h"
 #include "plain.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -150,7 +151,8 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 
 // --- The picture ---
 
-static uint32_t colors[COLORS];
+static uint32_t colors[COLORS + 1];         // the last: where nothing is
+static uint16_t seen[WIDTH * LINES];        // the maps and the text, as numbers of colors
 static uint8_t marks[WIDTH * LINES];        // by which of the maps' priorities a dot is covered: a bit each, and FF where a sprite has been
 
 // Where MAME takes any color, as nobody knows what the hardware does, this takes the first
@@ -160,7 +162,7 @@ static unsigned colorOf(unsigned mode, uint32_t attribute) {
 
 static void mapLine(unsigned map, unsigned y, uint8_t mark) {
 	const uint16_t *const place = board.places[map], *const cells = board.cells[map];
-	uint32_t* const to = arcPicture + (size_t) y * WIDTH;
+	uint16_t* const to = seen + (size_t) y * WIDTH;
 	uint32_t x = (uint32_t) (place[1] & 0x3FF) << 16, down = (uint32_t) (place[0] & 0x3FF) << 16, step = 0x10000;
 	if (place[4] >> 12 == 14) {              // stretched around the middle of the picture: 40 is the size that it has
 		uint32_t const stepDown = (uint32_t) (place[4] & 0x1FF) << 10;
@@ -177,9 +179,20 @@ static void mapLine(unsigned map, unsigned y, uint8_t mark) {
 		const uint8_t* const dots = hw.tiles[map] + (size_t) (cell[1] % hw.tileCount[map]) * 256 + (line ^ (cell[0] & 0x8000 ? 15 : 0)) * 16;
 		unsigned const turned = cell[0] & 0x4000 ? 15 : 0, first = 0x800 + colorOf(place[1] & 0xC00, (uint32_t) cell[0] << 16) * 64;
 		do {
+			if (step == 0x10000 && !(x >> 16 & 7) && i + 8 <= WIDTH) {  // in its own size: eight dots at once
+				uint64_t eight;
+				memcpy(&eight, dots + (((x >> 16 & 15) ^ turned) & 8), sizeof(eight));
+				if (eight) {
+					Dots const pens = dotsBytes(turned ? __builtin_bswap64(eight) : eight), solid = (Dots) (pens != 0);
+					dotsStore(to + i, dotsPick(solid, (pens + (uint16_t) first) & (COLORS - 1), dotsLoad(to + i)));
+					dotsMark(covered + i, solid & mark);
+				}
+				i += 8, x += 8 * step;
+				continue;
+			}
 			uint8_t const pen = dots[(x >> 16 & 15) ^ turned];
 			if (pen) {
-				to[i] = colors[(first + pen) % COLORS];
+				to[i] = (uint16_t) ((first + pen) % COLORS);
 				covered[i] |= mark;
 			}
 			i++, x += step;
@@ -201,11 +214,10 @@ static void textDraw(void) {
 			arcDraw(&c, &hw.text, cell[1], pens, false, false, column * 16, row * 16);
 		}
 	}
-	for (int i = 0; i < WIDTH * hw.height; i++) {
-		if (dots[i] != ARC_CLEAR) {
-			arcPicture[i] = colors[dots[i]];
-			marks[i] |= 8;
-		}
+	for (int i = 0; i < WIDTH * hw.height; i += 8) {
+		Dots const now = dotsLoad(dots + i), solid = (Dots) (now != (uint16_t) ARC_CLEAR);
+		dotsStore(seen + i, dotsPick(solid, now, dotsLoad(seen + i)));
+		dotsMark(marks + i, solid & 8);
 	}
 }
 
@@ -222,6 +234,21 @@ struct Look {                               // how the tiles of a sprite are dra
 	bool half;
 };
 
+static inline void eightPut(const struct Look* l, int at, Dots pens) {
+	Dots const solid = (Dots) (pens != 0), open = solid & (Dots) ((dotsWide(marks + at) & l->under) == 0);
+	uint16_t which[8];
+	uint64_t any[2];
+	dotsMark(marks + at, solid & 0xFF);      // (no other sprite is seen there, even where this one is hidden)
+	memcpy(any, &open, sizeof(any));
+	if (any[0] | any[1]) {
+		dotsStore(which, pens & open);
+		for (int i = 0; i < 8; i++) {
+			uint32_t const under = arcPicture[at + i], color = l->colors[which[i]];
+			arcPicture[at + i] = !which[i] ? under : l->half ? halfOf(under, color) : color;
+		}
+	}
+}
+
 static void tileDraw(const struct Look* l, uint32_t tile, int left, int top) {
 	const uint8_t* const dots = hw.sprites + (size_t) (tile % hw.spriteCount) * 256;
 	int const from = left < 0 ? -left : 0, count = (left + l->width < WIDTH ? l->width : WIDTH - left) - from;
@@ -230,6 +257,22 @@ static void tileDraw(const struct Look* l, uint32_t tile, int left, int top) {
 		const uint8_t* const row = dots + l->down[y] * 16;
 		int const at = (top + y) * WIDTH + left + from;
 		for (int i = 0; i < count; i++) {
+			if (i + 8 <= count) {
+				uint64_t eight;
+				if (l->width == 16 && !((from + i) & 7)) {  // in its own size
+					memcpy(&eight, row + (across[i] & 8), sizeof(eight));
+					eight = across[i] & 7 ? __builtin_bswap64(eight) : eight;
+				} else {
+					uint8_t const pens[8] = { row[across[i]], row[across[i + 1]], row[across[i + 2]], row[across[i + 3]], row[across[i + 4]],
+						row[across[i + 5]], row[across[i + 6]], row[across[i + 7]] };
+					memcpy(&eight, pens, sizeof(eight));
+				}
+				if (eight) {
+					eightPut(l, at + i, dotsBytes(eight));
+				}
+				i += 7;
+				continue;
+			}
 			uint8_t const pen = row[across[i]];
 			if (pen) {
 				if (!(marks[at + i] & l->under)) {
@@ -246,11 +289,10 @@ static int sizeOf(int zoom) {               // of a tile; one that is made small
 }
 
 static void spriteDraw(const uint16_t* s) {
-	static uint32_t own[256];
 	int const wide = s[1] >> 10 & 15, high = s[0] >> 10 & 15, zoomX = s[3] & 0x3FF, zoomY = s[2] & 0x3FF;
 	int const x = (s[1] & 0x3FF) - (s[1] & 0x200) * 2, y = (s[0] & 0x3FF) - (s[0] & 0x200) * 2;
 	unsigned const mode = s[1] >> 14, first = mode == 2 ? s[4] >> 1 & 0x1C : mode == 1 ? s[4] >> 3 & 31 : 0;
-	struct Look look = { .colors = own, .width = sizeOf(zoomX) >> 16, .height = sizeOf(zoomY) >> 16, .under = (uint8_t) (0xF << (s[4] >> 10 & 3)),
+	struct Look look = { .colors = colors + first * 64, .width = sizeOf(zoomX) >> 16, .height = sizeOf(zoomY) >> 16, .under = (uint8_t) (0xF << (s[4] >> 10 & 3)),
 		.half = s[4] & 0x2000 };
 	bool const flipX = s[4] & 0x4000, flipY = s[4] & 0x8000;
 	if (!look.width || !look.height) {
@@ -263,9 +305,6 @@ static void spriteDraw(const uint16_t* s) {
 	for (int i = 0; i < look.height; i++) {
 		look.down[i] = (uint8_t) ((flipY ? look.height - 1 - i : i) * stepY >> 16);
 	}
-	for (unsigned i = 0; i < 256; i++) {
-		own[i] = colors[(first * 64 + i) % COLORS];
-	}
 	for (int row = 0, n = 0; row <= high; row++) {
 		for (int column = 0; column <= wide; column++, n++) {
 			int const across = (flipX ? wide - column : column) * zoomX * 16, down = (flipY ? high - row : row) * zoomY * 16;
@@ -277,11 +316,17 @@ static void spriteDraw(const uint16_t* s) {
 static void draw(void) {
 	unsigned const dark = board.shade <= BRIGHTEST || board.shade > DARKEST ? 0 : (unsigned) (board.shade - BRIGHTEST) * 255 / (DARKEST - BRIGHTEST);
 	unsigned const light = arcMameLike ? 255 : 255 - dark;  // (MAME darkens only what it shows on a screen, not its pictures)
+	uint8_t levels[256];
+	for (unsigned i = 0; i < 256; i++) {
+		levels[i] = (uint8_t) (i * light / 255);
+	}
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const red = board.color[2 * i] >> 8, green = board.color[2 * i] & 0xFF, blue = board.color[2 * i + 1] >> 8;
-		colors[i] = red * light / 255 << 16 | green * light / 255 << 8 | blue * light / 255;
+		colors[i] = (uint32_t) levels[red] << 16 | (uint32_t) levels[green] << 8 | levels[blue];
 	}
-	memset(arcPicture, 0, WIDTH * hw.height * sizeof(arcPicture[0]));
+	for (int i = 0; i < WIDTH * hw.height; i++) {
+		seen[i] = COLORS;
+	}
 	memset(marks, 0, sizeof(marks));
 	for (unsigned level = 0; level < 4; level++) {
 		for (unsigned map = MAPS; map--;) {  // (of two maps of the same priority the first is in front)
@@ -293,6 +338,9 @@ static void draw(void) {
 		}
 	}
 	textDraw();
+	for (int i = 0; i < WIDTH * hw.height; i++) {
+		arcPicture[i] = colors[seen[i]];
+	}
 	for (unsigned i = LIST; i; i -= SPRITE) {  // where two of them meet, the last one of the list is seen
 		spriteDraw(board.taken[1] + i - SPRITE);
 	}
