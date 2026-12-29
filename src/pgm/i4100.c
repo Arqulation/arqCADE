@@ -7,6 +7,8 @@
 
 #include "i4100.h"
 
+#include "../simd.h"
+
 #include <string.h>
 
 enum { COLUMNS = 0x100, TILE_BYTES = 32, SOLID = 0x8000, TURN_X = 0x4000, TURN_Y = 0x2000 };
@@ -252,6 +254,19 @@ static uint16_t dots[I4100_HIGHEST * I4100_WIDEST];
 static uint8_t marks[I4100_HIGHEST * I4100_WIDEST];
 
 // One line of a layer. mark: what sprites that go beneath it know it by
+// Eight dots over what is there: those that aren't clear, with their mark
+static inline void eightPut(Dots pixels, uint16_t last, uint16_t base, uint8_t mark, uint16_t* to, uint8_t* marked) {
+	Dots const seen = (Dots) (pixels != last), none = { 0 };
+	dotsStore(to, dotsPick(seen, pixels | base, dotsLoad(to)));
+	typedef uint8_t Marks __attribute__((vector_size(8)));
+	Marks const now = __builtin_convertvector(dotsPick(seen, none + mark, dotsWide(marked)), Marks);
+	memcpy(marked, &now, sizeof(now));
+}
+
+static inline uint32_t fourBytes(const uint8_t* from) {  // the first in the lowest
+	return from[0] | (uint32_t) from[1] << 8 | (uint32_t) from[2] << 16 | (uint32_t) from[3] << 24;
+}
+
 static void layerLine(const struct I4100* v, const struct I4100Wiring* w, unsigned layer, uint8_t mark, int y, uint16_t* to, uint8_t* marked) {
 	bool const large = w->kind != I4100 && v->control & CONTROL_LARGE << layer, turned = v->control & CONTROL_TURNED;
 	unsigned const shift = large ? 4 : 3, side = 1u << shift, map = COLUMNS << shift, wide = map >> 2, high = map >> 3;
@@ -285,6 +300,23 @@ static void layerLine(const struct I4100* v, const struct I4100Wiring* w, unsign
 			unsigned dot = inTile ^ (code & TURN_X ? side - 1 : 0);
 			int const step = (code & TURN_X ? -1 : 1) * (turned ? -1 : 1);
 			const uint8_t* const bytes = w->rom + from;
+			if (count == side && from + lineBytes <= w->size) {  // a whole tile, as most are
+				bool const back = step < 0;
+				for (unsigned i = 0; i < side; i += 8) {
+					unsigned const at = back ? side - 8 - i : i;
+					if (wideDots) {
+						eightPut(dotsTurned(bytes + at, back), (uint16_t) last, (uint16_t) base, mark, to + x + i, marked + x + i);
+					} else {
+						uint32_t const eight = fourBytes(bytes + at / 2);
+						if (eight != 0xFFFFFFFF) {
+							eightPut(dotsOf(eight, back), (uint16_t) last, (uint16_t) base, mark, to + x + i, marked + x + i);
+						}
+					}
+				}
+				x += (int) count;
+				across = turned ? across - count : across + count;
+				continue;
+			}
 			for (unsigned i = 0; i < count && from + lineBytes <= w->size; i++, dot += (unsigned) step) {
 				unsigned const pixel = wideDots ? bytes[dot] : bytes[dot >> 1] >> (dot & 1 ? 4 : 0) & 15;
 				if (pixel != last) {
@@ -348,8 +380,34 @@ static void spritesDraw(const struct I4100* v, const struct I4100Wiring* w, int 
 			const uint8_t* const bytes = w->rom + start + (wideDots ? row : row / 2);
 			uint16_t* const out = dots + line * w->width;
 			uint8_t* const marked = marks + line * w->width;
-			uint32_t place = (turnX ? shownWidth - 1 - (unsigned) (firstDot - x) : (unsigned) (firstDot - x)) * stepX;
-			for (int across = firstDot; across < lastDot; across++) {
+			int across = firstDot;
+			if (stepX == 0x10000) {              // in its own size: eight dots at once
+				uint8_t own[64];
+				const uint8_t* line8 = bytes;
+				if (!wideDots) {
+					for (unsigned i = 0; i < width; i += 8) {
+						uint64_t eight = fourBytes(bytes + i / 2);
+						eight = (eight | eight << 16) & UINT64_C(0x0000FFFF0000FFFF);
+						eight = (eight | eight << 8) & UINT64_C(0x00FF00FF00FF00FF);
+						eight = (eight | eight << 4) & UINT64_C(0x0F0F0F0F0F0F0F0F);
+						for (unsigned k = 0; k < 8; k++) {
+							own[i + k] = (uint8_t) (eight >> (8 * k));
+						}
+					}
+					line8 = own;
+				}
+				for (; across + 8 <= lastDot; across += 8) {
+					unsigned const at = (unsigned) (across - x);
+					Dots const pixels = dotsTurned(line8 + (turnX ? width - 8 - at : at), turnX), seen = (Dots) (pixels != (uint16_t) last), there = dotsWide(marked + across);
+					Dots const shows = seen & (Dots) (there <= (uint16_t) (3 - priority)), none = { 0 };
+					dotsStore(out + across, dotsPick(shows, pixels + (uint16_t) base, dotsLoad(out + across)));
+					typedef uint8_t Marks __attribute__((vector_size(8)));
+					Marks const now = __builtin_convertvector(dotsPick(seen, none + DRAWN, there), Marks);
+					memcpy(marked + across, &now, sizeof(now));
+				}
+			}
+			uint32_t place = (turnX ? shownWidth - 1 - (unsigned) (across - x) : (unsigned) (across - x)) * stepX;
+			for (; across < lastDot; across++) {
 				unsigned const dot = place >> 16, pixel = wideDots ? bytes[dot] : bytes[dot >> 1] >> (dot & 1 ? 4 : 0) & 15;
 				if (pixel != last) {
 					out[across] = marked[across] <= 3 - priority ? (uint16_t) (base + pixel) : out[across];
