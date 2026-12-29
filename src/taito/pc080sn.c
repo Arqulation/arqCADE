@@ -6,8 +6,10 @@
  * After MAME's taito/pc080sn.cpp (BSD-3-Clause). */
 
 #include "pc080sn.h"
+#include "../simd.h"
 
 enum { TURNED = 1, ROW_SCROLL = 0x2000, WIDE_CODES = 0x2000, SECOND = 0x4000 };
+enum { MOST = 1024 };                                // dots of a line
 
 void pc080Write(struct Pc080* p, unsigned n, uint16_t data, uint16_t mask) {
 	p->control[n & 7] = (uint16_t) ((p->control[n & 7] & ~mask) | (data & mask));
@@ -23,28 +25,39 @@ void pc080Line(const struct Pc080* p, const struct Pc080Rom* rom, unsigned layer
 	unsigned x = rom->wide ? (turned ? 32u : 0u) - p->control[layer] : 16u - p->control[layer] - map[ROW_SCROLL + scrolled];
 	unsigned const around = rom->wide ? 1023 : 511;
 	uint32_t const clear = rom->clear[layer] * 0x11111111u;
-	int const step = turned ? -1 : 1;
-	int at = turned ? width - 1 : 0;
-	for (int left = width; left > 0;) {
-		unsigned const across = x & around, inside = across & 7;
+	uint16_t room[MOST + 8], seen[MOST + 8];             // whole tiles, from the left or, if it is turned, from the right
+	unsigned const inside = x & 7;
+	Dots const all = (Dots) { 0 } + (uint16_t) (whole ? 0xFFFF : 0), none = { 0 };
+	uint32_t any = whole;
+	for (unsigned at = 0; at < inside + (unsigned) width; at += 8) {
+		unsigned const across = (x + at) & around;
 		const uint16_t* const tile = rom->wide ? map + (row >> 3) * 128 + (across >> 3) : map + 2 * ((row >> 3) * 64 + (across >> 3));
 		unsigned const line8 = tile[0] & 0x8000 ? ~row & 7 : row & 7;
 		const uint8_t* const from = rom->tiles + (tile[rom->wide ? WIDE_CODES : 1] & 0x3FFFu) % rom->count * 32 + line8 * 4;
-		uint32_t dots = (uint32_t) from[0] << 24 | (uint32_t) from[1] << 16 | (uint32_t) from[2] << 8 | from[3];
-		if (tile[0] & 0x4000) {
-			dots = __builtin_bswap32(dots);
-			dots = (dots >> 4 & 0x0F0F0F0F) | (dots & 0x0F0F0F0F) << 4;
+		uint32_t const dots = (uint32_t) from[0] << 24 | (uint32_t) from[1] << 16 | (uint32_t) from[2] << 8 | from[3];
+		any |= dots ^ clear;
+		if (dots == clear && !whole) {
+			dotsStore(seen + at, none);
+			continue;
 		}
-		uint32_t seen = whole ? 0xFFFFFFFF : dots ^ clear;
-		dots <<= 4 * inside, seen <<= 4 * inside;
-		uint16_t const color = (uint16_t) ((tile[0] & rom->colors) << 4);
-		int const some = (int) (8 - inside) < left ? (int) (8 - inside) : left;
-		for (int i = 0, to = at; i < some && seen; i++, to += step, dots <<= 4, seen <<= 4) {
-			if (seen >> 28) {
-				line[to] = color | (uint16_t) (dots >> 28);
-				over[to] |= bit;
-			}
-		}
-		at += step * some, x += (unsigned) some, left -= some;
+		Dots const each = dotsOf(dots, !(tile[0] & 0x4000));
+		dotsStore(seen + at, (Dots) (each != (none + rom->clear[layer])) | all);
+		dotsStore(room + at, each | (uint16_t) ((tile[0] & rom->colors) << 4));
+	}
+	if (!any) {
+		return;
+	}
+	int i = 0;
+	for (; i + 8 <= width; i += 8) {
+		unsigned const at = inside + (unsigned) (turned ? width - 8 - i : i);
+		Dots dots = dotsLoad(room + at), where = dotsLoad(seen + at);
+		dots = turned ? dotsReversed(dots) : dots, where = turned ? dotsReversed(where) : where;
+		dotsStore(line + i, dotsPick(where, dots, dotsLoad(line + i)));
+		dotsMark(over + i, where & bit);
+	}
+	for (; i < width; i++) {
+		unsigned const at = inside + (unsigned) (turned ? width - 1 - i : i);
+		line[i] = seen[at] ? room[at] : line[i];
+		over[i] |= seen[at] ? bit : 0;
 	}
 }
