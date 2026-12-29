@@ -15,6 +15,7 @@
 
 enum { SSV_SUB_HERTZ = 25000000, SSV_SUB_ROM = 0x80000 };
 void ssvSubLoad(const uint8_t* rom);  // SSV_SUB_ROM bytes. Registers its state
+void ssvSubUnload(void);
 void ssvSubPower(void);
 void ssvSubReset(void);
 void ssvSubTo(int64_t clock);

@@ -577,6 +577,7 @@ static void stateLoaded(void) {
 }
 
 static void unload(void) {
+	ssvSubUnload();
 	memset(&hw, 0, sizeof(hw));
 }
 
