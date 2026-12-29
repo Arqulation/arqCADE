@@ -7,6 +7,7 @@
 
 #include "st0020.h"
 #include "board.h"
+#include "simd.h"
 
 #include <string.h>
 
@@ -43,13 +44,25 @@ static void mapDraw(const struct St0020* s, const struct Target* t, unsigned n) 
 	const uint16_t *const r = &s->regs[4 * n], *const map = &s->sprites[(r[0] & 0x7C00) * 8];
 	for (int y = t->from; y < t->to; y++) {
 		unsigned const down = (unsigned) (y + r[1] + s->regs[0x7A / 2] + 1) % SIZE;
-		for (int x = 0; x < t->width; x++) {
-			unsigned const across = (unsigned) (x + r[0]) % SIZE;
+		uint16_t* const line = t->picture + (size_t) y * t->pitch;
+		for (int x = 0, count; x < t->width; x += count) {  // a tile at a time
+			unsigned const across = (unsigned) (x + r[0]) % SIZE, in = across % WIDE;
 			const uint16_t* const one = &map[(down / 16 * TILES_ACROSS + across / 16) * 2];
-			unsigned const tile = (one[0] + (down >> 3 & 1u)) & 0xFFFF, color = one[1] * (r[3] & 0x100 ? 2u : 8u) & SHADES;
-			unsigned const dot = t->dots[tile % TILES * TILE + down % HIGH * WIDE + across % WIDE];
-			if (dot) {
-				t->picture[(size_t) y * t->pitch + (size_t) x] = (uint16_t) ((color * 16 + dot) & COLORS);
+			unsigned const tile = (one[0] + (down >> 3 & 1u)) & 0xFFFF, color = (one[1] * (r[3] & 0x100 ? 2u : 8u) & SHADES) * 16;
+			const uint8_t* const from = t->dots + (size_t) (tile % TILES) * TILE + down % HIGH * WIDE;
+			count = t->width - x < WIDE - (int) in ? t->width - x : WIDE - (int) in;
+			uint64_t halves[2];
+			memcpy(halves, from, sizeof(halves));
+			if (!(halves[0] | halves[1])) {
+				continue;
+			}
+			for (int i = 0; count == WIDE && i < WIDE; i += 8) {
+				Dots const eight = dotsWide(from + i);
+				dotsStore(line + x + i, dotsPick((Dots) (eight != 0), (eight + (uint16_t) color) & COLORS, dotsLoad(line + x + i)));
+			}
+			for (int i = 0; count < WIDE && i < count; i++) {
+				unsigned const dot = from[in + (unsigned) i];
+				line[x + i] = dot ? (uint16_t) ((color + dot) & COLORS) : line[x + i];
 			}
 		}
 	}
@@ -96,16 +109,33 @@ static void piecesDraw(const struct Target* t, const struct Piece* p, int x, int
 
 // A sprite's size is given in dots of the picture, whatever number of tiles it has
 static void wholeDraw(const struct Target* t, const struct Piece* p, int x, int y, int columns, int rows, unsigned zoom) {
-	int const width = (int) (zoom & 0xFF) + 1, height = (int) (zoom >> 8) + 1;
+	int const width = (int) (zoom & 0xFF) + 1, height = (int) (zoom >> 8) + 1, first = x < 0 ? -x : 0, end = t->width - x < width ? t->width - x : width;
+	uint8_t across[256];                              // each dot's place in the piece, which is the same on all lines
+	for (int i = first; i < end; i++) {
+		across[i] = (uint8_t) ((p->across ? width - 1 - i : i) * columns * WIDE / width);
+	}
+	uint16_t const color = (uint16_t) (p->color * 64);
 	for (int j = y < t->from ? t->from - y : 0; j < height && y + j < t->to; j++) {
 		unsigned const down = (unsigned) ((p->upsideDown ? height - 1 - j : j) * rows * HIGH / height);
-		uint16_t* const line = t->picture + (size_t) (y + j) * t->pitch;
-		for (int i = x < 0 ? -x : 0; i < width && x + i < t->width; i++) {
-			unsigned const across = (unsigned) ((p->across ? width - 1 - i : i) * columns * WIDE / width);
-			uint32_t const tile = p->tile + across / WIDE * (unsigned) rows + down / HIGH;
-			unsigned const dot = t->dots[(size_t) (tile % TILES) * TILE + down % HIGH * WIDE + across % WIDE];
-			if (dot) {
-				line[x + i] = (uint16_t) ((p->color * 64 + dot) & COLORS);
+		uint16_t* const line = t->picture + (size_t) (y + j) * t->pitch + x;
+		for (int i = first; i < end;) {
+			unsigned const column = across[i] / WIDE;
+			uint32_t const tile = p->tile + column * (unsigned) rows + down / HIGH;
+			const uint8_t* const from = t->dots + (size_t) (tile % TILES) * TILE + down % HIGH * WIDE;
+			uint64_t halves[2];
+			memcpy(halves, from, sizeof(halves));
+			bool const some = halves[0] | halves[1];
+			if (some && width == columns * WIDE && i + WIDE <= end && across[i] % WIDE == (p->across ? WIDE - 1 : 0)) {  // in its own size
+				for (unsigned half = 0; half < 2; half++) {
+					Dots const eight = dotsTurned(from + 8 * (half ^ p->across), p->across);
+					dotsStore(line + i + 8 * half, dotsPick((Dots) (eight != 0), (eight + color) & COLORS, dotsLoad(line + i + 8 * half)));
+				}
+				i += WIDE;
+				continue;
+			}
+			for (; i < end && across[i] / WIDE == column; i++) {
+				unsigned const dot = some ? from[across[i] % WIDE] : 0;
+				line[i] = dot ? (uint16_t) ((color + dot) & COLORS) : line[i];
 			}
 		}
 	}

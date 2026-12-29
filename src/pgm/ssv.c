@@ -20,6 +20,7 @@
 #include "../upd96050.h"
 #include "ssvsub.h"
 #include "ssvvideo.h"
+#include "../simd.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -197,13 +198,27 @@ static void voiceBankSet(void) {
 static void plainMapDraw(int from, int to) {  // gdfs's: 256 by 256 tiles of 16x16
 	enum { SIZE = 0x1000, ACROSS = 0x8000, UPSIDE_DOWN = 0x4000 };
 	for (int y = from; y < to; y++) {
-		for (int x = 0; x < hw.is->width; x++) {
-			unsigned across = (unsigned) (x + guns.scroll[0x0C / 2]) % SIZE, down = (unsigned) (y + guns.scroll[0x10 / 2]) % SIZE;
+		unsigned const line = (unsigned) (y + guns.scroll[0x10 / 2]) % SIZE;
+		for (int x = 0, count; x < hw.is->width; x += count) {  // a tile at a time
+			unsigned const from = (unsigned) (x + guns.scroll[0x0C / 2]) % SIZE, in = from % 16;
 			uint16_t tile;
-			memcpy(&tile, &more[(down / 16 * 256 + across / 16) * 2], sizeof(tile));
-			across = tile & ACROSS ? ~across : across, down = tile & UPSIDE_DOWN ? ~down : down;
-			unsigned const dot = hw.plain[tile % hw.plainCount * 256u + down % 16 * 16 + across % 16];
-			picture[y][x] = dot ? (uint16_t) dot : picture[y][x];
+			memcpy(&tile, &more[(line / 16 * 256 + from / 16) * 2], sizeof(tile));
+			count = hw.is->width - x < 16 - (int) in ? hw.is->width - x : 16 - (int) in;
+			const uint8_t* const its = hw.plain + tile % hw.plainCount * 256u + (tile & UPSIDE_DOWN ? 15 - line % 16 : line % 16) * 16;
+			uint64_t halves[2];
+			memcpy(halves, its, sizeof(halves));
+			if (!(halves[0] | halves[1])) {
+				continue;
+			}
+			bool const turned = tile & ACROSS;
+			for (int i = 0; count == 16 && i < 16; i += 8) {
+				Dots const eight = dotsTurned(its + (i ^ (turned ? 8 : 0)), turned);
+				dotsStore(picture[y] + x + i, dotsPick((Dots) (eight != 0), eight, dotsLoad(picture[y] + x + i)));
+			}
+			for (int i = 0; count < 16 && i < count; i++) {
+				unsigned const dot = its[(in + (unsigned) i) ^ (turned ? 15 : 0)];
+				picture[y][x + i] = dot ? (uint16_t) dot : picture[y][x + i];
+			}
 		}
 	}
 }
