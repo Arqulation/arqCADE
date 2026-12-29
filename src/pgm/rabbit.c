@@ -13,6 +13,7 @@
 #include "rabbit.h"
 #include "i5000snd.h"
 #include "../eeprom.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -179,6 +180,41 @@ static void writeOther(uint32_t at, uint32_t data, uint32_t mask) {
 // --- The picture ---
 
 // A line of a map. Each of its cells has a tile of 16 or of 256 colors: 16 x 16 dots, or 8 x 8 on the last map. The highest color of a tile is clear.
+static inline uint32_t fourBytes(const uint8_t* from) {  // the first in the lowest
+	return from[0] | (uint32_t) from[1] << 8 | (uint32_t) from[2] << 16 | (uint32_t) from[3] << 24;
+}
+
+static inline void eightOver(uint16_t* to, Dots seen, Dots dots) {
+	dotsStore(to, dotsPick(seen, dots, dotsLoad(to)));
+}
+
+// A line of a map in its own size, eight dots at a time
+static void plainLine(uint16_t* to, unsigned n, unsigned y, unsigned x) {
+	unsigned const side = n == MAPS - 1 ? 8 : 16, width = MAP_COLUMNS * side, inside = x & 7;
+	uint16_t room[WIDTH + 16];                       // 0 where it is clear: a map's colors begin at 2000
+	for (unsigned at = 0; at < inside + WIDTH; at += 8) {
+		unsigned const across = ((x & ~7u) + at) & (width - 1);
+		const uint16_t* const entry = &board.map[n][2 * (y / side * MAP_COLUMNS + across / side)];
+		unsigned const bank = entry[0] & 15, down = (entry[0] & 0x2000 ? ~y : y) & (side - 1);
+		uint32_t const tile = entry[1] + (bank == 8 ? 0x10000u : bank == 12 ? 0x20000u : 0);
+		bool const deep = entry[0] & 0x1000, flipX = entry[0] & 0x4000;
+		uint32_t const bytes = side * side >> !deep, group = (across ^ (flipX ? side - 1 : 0)) & (side - 1) & ~7u;
+		const uint8_t* const dots = hw.tiles + (tile * 32 & ~(bytes - 1)) + down * (side >> !deep) + (group >> !deep);
+		unsigned const color = entry[0] >> 4 & 0xFF;
+		if (deep) {
+			Dots const pens = dotsTurned(dots, flipX);
+			dotsStore(room + at, (Dots) (pens != 255) & (pens + (uint16_t) ((color & 15) * 256 + 0x2000)));
+		} else {
+			Dots const pens = dotsOf(fourBytes(dots), flipX);
+			dotsStore(room + at, (Dots) (pens != 15) & (pens + (uint16_t) ((entry[0] & 0x8000 ? color & 0x3F : color) * 16 + 0x2000)));
+		}
+	}
+	for (unsigned i = 0; i < WIDTH; i += 8) {
+		Dots const dots = dotsLoad(room + inside + i);
+		eightOver(to + i, (Dots) (dots != 0), dots);
+	}
+}
+
 static void mapLine(uint16_t* to, unsigned n, int line) {
 	const uint32_t* const r = board.place[n];
 	bool const small = n == MAPS - 1;
@@ -186,6 +222,10 @@ static void mapLine(uint16_t* to, unsigned n, int line) {
 	uint32_t const step = (r[3] & 0xFFF) << 5;
 	uint32_t x = (r[1] & 0xFFFF) << 12;
 	unsigned const y = (((r[1] >> 16) << 12) + (uint32_t) line * ((r[4] >> 16 & 0xFFF) << 5)) >> 16 & (height - 1);
+	if (step == 0x10000) {
+		plainLine(to, n, y, x >> 16);
+		return;
+	}
 	unsigned cell = ~0u, color = 0, flipX = 0;
 	const uint8_t* dots = NULL;
 	bool deep = false;
@@ -228,6 +268,18 @@ static void spritesDraw(unsigned startX, unsigned startY, unsigned columns, unsi
 			}
 			const uint8_t* const line = tile + (s[1] & 0x4000 ? 15 - down : down) * 4;
 			for (int across = 0; across < 16; across++) {
+				unsigned const left = ((unsigned) (x + across) - startX) & (SPRITE_SPACE - 1);
+				if (!(across & 7) && x + across >= 0 && left + 8 <= columns) {
+					bool const turned = s[1] & 0x8000;
+					const uint8_t* const at = line + ((across < 8) == turned ? SPRITE_HALF : 0);
+					uint32_t const pairs = at[1] | (uint32_t) at[0] << 8 | (uint32_t) at[3] << 16 | (uint32_t) at[2] << 24;
+					if (pairs != UINT32_MAX) {
+						Dots const pens = dotsOf((pairs >> 4 & 0x0F0F0F0F) | (pairs & 0x0F0F0F0F) << 4, !turned);
+						eightOver(&shown[row][left], (Dots) (pens != 15), pens + (uint16_t) color);
+					}
+					across += 7;
+					continue;
+				}
 				unsigned const column = ((unsigned) (x + across) - startX) & (SPRITE_SPACE - 1), dot = (unsigned) (s[1] & 0x8000 ? across : 15 - across);
 				if (x + across < 0 || column >= columns) {
 					continue;
@@ -256,11 +308,17 @@ static void windowSet(void) {
 	spritesDraw((board.window[0] & 0xFFF) - grown, (board.window[1] >> 16 & 0xFFF) - grown, window.columns, window.rows);
 }
 
+static uint16_t windowColumns[WIDTH];              // which of the window's each of the screen's is
+
 static void windowLine(uint16_t* to, int line) {
 	if (!arcMameLike) {
 		const uint16_t* const from = shown[(uint32_t) line * window.high / (HEIGHT * WINDOW_UNIT)];
-		for (unsigned i = 0; i < WIDTH; i++) {
-			unsigned const dot = from[i * window.wide / (WIDTH * WINDOW_UNIT)];
+		for (unsigned i = 0; i < WIDTH && window.wide == WIDTH * WINDOW_UNIT; i += 8) {  // (in its own size)
+			Dots const dots = dotsLoad(from + i);
+			eightOver(to + i, (Dots) (dots != 0), dots);
+		}
+		for (unsigned i = 0; i < WIDTH && window.wide != WIDTH * WINDOW_UNIT; i++) {
+			unsigned const dot = from[windowColumns[i]];
 			to[i] = dot ? (uint16_t) dot : to[i];
 		}
 		return;
@@ -287,6 +345,9 @@ static void pictureDraw(void) {
 		colors[i] = (uint32_t) (others & 0xFF00) << 8 | green << 8 | (others & 0xFF);
 	}
 	windowSet();
+	for (unsigned i = 0; i < WIDTH; i++) {
+		windowColumns[i] = (uint16_t) (i * window.wide / (WIDTH * WINDOW_UNIT));
+	}
 	for (int line = 0; line < HEIGHT; line++) {
 		uint32_t* const to = arcPicture + line * WIDTH;
 		memset(dots, 0, sizeof(dots));
