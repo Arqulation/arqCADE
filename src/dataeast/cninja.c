@@ -534,6 +534,12 @@ static void dreambalWrite(uint32_t address, uint16_t data, uint16_t mask) {
 
 static uint8_t oldSprites[HEIGHT][NARROW];  // of an MXC 06
 
+static inline bool noneOfEight(const uint16_t* dots) {  // (no sprite there: as most of a line)
+	uint64_t parts[2];
+	memcpy(parts, dots, sizeof(parts));
+	return !(parts[0] | parts[1]);
+}
+
 static void lineOver(int y, uint32_t* out) {     // the sprites over everything
 	decoFill(out, hw.machine->backdrop);
 	decoUnder(1, y, out, 0);
@@ -756,6 +762,10 @@ static void lineNitrobal(int y, uint32_t* out) {
 	decoOver(1, y, out, 1);
 	const uint16_t *const one = decoSpriteLine(0, y), *const two = decoSpriteLine(1, y);
 	for (unsigned x = 0; x < WIDE; x++) {
+		if (!(x & 7) && noneOfEight(one + x) && noneOfEight(two + x)) {
+			x += 7;
+			continue;
+		}
 		unsigned const behind = deco.level[x] ? field1 : 0, place = places[other][one[x] >> 13];
 		bool const there = one[x] && place > behind;
 		if (there) {
@@ -784,6 +794,10 @@ static void lineDassault(int y, uint32_t* out) {
 			const uint16_t* const from = decoSpriteLine(what == 6, y);
 			unsigned const colors = hw.machine->spriteColors[what == 6];
 			for (unsigned x = 0; x < WIDE; x++) {
+				if (!(x & 7) && noneOfEight(from + x)) {
+					x += 7;
+					continue;
+				}
 				if (from[x] && (what == 6 || (from[x] >> 13 & 3) == what)) {
 					uint32_t const hue = deco.hues[decoHue(from[x], colors + (from[x] & DECO_FIRST_BIT ? 0x200 : 0), 31, 4)];
 					out[x] = what == 6 && from[x] & (DECO_HIGHEST | DECO_HIGHER) ? decoBlend(out[x], hue, 0x80) : hue;
