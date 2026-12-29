@@ -6,6 +6,7 @@
  * After MAME's fuuki/fuukitmap.cpp and fuuki/fuukispr.cpp (BSD-3-Clause). */
 
 #include "fuukivideo.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -48,6 +49,11 @@ bool fuukiLoad(struct FuukiWiring* w) {
 
 // --- The maps ---
 
+static inline void eightPut(uint16_t* to, uint8_t* mark, int place, Dots seen, Dots dots, uint8_t code) {
+	dotsStore(to + place, dotsPick(seen, dots, dotsLoad(to + place)));
+	dotsMark(mark + place, seen & code);
+}
+
 static void mapLine(const struct FuukiVideo* v, const struct FuukiWiring* w, unsigned n, int line, uint8_t code) {
 	bool const turned = v->regs[FLAGS] & 1, deep = n == 1 || (n == 0 && w->deep);
 	unsigned const shift = n == 2 ? 3 : 4, side = 1u << shift, last = side - 1;
@@ -61,28 +67,30 @@ static void mapLine(const struct FuukiVideo* v, const struct FuukiWiring* w, uns
 	const uint16_t* const row = map + (y >> shift & (ROWS - 1)) * COLUMNS * 2;
 	uint16_t* const to = dots[line] + MARGIN;
 	uint8_t* const mark = over[line] + MARGIN;
-	int const step = turned ? -1 : 1;
 	for (int at = -(int) (x & last); at < WIDTH; at += (int) side, x += side) {
 		const uint16_t* const cell = row + (x >> shift & (COLUMNS - 1)) * 2;
 		uint32_t const tile = cell[0] < w->count[n] ? cell[0] : cell[0] % w->count[n];
 		unsigned const turnX = cell[1] & 0x40 ? last : 0, down = (y & last) ^ (cell[1] & 0x80 ? last : 0);
-		int place = turned ? WIDTH - 1 - at : at;
+		int const place = turned ? WIDTH - 1 - at : at;
 		if (deep) {
 			const uint8_t* const from = w->tiles[n] + (tile * side + down) * side;
 			unsigned const color = n * 0x400u + (w->deep ? (cell[1] >> 4 & 3) * 256u : (cell[1] & 0x3F) * 16u);
-			for (unsigned i = 0; i < side; i++, place += step) {
-				unsigned const pen = from[i ^ turnX];
-				if (pen != 255) {
-					to[place] = (uint16_t) (color + pen), mark[place] |= code;
+			for (unsigned i = 0; i < side; i += 8) {
+				uint64_t eight;
+				memcpy(&eight, from + ((i ^ turnX) & ~7u), sizeof(eight));
+				if (eight != UINT64_MAX) {
+					Dots const pens = dotsBytes(!turnX == turned ? __builtin_bswap64(eight) : eight);
+					eightPut(to, mark, turned ? place - (int) i - 7 : place + (int) i, (Dots) (pens != 255), pens + (uint16_t) color, code);
 				}
 			}
 		} else {
 			const uint8_t* const from = w->tiles[n] + (tile * side + down) * (side / 2);
 			unsigned const color = (n == 2 ? 0xC00u : 0) + (cell[1] & 0x3F) * 16u;
-			for (unsigned i = 0; i < side; i++, place += step) {
-				unsigned const dot = i ^ turnX, pen = from[dot >> 1] >> (dot & 1 ? 0 : 4) & 15;
-				if (pen != 15) {
-					to[place] = (uint16_t) (color + pen), mark[place] |= code;
+			for (unsigned i = 0; i < side; i += 8) {
+				uint32_t const eight = dotsInOrder(from + ((i ^ turnX) & ~7u) / 2);
+				if (eight != UINT32_MAX) {
+					Dots const pens = dotsOf(eight, !turnX == turned);
+					eightPut(to, mark, turned ? place - (int) i - 7 : place + (int) i, (Dots) (pens != 15), pens + (uint16_t) color, code);
 				}
 			}
 		}
@@ -137,6 +145,8 @@ static void sprite(const struct FuukiVideo* v, const struct FuukiWiring* w, cons
 	unsigned const columns = (s[0] >> 12) + 1u, rows = (s[1] >> 12) + 1u, shrinkX = s[2] >> 12, shrinkY = s[2] >> 8 & 15;
 	unsigned const color = SPRITE_COLORS + (s[2] & 0x3F) * 16u;
 	uint32_t const behind = hidden[s[2] >> 6 & 3] | 1u << TAKEN;
+	uint16_t const hides = (uint16_t) (8 >> (s[2] >> 6 & 3));  // the same: the marks from this one on
+	bool const plain = !shrinkX && !shrinkY;
 	int x = (int) (s[0] & 0x1FF) - (int) (s[0] & 0x200), y = (int) (s[1] & 0x1FF) - (int) (s[1] & 0x200);
 	struct Stretch across[16], down[16];
 	if (turned) {
@@ -161,6 +171,17 @@ static void sprite(const struct FuukiVideo* v, const struct FuukiWiring* w, cons
 				const uint8_t* const from = tile + b->source[i] * 8;
 				uint16_t* const to = dots[line] + MARGIN + a->from;
 				uint8_t* const mark = over[line] + MARGIN + a->from;
+				if (plain) {                       // in its own size: eight dots at once
+					for (int j = 0; j < 16; j += 8) {
+						uint32_t const eight = dotsInOrder(from + (turnX ? 8 - j : j) / 2);
+						if (eight != UINT32_MAX) {
+							Dots const pens = dotsOf(eight, turnX), seen = (Dots) (pens != 15), there = dotsWide(mark + j);
+							dotsStore(to + j, dotsPick(seen & (Dots) (there < hides), pens + (uint16_t) color, dotsLoad(to + j)));
+							dotsMark(mark + j, seen & TAKEN);
+						}
+					}
+					continue;
+				}
 				for (int j = 0; j < a->count; j++) {
 					unsigned const dot = a->source[j], pen = from[dot >> 1] >> (dot & 1 ? 0 : 4) & 15;
 					if (pen != 15) {  // (a dot behind a map keeps the sprites that come after it out too)
