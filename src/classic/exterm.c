@@ -17,6 +17,7 @@
 #include "../psg.h"
 #include "../ym2151.h"
 #include "turns.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -203,6 +204,48 @@ static uint32_t dotOf(uint16_t under, uint8_t over) {
 	return (under & 0xE000) == 0xE000 ? under & 0x7FFu : over ? over : under & 0x8000 ? under & 0x7FFu : under + 0x800u;
 }
 
+// So many bytes of a row that repeats after 'size' of them (a power of two), from one of them on
+static void rowCopy(uint8_t* to, const void* row, unsigned size, unsigned from, unsigned count) {
+	for (unsigned now; count; count -= now, to += now, from += now) {
+		from &= size - 1;
+		now = size - from < count ? size - from : count;
+		memcpy(to, (const uint8_t*) row + from, now);
+	}
+}
+
+// As dotOf and colorOf, for a whole line. at: which dot of the row is the first that is seen; width: how many the row has
+static void lineDraw(uint32_t* to, const uint16_t* under, unsigned column, const uint16_t* over, unsigned overColumn, int at, int width) {
+	uint16_t dots[SHOWN_WIDTH + 8], words[SHOWN_WIDTH + 8];
+	uint8_t above[SHOWN_WIDTH + 8] = { 0 };
+	int const first = at < 0 ? -at : 0, last = width - at < SHOWN_WIDTH ? width - at : SHOWN_WIDTH;
+	for (int x = 0; x < SHOWN_WIDTH; x++) {
+		words[x] = board.colors[0];
+	}
+	if (first < last) {
+		unsigned const count = (unsigned) (last - first), from = (unsigned) (at + first);
+		rowCopy((uint8_t*) dots, under, 0x200, (column + from) * 2, count * 2);
+		if (over) {
+			rowCopy(above, over, 0x100, (overColumn & ~1u) + from, count);
+		}
+		uint16_t found[SHOWN_WIDTH + 8];
+		for (unsigned i = 0; i < count; i += 8) {
+			uint64_t eight;
+			memcpy(&eight, above + i, sizeof(eight));
+			Dots const below = dotsLoad(dots + i), top = dotsBytes(eight);
+			Dots const isTop = (Dots) (top != 0) & (Dots) (below < 0xE000), number = dotsPick(isTop, top, below & 0x7FF);
+			Dots const set = isTop | (Dots) (below >= 0x8000);  // (the others are colors themselves)
+			dotsStore(found + i, dotsPick(set, number | 0x8000, below));
+		}
+		for (unsigned i = 0; i < count; i++) {
+			words[(unsigned) first + i] = found[i] & 0x8000 ? board.colors[found[i] & (COLORS - 1)] : found[i];
+		}
+	}
+	for (int x = 0; x < SHOWN_WIDTH; x++) {
+		uint32_t const word = words[x], r = word >> 10 & 31, g = word >> 5 & 31, b = word & 31;
+		to[x] = (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2);
+	}
+}
+
 static void draw(const struct Arc34010Line* line) {
 	int const y = line->line - board.screen.top;
 	if (y < 0 || y >= SHOWN_HEIGHT) {
@@ -213,6 +256,11 @@ static void draw(const struct Arc34010Line* line) {
 	bool const isOver = look.on && line->line >= look.top && line->line < look.bottom && look.left < look.right;
 	const uint16_t* const under = video + ((uint32_t) line->row << 8 & 0xFF00);
 	const uint16_t* const over = otherVideo + ((((uint32_t) look.row << 8) + ((uint32_t) look.repeat << 7)) & 0xFF80);
+	if (!arcMameLike) {
+		lineDraw(shown[y], under, (unsigned) line->column, isOver ? over : NULL, (unsigned) look.column, board.screen.left - line->left,
+			line->on ? line->right - line->left : 0);
+		return;
+	}
 	for (int x = 0; x < SHOWN_WIDTH; x++) {
 		int const at = x + board.screen.left - line->left;
 		uint32_t dot = 0;
@@ -223,7 +271,7 @@ static void draw(const struct Arc34010Line* line) {
 		if (at >= line->right - line->left) {
 			dot = 0;
 		}
-		shown[y][x] = arcMameLike ? dot : colorOf(dot);  // (MAME gives a whole picture the colors that there are at its end)
+		shown[y][x] = dot;                               // (MAME gives a whole picture the colors that there are at its end)
 	}
 }
 
