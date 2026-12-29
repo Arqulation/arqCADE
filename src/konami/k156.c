@@ -114,6 +114,33 @@ void k156List(const uint16_t* from, unsigned far, unsigned apart, uint16_t wante
 	}
 }
 
+// Eight dots of which some are mixed, where no shadow falls; false if one does
+static inline bool eightMix(struct K054338Mix mix, const uint32_t* colors, uint32_t behind, const uint16_t* dots, const uint16_t* beneath, uint32_t* to) {
+	uint32_t front[8], back[8], both[8];
+	uint8_t one[32], two[32], out[32];
+	unsigned shadows = 0;
+	for (unsigned i = 0; i < 8; i++) {
+		unsigned const dot = dots[i], under = dot & KONAMI_MIXED ? beneath[i] : 0;
+		shadows |= (dot | under) >> KONAMI_SHADES;
+		front[i] = (dot & NUMBER) == K156_BEHIND ? behind : colors[dot & NUMBER];
+		back[i] = (under & NUMBER) == K156_BEHIND ? behind : colors[under & NUMBER];
+	}
+	if (shadows) {
+		return false;
+	}
+	memcpy(one, front, sizeof(one)), memcpy(two, back, sizeof(two));
+	uint16_t const share = mix.share, rest = mix.adds ? K054338_WHOLE : (uint16_t) (K054338_WHOLE - mix.share);
+	for (unsigned i = 0; i < 32; i++) {                                // (as k054338Mixed, for each part of each color)
+		uint16_t const part = (uint16_t) ((uint16_t) (one[i] * share + two[i] * rest + K054338_WHOLE / 2) / K054338_WHOLE);
+		out[i] = (uint8_t) (part > 255 ? 255 : part);
+	}
+	memcpy(both, out, sizeof(both));
+	for (unsigned i = 0; i < 8; i++) {
+		to[i] = dots[i] & KONAMI_MIXED ? both[i] & 0xFFFFFF : front[i];
+	}
+	return true;
+}
+
 void k156Mix(const struct KonamiPicture* p, const uint32_t* colors) {
 	struct K054338Mix const mix = k054338Mix(&k156.mixer, 1);
 	struct K054338Shadow shadows[1 + SHADOWS] = { { .around = false } };
@@ -134,6 +161,10 @@ void k156Mix(const struct KonamiPicture* p, const uint32_t* colors) {
 					for (unsigned i = 0; i < 8; i++) {
 						to[(unsigned) x + i] = eight[i] == K156_BEHIND ? behind : colors[eight[i]];
 					}
+					x += 7;
+					continue;
+				}
+				if (p->beneath && !arcMameLike && eightMix(mix, colors, behind, eight, p->beneath + first + (size_t) x, to + x)) {
 					x += 7;
 					continue;
 				}

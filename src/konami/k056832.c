@@ -258,10 +258,16 @@ static void draw(const struct K056832* k, const struct K056832Wiring* w, struct 
 		uint8_t* const marks = p->marks + first;
 		k056832Line(&r, p->top + line, dots, kind);
 		int x = 0;
-		for (; x + 8 <= p->width && !mixed; x += 8) {
-			Dots const dot = dotsLoad(dots + x), wanted = ((Dots) { 0 } + (uint16_t) kinds) >> (dotsWide(kind + x) & 15) & 1;
+		for (; x + 8 <= p->width; x += 8) {
+			Dots dot = dotsLoad(dots + x);
+			Dots const wanted = ((Dots) { 0 } + (uint16_t) kinds) >> (dotsWide(kind + x) & 15) & 1;
 			Dots const seen = (Dots) (dot != ARC_CLEAR) & (Dots) (wanted != 0);
-			dotsStore(to + x, dotsPick(seen, dot, dotsLoad(to + x)));
+			Dots const now = dotsLoad(to + x);
+			if (mixed) {
+				uint16_t* const beneath = p->beneath + first + (size_t) x;
+				dotsStore(beneath, dotsPick(seen, now, dotsLoad(beneath))), dot |= KONAMI_MIXED;
+			}
+			dotsStore(to + x, dotsPick(seen, dot, now));
 			dotsMark(marks + x, seen & mark);
 		}
 		for (; x < p->width; x++) {
