@@ -15,6 +15,7 @@
 #include "tetrisp2.h"
 #include "../ymz280b.h"
 #include "msm6295.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -93,21 +94,39 @@ static inline uint32_t within(const struct Sheet* t, uint32_t number) {
 	return number < t->count ? number : number % t->count;
 }
 
-static void mapDraw(const struct Sheet* t, const uint16_t* ram, unsigned size, unsigned columns, unsigned rows, unsigned scrollX, unsigned scrollY,
-		uint16_t pens, uint8_t bit) {
-	for (unsigned y = 0; y < hw.down; y++) {
-		unsigned const row = (y + scrollY) / size % rows, line = (y + scrollY) % size;
-		for (unsigned x = 0; x < hw.across;) {
-			unsigned const at = x + scrollX, column = at / size % columns, first = at % size;
-			const uint16_t* const tile = ram + 2 * (row * columns + column);
-			const uint8_t* const from = t->dots + within(t, tile[0]) * size * size + line * size;
-			uint16_t const color = (uint16_t) (pens + (tile[1] & 15) * 256);
-			for (unsigned i = first; i < size && x < hw.across; i++, x++) {
+// A line of the picture from a row of tiles, that begins with the row's dot 'at'. columns and size: powers of two; line: which of the tiles' own
+static void rowDraw(const struct Sheet* t, const uint16_t* row, unsigned size, unsigned columns, unsigned line, unsigned at, unsigned y, uint16_t pens,
+		uint8_t bit) {
+	for (unsigned x = 0; x < hw.across;) {
+		unsigned const now = x + at, first = now & (size - 1);
+		const uint16_t* const tile = row + 2 * (now / size & (columns - 1));
+		const uint8_t* const from = t->dots + within(t, tile[0]) * size * size + line * size;
+		uint16_t const color = (uint16_t) (pens + (tile[1] & 15) * 256);
+		for (unsigned i = first; i < size && x < hw.across;) {
+			if (i & 7 || x + 8 > hw.across) {
 				if (from[i]) {
 					maps[y][x] = (uint16_t) (color + from[i]), has[y][x] |= bit;
 				}
+				i++, x++;
+				continue;
 			}
+			uint64_t eight;
+			memcpy(&eight, from + i, sizeof(eight));
+			if (eight) {
+				Dots const dots = dotsBytes(eight), seen = (Dots) (dots != 0);
+				dotsStore(&maps[y][x], dotsPick(seen, dots + color, dotsLoad(&maps[y][x])));
+				dotsMark(&has[y][x], seen & bit);
+			}
+			i += 8, x += 8;
 		}
+	}
+}
+
+static void mapDraw(const struct Sheet* t, const uint16_t* ram, unsigned size, unsigned columns, unsigned rows, unsigned scrollX, unsigned scrollY,
+		uint16_t pens, uint8_t bit) {
+	for (unsigned y = 0; y < hw.down; y++) {
+		unsigned const down = y + scrollY;
+		rowDraw(t, ram + 2 * ((down / size & (rows - 1)) * columns), size, columns, down & (size - 1), scrollX, y, pens, bit);
 	}
 }
 
@@ -138,6 +157,10 @@ static void turningDraw(bool turned) {
 		if (turned) {
 			u += (hw.across - 1) * du, v += (hw.across - 1) * dv, du = 0 - du, dv = 0 - dv;
 		}
+		if (du == 0x10000 && !dv) {                  // neither turned nor zoomed
+			rowDraw(&hw.turning, board.turning + 2 * ((v >> 20 & 127) * 128), 16, 128, v >> 16 & 15, u >> 16, row, TURNING_PENS, TURNING_BIT);
+			continue;
+		}
 		for (unsigned x = 0; x < hw.across; x++, u += du, v += dv) {
 			const uint16_t* const tile = board.turning + 2 * ((v >> 20 & 127) * 128 + (u >> 20 & 127));
 			uint8_t const dot = hw.turning.dots[within(&hw.turning, tile[0]) * 256 + (v >> 12 & 0xF0) + (u >> 16 & 15)];
@@ -164,6 +187,16 @@ static void bodyDraw(const uint16_t* s) {
 		uint16_t* const out = bodies[y0 + j];
 		for (int i = x0 < 0 ? -x0 : 0; i < width && x0 + i < (int) hw.across; i++) {
 			int const column = left + (s[0] & 1 ? width - 1 - i : i);
+			if ((column & 7) == (s[0] & 1 ? 7 : 0) && i + 8 <= width && x0 + i + 8 <= (int) hw.across) {
+				uint64_t eight;
+				memcpy(&eight, from + (column >> 3) * 64, sizeof(eight));
+				if (eight) {
+					Dots const dots = dotsBytes(s[0] & 1 ? __builtin_bswap64(eight) : eight), there = dotsLoad(out + x0 + i);
+					dotsStore(out + x0 + i, dotsPick((Dots) (dots != 0) & (Dots) ((there & 0xFF) == 0), dots | (uint16_t) color, there));
+				}
+				i += 7;
+				continue;
+			}
 			uint8_t const dot = from[(column >> 3) * 64 + (column & 7)];
 			if (dot && !(out[x0 + i] & 0xFF)) {          // (the first of the list is on top)
 				out[x0 + i] = (uint16_t) (color | dot);
@@ -223,6 +256,18 @@ static void show(void) {
 	for (unsigned y = 0; y < hw.down; y++) {
 		uint32_t* const out = arcPicture + (turned ? hw.down - 1 - y : y) * (unsigned) arcOutput.width;
 		for (unsigned x = 0; x < hw.across; x++) {
+			if (!(x & 7) && x + 8 <= hw.across) {        // eight dots without a sprite, as most are
+				uint64_t eight[2];
+				memcpy(eight, &bodies[y][x], sizeof(eight));
+				if (!(eight[0] | eight[1])) {
+					uint32_t* const to = out + (mirrored ? hw.across - 8 - x : x);
+					for (unsigned i = 0; i < 8; i++) {
+						to[mirrored ? 7 - i : i] = hues[maps[y][x + i]];
+					}
+					x += 7;
+					continue;
+				}
+			}
 			unsigned const body = bodies[y][x];
 			bool const seen = body & 0xFF && !(behind[body >> 12] >> has[y][x] & 1);
 			out[mirrored ? hw.across - 1 - x : x] = hues[seen ? body & 0xFFF : maps[y][x]];
