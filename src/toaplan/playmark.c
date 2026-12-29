@@ -13,6 +13,7 @@
 #include "../pic16c5x.h"
 #include "pichex.h"
 #include "plain.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -296,6 +297,12 @@ static void pictureDraw(struct ArcCanvas* c) {
 		unsigned const row = ((y + above) & 511) << half;
 		for (unsigned x = 0; x < WIDTH && row < SIDE; x++) {
 			unsigned const column = ((x + left) & 511) << half;
+			if (!half && x + 8 <= WIDTH && column + 8 <= SIDE) {
+				Dots const eight = dotsLoad(&picture[row * SIDE + column]) & 0xFF;
+				dotsStore(&c->dots[y * WIDTH + x], dotsPick((Dots) (eight != 0), eight | 0x100, (Dots) { 0 } + (uint16_t) ARC_CLEAR));
+				x += 7;
+				continue;
+			}
 			uint8_t const dot = column < SIDE ? (uint8_t) picture[row * SIDE + column] : 0;
 			c->dots[y * WIDTH + x] = dot ? 0x100 | dot : ARC_CLEAR;
 		}
@@ -351,6 +358,21 @@ static void draw(void) {
 	layerDraw(&c[TEXT], TEXT);
 	spritesDraw(&c[SPRITES]);
 	for (int i = 0; i < WIDTH * m->height; i++) {
+		if (!(i & 7) && i + 8 <= WIDTH * m->height) {  // eight dots without a sprite, as most are
+			uint64_t sprites8[2];
+			memcpy(sprites8, &dots[SPRITES][i], sizeof(sprites8));
+			if ((sprites8[0] & sprites8[1]) == ARC_CLEAR * UINT64_C(0x0001000100010001)) {
+				Dots const front = dotsLoad(&dots[FRONT][i]), text = dotsLoad(&dots[TEXT][i]);
+				Dots const under = dotsPick((Dots) (front != (uint16_t) ARC_CLEAR), front, dotsLoad(&dots[BACK][i]));
+				uint16_t seen[8];
+				dotsStore(seen, dotsPick((Dots) (text != (uint16_t) ARC_CLEAR), text, under));
+				for (int k = 0; k < 8; k++) {
+					arcPicture[i + k] = colors[seen[k] % COLORS];
+				}
+				i += 7;
+				continue;
+			}
+		}
 		uint16_t const front = dots[FRONT][i], text = dots[TEXT][i], sprite = dots[SPRITES][i];
 		bool const under = m->kind == EXCELSR && text != ARC_CLEAR;
 		unsigned const covered = 1u | (front != ARC_CLEAR ? 2 : 0) | (under ? 4 : 0);
