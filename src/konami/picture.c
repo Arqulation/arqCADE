@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "picture.h"
+#include "../simd.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +80,33 @@ static inline void dotDraw(const struct KonamiStamp* s, unsigned dot, uint16_t* 
 	}
 }
 
+// The same for eight dots
+static inline void dotsDraw(const struct KonamiStamp* s, Dots dots, uint16_t* to, uint8_t* mark) {
+	typedef uint8_t Bytes __attribute__((vector_size(8)));
+	uint64_t some[2];
+	memcpy(some, &dots, sizeof(some));
+	if (!(some[0] | some[1])) {
+		return;
+	}
+	Dots const none = { 0 }, there = (Dots) (dots != 0), now = dotsLoad(to), drawn = dots + (uint16_t) s->color;
+	Dots const casts = s->kind == KONAMI_OPAQUE ? none : s->all ? there : there & (Dots) (dots == s->last), solid = there & ~casts;
+	if (s->plain) {
+		dotsStore(to, dotsPick(solid, drawn, now | (casts & s->shade)));
+		return;
+	}
+	uint32_t const under = s->under | 1u << KONAMI_SPRITE;
+	uint16_t const either = KONAMI_DARK | KONAMI_BRIGHT;
+	Dots const marks = dotsTurned(mark, false), by = marks & 15;
+	Dots const sums = dotsPick((Dots) ((marks & 16) != 0), (none + (uint16_t) (under >> 16)) >> by, (none + (uint16_t) under) >> by);
+	Dots const seen = (Dots) ((sums & 1) == 0), shades = now & either;
+	Dots const shaded = shades & (Dots) ((marks & KONAMI_SHADED_FAR) == KONAMI_SHADED_FAR);
+	Dots const falls = casts & seen & (Dots) ((marks & KONAMI_SHADED) == 0);
+	Dots const result = dotsPick(solid & seen, drawn | shaded, now | (falls & (Dots) (shades == 0) & s->shade));
+	dotsStore(to, result);
+	Bytes const after = __builtin_convertvector(dotsPick(solid, none + KONAMI_SPRITE, marks | (falls & (uint16_t) (s->kind << 6))), Bytes);
+	memcpy(mark, &after, sizeof(after));
+}
+
 void konamiStamp(struct KonamiPicture* p, const struct KonamiClip* c, const struct KonamiStamp* s, int x, int y, int width, int height) {
 	if (width < 1 || height < 1 || x >= c->right || y >= c->bottom || x + width <= c->left || y + height <= c->top) {
 		return;
@@ -93,9 +121,15 @@ void konamiStamp(struct KonamiPicture* p, const struct KonamiClip* c, const stru
 		uint16_t* to = p->dots + at;
 		uint8_t* mark = p->marks + at;
 		const uint8_t* const from = s->dots + columns * line;
-		int32_t place = (s->turnX ? width - 1 - fromX : fromX) * stepX;
+		int column = fromX;
+		if (width == columns) {
+			for (; column + 8 <= toX; column += 8, to += 8, mark += 8) {
+				dotsDraw(s, dotsTurned(from + (s->turnX ? columns - 8 - column : column), s->turnX), to, mark);
+			}
+		}
+		int32_t place = (s->turnX ? width - 1 - column : column) * stepX;
 		int32_t const step = s->turnX ? -stepX : stepX;
-		for (int column = fromX; column < toX; column++, place += step) {
+		for (; column < toX; column++, place += step) {
 			dotDraw(s, from[place >> 16], to++, mark++);
 		}
 	}

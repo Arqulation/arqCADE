@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "k156.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -124,6 +125,19 @@ void k156Mix(const struct KonamiPicture* p, const uint32_t* colors) {
 		size_t const first = (size_t) y * (size_t) p->width;
 		uint32_t* const to = arcPicture + first;
 		for (int x = 0; x < p->width; x++) {
+			if (!(x & 7) && x + 8 <= p->width) {               // mostly nothing is mixed, and no shadow falls
+				const uint16_t* const eight = p->dots + first + (size_t) x;
+				Dots const more = dotsLoad(eight) & (uint16_t) ~NUMBER;
+				uint64_t some[2];
+				memcpy(some, &more, sizeof(some));
+				if (!(some[0] | some[1])) {
+					for (unsigned i = 0; i < 8; i++) {
+						to[(unsigned) x + i] = eight[i] == K156_BEHIND ? behind : colors[eight[i]];
+					}
+					x += 7;
+					continue;
+				}
+			}
 			unsigned const dot = p->dots[first + (size_t) x], shadow = dot >> KONAMI_SHADES;
 			uint32_t color = (dot & NUMBER) == K156_BEHIND ? behind : colors[dot & NUMBER];
 			if (dot & KONAMI_MIXED) {
