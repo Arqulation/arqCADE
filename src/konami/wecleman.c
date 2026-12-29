@@ -427,6 +427,11 @@ static void rowDraw(uint32_t* to, unsigned x, unsigned y, unsigned columns, uint
 	for (int left = -(int) (x % 8); left < WIDTH; left += 8, column++) {
 		unsigned const tile = at(column % columns, y / 8), color = tileColor(tile);
 		const uint8_t* const dots = hw.tiles + (tile & 0xFFF) * 64 + y % 8 * 8;
+		uint64_t eight;
+		memcpy(&eight, dots, sizeof(eight));
+		if (!eight) {                                 // (many are clear)
+			continue;
+		}
 		for (int i = left < 0 ? -left : 0; i < 8 && left + i < WIDTH; i++) {
 			if (dots[i]) {
 				to[left + i] = inks[color + dots[i]];
