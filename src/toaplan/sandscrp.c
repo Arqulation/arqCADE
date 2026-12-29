@@ -14,6 +14,7 @@
 #include "pandora.h"
 #include "side.h"
 #include "view2.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -176,8 +177,16 @@ static void show(void) {
 		const uint8_t* const sprite = pandora.dots[pandora.seen] + (y + TOP) * PANDORA_SIDE;
 		uint32_t* const out = arcPicture + y * WIDTH;
 		view2Line(&maps, &hw.maps, y, WIDTH, dots, front);
+		uint16_t words[WIDTH];
+		for (int x = 0; x < WIDTH; x += 8) {
+			Dots const own = dotsWide(sprite + x), above = (Dots) (own != 0) & (Dots) (dotsWide(front + x) < IN_FRONT);
+			dotsStore(words + x, dotsPick(above, own, dotsLoad(dots + x)) & (COLORS - 1));
+		}
 		for (int x = 0; x < WIDTH; x++) {
-			out[x] = colorOf(board.color[(sprite[x] && front[x] < IN_FRONT ? sprite[x] : dots[x]) % COLORS]);
+			words[x] = board.color[words[x]];
+		}
+		for (int x = 0; x < WIDTH; x++) {
+			out[x] = colorOf(words[x]);
 		}
 	}
 }
