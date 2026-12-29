@@ -10,32 +10,34 @@
 
 #include <string.h>
 
+#define INTO inline __attribute__((always_inline))
+
 // The status register. The bits that nothing is behind read as ones.
 enum { OVERFLOWS = 0x8000, SATURATES = 0x4000, MASKED = 0x2000, POINTER = 0x0100, PAGE = 0x0001, ONES = 0x1EFE };
 enum { VECTOR = 2, INTERRUPT_CYCLES = 3, COUNTS = 0x01FF };  // (the auxiliary registers count in their lower nine bits)
 
-static void push(struct Tms32010* p, const struct Tms32010Bus* b, uint16_t x) {
+static INTO void push(struct Tms32010* p, const struct Tms32010Bus* b, uint16_t x) {
 	p->stack[0] = p->stack[1], p->stack[1] = p->stack[2], p->stack[2] = p->stack[3], p->stack[3] = x & b->mask;
 }
 
-static uint16_t pull(struct Tms32010* p) {
+static INTO uint16_t pull(struct Tms32010* p) {
 	uint16_t const x = p->stack[3];
 	p->stack[3] = p->stack[2], p->stack[2] = p->stack[1], p->stack[1] = p->stack[0];
 	return x;
 }
 
-static uint16_t* pointer(struct Tms32010* p) {
+static INTO uint16_t* pointer(struct Tms32010* p) {
 	return &p->ar[p->status & POINTER ? 1 : 0];
 }
 
-static void counts(struct Tms32010* p, int by) {
+static INTO void counts(struct Tms32010* p, int by) {
 	uint16_t* const ar = pointer(p);
 	*ar = (uint16_t) ((*ar & ~COUNTS) | ((*ar + by) & COUNTS));
 }
 
 // The address that an instruction names: a place in the page, or where an auxiliary register points. This is counted on after that, and the
 // other may take its place (unless next is false).
-static unsigned address(struct Tms32010* p, unsigned op, unsigned page, bool next) {
+static INTO unsigned address(struct Tms32010* p, unsigned op, unsigned page, bool next) {
 	if (!(op & 0x80)) {
 		return page << 7 | (op & 0x7F);
 	}
@@ -49,25 +51,25 @@ static unsigned address(struct Tms32010* p, unsigned op, unsigned page, bool nex
 	return at;
 }
 
-static uint16_t get(const struct Tms32010* p, const struct Tms32010Bus* b, unsigned at) {
+static INTO uint16_t get(const struct Tms32010* p, const struct Tms32010Bus* b, unsigned at) {
 	return at < b->words ? p->ram[at] : 0;
 }
 
-static void put(struct Tms32010* p, const struct Tms32010Bus* b, unsigned at, uint16_t data) {
+static INTO void put(struct Tms32010* p, const struct Tms32010Bus* b, unsigned at, uint16_t data) {
 	if (at < b->words) {
 		p->ram[at] = data;
 	}
 }
 
-static uint16_t fetch(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
+static INTO uint16_t fetch(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
 	return get(p, b, address(p, op, p->status & PAGE, true));
 }
 
-static void store(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op, uint16_t data) {
+static INTO void store(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op, uint16_t data) {
 	put(p, b, address(p, op, p->status & PAGE, true), data);
 }
 
-static void sum(struct Tms32010* p, uint32_t result, bool over) {
+static INTO void sum(struct Tms32010* p, uint32_t result, bool over) {
 	if (over) {
 		p->status |= OVERFLOWS;
 		result = !(p->status & SATURATES) ? result : p->acc >> 31 ? 0x80000000 : 0x7FFFFFFF;
@@ -75,22 +77,22 @@ static void sum(struct Tms32010* p, uint32_t result, bool over) {
 	p->acc = result;
 }
 
-static void add(struct Tms32010* p, uint32_t x) {
+static INTO void add(struct Tms32010* p, uint32_t x) {
 	uint32_t const y = p->acc + x;
 	sum(p, y, (~(p->acc ^ x) & (p->acc ^ y)) >> 31);
 }
 
-static void subtract(struct Tms32010* p, uint32_t x) {
+static INTO void subtract(struct Tms32010* p, uint32_t x) {
 	uint32_t const y = p->acc - x;
 	sum(p, y, ((p->acc ^ x) & (p->acc ^ y)) >> 31);
 }
 
-static uint32_t shifted(uint16_t x, unsigned by) {
+static INTO uint32_t shifted(uint16_t x, unsigned by) {
 	return (uint32_t) (int32_t) (int16_t) x << by;
 }
 
 // To its upper half. MAME sees an overflow whenever the sum is negative and what was there wasn't, and saturates the upper half alone.
-static void addHigh(struct Tms32010* p, uint16_t x) {
+static INTO void addHigh(struct Tms32010* p, uint16_t x) {
 	if (!arcMameLike) {
 		add(p, (uint32_t) x << 16);
 		return;
@@ -102,7 +104,7 @@ static void addHigh(struct Tms32010* p, uint16_t x) {
 }
 
 // A step of a division
-static void divide(struct Tms32010* p, uint16_t x) {
+static INTO void divide(struct Tms32010* p, uint16_t x) {
 	uint32_t const by = (uint32_t) x << 15, y = p->acc - by;
 	if (!arcMameLike && ((p->acc ^ by) & (p->acc ^ y)) >> 31) {  // (MAME's test is never true)
 		p->status |= OVERFLOWS;
@@ -110,17 +112,17 @@ static void divide(struct Tms32010* p, uint16_t x) {
 	p->acc = y >> 31 ? p->acc << 1 : (y << 1) + 1;
 }
 
-static uint32_t multiplied(uint16_t x, uint16_t y) {
+static INTO uint32_t multiplied(uint16_t x, uint16_t y) {
 	uint32_t const z = (uint32_t) ((int16_t) x * (int16_t) y);
 	return z == 0x40000000 ? 0xC0000000 : z;  // (the one product that the multiplier has no room for)
 }
 
-static unsigned branch(struct Tms32010* p, const struct Tms32010Bus* b, bool takes) {
+static INTO unsigned branch(struct Tms32010* p, const struct Tms32010Bus* b, bool takes) {
 	p->pc = takes ? b->program[p->pc & b->mask] : p->pc + 1;
 	return takes || !arcMameLike ? 2 : 1;  // (it reads both of its words in any case: two cycles. MAME has one where it doesn't branch)
 }
 
-static unsigned branches(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
+static INTO unsigned branches(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
 	int32_t const acc = (int32_t) p->acc;
 	bool takes;
 	switch (op >> 8) {
@@ -157,7 +159,7 @@ static unsigned branches(struct Tms32010* p, const struct Tms32010Bus* b, unsign
 }
 
 // Those without an operand
-static unsigned plain(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
+static INTO unsigned plain(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
 	switch (op & 0x1F) {
 	case 0x01:
 		p->status |= MASKED;
@@ -208,7 +210,7 @@ static unsigned plain(struct Tms32010* p, const struct Tms32010Bus* b, unsigned 
 	}
 }
 
-static unsigned moves(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
+static INTO unsigned moves(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
 	unsigned at;
 	switch (op >> 8) {
 	case 0x60:
@@ -304,10 +306,8 @@ static unsigned moves(struct Tms32010* p, const struct Tms32010Bus* b, unsigned 
 	}
 }
 
-static unsigned step(struct Tms32010* p, const struct Tms32010Bus* b) {
-	unsigned const op = b->program[p->pc & b->mask], by = op >> 8 & 15;
-	p->pc = (p->pc + 1) & b->mask;
-	p->puts = 0;
+static INTO unsigned doneBy(struct Tms32010* p, const struct Tms32010Bus* b, unsigned op) {
+	unsigned const by = op >> 8 & 15;
 	switch (op >> 12) {
 	case 0x0:
 		add(p, shifted(fetch(p, b, op), by));
@@ -354,6 +354,25 @@ static unsigned step(struct Tms32010* p, const struct Tms32010Bus* b) {
 	default:
 		return 1;
 	}
+}
+
+// One place for each upper byte: what doneBy asks of it is settled when this is compiled
+static INTO unsigned step(struct Tms32010* p, const struct Tms32010Bus* b) {
+	unsigned const op = b->program[p->pc & b->mask], low = op & 0xFF;
+	p->pc = (p->pc + 1) & b->mask;
+	p->puts = 0;
+#define ONE(n) case (n): return doneBy(p, b, (n) << 8 | low);
+#define FOUR(n) ONE(n) ONE((n) + 1) ONE((n) + 2) ONE((n) + 3)
+#define SIXTEEN(n) FOUR(n) FOUR((n) + 4) FOUR((n) + 8) FOUR((n) + 12)
+#define ALL(n) SIXTEEN(n) SIXTEEN((n) + 16) SIXTEEN((n) + 32) SIXTEEN((n) + 48)
+	switch (op >> 8) {
+	ALL(0) ALL(64) ALL(128) ALL(192)
+	default: return 1;
+	}
+#undef ONE
+#undef FOUR
+#undef SIXTEEN
+#undef ALL
 }
 
 void tms32010Run(struct Tms32010* p, const struct Tms32010Bus* b, int64_t until) {
