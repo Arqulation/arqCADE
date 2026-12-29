@@ -11,6 +11,7 @@
 #include "cybertnk.h"
 #include "../tiles.h"
 #include "../y8950.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -178,27 +179,42 @@ static void roadDraw(uint16_t* dots, unsigned front) {
 		const uint16_t* const r = &board.road[y * 4];
 		const uint8_t* const line = hw.road + r[2] % ROAD_LINES * 512;
 		unsigned const pens = ROAD_COLORS + (r[1] & 0x3F) * 16;
-		if ((r[1] & 0x80) != front) {
+		if ((r[1] & 0x80) != front || r[0] >= 1024) {
 			continue;
 		}
-		for (unsigned x = 0; x < WIDTH && x + r[0] < 1024; x++) {
-			unsigned const at = x + r[0], dot = line[at >> 1] >> (at & 1 ? 0 : 4) & 15;
-			dots[y * WIDTH + x] = dot ? (uint16_t) (pens | dot) : dots[y * WIDTH + x];
+		unsigned const first = r[0] & ~7u, inside = r[0] & 7, count = 1024u - r[0] < WIDTH ? 1024u - r[0] : WIDTH;
+		uint16_t room[WIDTH + 16];                 // 0 for a clear dot
+		for (unsigned at = 0; at < inside + count; at += 8) {
+			Dots const eight = dotsOf(dotsInOrder(line + (first + at) / 2), false);
+			dotsStore(room + at, (Dots) (eight != 0) & (eight | (uint16_t) pens));
+		}
+		uint16_t* const to = dots + y * WIDTH;
+		unsigned x = 0;
+		for (; x + 8 <= count; x += 8) {
+			Dots const eight = dotsLoad(room + inside + x);
+			dotsStore(to + x, dotsPick((Dots) (eight != 0), eight, dotsLoad(to + x)));
+		}
+		for (; x < count; x++) {
+			to[x] = room[inside + x] ? room[inside + x] : to[x];
 		}
 	}
 }
 
-// One line of an object. Its size counts in 128ths: each step moves so far to the right, and past 256 of them the same dot comes once more, so that
-// from 129 on it grows.
-static void objectLine(uint16_t* out, uint32_t from, unsigned dots, int x, unsigned size, bool flip, unsigned pens) {
-	unsigned rest = 0;
+// An object's zoom leaves out dots or shows them again, in the same places on each of its lines: which of a group of eight dots goes where
+struct Steps {
+	unsigned count;                                // of the groups that are seen
+	uint16_t end[16];                              // each group's: its last step's place, and one
+	struct { uint16_t x; uint8_t shift; } step[128 + 512 + WIDTH + 8];
+};
+
+static void stepsMake(struct Steps* s, unsigned dots, int x, unsigned size, bool flip) {
+	unsigned rest = 0, n = 0;
+	s->count = 0;
 	for (unsigned i = 0; i < dots && x < WIDTH;) {
-		unsigned const at = flip ? dots - 1 - i : i;
-		const uint8_t* const eight = hw.objects + (from + at / 8) % (OBJECT_ROM / 4) * 4;
-		unsigned const dot = at & 4 ? eight[at & 3] & 15 : eight[at & 3] >> 4;
-		if (dot && x >= 0) {
-			out[x] = (uint16_t) (pens | dot);
+		if (x >= 0) {
+			s->step[n].x = (uint16_t) x, s->step[n].shift = (uint8_t) (8 * ((flip ? 7 - i : i) & 7)), n++;
 		}
+		s->count = i / 8 + 1, s->end[i / 8] = (uint16_t) n;
 		rest += size;
 		if (rest >= 0x100) {
 			x++, rest -= 0x100;
@@ -208,16 +224,35 @@ static void objectLine(uint16_t* out, uint32_t from, unsigned dots, int x, unsig
 	}
 }
 
+static void objectLine(uint16_t* out, uint32_t from, unsigned groups, const struct Steps* s, bool flip, unsigned pens) {
+	for (unsigned g = 0, n = 0; g < s->count; n = s->end[g++]) {
+		const uint8_t* const at = hw.objects + (from + (flip ? groups - 1 - g : g)) % (OBJECT_ROM / 4) * 4;
+		uint32_t const pairs = at[0] | (uint32_t) at[1] << 8 | (uint32_t) at[2] << 16 | (uint32_t) at[3] << 24;
+		if (!pairs) {
+			continue;
+		}
+		uint64_t const eight = (pairs >> 4 & 0x0F0F0F0F) | (uint64_t) (pairs & 0x0F0F0F0F) << 32;
+		for (unsigned i = n; i < s->end[g]; i++) {
+			unsigned const dot = eight >> s->step[i].shift & 15;
+			out[s->step[i].x] = dot ? (uint16_t) (pens | dot) : out[s->step[i].x];
+		}
+	}
+}
+
 static void objectsDraw(uint16_t* dots) {
+	static struct Steps steps;
 	for (const uint16_t* o = board.objects; o < board.objects + OBJECTS / 2; o += 8) {
 		int const left = (int) (o[5] & 0x3FF) - (int) (o[5] & 0x200) * 2, high = (o[4] & 0xFF) + 1;
 		int y = (int) (o[2] & 0x1FF) - (int) (o[2] & 0x100) * 2;
 		uint32_t from = (o[0] & 7u) << 16 | o[1];
 		unsigned const groups = (o[6] & 15) + 1u, size = o[6] >> 8;
 		unsigned rest = 0;
+		if (o[0] & 8) {
+			stepsMake(&steps, groups * 8, left, size, o[5] & 0x8000);
+		}
 		for (int line = 0; o[0] & 8 && line < high && y < HEIGHT;) {
 			if (y >= 0) {
-				objectLine(dots + y * WIDTH, from, groups * 8, left, size, o[5] & 0x8000, (o[0] >> 8) << 4);
+				objectLine(dots + y * WIDTH, from, groups, &steps, o[5] & 0x8000, (o[0] >> 8) << 4);
 			}
 			rest += size;
 			if (rest >= 0x100) {
