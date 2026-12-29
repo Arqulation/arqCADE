@@ -11,6 +11,7 @@
 #include "edevices.h"
 #include "../eeprom.h"
 #include "../oki6295.h"
+#include "../simd.h"
 #include "../tiles.h"
 
 #include <stddef.h>
@@ -189,21 +190,37 @@ static void layer(enum Layer n) {
 		unsigned x = hw.is->left + (letters ? control[0] + 15u : scroll[control[6] & lines[n] ? line : 0] + 18u - n);
 		uint16_t* const to = hw.dots + y * width;
 		uint8_t* const depth = hw.depth + y * width;
-		for (unsigned i = 0; i < width; i++, x++) {
-			unsigned const column = x >> shift & (columns - 1), code = map[letters ? row * columns + column : column * rows + row];
-			unsigned const dot = tiles->dots[(((code & 0x1FFF) % tiles->count) << 2 * shift) + ((line & dotMask) << shift) + (x & dotMask)];
-			if (dot || n == BACK) {
-				to[i] = (uint16_t) (n * 128 + (code >> 13) * 16 + dot), depth[i] |= marks[n];
+		uint16_t room[SPAN + 2 * 16];              // whole tiles, 0 for a clear dot
+		unsigned const inside = x & dotMask;
+		for (unsigned at = 0; at < inside + width; at += dotMask + 1) {
+			unsigned const column = (x + at) >> shift & (columns - 1), code = map[letters ? row * columns + column : column * rows + row];
+			const uint8_t* const from = tiles->dots + (((code & 0x1FFF) % tiles->count) << 2 * shift) + ((line & dotMask) << shift);
+			uint16_t const color = (uint16_t) (n * 128 + (code >> 13) * 16);
+			for (unsigned i = 0; i <= dotMask; i += 8) {
+				Dots const dots = dotsWide(from + i);
+				dotsStore(room + at + i, n == BACK ? dots + color : (Dots) (dots != 0) & (dots + color));
 			}
 		}
+		dotsTake(to, depth, room + inside, (int) width, n == BACK, marks[n]);
 	}
 }
 
 // An object is seen where nothing deeper than its number has been drawn. Later ones in the list are in front of the others, and what is behind a layer
 // still hides those behind itself.
+enum { TAKEN = 0x80 };
+
+static inline void objectEight(const uint8_t* from, bool flip, uint16_t color, uint16_t deepest, uint16_t* to, uint8_t* depth) {
+	uint64_t any;
+	memcpy(&any, from, sizeof(any));
+	if (any) {
+		Dots const dots = dotsTurned(from, flip), seen = (Dots) (dots != 0);
+		dotsStore(to, dotsPick(seen & (Dots) (dotsWide(depth) <= deepest), dots + color, dotsLoad(to)));
+		dotsMark(depth, seen & TAKEN);
+	}
+}
+
 static void object(const uint16_t* o) {
 	static uint8_t const depths[4] = { 2, 4, 12, 14 };
-	enum { TAKEN = 0x80 };
 	unsigned const deepest = hw.is->wide ? o[1] >> 10 & 15 : depths[o[1] >> 4 & 3], width = hw.is->right - hw.is->left;
 	unsigned const color = OBJECT_COLORS + (o[1] & 15u) * (hw.is->wide ? 64 : 16);
 	bool const flip = o[1] >> 9 & 1;
@@ -213,6 +230,12 @@ static void object(const uint16_t* o) {
 		for (int y = top + (int) line - 512; y <= top + (int) line; y += 512) {
 			for (int i = 0; y >= 0 && y < HEIGHT && i < 32; i++) {
 				int const x = left + (i & 15) - (i & 16 ? 1024 : 0);
+				if (!(i & 7) && x >= 0 && x + 8 <= (int) width) {
+					unsigned const place = (unsigned) y * width + (unsigned) x;
+					objectEight(from + ((i & 8) ^ (flip ? 8 : 0)), flip, (uint16_t) color, (uint16_t) deepest, hw.dots + place, hw.depth + place);
+					i += 7;
+					continue;
+				}
 				unsigned const dot = from[(i & 15) ^ (flip ? 15 : 0)];
 				if (dot && x >= 0 && x < (int) width) {
 					uint8_t* const depth = &hw.depth[(unsigned) y * width + (unsigned) x];
@@ -241,14 +264,14 @@ static void show(void) {
 		}
 	}
 	float const light = (float) (board.light / 255.0);
+	uint8_t levels[32];
+	for (unsigned five = 0; five < 32; five++) {
+		unsigned const level = five << 3 | five >> 2;
+		levels[five] = (uint8_t) (hw.is->wide ? (unsigned) ((float) level * light) : level);
+	}
 	for (unsigned i = 0; i < COLORS; i++) {
 		unsigned const color = board.ram[COLOR_RAM / 2 + i];
-		uint32_t shade = 0;
-		for (unsigned c = 0; c < 3; c++) {
-			unsigned const five = color >> c * 5 & 31, level = five << 3 | five >> 2;
-			shade = shade << 8 | (hw.is->wide ? (unsigned) ((float) level * light) : level);
-		}
-		hw.shades[i] = shade;
+		hw.shades[i] = (uint32_t) levels[color & 31] << 16 | (uint32_t) levels[color >> 5 & 31] << 8 | levels[color >> 10 & 31];
 	}
 	for (unsigned i = 0; i < width * HEIGHT; i++) {
 		arcPicture[i] = hw.shades[hw.dots[i] & (COLORS - 1)];
