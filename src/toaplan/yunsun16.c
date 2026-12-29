@@ -10,6 +10,7 @@
 
 #include "yunsun16.h"
 #include "plain.h"
+#include "../simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -74,15 +75,14 @@ static void out(uint16_t port, uint8_t data) {
 
 static void mapDraw(struct ArcCanvas* c, unsigned layer, bool behind) {
 	unsigned const x = (unsigned) hw.left + (layer ? 0x38 : 0x34) + board.scroll[layer][0], y = 0x10u + board.scroll[layer][1];
-	uint16_t pens[256];
+	static uint16_t pens[16][256];
+	for (unsigned i = 0; i < 16 * 256; i++) {
+		pens[i >> 8][i & 0xFF] = !behind && (i & 0xFF) == CLEAR_PEN ? ARC_CLEAR : (uint16_t) (TILE_COLORS + i);
+	}
 	for (int top = -(int) (y % 16), row = (int) (y / 16); top < HEIGHT; top += 16, row++) {
 		for (int left = -(int) (x % 16), column = (int) (x / 16); left < c->width; left += 16, column++) {
 			const uint16_t* const cell = board.map[layer] + 2 * ((row & 0x30) << 6 | (column & 0x3F) << 4 | (row & 0xF));  // (columns of 16 tiles)
-			for (unsigned i = 0; i < 256; i++) {
-				pens[i] = (uint16_t) (TILE_COLORS + (cell[1] & 15) * 256 + i);
-			}
-			pens[CLEAR_PEN] = behind ? pens[CLEAR_PEN] : ARC_CLEAR;
-			arcDraw(c, &hw.tiles, cell[0], pens, cell[1] & 0x20, false, left, top);
+			arcDraw(c, &hw.tiles, cell[0], pens[cell[1] & 15], cell[1] & 0x20, false, left, top);
 		}
 	}
 }
@@ -112,10 +112,16 @@ static void draw(void) {
 		}
 		arcDraw(&sprites, &hw.sprites, s[2], pens, s[3] & 0x20, s[3] & 0x40, s[0] - 0x40 - hw.left, s[1] - 0x0F);
 	}
-	for (int i = 0; i < arcOutput.width * HEIGHT; i++) {
-		uint16_t const near = frontDots[i], far = backDots[i], own = spriteDots[i];
-		bool const hidden = sprite == 1 ? near != ARC_CLEAR || (far & 0xFF) != CLEAR_PEN : sprite == 2 && near != ARC_CLEAR;
-		arcPicture[i] = colors[(own != ARC_CLEAR && !hidden ? own : near != ARC_CLEAR ? near : far) % COLORS];
+	_Static_assert(HEIGHT % 8 == 0, "eight dots at a time");
+	uint16_t const byNear = sprite == 1 || sprite == 2 ? 0xFFFF : 0, byFar = sprite == 1 ? 0xFFFF : 0, clear = ARC_CLEAR;  // what hides the sprites
+	for (int i = 0; i < arcOutput.width * HEIGHT; i += 8) {
+		Dots const near = dotsLoad(frontDots + i), far = dotsLoad(backDots + i), own = dotsLoad(spriteDots + i), isNear = (Dots) (near != clear);
+		Dots const hidden = (isNear & byNear) | ((Dots) ((far & 0xFF) != CLEAR_PEN) & byFar);
+		uint16_t seen[8];
+		dotsStore(seen, dotsPick((Dots) (own != clear) & ~hidden, own, dotsPick(isNear, near, far)) & (COLORS - 1));
+		for (int k = 0; k < 8; k++) {
+			arcPicture[i + k] = colors[seen[k]];
+		}
 	}
 }
 
