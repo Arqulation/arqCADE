@@ -5,7 +5,7 @@
  *
  * After MAME's devices/cpu/tms320c1x/tms320c1x.cpp (BSD-3-Clause), and Texas Instruments' TMS32010 user's guide. */
 
-#include "tms32010.h"
+#include "tms32010jit.h"
 #include "board.h"
 
 #include <string.h>
@@ -381,6 +381,9 @@ void tms32010Run(struct Tms32010* p, const struct Tms32010Bus* b, int64_t until)
 		return;
 	}
 	for (p->stops = 0; p->clock < until && !p->stops;) {
+		if (!p->asks && tms32010JitRun(p, b, until)) {
+			continue;
+		}
 		if (p->asks && !p->puts && !(p->status & MASKED)) {
 			p->asks = 0;
 			p->status |= MASKED;
@@ -400,10 +403,12 @@ void tms32010Reset(struct Tms32010* p) {
 void tms32010Power(struct Tms32010* p) {
 	memset(p, 0, sizeof(*p));
 	tms32010Reset(p);
+	tms32010JitForget();
 }
 
 void tms32010Loaded(struct Tms32010* p) {
 	p->clock = p->clock < -100000000 || p->clock > 100000000 ? 0 : p->clock;
+	tms32010JitForget();
 	p->status |= ONES;
 	p->asks &= 1, p->puts &= 1, p->held &= 1, p->stops = 0;
 }
