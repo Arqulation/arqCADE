@@ -53,8 +53,11 @@ static const uint32_t* ports[PORTS];
 
 // --- The sound board ---
 
+static int64_t chipDue;                // up to where the BSMT2000 has been put off
+
 static void audioTo(int64_t ticks) {
 	int64_t const until = arcCycles(&board.audioClock, (uint64_t) ticks), chipUntil = arcCycles(&board.chipClock, (uint64_t) ticks);
+	chipDue = board.bsmt.chip.clock;
 	for (int64_t left = until - board.z80.clock; left > 0; left = until - board.z80.clock) {
 		int64_t next = board.z80.clock + (left < SLICE ? left : SLICE);
 		if (board.z80.clock >= board.beatAt) {
@@ -64,7 +67,10 @@ static void audioTo(int64_t ticks) {
 		next = board.beatAt < next ? board.beatAt : next;
 		arcZ80Run(&board.z80, &z80Bus, next);
 		int64_t const behind = chipUntil - (until - board.z80.clock);
-		bsmt2000Run(&board.bsmt, &stream, behind < chipUntil ? behind : chipUntil);
+		chipDue = behind < chipUntil ? behind : chipUntil;
+		if (board.bsmt.waits) {            // else the Z80 can't tell when the chip does what: it is put off to the next write, or to the end
+			bsmt2000Run(&board.bsmt, &stream, chipDue);
+		}
 	}
 	bsmt2000Run(&board.bsmt, &stream, chipUntil);
 }
@@ -81,11 +87,13 @@ static uint8_t audioIn(uint16_t port) {
 
 static void audioOut(uint16_t port, uint8_t data) {
 	if (port < 0x8000) {
+		bsmt2000Run(&board.bsmt, &stream, chipDue);
 		bsmt2000Write(&board.bsmt, (uint8_t) (port >> 8), (uint16_t) (port << 8 | data));
 	} else if (port == 0x8000) {
 		board.toMain = data, board.toMainWaits = 1;
 	} else if (port == 0x8002) {
 		if (~board.beatControl & data & 0x80) {
+			bsmt2000Run(&board.bsmt, &stream, chipDue);
 			bsmt2000Reset(&board.bsmt);
 		}
 		board.z80.irq = 0, board.beatControl = data;

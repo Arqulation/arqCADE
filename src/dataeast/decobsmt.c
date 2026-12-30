@@ -92,7 +92,13 @@ static bool chipBio(void) {
 	return side.waits;
 }
 
-static struct Tms32010Bus const chipBus = { .mask = OWN_WORDS - 1, .words = 256, .in = chipIn, .out = chipOut, .bio = chipBio };
+static struct Tms32010Bus chipBus = { .mask = OWN_WORDS - 1, .words = 256, .in = chipIn, .out = chipOut, .bio = chipBio };
+
+static int64_t chipDue;           // up to where the chip has been put off
+
+static void chipTo(int64_t until) {
+	tms32010Run(&side.chip, &chipBus, until);
+}
 
 // --- The 6809 ---
 
@@ -107,12 +113,14 @@ static uint8_t readOther(uint16_t a) {
 static void writeOther(uint16_t a, uint8_t data) {
 	if (a == 0x2000 || a == 0x2001) {
 		if (side.control & ~data & RUNS) {
+			chipTo(chipDue);
 			tms32010Reset(&side.chip);
 		}
 		side.control = data;
 	} else if (a == 0x6000) {
 		side.latch = data;
 	} else if (a >= 0xA000 && a < 0xA100) {
+		chipTo(chipDue);
 		side.select = (a & 0xFF) ^ 0xFF, side.data = (uint16_t) (side.latch << 8 | data);
 		side.waits = 1, side.cpu.irq = 0;
 	}
@@ -144,14 +152,16 @@ static void cpuTo(int64_t until) {
 
 static void runTo(uint64_t ticks) {
 	int64_t const until = arcCycles(&side.clock, ticks), chipUntil = arcCycles(&side.chipClock, ticks);
-	struct Tms32010Bus b = chipBus;
-	b.program = hw.own;
+	chipBus.program = hw.own, chipDue = side.chip.clock;
 	for (int64_t left = until - side.cpu.clock; left > 0; left = until - side.cpu.clock) {
 		cpuTo(side.cpu.clock + (left < SLICE ? left : SLICE));
 		int64_t const behind = chipUntil - (until - side.cpu.clock) * (CHIP_HERTZ / HERTZ);
-		tms32010Run(&side.chip, &b, behind < chipUntil ? behind : chipUntil);
+		chipDue = behind < chipUntil ? behind : chipUntil;
+		if (side.waits || !side.cpu.irq) {  // else the 6809 can't tell when the chip does what: it is put off to the next write, or to the end
+			chipTo(chipDue);
+		}
 	}
-	tms32010Run(&side.chip, &b, chipUntil);
+	chipTo(chipUntil);
 }
 
 // --- For the game's board ---
