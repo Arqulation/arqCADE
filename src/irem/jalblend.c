@@ -7,6 +7,8 @@
 
 #include "jalblend.h"
 
+#include <string.h>
+
 enum { MIX = 8 };                        // the bit of a color's highest byte that has its dots mixed with those under them; below it red, green and blue
 
 static uint32_t mix(uint32_t under, uint32_t color, unsigned how) {
@@ -37,6 +39,13 @@ bool jalTilesLoad(struct ArcTiles* t, const char* tag, unsigned side) {
 	return l.count && arcTilesLoad(t, from, &l);
 }
 
+// Whether eight dots of a tile are all clear
+static bool isEmpty(const uint8_t* from, unsigned clear) {
+	uint64_t eight;
+	memcpy(&eight, from, sizeof(eight));
+	return eight == clear * UINT64_C(0x0101010101010101);
+}
+
 void jalMap(uint32_t* dots, const struct ArcTiles* t, unsigned columns, unsigned rows, unsigned x, unsigned y, unsigned clear,
 		struct JalCell (*cell)(unsigned column, unsigned row)) {
 	unsigned const side = t->width, inX = x % side, inY = y % side;
@@ -44,13 +53,21 @@ void jalMap(uint32_t* dots, const struct ArcTiles* t, unsigned columns, unsigned
 		for (unsigned column = 0; column * side < JAL_SIDE + inX; column++) {
 			struct JalCell const c = cell((x / side + column) % columns, (y / side + row) % rows);
 			const uint8_t* const tile = t->dots + (size_t) (c.tile % t->count) * side * side;
-			for (unsigned line = 0; line < side; line++) {
-				unsigned const toY = row * side + line - inY;
-				const uint8_t* const from = tile + (c.flipY ? side - 1 - line : line) * side;
-				for (unsigned i = 0; i < side && toY < JAL_SIDE; i++) {
-					unsigned const toX = column * side + i - inX, dot = from[c.flipX ? side - 1 - i : i];
-					if (toX < JAL_SIDE && dot != clear) {
-						dots[toY * JAL_SIDE + toX] = c.colors[dot];
+			int const left = (int) (column * side) - (int) inX, top = (int) (row * side) - (int) inY, size = (int) side;
+			int const first = left < 0 ? -left : 0, end = left + size > JAL_SIDE ? JAL_SIDE - left : size;
+			int const under = top + size > JAL_SIDE ? JAL_SIDE - top : size;
+			unsigned const turnX = c.flipX ? side - 1 : 0, turnY = c.flipY ? side - 1 : 0;  // (a side is 8 or 16)
+			for (int line = top < 0 ? -top : 0; line < under; line++) {
+				const uint8_t* const from = tile + ((unsigned) line ^ turnY) * side;
+				uint32_t* const to = dots + (top + line) * JAL_SIDE;
+				for (int i = first; i < end; i++) {
+					if (!(i & 7) && i + 8 <= end && isEmpty(from + (((unsigned) i ^ turnX) & ~7u), clear)) {
+						i += 7;
+						continue;
+					}
+					unsigned const dot = from[(unsigned) i ^ turnX];
+					if (dot != clear) {
+						to[left + i] = c.colors[dot];
 					}
 				}
 			}
@@ -65,6 +82,10 @@ void jalBody(uint32_t* dots, const struct ArcTiles* t, const struct JalCell* c, 
 		const uint8_t* const from = tile + (c->flipY ? side - 1 - line : line) * side;
 		uint32_t* const to = dots + (y + line) * JAL_SIDE;
 		for (int i = x < 0 ? -x : 0; i < side && x + i < JAL_SIDE; i++) {
+			if (!(i & 7) && isEmpty(from + (c->flipX ? side - 8 - i : i), clear)) {
+				i += 7;
+				continue;
+			}
 			unsigned const dot = from[c->flipX ? side - 1 - i : i];
 			if (dot != clear) {
 				uint32_t const color = c->colors[dot];
@@ -78,8 +99,15 @@ void jalShow(const uint32_t* dots, unsigned top, bool turned) {
 	unsigned const width = arcOutput.width, height = arcOutput.height;
 	for (unsigned y = 0; y < height; y++) {
 		const uint32_t* const from = dots + (turned ? JAL_SIDE - 1 - top - y : top + y) * JAL_SIDE;
-		for (unsigned x = 0; x < width; x++) {
-			arcPicture[y * width + x] = from[turned ? JAL_SIDE - 1 - x : x] & 0xFFFFFF;
+		uint32_t* const to = arcPicture + y * width;
+		if (turned) {
+			for (unsigned x = 0; x < width; x++) {
+				to[x] = from[JAL_SIDE - 1 - x] & 0xFFFFFF;
+			}
+		} else {
+			for (unsigned x = 0; x < width; x++) {
+				to[x] = from[x] & 0xFFFFFF;
+			}
 		}
 	}
 }

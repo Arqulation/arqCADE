@@ -137,6 +137,9 @@ static void backDraw(void) {
 		wipeStep(&left, &top, &right, &bottom);
 	}
 	jalMap(dots, &hw.back, hw.machine->columns, 32, o[0] | (unsigned) o[1] << 8, o[2] | (unsigned) o[3] << 8, JAL_NONE, backCell);
+	if (!left && !top && right == JAL_SIDE - 1 && bottom == JAL_SIDE - 1) {
+		return;
+	}
 	for (int y = 0; y < JAL_SIDE; y++) {
 		for (int x = 0; x < JAL_SIDE; x++) {
 			dots[y * JAL_SIDE + x] = x >= left && x <= right && y >= top && y <= bottom ? dots[y * JAL_SIDE + x] : 0;
