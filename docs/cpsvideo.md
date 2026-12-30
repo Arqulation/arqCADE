@@ -25,7 +25,7 @@ The study's sprite memory page shows a picture from leaked schematics. Nothing h
 | ID and product registers; every CPS-B's offsets (given by the board's tables) | Study for the CPS-B-21's defaults, MAME for the rest |
 | Lines 16 to 239 are seen | MAME. The study's counts read as 17 to 240 |
 
-## Where the sources disagree (for Jacob)
+## Where the sources disagree
 
 The code follows the study in each. Real games would show which is right.
 

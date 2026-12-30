@@ -6,7 +6,7 @@
  * After MAME's sega/segag80r_a.cpp, sega/segag80r.cpp, sega/segag80.cpp and sega/segag80v.cpp (BSD-3-Clause), and the circuits in its
  * sega/nl_astrob.cpp, sega/nl_elim.cpp and sega/nl_spacfury.cpp. */
 
-// Most of what is heard was made by circuits, and is played from recordings of them. Besides: a melody out of a ROM ("005"); a TMS3617 and a uPD7751
+// Most of what is heard was made by circuits, and is played from recordings of them. Besides: a melody out of a ROM; a TMS3617 and a uPD7751
 // that plays samples (monsterb); a Z80 with two SN76496s (sindbadm); an AY-3-8912 (zektor); and boards that others have too.
 
 #include "g80sound.h"
@@ -25,7 +25,7 @@
 
 enum {
 	MIX_HERTZ = USB_MIX_HERTZ, NOISES_MIX = 62500,
-	STEP_HERTZ = 100000, STEPS_MIX = STEP_HERTZ / MIX_HERTZ, STEPS_NOTE = 2542,  // "005": its counter's clock (a guess of MAME's), and a 555's 39.3 Hz
+	STEP_HERTZ = 100000, STEPS_MIX = STEP_HERTZ / MIX_HERTZ, STEPS_NOTE = 2542,  // the melody: its counter's clock (a guess of MAME's), and a 555's 39.3 Hz
 	CPU_HERTZ = 6000000 / 15, CYCLES_MIX = CPU_HERTZ / MIX_HERTZ, SAMPLES_ROM = 0x1000,
 	MUSIC_CLOCK = 247, MUSIC_DECAY = 500,
 	SOUND_HERTZ = 4000000, CALLS = 240, SOUND_RAM = 0x800,
@@ -42,13 +42,13 @@ static struct {
 	uint8_t was[2];                        // what was last written to two ports of triggers
 	uint8_t rate;                          // of attack, from 0: the invaders' pitch
 	uint8_t line;                          // the sound's Z80 is called
-	struct Melody {                        // "005"
+	struct Melody {                        // of a 1981 game
 		int64_t at;                        // how far it has run, in steps
 		double mean;                       // what a capacitor behind it holds
 		uint16_t place, wait;              // in its ROM; steps until the 555 moves it on, or 0
 		uint8_t port, tone, count, high, sum, part, spare[6];
 	} melody;
-	struct Speaker {                       // Monster Bash's samples
+	struct Speaker {                       // the samples of a 1982 platform game
 		struct Arc8048 cpu;
 		int64_t at;
 		int32_t sum;
@@ -67,7 +67,7 @@ static struct {
 	enum G80Kind kind;
 	uint64_t base;
 	unsigned mix;
-	const uint8_t *notes, *tones;          // "005"
+	const uint8_t *notes, *tones;          // of a 1981 game
 	const uint8_t *chosen, *recorded;      // which of the melody chip's voices sound, and the uPD7751's samples
 	uint32_t recordedSize;
 	struct ArcStream *speech, *usb;
@@ -277,7 +277,7 @@ static void attackWrite(uint64_t ticks, unsigned port, uint8_t data) {
 	}
 }
 
-// --- "005" ---
+// --- The melody of a 1981 game ---
 
 enum { NOTE_HELD = 0x10, NOTE_BY_ITSELF = 0x20, NOTE_NEXT = 0x40 };
 
@@ -334,7 +334,7 @@ static void melodyWrite(uint64_t ticks, uint8_t data) {
 	}
 }
 
-// --- Monster Bash's board ---
+// --- The board of a 1982 platform game ---
 
 static void speakerTo(int64_t cycles) {
 	struct Speaker* const p = &s.speaker;

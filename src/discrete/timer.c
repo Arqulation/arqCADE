@@ -567,7 +567,7 @@ static void dsd555CcStep(struct ArcNode* n) {
 					exponent = k->expDischarge01;
 				}
 				if (info->options & DISCRETE_555_CC_TO_CAP) {
-					// Asteroids - Special Case
+					// A special case, for one vector game of 1979
 					// Charging in discharge mode
 					// If the cap voltage is past the current source charging limit then only the bias voltage will charge the
 					// cap.
