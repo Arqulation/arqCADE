@@ -483,13 +483,20 @@ static uint32_t seenColor(uint16_t dot) {
 		return color;
 	}
 	const uint16_t* const c = &board.colors[at];
-	return hw.w->map == BLOODSTM ? (c[0] & 0xFFu) << 16 | (c[0] & 0xFF00u) | (c[1] & 0xFFu) : (c[0] & 0xFFu) << 16 | c[1];
+	return (c[0] & 0xFFu) << 16 | (c[0] & 0xFF00u) | (c[1] & 0xFFu);   // BLOODSTM's; the third kind's are in draw()
 }
 
 static void draw(unsigned line) {
 	uint16_t dots[WIDTH];
 	uint32_t* const to = hw.shown + line * WIDTH;
 	it42Line(&board.picture, &hw.video, line, dots, WIDTH);
+	if (hw.w->map == FAST) {
+		for (unsigned x = 0; x < WIDTH; x++) {
+			const uint16_t* const c = &board.colors[2u * (dots[x] & (COLORS_SIZE / 4 - 1))];
+			to[x] = (c[0] & 0xFFu) << 16 | c[1];
+		}
+		return;
+	}
 	for (unsigned x = 0; x < WIDTH; x++) {
 		to[x] = seenColor(dots[x]);
 	}

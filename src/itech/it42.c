@@ -7,6 +7,7 @@
 
 #include "it42.h"
 #include "../board.h"
+#include "../simd.h"
 
 #include <string.h>
 
@@ -41,6 +42,40 @@ static struct Cut cutOf(const struct It42* v) {
 	const uint16_t* const r = v->registers;
 	return r[IT42_FLAGS] & CUT ? (struct Cut) { r[IT42_LEFT] << 8, r[IT42_RIGHT] << 8, r[IT42_TOP] << 8, r[IT42_BOTTOM] << 8 }
 		: (struct Cut) { 0, 0xFFF << 8, 0, 0xFFF << 8 };
+}
+
+// Dots side by side, eight at once: from `to` on, or to the left from there. Those that are `clear` (-1 for none) are left out
+static void put(uint16_t* to, const uint8_t* from, int count, bool leftward, int clear, uint16_t color) {
+	for (; count >= 8; count -= 8, from += 8) {
+		Dots dots = dotsTurned(from, leftward);
+		uint16_t* const at = leftward ? to - 7 : to;
+		if (clear >= 0) {
+			dots = dotsPick((Dots) (dots == CLEAR), dotsLoad(at), dots | color);
+		} else {
+			dots |= color;
+		}
+		dotsStore(at, dots);
+		to += leftward ? -8 : 8;
+	}
+	for (; count > 0; count--, from++, to += leftward ? -1 : 1) {
+		if (*from != clear) {
+			*to = (uint16_t) (*from | color);
+		}
+	}
+}
+
+static void fill(uint16_t* to, int count, uint16_t dot) {
+	Dots const eight = (Dots) { 0 } + dot;
+	for (; count >= 8; count -= 8, to += 8) {
+		dotsStore(to, eight);
+	}
+	while (count-- > 0) {
+		*to++ = dot;
+	}
+}
+
+static int least(int a, int b) {
+	return a < b ? a : b;
 }
 
 // --- Plain pictures ---
@@ -79,6 +114,16 @@ static void drawPlain(struct It42* v, const struct It42Wiring* w, unsigned plane
 				NEXT;
 			}
 			uint32_t const place = placeOf(w, sx >> 8, sy >> 8) - (uint32_t) (sx >> 8);
+			if (across == ONE && (stepX == ONE || stepX == -ONE)) {      // as large as it is
+				bool const leftward = stepX < 0;
+				int const inside = leftward ? sx >= cut.left ? ((sx - cut.left) >> 8) + 1 : 0 : (cut.right - sx + ONE - 1) >> 8;
+				int const count = least(least((width - gone) >> 8, most), inside);
+				uint32_t const at = (place + (uint32_t) (sx >> 8)) & all, from = row + (uint32_t) (x >> 8);
+				if (count > 0 && (uint64_t) from + (uint32_t) count <= w->size && (leftward ? at + 1 >= (uint32_t) count : at + (uint32_t) count <= all + 1)) {
+					put(to + at, w->pictures + from, count, leftward, clear, color);
+					gone = width;
+				}
+			}
 			while (gone < width && most && (stepX > 0 ? sx < cut.right : sx >= cut.left)) {
 				PUT((place + (uint32_t) (sx >> 8)) & all);
 				NEXT;
@@ -171,6 +216,22 @@ static void drawPacked(struct It42* v, const struct It42Wiring* w, unsigned plan
 		for (int left = width; left > 0;) {
 			int now = bite(&run, left);
 			left -= now;
+			uint32_t const at = place & all;
+			if (turned ? at + 1 >= (uint32_t) now : at + (uint32_t) now <= all + 1) {
+				if (run.same >= 0) {
+					if (run.same != clear) {
+						fill(to + at - (turned && now ? now - 1 : 0), now, (uint16_t) (color | run.same));
+					}
+					place += turned ? 0u - (uint32_t) now : (uint32_t) now;
+					continue;
+				}
+				if ((uint64_t) run.at + (uint32_t) now <= run.size) {
+					put(to + at, run.data + run.at, now, turned, clear, color);
+					run.at = run.at + (uint32_t) now < run.size ? run.at + (uint32_t) now : 0;
+					place += turned ? 0u - (uint32_t) now : (uint32_t) now;
+					continue;
+				}
+			}
 			while (now--) {
 				int const dot = run.same < 0 ? taken(&run) : run.same;
 				if (dot != clear) {
@@ -264,13 +325,27 @@ void it42Line(const struct It42* v, const struct It42Wiring* w, unsigned line, u
 	uint32_t const first = placeOf(w, r[IT42_SHOW_X], r[IT42_SHOW_Y] + (int) line);
 	uint32_t const second = placeOf(w, r[IT42_SHOW_X_2] + r[IT42_SCROLL_X_2], r[IT42_SHOW_Y_2] + r[IT42_SCROLL_Y_2] + (int) line);
 	bool const two = w->planes > 1;
-	for (unsigned x = 0; x < width; x++) {
+	for (unsigned x = 0, count; x < width; x += count) {
 		uint32_t a = first + x, b = second + x;
+		count = width - x;
 		if (!arcMameLike) {                                  // (MAME goes on in the next row where a row ends)
 			a = (first & ~(IT42_WIDTH - 1u)) | (a & (IT42_WIDTH - 1)), b = (second & ~(IT42_WIDTH - 1u)) | (b & (IT42_WIDTH - 1));
+			unsigned const ends = IT42_WIDTH - (((a & (IT42_WIDTH - 1)) > (b & (IT42_WIDTH - 1)) ? a : b) & (IT42_WIDTH - 1));
+			count = count < ends ? count : ends;
 		}
-		uint16_t const front = v->plane[0][a];
-		dots[x] = two && (front & CLEAR) == CLEAR ? v->plane[1][b] : front;
+		const uint16_t *const front = v->plane[0] + a, *const back = v->plane[1] + b;
+		if (!two) {
+			memcpy(dots + x, front, count * sizeof(*dots));
+			continue;
+		}
+		unsigned i = 0;
+		for (; i + 8 <= count; i += 8) {
+			Dots const one = dotsLoad(front + i);
+			dotsStore(dots + x + i, dotsPick((Dots) ((one & CLEAR) == CLEAR), dotsLoad(back + i), one));
+		}
+		for (; i < count; i++) {
+			dots[x + i] = (front[i] & CLEAR) == CLEAR ? back[i] : front[i];
+		}
 	}
 }
 
