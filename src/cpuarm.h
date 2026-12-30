@@ -65,7 +65,8 @@ static inline void arcArmMap(struct ArcArmBus* b, uint32_t start, const void* re
 	void name##Stop(void); \
 	void name##Steady(void); \
 	void name##Frame(struct ArcArm* p, int64_t cycles); \
-	void name##Loaded(struct ArcArm* p, struct ArcArmBus* b)  /* once its memory is in place again */
+	void name##Loaded(struct ArcArm* p, struct ArcArmBus* b); /* once its memory is in place again */ \
+	void name##Mapped(void)  /* an area is other memory now, or the memory changed without the processor */
 ARC_ARM_FUNCTIONS(arcArm);
 ARC_ARM_FUNCTIONS(arcArm9);
 

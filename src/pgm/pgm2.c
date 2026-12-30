@@ -102,15 +102,22 @@ static void romMap(void) {
 		}
 		hw.made = true, hw.madeOpen = board.module.open, hw.madePlain = board.deciphers;
 		memcpy(hw.madeKey, board.key, sizeof(board.key));
+		arcArm9Mapped();
 	}
+	struct ArcArmArea const was = hw.bus.area[ROM_AT >> 24];
 	arcArmMap(&hw.bus, ROM_AT, raw && !hw.ramSize ? hw.rom : hw.plain, hw.plain, board.module.sums ? 0 : hw.ramSize + hw.romSize);
 	hw.bus.area[ROM_AT >> 24].writes = hw.ramSize;
+	const struct ArcArmArea* const is = &hw.bus.area[ROM_AT >> 24];
+	if (is->read != was.read || is->size != was.size || is->writes != was.writes) {
+		arcArm9Mapped();
+	}
 }
 
 // (What is written to the RAM from then on isn't deciphered; the one program that has it writes nothing more.)
 static void decipher(void) {
 	if (!board.deciphers) {
 		igs036Decipher(hw.plain, hw.plain, hw.ramSize, 0, board.key);
+		arcArm9Mapped();
 	}
 	board.deciphers = 1;
 	romMap();

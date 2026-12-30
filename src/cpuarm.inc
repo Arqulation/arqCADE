@@ -8,6 +8,7 @@
 
 #include "cpuarm.h"
 
+#include "armjit.h"
 #include "board.h"
 
 #include <string.h>
@@ -25,6 +26,13 @@ static int64_t clock_, until_;
 static bool rough;             // instructions take what MAME gives them
 static uint32_t here;          // the instruction that runs
 static bool turned;            // it jumped back a little
+#define COMPILES (ARM_V5TE && ARM_JIT)
+#if COMPILES
+static uint8_t noCode[ARM_MAP];
+uint8_t* armCode = noCode;
+bool armJitOn = true;
+static bool look;              // it is somewhere that compiled code may begin
+#endif
 static bool stored, asked;     // since the last such jump: memory got another value, or a board's function was asked whose answer may change
 
 static inline uint32_t load(const uint8_t* p, int size) {
@@ -68,6 +76,11 @@ static void dataWrite(uint32_t address, uint32_t value, int size) {
 		if (size > 2) {
 			p[2] = (uint8_t) (value >> 16), p[3] = (uint8_t) (value >> 24);
 		}
+#if COMPILES
+		if (__builtin_expect(armCode[armCodeAt(address)], 0)) {
+			armJitWritten(address, (unsigned) size);
+		}
+#endif
 	} else if (bus->writeOther) {
 		unsigned const shift = (address & 3) * 8;
 		uint32_t const mask = size == 4 ? 0xFFFFFFFF : size == 2 ? 0xFFFFu : 0xFFu;
@@ -96,6 +109,9 @@ static inline uint32_t fetch(struct ArcArmCpu* c, uint32_t address, bool thumb) 
 
 static inline void jumped(uint32_t to) {
 	turned = here - to <= NEAR;
+#if COMPILES
+	look = true;
+#endif
 }
 
 #if ARM_COPROCESSOR
@@ -213,10 +229,59 @@ static __attribute__((noinline)) void passOver(const struct ArcArmCpu* c) {
 	if (loop.known && !memcmp(loop.r, c->r, sizeof(loop.r)) && until_ > clock_) {
 		int64_t const once = clock_ - loop.clock;
 		clock_ += (until_ - clock_) / once * once;
+#if COMPILES
+		armJitWaited((to - (c->cpsr & PSR_T ? 2 : 4)) | (c->cpsr & PSR_T ? 1 : 0));
+#endif
 	}
 	memcpy(loop.r, c->r, sizeof(loop.r));
 	loop.clock = clock_, loop.known = true;
 }
+
+#if COMPILES
+// --- For compiled code ---
+
+int64_t armLimit(void) {
+	return until_;
+}
+
+bool armDue(void) {
+	return (self->irq && !(self->cpu.cpsr & PSR_I)) || (self->fiq && !(self->cpu.cpsr & PSR_F));
+}
+
+uint32_t armLoad(uint32_t address, int size, uint32_t pc, int64_t clock) {
+	here = pc, clock_ = clock;
+	return dataRead(address, size);
+}
+
+void armStore(uint32_t address, uint32_t data, int size, uint32_t pc, int64_t clock) {
+	here = pc, clock_ = clock;
+	dataWrite(address, data, size);
+}
+
+uint32_t armOpcode(uint32_t pc, bool thumb) {
+	return memoryRead(pc & (thumb ? ~1u : ~3u), thumb ? 2 : 4);
+}
+
+int armTakes(const struct Inst* in) {
+	static const struct ArcArmCpu none;
+	return in->thumb ? THUMB_TAKES : roughly(&none, in);
+}
+
+bool armExecute(const struct Inst* in, int64_t* clock) {
+	struct ArcArmCpu* const c = &self->cpu;
+	uint32_t const width = in->thumb ? 2 : 4, behind = in->address + 2 * width, state = c->cpsr & 0xFF;
+	c->irqMasked = c->cpsr & PSR_I;
+	c->r[15] = behind;
+	c->prefetch[0] = armOpcode(in->address + width, in->thumb), c->prefetch[1] = armOpcode(behind, in->thumb);
+	c->fetchSeq = true;
+	here = in->address, turned = false;
+	clock_ = *clock + 1;
+	int const takes = in->thumb ? THUMB_TAKES : roughly(c, in);
+	ARM(stepExecute)(c, in);
+	clock_ = *clock += takes;
+	return !turned && c->r[15] == behind && (c->cpsr & 0xFF) == state && in->kind != I_COPROC;
+}
+#endif
 
 static void enter(struct ArcArm* p, struct ArcArmBus* b) {
 	self = p, bus = b;
@@ -227,6 +292,7 @@ static void enter(struct ArcArm* p, struct ArcArmBus* b) {
 
 static void leave(void) {
 	self->clock = clock_;
+	self->cpu.fetchSeq = true;     // (this bus doesn't ask, so that the state is the same however it was reached)
 	self = NULL;
 }
 
@@ -257,6 +323,9 @@ void BOARDS(Power)(struct ArcArm* p, struct ArcArmBus* b) {
 	for (unsigned i = 0; i < SLOTS; i++) {
 		decoded[i].address = 1;  // (which no instruction has)
 	}
+#if COMPILES
+	armJitForget();
+#endif
 	BOARDS(Reset)(p, b);
 	p->clock = 0;
 }
@@ -272,11 +341,26 @@ void BOARDS(Run)(struct ArcArm* p, struct ArcArmBus* b, int64_t until) {
 	enter(p, b);
 	p->waiting = 0;
 	until_ = until;
+#if COMPILES
+	look = true;
+#endif
 	while (clock_ < until_) {
 		if (__builtin_expect(p->fiq, 0) && !(p->cpu.cpsr & PSR_F)) {
 			takeFiq(&p->cpu);
 			p->fiq = !bus->fiqPulse;
 		}
+#if COMPILES
+		if (look) {
+			bool ran = false;
+			p->clock = clock_;
+			look = armJitRun(p, b, &ran);
+			clock_ = p->clock;
+			if (ran) {
+				stored = asked = true, turned = loop.known = false;
+				continue;
+			}
+		}
+#endif
 		step(p);
 		if (__builtin_expect(turned, 0)) {
 			passOver(&p->cpu);
@@ -312,5 +396,14 @@ void BOARDS(Loaded)(struct ArcArm* p, struct ArcArmBus* b) {
 	p->control = (p->control & CONTROL_KEPT) | CONTROL_ONES;
 	enter(p, b);
 	ARM(Loaded)(&p->cpu);
+#if COMPILES
+	armJitLoaded();
+#endif
 	leave();
+}
+
+void BOARDS(Mapped)(void) {
+#if COMPILES
+	armJitLoaded();
+#endif
 }
