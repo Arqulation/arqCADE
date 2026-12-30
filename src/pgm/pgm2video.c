@@ -198,28 +198,37 @@ void pgm2Latch(struct Pgm2Video* v) {
 
 enum { BACK_MAP = 64, BACK_DOTS = 32, TEXT_MAP = 96, TEXT_MAP_HIGH = 64, TEXT_DOTS = 8, FLIP_Y = 1 << 23, FLIP_X = 1 << 24, CODE = 0x3FFFF };
 
-static void backLine(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsigned y, unsigned wide, uint32_t* to) {
+// A line is made of the places its dots have among the colors, which lie one behind the other: the sprites', the background's and the text's. It has room
+// for a tile on either side, so that none has to be cut.
+enum { LIST_AT = 0, BACK_AT = PGM2_LIST_COLORS / 4, TEXT_AT = BACK_AT + PGM2_BACK_COLORS / 4, ROOM = BACK_DOTS };
+_Static_assert(offsetof(struct Pgm2Video, backColors) == offsetof(struct Pgm2Video, listColors) + BACK_AT * sizeof(uint32_t), "the background's colors follow the sprites'");
+_Static_assert(offsetof(struct Pgm2Video, textColors) == offsetof(struct Pgm2Video, listColors) + TEXT_AT * sizeof(uint32_t), "the text's colors follow the background's");
+
+static void over(uint16_t* to, Dots dots, uint16_t first) {
+	dotsStore(to, dotsPick((Dots) (dots != 0), dots + first, dotsLoad(to)));
+}
+
+static void backLine(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsigned y, unsigned wide, uint16_t* to) {
 	uint32_t const scroll = v->regs[PGM2_BACK_SCROLL], tiles = rom->backsSize / (BACK_DOTS * BACK_DOTS);
 	unsigned const row = (y + (scroll >> 16)) & (32 * BACK_DOTS - 1), column = (scroll & 0xFFFF) + (v->lines[y >> 1] >> (y & 1) * 16 & 0xFFFF);
 	int x = -(int) (column % BACK_DOTS);
 	for (unsigned n = column / BACK_DOTS; x < (int) wide; n++, x += BACK_DOTS) {
 		uint32_t const tile = v->back[row / BACK_DOTS * BACK_MAP + n % BACK_MAP];
 		const uint8_t* const from = rom->backs + (tile & CODE) % tiles * (BACK_DOTS * BACK_DOTS) + (row % BACK_DOTS ^ (tile & FLIP_Y ? 31 : 0)) * BACK_DOTS;
-		const uint32_t* const colors = v->backColors + (tile >> 18 & 15) * 0x80;
-		unsigned const turn = tile & FLIP_X ? 31 : 0;
-		for (int i = x < 0 ? -x : 0; i < BACK_DOTS && x + i < (int) wide; i++) {
+		uint16_t const first = (uint16_t) (BACK_AT + (tile >> 18 & 15) * 0x80);
+		bool const flip = tile & FLIP_X;
+		for (int i = 0; i < BACK_DOTS; i += 8) {
 			uint64_t eight;
-			if (!(i & 7) && x + i + 8 <= (int) wide && (memcpy(&eight, from + ((unsigned) i ^ (turn & 24)), sizeof(eight)), !(eight & 0x7F7F7F7F7F7F7F7F))) {
-				i += 7;
-				continue;
+			memcpy(&eight, from + (flip ? BACK_DOTS - 8 - i : i), sizeof(eight));
+			eight &= 0x7F7F7F7F7F7F7F7F;
+			if (eight) {
+				over(to + x + i, dotsBytes(flip ? __builtin_bswap64(eight) : eight), first);
 			}
-			unsigned const dot = from[(unsigned) i ^ turn] & 0x7F;
-			to[x + i] = dot ? colors[dot] : to[x + i];
 		}
 	}
 }
 
-static void textLine(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsigned y, unsigned wide, uint32_t* to) {
+static void textLine(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsigned y, unsigned wide, uint16_t* to) {
 	uint32_t const scroll = v->regs[PGM2_TEXT_SCROLL], tiles = rom->tilesSize / (TEXT_DOTS * TEXT_DOTS / 2);
 	unsigned const row = (y + (scroll >> 16)) % (TEXT_MAP_HIGH * TEXT_DOTS), column = (scroll & 0xFFFF) % (TEXT_MAP * TEXT_DOTS);
 	int x = -(int) (column % TEXT_DOTS);
@@ -227,44 +236,34 @@ static void textLine(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsig
 		uint32_t const tile = v->text[row / TEXT_DOTS * TEXT_MAP + n % TEXT_MAP];
 		const uint8_t* const p = rom->tiles + ((tile & CODE) % tiles * TEXT_DOTS + (row % TEXT_DOTS ^ (tile & FLIP_Y ? 7 : 0))) * (TEXT_DOTS / 2);
 		uint32_t const dots = p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24;
-		const uint32_t* const colors = v->textColors + (tile >> 18 & 31) * 16;
-		unsigned const turn = tile & FLIP_X ? 7 : 0;
-		for (int i = dots ? x < 0 ? -x : 0 : TEXT_DOTS; i < TEXT_DOTS && x + i < (int) wide; i++) {
-			unsigned const dot = dots >> ((unsigned) i ^ turn) * 4 & 15;
-			to[x + i] = dot ? colors[dot] : to[x + i];
+		if (dots) {
+			over(to + x, dotsOf(dots, tile & FLIP_X), (uint16_t) (TEXT_AT + (tile >> 18 & 31) * 16));
 		}
 	}
 }
 
-static void spriteLine(const struct Pgm2Video* v, const uint16_t* dots, unsigned behind, unsigned wide, uint32_t* to) {
-	for (unsigned x = 0; x < wide; x++) {
-		if (!(x & 7) && x + 8 <= wide) {
-			Dots const here = (Dots) ((dotsLoad(dots + x) & (NO_DOT | BEHIND)) == (uint16_t) behind);
-			uint64_t any[2];
-			memcpy(any, &here, sizeof(any));
-			if (!(any[0] | any[1])) {
-				x += 7;
-				continue;
-			}
-		}
-		to[x] = (dots[x] & (NO_DOT | BEHIND)) == behind ? v->listColors[dots[x] & 0xFFF] : to[x];
+// The sprites' dots of one priority, over what is there, or over the background's first color
+static void spriteLine(const uint16_t* dots, uint16_t behind, unsigned wide, bool bottom, uint16_t* to) {
+	Dots const none = { BACK_AT, BACK_AT, BACK_AT, BACK_AT, BACK_AT, BACK_AT, BACK_AT, BACK_AT };
+	for (unsigned x = 0; x < wide; x += 8) {
+		Dots const here = dotsLoad(dots + x);
+		dotsStore(to + x, dotsPick((Dots) ((here & (NO_DOT | BEHIND)) == behind), (here & 0xFFF) + LIST_AT, bottom ? none : dotsLoad(to + x)));
 	}
 }
 
 void pgm2Picture(const struct Pgm2Video* v, const struct Pgm2Rom* rom, unsigned wide, unsigned high, uint32_t* to) {
 	static uint16_t dots[PGM2_WIDE * PGM2_HIGH];
 	struct Target const target = { dots, (int) wide, (int) high };
+	const uint32_t* const colors = (const uint32_t*) (const void*) ((const uint8_t*) v + offsetof(struct Pgm2Video, listColors));
+	uint16_t room[ROOM + PGM2_WIDE + ROOM], *const line = room + ROOM;
 	sprites(v, rom, &target);
 	for (unsigned y = 0; y < high; y++, to += wide) {
+		spriteLine(dots + y * PGM2_WIDE, BEHIND, wide, true, line);
+		backLine(v, rom, y, wide, line);
+		spriteLine(dots + y * PGM2_WIDE, 0, wide, false, line);
+		textLine(v, rom, y, wide, line);
 		for (unsigned x = 0; x < wide; x++) {
-			to[x] = v->backColors[0];
-		}
-		spriteLine(v, dots + y * PGM2_WIDE, BEHIND, wide, to);
-		backLine(v, rom, y, wide, to);
-		spriteLine(v, dots + y * PGM2_WIDE, 0, wide, to);
-		textLine(v, rom, y, wide, to);
-		for (unsigned x = 0; x < wide; x++) {
-			to[x] &= 0xFFFFFF;
+			to[x] = colors[line[x]] & 0xFFFFFF;
 		}
 	}
 }
