@@ -74,7 +74,7 @@ enum { IS_NARROW = 1, IS_TALL = 2, NO_ROWS = 4, FIRST_ROWS = 8, NO_COLOR = 16, M
 enum Sprites { NO_SPRITES, ONE_LIST, ONE_OTHER, TWO_LISTS, TWO_OTHERS, OLD_CHIP };  // the later kind of list; an MXC 06
 
 enum Colors { PAIRS, HALVES, FOUR_BITS, FIVE_BITS, DIM_HALVES, FADED };
-enum SoundKind { HUC, Z80_LATCH, Z80_SHARED, Z80_COPY, OWN_OKIS };
+enum SoundKind { HUC, Z80_LATCH, Z80_SHARED, Z80_COPY, Z80_BANKED, OWN_OKIS };
 
 struct Sound {
 	uint8_t kind;
@@ -356,6 +356,7 @@ static uint16_t wordRead(uint32_t address, uint16_t mask) {
 		ask(board.asks & (uint8_t) ~ASKS_BLANK);
 		return hw.machine->colors == FOUR_BITS ? 0xFFFF : 0;
 	case ONES: return 0xFFFF;
+	case SHOW: memcpy(board.shown[n], board.sprites[n], sizeof(board.shown[n])); return 0;
 	case MAILBOX: return mailboxRead(word & 0x7FF, false);
 	case PORTS: return portRead(n);
 	case OKI: return mask & 0xFF ? decoSoundOkiRead(nowTicks(), n) : 0;
@@ -979,6 +980,9 @@ static const struct Where cninjablPlaces[] = {
 	BOTH(0x138000, 0x1387FF, SPRITES), CNINJA_PLAYFIELDS, READS(0x17FF22, 0x17FF23, PORTS + SWITCHES), READS(0x17FF28, 0x17FF29, PORTS + SYSTEM),
 	WRITES(0x17FF2A, 0x17FF2B, LATCH), READS(0x17FF2C, 0x17FF2D, PORTS + INPUTS), BOTH(0x180000, 0x187FFF, RAM), BOTH(0x190000, 0x190007, RASTER),
 	BOTH(0x19C000, 0x19DFFF, COLORS), WRITES(0x1B4000, 0x1B4001, SHOW), THE_END };
+static const struct Where cninjabl2Places[] = {
+	CNINJA_PLAYFIELDS, BOTH(0x180000, 0x18FFFF, RAM), BOTH(0x190000, 0x190007, RASTER), BOTH(0x19C000, 0x19DFFF, COLORS),
+	BOTH(0x1A4000, 0x1A47FF, SPRITES), BOTH(0x1B4000, 0x1B4001, SHOW), BOTH(0x1BC000, 0x1BFFFF, GUARD), THE_END };
 static const struct Where edrandyPlaces[] = {
 	CNINJA_PLAYFIELDS, BOTH(0x188000, 0x189FFF, COLORS), BOTH(0x194000, 0x197FFF, RAM), BOTH(0x198000, 0x19BFFF, GUARD), BOTH(0x1A0000, 0x1A3FFF, GUARD),
 	BOTH(0x1A4000, 0x1A4007, RASTER), WRITES(0x1AC000, 0x1AC001, SHOW), BOTH(0x1BC000, 0x1BC7FF, SPRITES), THE_END };
@@ -1115,6 +1119,7 @@ static const struct Sound cninjaSound = { .kind = HUC, .hertz = SOUND_XTAL / 8, 
 static const struct Sound mutantfSound = { .kind = HUC, .hertz = SOUND_XTAL / 8, .opm = OPM_CLOCK, .oki = { OKI_CLOCK, 2 * OKI_CLOCK },
 	.opmGain = 0.45, .okiGain = { 0.75, 0.60 }, .pins = { 0, 1 } };
 static const struct Sound copySound = { .kind = Z80_COPY, .hertz = 3579545, .opm = OPM_CLOCK, .oki = { OKI_CLOCK }, .opmGain = 0.45, .okiGain = { 0.75 } };
+static const struct Sound bankedSound = { .kind = Z80_BANKED, .hertz = 3579545, .oki = { OKI_CLOCK }, .okiGain = { 1.0 }, .okiLow = true };
 static const struct Sound cbusterSound = { .kind = HUC, .hertz = 3000000, .mameHertz = 6000000, .mameSlow = 2, .opn = OPN_CLOCK, .opm = OPM_CLOCK,
 	.oki = { OKI_CLOCK, 2 * OKI_CLOCK }, .opnGain = 0.60, .opmGain = 0.45, .okiGain = { 0.75, 0.60 } };
 static const struct Sound darksealSound = { .kind = HUC, .hertz = SOUND_XTAL / 8, .mameHertz = SOUND_XTAL / 4, .mameSlow = 2, .opn = OPN_CLOCK, .opm = OPM_CLOCK,
@@ -1226,6 +1231,10 @@ static const struct Machine machines[] = {
 		.line = lineCninja, .guard = { true, true, DECO146_STRAIGHT, portRead }, .sound = &cninjaSound },
 	{ .name = "stoneage", NARROW_BOARD, PORTS_PLAIN, RASTER_CHIP, CNINJA_TILES, .places = cninjaPlaces, .backdrop = 512, .line = lineCninja, .sound = &copySound,
 		.guard = { true, true, DECO146_STRAIGHT, portRead },
+		.fields = { { 0, 1, 0, 0, 0, NULL, { 2, 2 } }, { 0, 1, 0x100, 0x100, 0, NULL, { -10, -10 } }, { 0, 2, 0, 0x200, 0, bankCninja, { 0, 0 } },
+			{ 0, 2, 0x300, 0x500, MAME_STAYS, bankCninja, { -10, -10 } } } },
+	{ .name = "cninjabl2", NARROW_BOARD, PORTS_PLAIN, RASTER_CHIP, CNINJA_TILES, .places = cninjabl2Places, .backdrop = 512, .line = lineCninja, .sound = &bankedSound,
+		.guard = { true, true, DECO146_STRAIGHT, portRead }, .forced = 1,
 		.fields = { { 0, 1, 0, 0, 0, NULL, { 2, 2 } }, { 0, 1, 0x100, 0x100, 0, NULL, { -10, -10 } }, { 0, 2, 0, 0x200, 0, bankCninja, { 0, 0 } },
 			{ 0, 2, 0x300, 0x500, MAME_STAYS, bankCninja, { -10, -10 } } } },
 	{ .name = "cninjabl", NARROW_BOARD, PORTS_PLAIN, RASTER_CHIP, CNINJA_TILES, CNINJA_FIELDS(bankCninja, NULL), .places = cninjablPlaces, .backdrop = 512,
@@ -1435,11 +1444,15 @@ static void eepromStateLoaded(void) {
 	eepromLoaded(&eeprom);
 }
 
+static struct ArcMemory joined;  // the samples of a board whose chip has a part of a second ROM
+
 static void unload(void) {
 	for (unsigned i = 0; i < TILE_SETS; i++) {
 		arcTilesFree(&hw.tiles[i]);
 	}
 	free(hw.opcodes);
+	free(joined.data);
+	joined = (struct ArcMemory) { 0 };
 	memset(&hw, 0, sizeof(hw));
 }
 
@@ -1452,6 +1465,26 @@ static const struct DecoPlace sshanghaSoundPlaces[] = { { 0xC000, 0xC001, DECO_O
 
 static uint8_t dblewingIn(uint32_t address) {  // the Z80 finds its program behind its ports too
 	return arcMemory("audiocpu")->data[address & 0xFFFF];
+}
+
+// cninjabl2: the samples' last quarter is a part of a second ROM, which lies behind the first one here
+enum { JOINED = 0x100000, JOINED_FIRST = 0x30000, JOINED_SECOND = 0x80000, JOINED_BANK = 0x10000 };
+static const struct DecoPlace bankedPlaces[] = { { 0x9000, 0x9000, DECO_BOARD }, { 0x9800, 0x9800, DECO_OKI }, { 0xA000, 0xA000, DECO_LATCH } };
+
+static void bankedOut(uint32_t address, uint8_t data) {
+	(void) address;
+	decoSoundOkiBank(0, JOINED_SECOND - JOINED_FIRST + (data & 7) * JOINED_BANK);
+}
+
+static bool samplesJoin(void) {
+	const struct ArcMemory *const first = arcMemory("oki1"), *const second = arcMemory("oki2");
+	joined.data = first && second && first->size == JOINED_FIRST && second->size == JOINED - JOINED_SECOND ? calloc(1, JOINED) : NULL;
+	if (joined.data) {
+		joined.size = JOINED;
+		memcpy(joined.data, first->data, JOINED_FIRST);
+		memcpy(joined.data + JOINED_SECOND, second->data, JOINED - JOINED_SECOND);
+	}
+	return joined.data;
 }
 
 static void soundPins(uint8_t pins) {
@@ -1482,6 +1515,14 @@ static bool soundLoad(void) {
 	case Z80_COPY:
 		parts.cpu = DECO_Z80, parts.ramFrom = 0x8000, parts.ramSize = 0x800, parts.latchNmi = true;
 		parts.places = copyPlaces, parts.count = sizeof(copyPlaces) / sizeof(copyPlaces[0]);
+		break;
+	case Z80_BANKED:
+		if (!samplesJoin()) {
+			return false;
+		}
+		parts.cpu = DECO_Z80, parts.ramFrom = 0x8000, parts.ramSize = 0x800, parts.latchIrq = true, parts.write = bankedOut;
+		parts.places = bankedPlaces, parts.count = sizeof(bankedPlaces) / sizeof(bankedPlaces[0]);
+		parts.samples[0] = &joined, parts.samples[1] = NULL, parts.okiFixed[0] = JOINED_FIRST;
 		break;
 	case Z80_LATCH:
 		parts.cpu = DECO_Z80, parts.ramFrom = 0x8000, parts.ramSize = 0x800, parts.latchIrq = true, parts.opmBoth = true, parts.read = dblewingIn;
@@ -1671,6 +1712,9 @@ static void power(void) {
 		eepromPower(&eeprom, true);
 	}
 	decoSoundPower();
+	if (hw.machine->sound->kind == Z80_BANKED) {
+		bankedOut(0, 0);
+	}
 	huesOld = true;
 	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
 }
