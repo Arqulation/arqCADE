@@ -1,6 +1,6 @@
 # arqCADE
 
-An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: it knows 7,986 sets, which are versions of about 2,450 games. MAME marks 330 of them as not working, and 49 more don't run here yet (`docs/OPEN-QUESTIONS.md` lists them). The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
+An emulator for 2D arcade boards, for ARM and x86 handhelds and desktops. It has boards of Capcom, Sega, Taito, Konami, Data East, Irem, Toaplan, Psikyo, Cave, IGS, Namco, Atari and many smaller makers, of 1971 to 2023: it knows 7,986 sets, which are versions of about 2,450 games. MAME marks 330 of them as not working, and 8 more don't run here yet (`docs/OPEN-QUESTIONS.md` lists them). The plan is every arcade system that FBNeo runs, but for those another arq emulator has (`docs/PLAN.md`).
 
 ## Status
 
@@ -39,7 +39,7 @@ The 19 QSound sets ran with the chip's real program (`qsound.zip`).
 
 **The Neo Geo** is arqNEO's: its version 1.4 is built in, from the submodule `arqneo`, with its own options, controls, saves and high scores. The core gives it every zip that is named as one of MAME's Neo Geo sets, `.neo` files and the `.mvs` lists of a cabinet with several slots. It needs `neogeo.zip`, the BIOS. Neo Geo CD discs stay with arqNEO itself.
 
-Sets that don't load yet say what is missing. Among them are `gprider`, `gprideru`, `gpriderj` and `rascot` (several boards linked together), `kokoroj`, `kokoroja` and `kokoroj2` (a CD drive), `realpunc` and `realpuncj` (a drawing chip of Hitachi's), and `footchmpbl` (a copy with another picture chip).
+Sets that don't load yet say what is missing. Among them are `rascot` (several boards linked together), `kokoroj` and `kokoroja` (their CDs were never copied), and `footchmpbl` (a copy with another picture chip). `kokoroj2` plays its music from its CD: `kokoroj2.chd`, in a folder called `kokoroj2` beside the zip. The three `gprider` sets show both of their linked cabinets side by side.
 
 An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and `sf2stt` reach a title or a game.
 
@@ -63,9 +63,9 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | Sounds that a board makes by circuits | Worked out from the circuit's parts where that is known (`src/discrete`, `src/nodal.c`). Elsewhere recordings stand in, as in MAME: the packs that MAME's and FBNeo's players have, one for each game, in a folder `samples` beside the sets, or in the system folder's `samples`, `arqcade/samples` or `fbneo/samples` | 92 circuits beside MAME's; the packs' rates and loops by a test of its own | Against boards |
 | Monitors with lines instead of dots | Drawn at any size, with the lines' width and glow as options | 14 sets beside MAME, line by line | On a handheld |
 | Lamps and digits of a cabinet | A strip under the picture, which an option turns off | By eye | |
-| High scores | Kept in a `.hi` file beside the saves, for games whose board forgets them without power. This needs MAME's `hiscore.dat` in the system folder, and has an option | 143 of 157 score tables that were looked for were found | The other 14: `crkdown`, `crzrally`, `demoderb`, `gondo`, `jumpkids`, `kouyakyu`, `mechatt`, `pbancho`, `psychos`, `scion`, `skullfng`, `spnchout`, `turbo`, `vaportra` |
+| High scores | Kept in a `.hi` file beside the saves, for games whose board forgets them without power. This needs MAME's `hiscore.dat` in the system folder, and has an option | All 1,231 games that have a table there were tried: 1,050 find it and get their scores back after a new start | 173 don't find theirs, among them `donpachi`, `lightbr`, `outrun` and `skullfng`. 4 find it but don't get it back: `drgnbstr`, `nsub`, `clubpacm`, `invinco`. `brickzn` and `gprider` weren't tried, and `bonkadv` and `lockload` don't run |
 | Cheats | The frontend's own: values that are put into the main memory before each frame | | Cheats that change a program which runs from RAM may do nothing with a recompiler |
-| Not there yet | The standalone app | | |
+| The standalone app | Arqulators', with this core in it: AppImages for x86-64 and 64-bit ARM Linux, an APK for Android. It lists sets by their file names | See the release's notes | |
 
 ## Building
 
@@ -77,6 +77,8 @@ ctest --test-dir build
 ```
 
 `-DARQ_CADE_SANITIZE=ON` builds with the memory and arithmetic checkers. The `arqulators` submodule is Arqulators, the code the Arqulation emulators share. The `arqneo` submodule is arqNEO at a release of its own; it is built with this repo's Arqulators, so its own submodule isn't needed. `-DARQ_CADE_NEOGEO=OFF` leaves it out. `arqneo/LICENSES` has the licenses of what arqNEO is after.
+
+The standalone app is built with `-DARQ_CADE_APP=ON` where SDL2 is installed. `arqulators/package/appimage/build.sh` and `package.sh` make the AppImages, and `arqulators/package/android/build.sh` the APK.
 
 `arcrun` runs a set without a frontend (`tools/arcrun.c` lists its options). `tools/mamecmp.sh` compares its pictures with MAME's.
 

@@ -215,12 +215,20 @@ No maker's document was found for any of these, so each of the lists below is wh
 
 ## Sets in the table that don't run yet
 
-49 that MAME doesn't mark as not working, tried with their real files on December 28, 2026. arqCADE says so when one is opened.
+8 that MAME doesn't mark as not working. arqCADE says so when one is opened.
 
-- **No board yet:** `lhb`, `lhbv33c`, `dbc`, `ryukobou`, `lhb2`, `nkishusp`, `wlcc`, `xymg`; `reelquak`, `telpacfl`, `endrichs`, `endrichsa`, `endrichsb`; `brickzn`, `brickzn11`, `brickznv4`, `brickznv5`; `prosoccr`, `prosport`, `prosporta`; `realpunc`, `realpuncj`; `rocknms`, `rocknms10`; `setaroul`, `setaroula`; `blockcarb`, `bonkadv`, `cninjabl2`, `combatscb`, `madsharkbl`, `meosism`, `mustangb3`, `ppsatan`; and `skns`, which is a BIOS and no game.
-- **Two boards linked in one cabinet:** `gprider`, `gpriderj`, `gprideru`.
-- **Pictures from a laserdisc:** `mach3`, `mach3a`, `mach3b`, `cobram3`, `cobram3a`, `usvsthem`. `kokoroj2` needs its CD, and wasn't tried with it.
-- **Files missing in the sets that were tried:** `tharrierb`, `thunderlbl`, `thunderlbl2`, `wbeachvla`. Whether they would run with them isn't known.
+- **`bonkadv`**: its protection chip was never read out. MAME has tables of what it answers, about 4 KB, and whether to build those in isn't decided.
+- **Pictures from a laserdisc:** `mach3`, `mach3a`, `mach3b`, `cobram3`, `cobram3a`, `usvsthem`.
+- **`skns`** is a BIOS and no game.
+
+## Boards that run since December 31, 2026, and what isn't known of them
+
+- **`realpunc`**: the game puts a photo of the player, from a camera on the cabinet, onto its characters. No camera is emulated, so their heads are black. MAME 0.289 has a routine for this layer (`screen_update_realpunc`) but its machine doesn't call it, so there the heads are missing.
+- **`kokoroj2`**: it waits for its printer before it plays its CD. Here a printer is there that is always ready and prints nothing. MAME has none, and leaves the switch for both off.
+- **`wbeachvla`**: MAME's sample bank and timer for its 87C751 don't fit its program, so the sound is ours, by the chip's sheet. It wasn't compared with a board.
+- **`cninja` and its copies** drift from MAME in play after about 1,200 frames, all in the same way. The cause isn't known.
+- **`prosoccr`** drifts from MAME after about 900 frames of play.
+- **`setaroul`**: its table is a touch panel, which is pointed at here. MAME has its fields as keys.
 
 ## Licenses
 
