@@ -259,8 +259,9 @@ extern struct ArcWork { uint8_t* data; size_t size; uint32_t address; } arcWork;
 // Of a big-endian processor's memory that is kept as words of the host's: its bytes lie in it with their places' last bits turned over
 extern unsigned arcWorkTurn;
 // A processor's table of the pages that it writes to, told of as memory is put there. The main processor's, which has arcWork in it, leads to its other
-// memories (arcWorkByte). pages: how many, a power of two; shift: the bits of an address inside one
-void arcPagesOf(uint8_t* const* write, unsigned shift, uint32_t pages);
+// memories (arcWorkByte). pages: how many, a power of two; shift: the bits of an address inside one. byteAt: a byte of its bus between two
+// frames, wherever it is, by the board's own functions where it is no plain memory (arcByteRead, arcByteWrite)
+void arcPagesOf(uint8_t* const* write, unsigned shift, uint32_t pages, void* bus, void (*byteAt)(void* bus, uint32_t address, uint8_t* data, bool write));
 #define ARC_BIG(words) (arcWorkTurn = sizeof(*(words)) - 1, (uint8_t*) (words))
 // 16-bit memories and registers that arcrun can write out every frame, to find where a set parts from MAME
 enum { ARC_WATCHED = 8 };

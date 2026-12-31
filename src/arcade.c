@@ -69,6 +69,42 @@ void arcWordsToHost(uint8_t* data, size_t size) {
 
 void (*arcMemoriesReady)(void);
 
+static struct Pages {
+	uint8_t* const* write;
+	uint32_t count;
+	unsigned shift;
+	void* bus;
+	void (*byteAt)(void* bus, uint32_t address, uint8_t* data, bool write);
+} tables[8];
+static const struct Pages* mainPages;  // the main processor's
+
+// The main memory's address, from the processor's own table of pages, for a board that doesn't give it
+static void workFind(void) {
+	uintptr_t const data = (uintptr_t) arcWork.data;
+	uint32_t found = 0;
+	bool any = false;
+	mainPages = tables[0].write ? &tables[0] : NULL;
+	for (size_t i = 0; data && i < sizeof(tables) / sizeof(tables[0]) && tables[i].write; i++) {
+		const struct Pages* const t = &tables[i];
+		uintptr_t const given = (uintptr_t) t->write[arcWork.address >> t->shift & (t->count - 1)];
+		if (given && given + (arcWork.address & ((1u << t->shift) - 1)) == data) {
+			mainPages = t;
+			return;
+		}
+		for (uint32_t page = 0; page < t->count && !any; page++) {
+			uintptr_t const at = (uintptr_t) t->write[page];
+			if (at && at <= data && data < at + ((uintptr_t) 1 << t->shift)) {
+				found = (page << t->shift) + (uint32_t) (data - at);
+				mainPages = t;
+				any = true;
+			}
+		}
+	}
+	if (any) {
+		arcWork.address = found;
+	}
+}
+
 bool arcLoad(const char* path, const char* name, const char* systemFolder, char* problem, size_t size) {
 	arcUnload();
 	const struct ArcSet* set = NULL;
@@ -111,14 +147,9 @@ bool arcLoad(const char* path, const char* name, const char* systemFolder, char*
 	}
 	board->mode();
 	arcPower();
+	workFind();
 	return true;
 }
-
-static struct Pages {
-	uint8_t* const* write;
-	uint32_t count;
-	unsigned shift;
-} tables[8];
 
 void arcUnload(void) {
 	if (board) {
@@ -129,6 +160,7 @@ void arcUnload(void) {
 	arcWork = (struct ArcWork) { NULL, 0, 0 };
 	arcWorkTurn = 0;
 	memset(tables, 0, sizeof(tables));
+	mainPages = NULL;
 	memset(arcWatched, 0, sizeof(arcWatched));
 	partCount = 0;
 	arcSamplesFree();
@@ -234,6 +266,14 @@ void arcStateSave(void* data) {
 	}
 }
 
+void arcCodeChanged(void) {
+	for (int i = 0; i < partCount; i++) {
+		if (parts[i].loaded) {
+			parts[i].loaded();
+		}
+	}
+}
+
 bool arcStateLoad(const void* data, size_t size) {
 	struct Header const h = header();
 	if (!board || size < arcStateSize() || memcmp(data, &h, sizeof(h))) {
@@ -248,11 +288,7 @@ bool arcStateLoad(const void* data, size_t size) {
 	if (arcKept.size) {
 		memcpy(arcKept.data, from, arcKept.size);
 	}
-	for (int i = 0; i < partCount; i++) {
-		if (parts[i].loaded) {
-			parts[i].loaded();
-		}
-	}
+	arcCodeChanged();
 	return true;
 }
 
@@ -272,10 +308,10 @@ size_t arcSaveSize(void) {
 	return arcKept.size;
 }
 
-void arcPagesOf(uint8_t* const* write, unsigned shift, uint32_t pages) {
+void arcPagesOf(uint8_t* const* write, unsigned shift, uint32_t pages, void* bus, void (*byteAt)(void* bus, uint32_t address, uint8_t* data, bool write)) {
 	for (size_t i = 0; i < sizeof(tables) / sizeof(tables[0]) && tables[i].write != write; i++) {
 		if (!tables[i].write) {
-			tables[i] = (struct Pages) { write, pages, shift };
+			tables[i] = (struct Pages) { write, pages, shift, bus, byteAt };
 			return;
 		}
 	}
@@ -298,6 +334,27 @@ uint8_t* arcWorkByte(uint32_t address) {
 		}
 	}
 	return NULL;
+}
+
+static bool byteAt(uint32_t address, uint8_t* data, bool write) {
+	uint8_t* const at = arcWorkByte(address);
+	if (at) {
+		*(write ? at : data) = write ? *data : *at;
+		return true;
+	}
+	if (!mainPages || address >> mainPages->shift >= mainPages->count) {
+		return false;
+	}
+	mainPages->byteAt(mainPages->bus, address, data, write);
+	return true;
+}
+
+bool arcByteRead(uint32_t address, uint8_t* data) {
+	return byteAt(address, data, false);
+}
+
+bool arcByteWrite(uint32_t address, uint8_t data) {
+	return byteAt(address, &data, true);
 }
 
 uint8_t* arcWorkRam(size_t* size, uint32_t* address) {

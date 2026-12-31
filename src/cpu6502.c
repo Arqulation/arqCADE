@@ -87,8 +87,20 @@ static inline uint8_t vectorAt(struct Lines* l, uint16_t at) {
 #define M6502_CMOS 2
 #include "m6502.inc"
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	struct Arc6502Bus* const b = at;
+	uint16_t const place = (uint16_t) address;
+	if (write && b->write[place >> 8]) {
+		b->write[place >> 8][place & 0xFF] = *data;
+	} else if (write && b->writeOther) {
+		b->writeOther(place, *data);
+	} else if (!write) {
+		*data = b->read[place >> 8] ? b->read[place >> 8][place & 0xFF] : b->readOther ? b->readOther(place) : 0xFF;
+	}
+}
+
 void arc6502Map(struct Arc6502Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
-	arcPagesOf(b->write, 8, 256);
+	arcPagesOf(b->write, 8, 256, b, byteAt);
 	for (unsigned page = start >> 8; page <= end >> 8; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;

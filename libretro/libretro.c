@@ -384,10 +384,11 @@ struct Beside {
 static struct Beside beside;
 
 // Cheats: bytes that are written before every frame
-enum { CHEATS = 256 };
+enum { CHEATS = 256, CHEAT_CHANGES = 8 };
 static struct {
 	uint32_t address;
 	uint8_t value;
+	uint8_t changes;                 // how often it found another value: the first few times compiled code is dropped, as it may be a program's
 } cheats[CHEATS];
 static unsigned cheatCount;
 
@@ -975,11 +976,15 @@ void retro_run(void) {
 	}
 	readInput();
 	changeInput();
+	bool code = false;
 	for (unsigned i = 0; i < cheatCount; i++) {
-		uint8_t* const at = arcWorkByte(cheats[i].address);
-		if (at) {
-			*at = cheats[i].value;
+		uint8_t now;
+		if (arcByteRead(cheats[i].address, &now) && now != cheats[i].value && arcByteWrite(cheats[i].address, cheats[i].value) && cheats[i].changes < CHEAT_CHANGES) {
+			cheats[i].changes++, code = true;          // (a program's byte changes once; one that the game writes again and again is none)
 		}
+	}
+	if (code) {
+		arcCodeChanged();
 	}
 	// A frame that the frontend won't show (run-ahead's, or netplay catching up) isn't drawn
 	int shows = RETRO_AV_ENABLE_VIDEO;
@@ -1067,6 +1072,7 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 		}
 		unsigned const bytes = digits > 4 ? 4 : digits > 2 ? 2 : 1;
 		for (unsigned b = 0; b < bytes && cheatCount < CHEATS; b++) {
+			cheats[cheatCount].changes = 0;
 			cheats[cheatCount].address = (uint32_t) address + b;
 			cheats[cheatCount++].value = (uint8_t) (value >> 8 * (bytes - 1 - b));
 		}

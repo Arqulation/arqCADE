@@ -105,6 +105,11 @@ size_t arcSaveSize(void);
 uint8_t* arcWorkRam(size_t* size, uint32_t* address);
 // The byte of it that the main processor has at address, NULL for one that is elsewhere
 uint8_t* arcWorkByte(uint32_t address);
+// A byte of the main processor's memory between two frames, also of one that the board itself serves, as a screen's: false where nothing can be reached
+bool arcByteRead(uint32_t address, uint8_t* data);
+bool arcByteWrite(uint32_t address, uint8_t data);
+// After such bytes were changed that may be a program's: code that a recompiler made of the old ones is dropped, as after a state is loaded.
+void arcCodeChanged(void);
 
 // The cabinet's DIP switches: how many there are, each one, and its setting now
 int arcSwitches(void);

@@ -388,8 +388,16 @@ static void tenRun(void) {
 	}
 }
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	if (write) {
+		arc68kByteWrite(at, address, *data);
+	} else {
+		*data = arc68kByteRead(at, address);
+	}
+}
+
 void arc68kMap(struct Arc68kBus* b, uint32_t start, uint32_t end, const void* read, void* write) {
-	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES);
+	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES, b, byteAt);
 	for (uint32_t page = start >> ARC_68K_PAGE; page <= end >> ARC_68K_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_68K_PAGE)) << ARC_68K_PAGE;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

@@ -19,19 +19,6 @@ static struct Entry {
 } entries[MOST_ENTRIES];
 static unsigned entryCount;
 
-static bool peek(uint32_t address, uint8_t* byte) {
-	const uint8_t* const at = arcWorkByte(address);
-	*byte = at ? *at : 0;
-	return at;
-}
-
-static void poke(uint32_t address, uint8_t byte) {
-	uint8_t* const at = arcWorkByte(address);
-	if (at) {
-		*at = byte;
-	}
-}
-
 static char hiPath[4096];
 static bool active;
 bool scoresBack;
@@ -51,8 +38,8 @@ static bool parseEntry(char* line, struct Entry* e) {
 	e->length = (uint32_t) strtoul(field[3], NULL, 16);
 	e->start = (uint8_t) strtoul(field[4], NULL, 16);
 	e->end = (uint8_t) strtoul(field[5], NULL, 16);
-	uint8_t byte;
-	return e->length && e->length <= 0x10000 && peek(e->address, &byte) && peek(e->address + e->length - 1, &byte);
+	uint8_t byte = 0;
+	return e->length && e->length <= 0x10000 && arcByteRead(e->address, &byte) && arcByteRead(e->address + e->length - 1, &byte);
 }
 
 void scoresStart(const char* systemFolder, const char* saveFolder, const char* gamePath, const char* setName) {
@@ -126,9 +113,9 @@ void scoresFrame(void) {
 		return;
 	}
 	for (unsigned i = 0; i < entryCount; i++) {
-		uint8_t first, last;
-		peek(entries[i].address, &first);
-		peek(entries[i].address + entries[i].length - 1, &last);
+		uint8_t first = 0, last = 0;
+		arcByteRead(entries[i].address, &first);
+		arcByteRead(entries[i].address + entries[i].length - 1, &last);
 		if (first != entries[i].start || last != entries[i].end) {
 			return;
 		}
@@ -145,7 +132,7 @@ void scoresFrame(void) {
 				fclose(f);
 				return;
 			}
-			poke(entries[i].address + a, (uint8_t) c);
+			(void) arcByteWrite(entries[i].address + a, (uint8_t) c);
 		}
 	}
 	fclose(f);
@@ -165,7 +152,7 @@ void scoresStop(void) {
 		for (unsigned i = 0; f && i < entryCount; i++) {
 			for (uint32_t a = 0; a < entries[i].length; a++) {
 				uint8_t byte = 0;
-				peek(entries[i].address + a, &byte);
+				arcByteRead(entries[i].address + a, &byte);
 				fputc(byte, f);
 			}
 		}

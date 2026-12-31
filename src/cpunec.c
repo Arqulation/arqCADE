@@ -12,8 +12,22 @@
 static const struct ArcNecCore* const cores[] = { [ARC_V20] = &arcV20, [ARC_V25] = &arcV25, [ARC_V30] = &arcV30, [ARC_V33] = &arcV33, [ARC_V35] = &arcV35 };
 static const struct ArcNecCore* running;  // the innermost, NULL while none runs
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	struct ArcNecBus* const b = at;
+	bool const bytes = b->kind == ARC_V20 || b->kind == ARC_V25, high = !bytes && address & 1;
+	uint32_t const page = address >> ARC_NEC_PAGE, inside = address & ((1 << ARC_NEC_PAGE) - 1), asked = bytes ? address : address & ~1u;
+	uint16_t const mask = high ? 0xFF00 : 0x00FF;
+	if (write && b->write[page]) {
+		b->write[page][inside] = *data;
+	} else if (write && b->writeOther) {
+		b->writeOther(asked, (uint16_t) (*data << 8 | *data), mask);
+	} else if (!write) {
+		*data = b->read[page] ? b->read[page][inside] : b->readOther ? (uint8_t) (b->readOther(asked, mask) >> (high ? 8 : 0)) : 0xFF;
+	}
+}
+
 void arcNecMap(struct ArcNecBus* b, uint32_t start, uint32_t end, const void* read, void* write) {
-	arcPagesOf(b->write, ARC_NEC_PAGE, ARC_NEC_PAGES);
+	arcPagesOf(b->write, ARC_NEC_PAGE, ARC_NEC_PAGES, b, byteAt);
 	for (uint32_t page = start >> ARC_NEC_PAGE; page <= end >> ARC_NEC_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_NEC_PAGE)) << ARC_NEC_PAGE;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

@@ -94,8 +94,20 @@ static inline void busWrite(uint16_t address, uint8_t data) {
 #define Z80_OUT(address, data) portWrite((address), (data))
 #include "z80.inc"
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	struct ArcZ80Bus* const b = at;
+	uint16_t const place = (uint16_t) address;
+	if (write && b->write[place >> 8]) {
+		b->write[place >> 8][place & 0xFF] = *data;
+	} else if (write && b->writeOther) {
+		b->writeOther(place, *data);
+	} else if (!write) {
+		*data = b->read[place >> 8] ? b->read[place >> 8][place & 0xFF] : b->readOther ? b->readOther(place) : 0xFF;
+	}
+}
+
 void arcZ80Map(struct ArcZ80Bus* b, uint16_t start, uint16_t end, const void* read, void* write) {
-	arcPagesOf(b->write, 8, 256);
+	arcPagesOf(b->write, 8, 256, b, byteAt);
 	for (unsigned page = start >> 8; page <= end >> 8; page++) {
 		size_t const at = (page - (start >> 8)) << 8;
 		b->read[page] = read ? (const uint8_t*) read + at : NULL;

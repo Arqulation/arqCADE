@@ -459,8 +459,20 @@ static void turnEnds(void) {
 	turn.asked = false, turn.changes = 0;
 }
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	struct Arc68020Bus* const b = at;
+	uint32_t const page = address >> ARC_68K_PAGE, inside = (address & ((1 << ARC_68K_PAGE) - 1)) ^ 1, shift = 24 - (address & 3) * 8;
+	if (write && b->write[page]) {
+		b->write[page][inside] = *data;
+	} else if (write && b->writeOther) {
+		b->writeOther(address & ~3u, (uint32_t) *data << shift, 0xFFu << shift);
+	} else if (!write) {
+		*data = b->read[page] ? b->read[page][inside] : b->readOther ? (uint8_t) (b->readOther(address & ~3u, 0xFFu << shift) >> shift) : 0xFF;
+	}
+}
+
 void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void* read, void* write) {
-	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES);
+	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES, b, byteAt);
 	bool another = false;
 	for (uint32_t page = start >> ARC_68K_PAGE; page <= end >> ARC_68K_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_68K_PAGE)) << ARC_68K_PAGE;

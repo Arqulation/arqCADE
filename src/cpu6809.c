@@ -55,8 +55,20 @@ static inline void writeAt(const struct Lines* l, uint16_t at, uint8_t data) {
 #define M6809_FIRQ(m) (m)->chip->firq
 #include "m6809.inc"
 
+static void byteAt(void* at, uint32_t address, uint8_t* data, bool write) {
+	struct Arc6809Bus* const b = at;
+	uint16_t const place = (uint16_t) address;
+	if (write && b->write[place >> 8]) {
+		b->write[place >> 8][place & 0xFF] = *data;
+	} else if (write && b->writeOther) {
+		b->writeOther(place, *data);
+	} else if (!write) {
+		*data = b->read[place >> 8] ? b->read[place >> 8][place & 0xFF] : b->readOther ? b->readOther(place) : 0xFF;
+	}
+}
+
 void arc6809Map(struct Arc6809Bus* b, unsigned start, unsigned end, const uint8_t* read, uint8_t* write) {
-	arcPagesOf(b->write, 8, 256);
+	arcPagesOf(b->write, 8, 256, b, byteAt);
 	for (unsigned page = start >> 8; page <= end >> 8 && page < 0x100; page++) {
 		b->read[page] = read ? read + ((page << 8) - start) : NULL;
 		b->write[page] = write ? write + ((page << 8) - start) : NULL;
