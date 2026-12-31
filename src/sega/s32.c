@@ -18,6 +18,7 @@
 #include "../eeprom.h"
 #include "../ppi.h"
 #include "../rf5c68.h"
+#include "s32cd.h"
 
 #include "multipcm.h"
 #include "opn.h"
@@ -39,7 +40,7 @@ enum {
 };
 #define NEVER INT64_MAX
 
-enum Extra { EXTRA_NONE, EXTRA_ANALOG, EXTRA_TRACKS, EXTRA_FOUR };
+enum Extra { EXTRA_NONE, EXTRA_ANALOG, EXTRA_TRACKS, EXTRA_FOUR, EXTRA_CD };
 enum Guard { GUARD_NONE, GUARD_SONIC, GUARD_BRIVAL, GUARD_DARKEDGE, GUARD_DBZVRVS, GUARD_F1LAP, GUARD_JLEAGUE, GUARD_DSP };
 enum Request { VBLANK_START, VBLANK_END, FROM_SOUND, TIMER0, TIMER1 };  // the V60's interrupts, the first before the others
 enum SoundRequest { FROM_OPN, FROM_MAIN };
@@ -110,6 +111,12 @@ static struct {
 	uint8_t spare[3];
 	uint8_t between[BETWEEN_SIZE];
 } both;
+static struct {                   // the CD board's
+	struct S32Cd cd;
+	struct ArcClock clock;
+	int64_t at;
+} music;
+static struct ArcStream musicStream;
 static uint8_t kept[2][KEPT_SIZE];  // the EEPROMs, as a frontend saves them
 
 static struct Board* b;           // the board that runs
@@ -372,6 +379,18 @@ static void ioWrite(unsigned chip, unsigned n, uint8_t data) {
 	}
 }
 
+static void musicTo(uint64_t ticks) {
+	int64_t const until = arcCycles(&music.clock, ticks);
+	if (until > music.at) {
+		s32CdPlay(&music.cd, &musicStream, (unsigned) (until - music.at));
+		music.at = until;
+	}
+}
+
+static uint64_t ticksNow(void) {
+	return arcTicks(&b->clock, b->cpu.clock);
+}
+
 static uint8_t extraRead(unsigned n) {  // n: a word's number from 0x40 on
 	switch (hw.extra) {
 	case EXTRA_ANALOG:  // an MSM6253
@@ -390,6 +409,17 @@ static uint8_t extraRead(unsigned n) {  // n: a word's number from 0x40 on
 	case EXTRA_FOUR:
 		if (n >= 16 && n < 20) {
 			return arcPpiRead(&b->ppi, n & 3, n < 19 ? (uint8_t) *s->more[n & 3] : 0xFF);
+		}
+		break;
+	case EXTRA_CD:
+		if (n < 16) {
+			musicTo(ticksNow());
+			return s32CdRead(&music.cd, n);
+		} else if (n < 24) {
+			// Port D is what a printer says: bit 0: it hasn't just taken a byte, 1: busy, 2: no paper, 3: no fault, 4: selected. The game waits for one
+			// before it plays its disc, so there is one here that is always ready, and nothing is printed. (MAME has none.)
+			uint8_t const lines[5] = { 0, 0, 0, arcMameLike ? 0xFF : 0xF9, 0 };
+			return s32CdLines(&music.cd, n - 16, lines);
 		}
 		break;
 	default:
@@ -419,6 +449,14 @@ static void extraWrite(unsigned n, uint8_t data) {
 	case EXTRA_FOUR:
 		if (n >= 16 && n < 20) {
 			arcPpiWrite(&b->ppi, n & 3, data);
+		}
+		break;
+	case EXTRA_CD:
+		if (n < 16) {
+			musicTo(ticksNow());
+			s32CdWrite(&music.cd, n, data);
+		} else if (n < 24) {
+			s32CdLinesWrite(&music.cd, n - 16, data);
 		}
 		break;
 	default:
@@ -699,6 +737,12 @@ static void select_(unsigned n) {
 
 static void stateLoaded(void) {
 	arcV60Loaded();
+	if (hw.extra == EXTRA_CD) {
+		s32CdLoaded(&music.cd);
+		arcStreamLoaded(&musicStream);
+		music.clock = (struct ArcClock) { 44100, TICK_HERTZ, music.clock.rest % TICK_HERTZ };
+		music.at = music.at < -1000 || music.at > 1000 ? 0 : music.at;
+	}
 	for (unsigned n = 0; n < hw.sides; n++) {
 		select_(n);
 		b->cpu.dead &= 1;
@@ -797,6 +841,7 @@ static bool sideLoad(unsigned n) {
 	static const char* const more[][8] = {
 		[EXTRA_NONE] = { "" }, [EXTRA_ANALOG] = { "ANALOG1", "ANALOG2", "ANALOG3", "ANALOG4", "ANALOG5", "ANALOG6", "ANALOG7", "ANALOG8" },
 		[EXTRA_TRACKS] = { "TRACKX1", "TRACKY1", "TRACKX2", "TRACKY2", "TRACKX3", "TRACKY3" }, [EXTRA_FOUR] = { "EXTRA1", "EXTRA2", "EXTRA3" },
+		[EXTRA_CD] = { "" },
 	};
 	for (unsigned i = 0; i < 8; i++) {
 		for (unsigned chip = 0; chip < 2; chip++) {
@@ -819,6 +864,7 @@ static bool load(char* problem, size_t size) {
 		{ "sega_system32_4p", EXTRA_FOUR, 1, false, S32_MCU_NONE }, { "sega_system32_dual_direct", EXTRA_ANALOG, 2, false, S32_MCU_NONE },
 		{ "sega_system32_dual_direct_upd7725", EXTRA_ANALOG, 2, false, S32_MCU_NONE },
 		{ "sega_system32_ga2", EXTRA_FOUR, 1, false, S32_MCU_GA2 }, { "sega_system32_arf", EXTRA_FOUR, 1, false, S32_MCU_ARF },
+		{ "sega_system32_cd", EXTRA_CD, 1, false, S32_MCU_NONE },
 		{ "sega_multi32", EXTRA_NONE, 1, true, S32_MCU_NONE }, { "sega_multi32_analog", EXTRA_ANALOG, 1, true, S32_MCU_NONE }, { "sega_multi32_6p", EXTRA_FOUR, 1, true, S32_MCU_NONE },
 	};
 	static const struct {
@@ -894,11 +940,20 @@ static bool load(char* problem, size_t size) {
 		arcStreamPart(&sides[n].streams[1]);
 	}
 	arcStatePart(&both, sizeof(both), NULL);
+	if (hw.extra == EXTRA_CD) {
+		if (!*arcGame.disc || !s32CdOpen(arcGame.disc)) {
+			snprintf(problem, size, "the game's disc couldn't be read");
+			return false;
+		}
+		arcStatePart(&music, sizeof(music), NULL);
+		arcStreamPart(&musicStream);
+	}
 	arcStatePart(NULL, 0, stateLoaded);
 	return true;
 }
 
 static void unload(void) {
+	s32CdClose();
 	free(sides[0].graphics.tiles);
 	free(sides[1].graphics.tiles);
 	memset(sides, 0, sizeof(sides));
@@ -943,6 +998,12 @@ static void power(void) {
 	}
 	if (hw.mcu) {
 		s32McuPower();
+	}
+	if (hw.extra == EXTRA_CD) {
+		memset(&music, 0, sizeof(music));
+		s32CdPower(&music.cd);
+		arcClockSet(&music.clock, 44100, TICK_HERTZ);
+		arcStreamSet(&musicStream, 44100, arcOutput.soundRate, 1);
 	}
 }
 
@@ -1075,6 +1136,11 @@ static void frame(void) {
 		soundPlan();
 		eepromFrame(&b->eeprom, 1000000 / 60);
 		memcpy(kept[n], b->eeprom.data, KEPT_SIZE);
+	}
+	if (hw.extra == EXTRA_CD) {
+		musicTo(TICKS_FRAME);
+		arcStreamMix(&musicStream, sums, count);
+		music.at -= arcClockFrame(&music.clock, TICKS_FRAME);
 	}
 	if (hw.mcu) {
 		s32McuFrame(arcClockFrame(&b->mcuClock, TICKS_FRAME));

@@ -10,14 +10,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-static struct {
+static struct Cipher {
 	enum S16Cipher which;
 	struct Arc68kBus* bus;
 	struct S16Key* key;
 	uint16_t* opcodes;
 	uint32_t pages;
 	struct Fd1094 fd1094;
-} cipher;
+} ciphers[2], *cipherNow = ciphers;
+#define cipher (*cipherNow)
+
+void s16CipherSide(unsigned side) {
+	cipherNow = &ciphers[side & 1];
+}
 
 static uint8_t keyNow(void) {
 	return cipher.key->interrupted ? cipher.fd1094.key[0] : cipher.key->key;
@@ -72,7 +77,7 @@ bool s16CipherLoad(enum S16Cipher which, struct ArcMemory* program, struct Arc68
 		return true;
 	}
 	const struct ArcMemory* table = arcMemory(program == arcMemory("subcpu") ? "subcpu:key" : "maincpu:key");
-	table = table ? table : arcMemory("subcpu:key");
+	table = cipherNow != ciphers ? arcMemory("subpcb:maincpu:key") : table ? table : arcMemory("subcpu:key");
 	struct ArcMemory* const apart = arcMemory("maincpux");
 	if (which == S16_APART ? !apart : which != S16_SWAPPED && which != S16_MOVED && (!table || table->size < 0x2000)) {
 		snprintf(problem, size, "This set's %s is missing", which == S16_APART ? "second program" : "decryption key");
