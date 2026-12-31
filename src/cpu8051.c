@@ -505,6 +505,13 @@ static void timers(unsigned cycles) {
 		sendOn((int32_t) cycles);
 	}
 	uint8_t const run = S(TCON), mode = S(TMOD);
+	if (bus->reloads) {
+		unsigned const from = (unsigned) (S(TH1) << 8 | S(TL1)), now = (unsigned) (S(TH0) << 8 | S(TL0)) + (run & 0x10 ? cycles : 0);
+		unsigned const then = now > 0xFFFF ? from + (now - 0x10000) % (0x10000 - from) : now;
+		S(TL0) = (uint8_t) then, S(TH0) = (uint8_t) (then >> 8);
+		S(TCON) |= now > 0xFFFF ? 0x20 : 0;
+		return;
+	}
 	// (A gated one runs while its interrupt pin is high; one that counts a pin's edges has none to count.)
 	bool const run0 = (run & 0x10) && !(mode & 4) && (!(mode & 8) || !p->int0);
 	bool const run1 = !(mode & 0x40) && (!(mode & 0x80) || !p->int1);
@@ -591,7 +598,7 @@ static int64_t quiet(void) {
 		return 0;
 	}
 	for (unsigned i = 0; i < 2; i++) {
-		unsigned const how = mode >> 4 * i & 3, low = S(TL0 + i), high = S(TH0 + i);
+		unsigned const how = bus->reloads && !i ? 1 : mode >> 4 * i & 3, low = S(TL0 + i), high = S(TH0 + i);
 		int64_t const left = how == 0 ? 0x1FFF - (int) (high << 5 | (low & 31)) : how == 1 ? 0xFFFF - (int) (high << 8 | low) : 0xFF - (int) low;
 		if (run & 0x10 << 2 * i && !(run & 0x20 << 2 * i) && left < least) {  // (whether its gate lets it run or not)
 			least = left;

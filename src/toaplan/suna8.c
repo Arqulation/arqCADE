@@ -5,9 +5,9 @@
  *
  * After MAME's suna/suna8.cpp, suna8_v.cpp and suna8_a.cpp (BSD-3-Clause). */
 
-// SunA's Z80 boards of 1988 to 1991 (sranger, hardhead, sparkman, starfigh, hardhea2). The picture has nothing but sprites, each of which shows a rectangle
+// SunA's Z80 boards of 1988 to 1992 (sranger, hardhead, sparkman, starfigh, hardhea2, brickzn). The picture has nothing but sprites, each of which shows a rectangle
 // of a map of tiles that lies in the same memory as their list. The main Z80 is in a block of its own that deciphers its program. A second Z80 has a YM3812
-// and an AY-3-8910, or two YM2203s, whose two ports play samples out of a ROM; hardhea2 has a third Z80 for these.
+// and an AY-3-8910, or two YM2203s, whose two ports play samples out of a ROM; hardhea2 and brickzn have a third Z80 for these.
 
 #include "suna8.h"
 #include "blank.h"
@@ -24,7 +24,7 @@ enum {
 	VOICE_RATE = 8000, VOICE = 0x1000,                     // the samples: 4 bits each, and how many a sound has
 	CRYSTAL = 24000000,
 };
-enum Kind { HARDHEAD, RRANGER, HARDHEA2, HARDHEA2B, STARFIGH, SPARKMAN };
+enum Kind { HARDHEAD, RRANGER, HARDHEA2, HARDHEA2B, STARFIGH, SPARKMAN, BRICKZN, BRICKZN11 };
 
 static const struct Machine {
 	const char* name;
@@ -34,6 +34,7 @@ static const struct Machine {
 } machines[] = {
 	{ "hardhead", HARDHEAD, CRYSTAL / 8, 0.3 }, { "rranger", RRANGER, CRYSTAL / 8, 0.9 }, { "sparkman", SPARKMAN, CRYSTAL / 4, 0.3 },
 	{ "starfigh", STARFIGH, CRYSTAL / 4, 0.5 }, { "hardhea2", HARDHEA2, CRYSTAL / 4, 0.33 }, { "hardhea2b", HARDHEA2B, CRYSTAL / 4, 0.33 },
+	{ "brickzn", BRICKZN, CRYSTAL / 4, 0.33 }, { "brickzn11", BRICKZN11, CRYSTAL / 4, 0.33 },
 };
 
 static struct {
@@ -41,26 +42,39 @@ static struct {
 	const uint8_t *rom, *sound, *voice;
 	uint32_t romSize, voiceSize;
 	struct ArcTiles tiles[2];
-	const uint32_t* ports[4];
+	const uint32_t *ports[4], *spinners[2], *cheats;
 	struct BlankPort more;              // the newer boards' third: buttons, a cheat, the blank
 	uint16_t ramAt, colorsAt;
 	bool words;                                            // the older boards, whose list has rows of text too
 } hw;
 static uint8_t opcodes[FIXED];                                 // what the block makes of the program's bytes when it fetches them as such
+static uint8_t bankedOpcodes[16 * BANK];                       // and of those that are banked: brickzn's
 static struct {
-	uint8_t ram[2][RAM], colors[2 * COLORS], list[LISTS][LIST];
+	uint8_t ram[2][RAM], colors[2][2 * COLORS], list[LISTS][LIST];
+	uint16_t shades[2 * COLORS];                           // brickzn's colors, as they were deciphered when they were written: 4 bits each
 	uint8_t bank, bankNext;
 	uint8_t list0, listNext;                               // which list the main Z80 sees
 	uint8_t ramBank, locked;                               // which work RAM, and whether it can't be written
 	uint8_t tileBank, turned, nmi, chosen, guard;
 	uint8_t voiceNumber, voicePort;
 	uint8_t frames;
-	uint8_t spare[2];
+	uint8_t colorBank, colorsOff;                          // brickzn's: which half of the colors, and whether they can't be written
+	uint8_t select, key, keyWas;                           // what it wrote to the block last
+	uint8_t dataOther, opcodesOff, crossedSound, flips;    // the block deciphers in another way, or not at all; the sound's commands have two bits crossed
+	uint8_t spare[3];
 	uint32_t voiceAt, voiceLeft;                           // the samples that are being played
 	struct ArcClock voiceClock;
 	int64_t voiceNow;
 } board;
 static struct ArcStream voice;
+
+static bool isBrick(void) {
+	return hw.machine->kind == BRICKZN || hw.machine->kind == BRICKZN11;
+}
+
+static bool hasPcm(void) {
+	return hw.machine->kind == HARDHEA2 || hw.machine->kind == HARDHEA2B || isBrick();
+}
 
 // --- The program's cipher ---
 
@@ -126,6 +140,43 @@ static bool decipher(struct ArcMemory* rom) {
 	return true;
 }
 
+// brickzn's. In its upper banks are the data as the block can also make them.
+static bool decipherBrick(struct ArcMemory* rom) {
+	enum { SIZE = BANKED + 16 * BANK, OPCODES = 0x67, DATA = 0xFDE7 };
+	static const struct {
+		const char* init;
+		uint16_t bank, asks, halts[3];                 // (MAME takes these out: a write to the banks, a question to the block, and waits for an NMI)
+	} taken[] = {
+		{ "brickzn", 0x11CC, 0x335B, { 0x1442, 0x24C6, 0x25A4 } }, { "brickznv5", 0x11BB, 0x3349, { 0x1431, 0x24B5, 0x2593 } },
+		{ "brickznv4", 0x1190, 0x3337, { 0x1406, 0x2487, 0x256C } },
+	};
+	enum { NOP = 0x00, RET = 0xC9 };
+	uint8_t* const to = rom->data;
+	if (rom->size < SIZE + 16 * BANK) {
+		return false;
+	}
+	for (uint32_t i = 0; i < SIZE; i++) {
+		bool const opcode = OPCODES >> ((i >> 2 & 3) | (i >> 4 & 4)) & 1, data = i < FIXED && DATA >> ((i & 3) | (i >> 1 & 4) | (i >> 7 & 8)) & 1;
+		uint8_t const x = (uint8_t) (data ? crossed(to[i], 0, 1) : to[i]), y = opcode ? x ^ 0x80 : x;
+		uint8_t const op = opcode || data ? (uint8_t) (crossed(crossed(y, 2, 6), 3, 5) ^ 0x10) : y;
+		to[i] = data ? (uint8_t) (crossed(crossed(x, 2, 6), 3, 5) ^ 0x10) : x;
+		if (i < FIXED) {
+			opcodes[i] = op;
+		} else if (i >= BANKED) {
+			bankedOpcodes[i - BANKED] = op;
+			to[i + 16 * BANK] = to[i] ^ 0x44;
+		}
+	}
+	for (unsigned i = 0; i < sizeof(taken) / sizeof(taken[0]); i++) {
+		if (!strcmp(arcGame.set->init, taken[i].init)) {
+			memset(opcodes + taken[i].bank, NOP, 3);
+			opcodes[taken[i].asks] = opcodes[taken[i].halts[0]] = RET;
+			opcodes[taken[i].halts[1]] = opcodes[taken[i].halts[2]] = NOP;
+		}
+	}
+	return true;
+}
+
 // hardhead's changes the program for good
 static void decipherOld(uint8_t* rom) {
 	for (uint32_t i = 0; i < FIXED; i++) {
@@ -140,10 +191,18 @@ static void decipherOld(uint8_t* rom) {
 
 static void banksSet(void) {
 	uint8_t *const ram = board.ram[board.ramBank], *const list = board.list[board.list0];
-	uint32_t const at = BANKED + (uint32_t) (board.bank & 15) * BANK;
+	uint32_t const at = BANKED + ((board.bank & 15u) + (board.dataOther ? 16 : 0)) * BANK;
 	arcZ80Map(&plainBus, 0x8000, 0xBFFF, hw.rom + (at + BANK <= hw.romSize ? at : BANKED), NULL);
 	arcZ80Map(&plainBus, hw.ramAt, (uint16_t) (hw.ramAt + RAM - 1), ram, board.locked ? NULL : ram);
 	arcZ80Map(&plainBus, 0xE000, 0xFFFF, list, list);
+	if (isBrick()) {
+		arcZ80Map(&plainBus, 0xC600, 0xC7FF, board.colors[board.colorBank], NULL);
+	}
+	if (hw.machine->kind == BRICKZN) {
+		for (unsigned page = 0; page < 0xC0; page++) {
+			plainBus.fetch[page] = page >= 0x80 ? bankedOpcodes + (board.bank & 15) * BANK + (page - 0x80) * 256 : (board.opcodesOff ? hw.rom : opcodes) + page * 256;
+		}
+	}
 }
 
 static void bankWrite(uint8_t data) {
@@ -278,6 +337,91 @@ static void latchedWrite(uint16_t address, uint8_t data) {
 		}
 		break;
 	default: break;
+	}
+}
+
+static uint8_t brickRead(uint16_t address) {
+	switch (address) {
+	case 0xC100: case 0xC101: case 0xC102: case 0xC103: return (uint8_t) *hw.ports[address & 3];
+	case 0xC108: return (uint8_t) *hw.spinners[0];
+	case 0xC10C: return (uint8_t) *hw.spinners[1];
+	case 0xC140: board.flips ^= 1; return (uint8_t) ((*hw.cheats & ~4u) | board.flips << 2);  // (the program wants to see it change)
+	default: return 0;
+	}
+}
+
+// What the block makes of a color goes by what the program wrote to it last.
+static void colorWrite(unsigned at, uint8_t data) {
+	if (board.colorsOff) {
+		return;
+	}
+	uint8_t* const two = board.colors[board.colorBank] + (at & ~1u);
+	two[at & 1] = data;
+	unsigned x = two[0] << 8 | two[1];
+	if (board.keyWas == 0x3C && board.key == 0x80) {
+		x ^= 0x4444;
+	} else if (board.keyWas == 0xA8 && board.key == 0x00) {
+		x = crossed(crossed(x, 11, 13), 3, 5);
+	}
+	board.shades[board.colorBank * COLORS + at / 2] = (uint16_t) (x >> 4);
+}
+
+static void spritesWrite(uint8_t data) {
+	board.select = data, board.turned = data & 1;
+	listWrite(data >> 1 & 1);
+}
+
+static void colorBankWrite(uint8_t data) {
+	board.colorBank = data & 1;
+	banksSet();
+}
+
+static void brick11Write(uint16_t address, uint8_t data) {
+	switch (address) {
+	case 0xC000: sideCommand(plainNow(), data); break;
+	case 0xC040: spritesWrite(data); break;
+	case 0xC060: bankWrite(data); break;
+	case 0xC0A0: colorBankWrite(data); break;
+	default:
+		if (address >= 0xC600 && address < 0xC800) {
+			colorWrite(address - 0xC600u, data);
+		}
+		break;
+	}
+}
+
+static void brickWrite(uint16_t address, uint8_t data) {
+	switch (address) {
+	case 0xC040: bankWrite(data); break;
+	case 0xC060: spritesWrite(data); break;
+	case 0xC0A0:
+		if ((board.select & 0xF8) == 0x88) {
+			colorBankWrite(data);
+		} else if ((board.select & 0xFC) == 0x90) {
+			sideCommand(plainNow(), board.crossedSound ? (uint8_t) crossed(data, 3, 5) : data);
+		}
+		if ((board.select & 0x1F) == 0x1C) {
+			board.opcodesOff ^= 1;
+			banksSet();
+		}
+		break;
+	case 0xC0C0:                                           // two of these follow each other
+		board.locked = (board.key ^ data) == 0x24, board.crossedSound = (board.key ^ data) == 0xF8, board.dataOther = board.key == (data | 0xDC);
+		board.keyWas = board.key, board.key = data;
+		banksSet();
+		break;
+	default:
+		if (address >= 0xC600 && address < 0xC800) {
+			colorWrite(address - 0xC600u, data);
+		}
+		break;
+	}
+}
+
+static void brickOut(uint16_t port, uint8_t data) {
+	(void) data;
+	if (port == 0x0000 || port == 0x00A1) {
+		board.colorsOff = !port;
 	}
 }
 
@@ -438,11 +582,11 @@ static struct Part oldPart(uint8_t code, uint8_t bank) {
 
 static struct Part newPart(uint8_t code, uint8_t bank) {
 	unsigned const page = code >> 4 & 3, row = (bank >> 4 & 8) + (bank & 4);
-	unsigned const few = bank & 3, tiles = (few == 3 ? few + board.tileBank : few) * 0x400;  // (the last quarter of starfigh's is one of two)
+	unsigned const few = bank & 3, tiles = (few == 3 ? few + board.tileBank : few) * 0x400, more = hasPcm() ? 0x1000 : 0;  // (the last quarter of starfigh's is one of two)
 	switch (code >> 6) {
 	case 3: return (struct Part) { page, (code & 14u) * 2, 0, 4, 32, code & 1, false, (bank & 31u) * 0x400, 0 };
 	case 2: return (struct Part) { page, (code & 15u) * 2, 0, 2, 32, false, false, (bank & 31u) * 0x400, 0 };
-	case 1: return (struct Part) { page + 4, (code & 14u) * 2, (row + (~bank >> 4 & 2)) * 2, 4, 4, code & 1, bank >> 4 & 1, tiles, bank >> 3 & 1 };
+	case 1: return (struct Part) { page + 4, (code & 14u) * 2, (row + (~bank >> 4 & 2)) * 2, 4, 4, code & 1, bank >> 4 & 1, tiles + more, bank >> 3 & 1 };
 	default: return (struct Part) { page, (code & 15u) * 2, (row + (~bank >> 4 & 3)) * 2, 2, 2, false, false, tiles, 0 };
 	}
 }
@@ -473,12 +617,16 @@ static void spritesDraw(struct ArcCanvas* c, const uint8_t* map, const struct Ar
 
 static void draw(void) {
 	static uint16_t dots[WIDTH * ROWS];
-	uint32_t colors[COLORS];
+	uint32_t colors[2 * COLORS];
+	bool const brick = isBrick();
 	struct ArcCanvas canvas = { .dots = dots, .width = WIDTH, .height = ROWS };
+	for (unsigned i = 0; i < (brick ? 2 : 1) * COLORS; i++) {
+		const uint8_t* const two = board.colors[0] + 2 * i;
+		unsigned const x = brick ? board.shades[i] : (unsigned) (two[0] << 4 | two[1] >> 4);
+		colors[i] = (x >> 8 & 15) * 0x110000u | (x >> 4 & 15) * 0x1100u | (x & 15) * 0x11u;
+	}
 	for (unsigned i = 0; i < COLORS; i++) {
-		uint8_t const first = board.colors[2 * i], second = board.colors[2 * i + 1];
-		colors[i] = (first >> 4) * 0x110000u | (first & 15) * 0x1100u | (second >> 4) * 0x11u;
-		pens[i >> 4][i & 15] = (i & 15) == CLEAR ? ARC_CLEAR : (uint16_t) i;
+		pens[i >> 4][i & 15] = (i & 15) == CLEAR ? ARC_CLEAR : (uint16_t) (board.colorBank * COLORS + i);
 	}
 	arcCanvasStart(&canvas, BACK);
 	spritesDraw(&canvas, board.list[0], &hw.tiles[0]);
@@ -504,11 +652,12 @@ static bool tilesLoad(struct ArcTiles* to, const char* tag) {
 
 static void stateLoaded(void) {
 	plainLoaded();
-	if (hw.machine->kind == HARDHEA2 || hw.machine->kind == HARDHEA2B) {
+	if (hasPcm()) {
 		pcmLoaded();
 	}
 	arcStreamLoaded(&voice);
 	board.list0 &= LISTS - 1, board.listNext &= 3, board.ramBank &= 1, board.locked &= 1, board.turned &= 1, board.tileBank &= 4;
+	board.colorBank &= 1, board.flips &= 1;
 	board.voiceClock.hertz = VOICE_RATE, board.voiceClock.base = CRYSTAL / 4, board.voiceClock.rest %= CRYSTAL / 4;
 	board.voiceNow = board.voiceNow < 0 || board.voiceNow > VOICE_RATE ? 0 : board.voiceNow;
 	if (board.voiceLeft > VOICE || (board.voiceAt + (uint64_t) board.voiceLeft) > 2 * (uint64_t) hw.voiceSize) {
@@ -533,8 +682,10 @@ static bool programLoad(struct ArcMemory* rom) {
 	} else if (hw.machine->kind == HARDHEAD) {
 		decipherOld(rom->data);
 		memcpy(opcodes, rom->data, FIXED);
-	} else if (hw.machine->kind == RRANGER) {
+	} else if (hw.machine->kind == RRANGER || hw.machine->kind == BRICKZN11) {
 		memcpy(opcodes, rom->data, FIXED);
+	} else if (hw.machine->kind == BRICKZN) {
+		return decipherBrick(rom);
 	}
 	return decipher(rom);
 }
@@ -551,10 +702,10 @@ static bool partsLoad(void) {
 		return false;
 	}
 	enum Kind const kind = hw.machine->kind;
-	bool const pcm = kind == HARDHEA2 || kind == HARDHEA2B, latched = kind == STARFIGH || kind == SPARKMAN;
+	bool const pcm = hasPcm(), brick = isBrick(), latched = kind == STARFIGH || kind == SPARKMAN;
 	struct Plain with = {
 		.z80 = true, .hertz = CRYSTAL / 4, .ticks = CRYSTAL / 4, .line = 384, .lines = 264, .bottom = 240, .width = WIDTH, .height = HEIGHT, .rom = BANKED,
-		.asks = { { 240, PLAIN_INT }, { pcm || latched ? 112 : 0, pcm || latched ? PLAIN_NMI : 0 } }, .wants = wants,
+		.asks = { { 240, PLAIN_INT }, { (pcm && !brick) || latched ? 112 : 0, (pcm && !brick) || latched ? PLAIN_NMI : 0 } }, .wants = wants,
 		.side = { .hertz = hw.machine->soundHertz, .chip = SIDE_3812, .chips = 1, .asks = pcm, .beats = pcm ? 0 : 240, .chipHertz = CRYSTAL / 8, .gain = 1.0,
 			.psgs = 1, .psgHertz = CRYSTAL / 16, .psg = pcm ? &quiet : &psg, .psgGain = hw.machine->psgGain * 0.5 },
 		.draw = draw, .mix = pcm ? pcmMix : voiceMix,
@@ -574,6 +725,7 @@ static bool partsLoad(void) {
 		hw.ports[i] = arcPort(tags[i]);
 	}
 	hw.more = blankPort(kind == STARFIGH ? "CHEATS" : "BUTTONS");
+	hw.spinners[0] = arcPort("SPIN1"), hw.spinners[1] = arcPort("SPIN2"), hw.cheats = arcPort("CHEATS");
 	hw.words = kind == HARDHEAD || kind == RRANGER;
 	hw.sound = sound->data, hw.voice = samples ? samples->data : NULL, hw.voiceSize = samples ? (uint32_t) samples->size : 0;
 	hw.ramAt = kind == HARDHEAD ? 0xC000 : 0xC800, hw.colorsAt = kind == HARDHEAD ? 0xD800 : 0xC600;
@@ -582,9 +734,12 @@ static bool partsLoad(void) {
 	for (unsigned page = 0; page < FIXED >> 8; page++) {
 		plainBus.fetch[page] = opcodes + page * 256;
 	}
-	arcZ80Map(&plainBus, hw.colorsAt, hw.colorsAt + 0x1FF, board.colors, board.colors);
+	arcZ80Map(&plainBus, hw.colorsAt, hw.colorsAt + 0x1FF, board.colors[0], brick ? NULL : board.colors[0]);
 	plainBus.readOther = kind == HARDHEAD ? oldRead : kind == RRANGER ? rrangerRead : newRead;
-	plainBus.writeOther = kind == HARDHEAD ? oldWrite : kind == RRANGER ? rrangerWrite : pcm ? hardhea2Write : latchedWrite;
+	if (brick) {
+		plainBus.readOther = brickRead, plainBus.out = kind == BRICKZN ? brickOut : plainBus.out;
+	}
+	plainBus.writeOther = brick ? (kind == BRICKZN ? brickWrite : brick11Write) : kind == HARDHEAD ? oldWrite : kind == RRANGER ? rrangerWrite : pcm ? hardhea2Write : latchedWrite;
 	arcZ80Map(&sideBus, 0x0000, pcm ? 0xBFFF : 0x7FFF, hw.sound, NULL);
 	arcZ80Map(&sideBus, pcm ? 0xE000 : 0xC000, pcm ? 0xE7FF : 0xC7FF, sideRam, sideRam);
 	sideBus.readOther = pcm ? newSoundRead : soundRead, sideBus.writeOther = pcm ? newSoundWrite : soundWrite;
@@ -600,7 +755,7 @@ static bool load(char* problem, size_t size) {
 	}
 	arcWork = (struct ArcWork) { board.ram[0], sizeof(board.ram[0]), hw.ramAt };
 	arcWatched[0] = (struct ArcWork) { board.ram[0], sizeof(board.ram), hw.ramAt };
-	arcWatched[1] = (struct ArcWork) { board.colors, sizeof(board.colors), 0 };
+	arcWatched[1] = (struct ArcWork) { board.colors[0], sizeof(board.colors[0]), 0 };
 	arcWatched[2] = (struct ArcWork) { board.list[0], sizeof(board.list), 0 };
 	if (hw.voice) {
 		arcStreamPart(&voice);
@@ -614,8 +769,11 @@ static void power(void) {
 	plainPower();
 	board.voiceClock.hertz = VOICE_RATE, board.voiceClock.base = CRYSTAL / 4;
 	arcStreamSet(&voice, VOICE_RATE, arcOutput.soundRate, 0.5);
-	if (hw.machine->kind == HARDHEA2 || hw.machine->kind == HARDHEA2B) {
+	if (hasPcm()) {
 		pcmPower();
+	}
+	if (isBrick()) {
+		board.select = board.key = board.keyWas = 0xFF;
 	}
 	banksSet();
 }

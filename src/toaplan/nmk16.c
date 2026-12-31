@@ -5,6 +5,7 @@
  *
  * After MAME's nmk/nmk16.cpp, nmk16_v.cpp and nmk_irq.cpp (BSD-3-Clause). */
 
+#include "cpu6805.h"
 #include "nmk16.h"
 #include "nmkguard.h"
 #include "nmkside.h"
@@ -67,6 +68,8 @@ static const struct Area manybloc[] = { { 0xF0000, 0xFFFFF, WORK, 0 }, REGISTERS
 static const struct Area tomagic[] = { { 0xF0000, 0xFFFFF, WORK, 0 }, REGISTERS_80, COLORS_88, ROWS_8C, BACK_90, { 0x94000, 0x94003, VOICE, 0 }, TEXT_WIDE, { 0 } };
 static const struct Area tharrier[] = { { 0xF0000, 0xFFFFF, STRANGE, 0 }, REGISTERS_80, { 0x80202, 0x80203, THIRD, 0 }, { 0x88000, 0x883FF, COLORS, 0 }, BACK_90,
 	{ 0x9C000, 0x9C7FF, MORE, 0 }, TEXT_9D, { 0 } };
+static const struct Area lettering[] = { { 0xF0000, 0xFFFFF, STRANGE, 0 }, { 0x80000, 0x80FFF, REGISTERS, 0x10 }, { 0x88000, 0x883FF, COLORS, 0 }, BACK_90,
+	TEXT_9D, { 0x9C000, 0x9DFFF, MORE, 0 }, { 0 } };
 static const struct Area mustang[] = { { 0xF0000, 0xFFFFF, STRANGE, 0 }, REGISTERS_80, COLORS_88, { 0x8C000, 0x8C001, SCROLL_HALVES, 0 }, BACK_90, TEXT_9C, { 0 } };
 static const struct Area acrobatm[] = { { 0x80000, 0x8FFFF, WORK, 0 }, { 0xC0000, 0xC001F, REGISTERS, 0 }, { 0xC4000, 0xC45FF, COLORS, 0 },
 	{ 0xC8000, 0xC8007, SCROLL, 0 }, { 0xCC000, 0xCFFFF, BACK, 0 }, { 0xD4000, 0xD47FF, TEXT, 0 }, { 0 } };
@@ -139,6 +142,7 @@ static const struct NmkWiring
 static const struct NmkSound
 	nmk004 = { NMK_004, 8000000, SIDE_2203, 1500000, 1.2, 0.5, OWN_VOICES, NMK_UPPER, 0x20000, 0 },
 	harrierSound = { NMK_Z80_BANKS, 4915200, SIDE_2203, 1500000, 1.2, 0.5, OWN_VOICES, NMK_UPPER, 0x20000, 0 },
+	letteringSound = { NMK_Z80_BANKS, 14318180 / 4, SIDE_2203, 1500000, 1.2, 0.5, OWN_VOICES, NMK_UPPER, 0x20000, 0 },
 	blockSound = { NMK_Z80_BANKS, 3000000, SIDE_2203, 1500000, 1.2, 0.5, OWN_VOICES, NMK_UPPER, 0x20000, 0 },
 	macross2Sound = { NMK_Z80_112, 4000000, SIDE_2203, 1500000, 1.2, 0.5, OWN_VOICES, NMK_112, 0, 0 },
 	dragon3Sound = { NMK_Z80_112, 4000000, SIDE_NO_CHIP, 0, 0, 0, { NULL, "oki2" }, 4000000, false, 0.1, NMK_112, 0, NMK_MISSING_MUTE },
@@ -179,6 +183,8 @@ enum {
 	PLACES = 1 << 5,         // the map's place is in registers 10 to 1C (vandykeb)
 	CONTROLLED = 1 << 6,     // UPL's older controller (tharrier)
 	GUARDED = 1 << 7,        // NMK's
+	PUZZLES = 1 << 14,       // a controller that nobody has read out answers at register 3 (mustangb3)
+	COPIED_CONTROL = 1 << 15,  // a 68705 instead of UPL's, which has all the switches (tharrierb)
 	SCRAMBLED = 1 << 8,      // it tells two NMK214s how to put the graphics in order
 	UPPER_LIST = 1 << 9,     // the sprites' list is elsewhere (strahl)
 	BANKED = 1 << 10,        // register 8 is the samples' part, 1E the MSM6295 (tdragonb2)
@@ -206,9 +212,11 @@ static const struct Machine {
 #define FIGHTER(name, sound, times) #name, powerins, fighter, &powerinsLook, &sound, 12000000, 0x100000, 0xFFFFFF, times, 0, 0
 #define AFEGA(name, look, times, maps) #name, afega, older, &look, &staggerSound, 12000000, 0x80000, 0xFFFFF, times, maps, 0
 	{ MACHINE(tharrier, tharrier, older, tharrierLook, harrierSound, 10000000), PROM | WAITS | CONTROLLED },
+	{ MACHINE(tharrierb, lettering, older, tharrierLook, harrierSound, 10000000), PROM | WAITS | COPIED_CONTROL },
 	{ "manybloc", manybloc, older, &manyblocLook, &blockSound, 10000000, 0x40000, 0xFFFFFF, BLOCK, 0, 0, ANSWERS_LAST },
 	{ MACHINE(mustang, mustang, older, macrossLook, nmk004, 8000000), PROM | WAITS },
 	{ MACHINE(mustangb, mustang, older, macrossLook, raidenSound, 8000000), 0 },
+	{ MACHINE(mustangb3, mustang, older, macrossLook, letteringSound, 8000000), PUZZLES },
 	{ MACHINE(bioship, bioship, usual, bioshipLook, nmk004, 10000000), PROM | WAITS | KEEPS_LOW },
 	{ MACHINE(vandyke, vandyke, usual, macrossLook, nmk004, 10000000), PROM | WAITS | TURNS_LOW },
 	{ MACHINE(vandykeb, vandyke, usual, macrossLook, vandykebSound, 10000000), TURNS_LOW | PLACES },
@@ -262,6 +270,8 @@ static struct {
 	struct NmkWiring look;
 	const uint32_t* ports[8];
 	const uint32_t *first, *third;
+	const uint32_t* switches[5];  // that the 68705 chooses from
+	struct Arc6805Bus copied;
 	uint8_t answers;           // the word of the registers that reads the sound side's answer
 	uint8_t parts;             // of the first map's memory, less one
 	uint8_t events[MOST_LINES];  // what each line begins with: COPY, and a bit for each interrupt's level
@@ -277,7 +287,11 @@ static struct {
 	uint8_t late;
 	uint8_t reset;             // the NMK004 holds the 68000 so
 	uint8_t stage, says, number, given;  // of UPL's older controller
+	struct Arc6805 copied;     // the 68705 in its place,
+	struct ArcClock copiedClock;
+	uint8_t asks, tells[2], chooses;  // what the 68000 has written to it, what it answers (the upper half first), and its port C
 	uint8_t spare;
+	int32_t asked;             // when the controller of PUZZLES was read last, in the 68000's clocks from that frame's start
 } board;
 static struct NmkPicture picture;
 static struct NmkGuard guard;
@@ -345,11 +359,44 @@ static void controllerWrite(uint8_t data) {
 	}
 }
 
+// --- A 68705 in its place ---
+
+static uint8_t copiedIn(unsigned port) {
+	unsigned const n = board.chooses & 7;
+	return port == 1 ? board.asks : port == 3 && n < 5 ? (uint8_t) *hw.switches[n] : 0;
+}
+
+static void copiedOut(unsigned port, uint8_t data, uint8_t driven) {
+	(void) driven;
+	if (port < 2) {
+		board.tells[port] = data;
+	} else if (port == 2) {
+		board.chooses = data;
+	}
+}
+
+static void copiedTo(uint64_t ticks) {
+	arc6805Run(&board.copied, &hw.copied, arcCycles(&board.copiedClock, ticks));
+}
+
 // --- Registers ---
 
 static uint16_t registerRead(unsigned at, uint16_t mask) {
 	if (at == hw.answers) {
 		return nmkSideAnswered(nowTicks());
+	}
+	if (at == 3 && is(PUZZLES)) {
+		// (These are all the words that the program waits for. It reads again at once when it isn't the right one, which is when the next has its turn.)
+		enum { AT_ONCE = 100 };
+		static const uint16_t answers[3] = { 0x9000, 0x548D, 0 };
+		int64_t const since = arc68kNow() - board.asked;
+		board.given = (uint8_t) ((board.given + (since > 0 && since < AT_ONCE)) % 3);
+		board.asked = (int32_t) arc68kNow();
+		return answers[board.given];
+	}
+	if (at < 2 && is(COPIED_CONTROL)) {
+		copiedTo(nowTicks());
+		return at ? (uint16_t) (board.tells[0] << 8 | board.tells[1]) : 0x8000;
 	}
 	if (at == 1 && is(CONTROLLED)) {  // a byte is the controller's, a word the players' switches
 		return mask == 0xFF00 ? (uint16_t) (controllerRead() << 8) : (uint16_t) ~*hw.ports[1];
@@ -375,6 +422,15 @@ static void registerWrite(unsigned at, uint16_t data, uint16_t mask) {
 		uint16_t* const word = &board.scroll[0][places[at - 8]];
 		*word = (uint16_t) ((*word & ~mask) | (data & mask));
 		placesSet();
+		return;
+	}
+	if (is(COPIED_CONTROL) && (at == 8 || at == 9)) {
+		copiedTo(nowTicks());
+		if (low && at == 8) {
+			arc6805Line(&board.copied, !(data & 1));
+		} else if (low) {
+			board.asks = (uint8_t) data;
+		}
 		return;
 	}
 	switch (at) {
@@ -587,7 +643,9 @@ static void busMap(void) {
 			}
 			for (uint32_t at = a->start; at < a->end; at += PAGE) {
 				uint16_t* const page = memory + (at - a->start) % size / 2;
-				arc68kMap(&bus, base + at, base + at + PAGE - 1, page, a->what == STRANGE ? NULL : page);
+				if (areaOf(at) == a && areaOf(at + PAGE - 1) == a) {  // (or part of it is another's, who comes first)
+					arc68kMap(&bus, base + at, base + at + PAGE - 1, page, a->what == STRANGE ? NULL : page);
+				}
 			}
 		}
 	}
@@ -643,6 +701,9 @@ static void holdsSet(void) {
 
 static void runTo(uint64_t ticks) {
 	arc68kRun(&board.m68, &bus, arcCycles(&board.clock, ticks));
+	if (is(COPIED_CONTROL)) {
+		copiedTo(ticks);
+	}
 	if (is(GUARDED)) {
 		nmkGuardTo(&guard, ticks);
 		if (is(SCRAMBLED)) {
@@ -675,7 +736,7 @@ static void copy(void) {
 static void lineShow(unsigned line) {
 	unsigned const y = line - hw.look.top;
 	if (y < hw.look.lines) {
-		if (is(CONTROLLED)) {
+		if (is(CONTROLLED) || is(COPIED_CONTROL)) {
 			picture.across[0] = board.ram[0x9F00 / 2];  // (the controller may copy it to the place it belongs)
 		}
 		nmkLine(&picture, &hw.look, y);
@@ -833,11 +894,15 @@ static uint8_t* kept(const char* tag) {
 
 static void clocksSet(void) {
 	board.clock.hertz = (uint64_t) hw.machine->clock * arcCpuPercent / 100, board.clock.base = hw.screen.hertz;
+	board.copiedClock.hertz = 4915200 / 2 / 4, board.copiedClock.base = hw.screen.hertz;  // (MAME's guess)
 }
 
 static void stateLoaded(void) {
 	arc68kLoaded(&board.m68);
-	board.clock.rest %= hw.screen.hertz;
+	board.clock.rest %= hw.screen.hertz, board.copiedClock.rest %= hw.screen.hertz;
+	if (is(COPIED_CONTROL)) {
+		arc6805Loaded(&board.copied);
+	}
 	clocksSet();
 	board.late &= 1, board.reset &= 1;
 	board.stage %= CLOSED + 1, board.given = board.given > sizeof(numbers) ? sizeof(numbers) : board.given;
@@ -913,6 +978,19 @@ static bool load(char* problem, size_t size) {
 		return false;
 	}
 	portsFind();
+	if (is(COPIED_CONTROL)) {
+		static const char* const tags[5] = { "DSW1", "DSW2", "BUTTONS", "P1", "P2" };
+		const struct ArcMemory* const program = arcMemory("mcu");
+		if (!program || program->size < 0x1000) {
+			unload();
+			snprintf(problem, size, "the program of this set's 68705 is missing");
+			return false;
+		}
+		for (unsigned i = 0; i < 5; i++) {
+			hw.switches[i] = arcPort(tags[i]);
+		}
+		hw.copied = (struct Arc6805Bus) { .program = program->data, .wide = true, .in = copiedIn, .out = copiedOut };
+	}
 	for (const struct Area* a = hw.machine->areas; a->what; a++) {
 		hw.parts = a->what == BACK && a->end - a->start > 0x4000 ? 3 : hw.parts;
 	}
@@ -940,6 +1018,9 @@ static void power(void) {
 	memset(&picture, 0, sizeof(picture));
 	clocksSet();
 	controllerGive();
+	if (is(COPIED_CONTROL)) {
+		arc6805Power(&board.copied, &hw.copied);
+	}
 	nmkSidePower();
 	if (is(GUARDED)) {
 		nmkGuardPower(&guard);
@@ -985,6 +1066,9 @@ static void frame(void) {
 	arcSoundFinish(sums, n);
 	if (is(GUARDED)) {
 		nmkGuardFrame(&guard, end);
+	}
+	if (is(COPIED_CONTROL)) {
+		board.copied.clock -= arcClockFrame(&board.copiedClock, end);
 	}
 	arc68kFrame(&board.m68, arcClockFrame(&board.clock, end));
 }

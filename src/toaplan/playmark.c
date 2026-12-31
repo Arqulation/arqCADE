@@ -6,9 +6,11 @@
  * After MAME's playmark/playmark.cpp, playmark_v.cpp and playmark.h, and devices/machine/ticket.cpp (BSD-3-Clause). */
 
 // Playmark's 68000 boards of 1994 to 1996 (hrdtimes, hotmind, luckboomh, bigtwin, bigtwinb, wbeachvl, excelsr): a map for the back, another or a picture of
-// 512 by 512 dots with a byte each before it, a map for the text, and a list of sprites. The sounds are played by a PIC16C57 with an MSM6295.
+// 512 by 512 dots with a byte each before it, a map for the text, and a list of sprites. The sounds are played by a PIC16C57, or an S87C751, with an
+// MSM6295.
 
 #include "playmark.h"
+#include "../cpu8051.h"
 #include "../eeprom.h"
 #include "../pic16c5x.h"
 #include "pichex.h"
@@ -56,6 +58,9 @@ static const struct Machine {
 	{ "wbeachvl_pic", WBEACHVL, 0x080000, 0xFF0000, 0x10000, 0x440000, 0x1000, 0x780000, 0x710010, 0x510000, 240, 2, 0, 0, 16, 0, 0, { 0xFFF0, 0xFFFC, 0 },
 		{ { 0x500000, 0x2000, 2, 16, 64, 32, 0x000, 16, 6, 0, 4, 6 }, { 0x504000, 0x2000, 2, 16, 64, 32, 0x000, 16, 6, 8, 2, 4 },
 			{ 0x508000, 0x2000, 2, 8, 64, 32, 0x400, 8, 6, 0, 0, 2 } } },
+	{ "wbeachvl_mcs", WBEACHVL, 0x080000, 0xFF0000, 0x10000, 0x440000, 0x1000, 0x780000, 0x710010, 0x510000, 240, 2, 7, 0, 16, 0, 0, { 0xFFF0, 0xFFFC, 0 },
+		{ { 0x500000, 0x2000, 2, 16, 64, 32, 0x000, 16, 6, 0, 4, 6 }, { 0x504000, 0x2000, 2, 16, 64, 32, 0x000, 16, 6, 8, 2, 4 },
+			{ 0x508000, 0x2000, 2, 8, 64, 32, 0x400, 8, 6, 0, 0, 2 } } },
 	{ "excelsr", EXCELSR, 0x300000, 0xFF0000, 0x10000, 0x440000, 0xD00, 0x780000, 0x700010, 0x510000, 240, 2, 0, 2, 16, 0, 0, { 0, 0xFFFC, 0xFFF0 },
 		{ { 0x500000, 0x1000, 2, 16, 32, 32, 0x000, 8, 4, 0, 4, 6 }, { 0x600000, 0x80000, 0, 0, 0, 0, 0x100, 0, 8, 0, 2, 0 },
 			{ 0x501000, 0x1000, 2, 16, 32, 32, 0x080, 8, 4, 0, 0, 2 } } },
@@ -75,6 +80,7 @@ static struct {
 	struct ArcTiles tiles[4];       // of the three layers, and the sprites. (wbeachvl's front map and its sprites have the back map's)
 	uint8_t parts;                  // of the MSM6295's ROM
 	struct Pic16c5xBus pic;
+	struct Arc8051Bus controller;   // instead of the PIC, if it has a ROM
 	const uint32_t *system, *dispensers;
 } hw;
 static uint16_t program[PIC_WORDS];
@@ -88,7 +94,8 @@ static struct {
 	uint16_t layers[3][2 * CELLS], list[LIST], color[COLORS], scroll[8], rows[LIST];
 	uint16_t kept[0x200];
 	struct Pic16c5x pic;
-	struct ArcClock picClock;
+	struct Arc8051 controller;
+	struct ArcClock picClock;       // of either
 	struct Dispenser token, ticket;
 	uint32_t dispensed;             // the time they are brought up to
 	uint8_t command, waiting;       // the 68000's to the PIC, and whether that has still to look at it
@@ -111,11 +118,16 @@ static uint32_t partOf(unsigned n, uint32_t at) {
 }
 
 static void picTo(uint32_t ticks) {
-	pic16c5xRun(&board.pic, &hw.pic, arcCycles(&board.picClock, ticks));
+	if (hw.controller.rom) {
+		hw.controller.reloads = !arcMameLike;
+		arc8051Run(&board.controller, &hw.controller, arcCycles(&board.picClock, ticks));
+	} else {
+		pic16c5xRun(&board.pic, &hw.pic, arcCycles(&board.picClock, ticks));
+	}
 }
 
 static uint64_t picNow(void) {
-	return arcTicks(&board.picClock, board.pic.clock);
+	return arcTicks(&board.picClock, hw.controller.rom ? board.controller.clock : board.pic.clock);
 }
 
 static void partSet(uint8_t part) {
@@ -144,7 +156,11 @@ static void picOut(unsigned port, uint8_t data, uint8_t driven) {
 	} else if (port == 1) {
 		board.data = data;
 	} else {
-		if (hw.machine->parts) {
+		if (hw.controller.rom && !arcMameLike) {  // (MAME has the part on the lines that latch it)
+			if (data & ~board.control & 1) {
+				partSet(board.data & 7);
+			}
+		} else if (hw.machine->parts) {
 			partSet(data & hw.machine->parts);
 		}
 		board.control = data;
@@ -154,9 +170,27 @@ static void picOut(unsigned port, uint8_t data, uint8_t driven) {
 	}
 }
 
+// An S87C751 has the PIC's port C on its port 1 and port B on its port 3, and a command interrupts it
+static uint8_t controllerIn(unsigned port) {
+	if (port != 3) {
+		return 0xFF;
+	}
+	if ((board.control & 0x38) == 0x30) {
+		board.waiting = board.controller.int1 = 0;
+	}
+	return picIn(1);
+}
+
+static void controllerOut(unsigned port, uint8_t data) {
+	if (port == 1 || port == 3) {
+		picOut(port == 1 ? 2 : 1, data, 0xFF);
+	}
+}
+
 static void frameEnd(uint32_t ticks, int32_t* sums, unsigned n) {
 	(void) sums, (void) n;
-	board.pic.clock -= arcClockFrame(&board.picClock, ticks);
+	int64_t const frame = arcClockFrame(&board.picClock, ticks);
+	*(hw.controller.rom ? &board.controller.clock : &board.pic.clock) -= frame;
 	eepromFrame(&settings, microseconds(ticks));
 }
 
@@ -232,7 +266,7 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 		return;
 	} else if (address == m->ports + 0x0E) {
 		picTo((uint32_t) plainNow());
-		board.command = (uint8_t) data, board.waiting = 1;
+		board.command = (uint8_t) data, board.waiting = board.controller.int1 = 1;
 	} else if (address == m->ports + 6 && m->kind == WBEACHVL) {
 		eepromSet(&settings, data & 0x20, !(data & 0x40), data & 0x80, now);
 	} else if (address == m->ports + 4 && hw.dispensers) {
@@ -429,6 +463,11 @@ static bool tilesLoad(void) {
 
 // Some of the PICs were read out as text, with their fuses
 static bool picLoad(void) {
+	const struct ArcMemory* const controller = arcMemory("audiomcs");
+	if (controller && controller->size == 0x1000) {
+		hw.controller = (struct Arc8051Bus) { .rom = controller->data, .mask = 0xFFF, .in = controllerIn, .out = controllerOut };
+		return true;
+	}
 	const struct ArcMemory *const plainly = arcMemory("audiopic"), *const text = arcMemory("pic_hex");
 	if (!plainly || plainly->size < 2 * PIC_WORDS) {
 		return false;
@@ -443,13 +482,14 @@ static bool picLoad(void) {
 }
 
 static void clocksSet(void) {
-	board.picClock.hertz = CLOCK / PIC16C5X_CLOCKS, board.picClock.base = FRAMES * LINES * LINE;
+	board.picClock.hertz = CLOCK / (hw.controller.rom ? ARC_8051_DIVIDER : PIC16C5X_CLOCKS), board.picClock.base = FRAMES * LINES * LINE;
 }
 
 static void stateLoaded(void) {
 	plainLoaded();
 	eepromLoaded(&settings);
 	pic16c5xLoaded(&board.pic);
+	arc8051Loaded(&board.controller);
 	board.part &= (uint8_t) (hw.parts - 1);
 	board.picClock.rest %= FRAMES * LINES * LINE;
 	board.dispensed = 0;
@@ -542,6 +582,7 @@ static void power(void) {
 	eepromPower(&settings, EEPROM_WORDS);
 	plainPower();
 	pic16c5xPower(&board.pic, &hw.pic);
+	arc8051Reset(&board.controller);
 }
 
 static void mode(void) {

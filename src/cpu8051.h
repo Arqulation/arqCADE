@@ -24,6 +24,7 @@ struct Arc8051Bus {
 	uint8_t (*special)(uint8_t place, uint8_t holds);
 	uint8_t (*specialSet)(uint8_t place, uint8_t holds, uint8_t data);
 	bool more;                                       // an 8052
+	bool reloads;                                    // an 87C751: its one timer has 16 bits and starts again from what is where TL1 and TH1 would be
 	bool steady;                                     // read has no effect, and gives the same until write is called
 	void (*sent)(uint8_t data);                      // a byte has left by the serial port; NULL where that leads nowhere: it is gone at once then
 };
