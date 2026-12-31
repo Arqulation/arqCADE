@@ -109,6 +109,22 @@ static inline void roadDot(uint16_t* to, const uint8_t* line, unsigned at, unsig
 	}
 }
 
+static void roadPlain(uint16_t* to, const uint8_t* line, unsigned at, unsigned color, bool over) {  // the first boards', a dot for a dot
+	uint16_t room[WIDTH + 16];
+	unsigned const first = at & (ROAD_LINE * 2 - 8), inside = at & 7;
+	for (unsigned x = 0; x < WIDTH + 8; x += 8) {
+		dotsStore(room + x, dotsOf(dotsInOrder(line + ((first + x) & (ROAD_LINE * 2 - 1)) / 2), false) + (uint16_t) color);
+	}
+	if (!over) {
+		memcpy(to, room + inside, WIDTH * sizeof(*to));
+		return;
+	}
+	for (unsigned x = 0; x < WIDTH; x += 8) {  // (a color is a multiple of 16)
+		Dots const eight = dotsLoad(room + inside + x);
+		dotsStore(to + x, dotsPick((Dots) ((eight & 15) != JAL_CLEAR), eight, dotsLoad(to + x)));
+	}
+}
+
 static void roadWide(uint16_t* to, const uint8_t* line, const uint16_t* r, unsigned color, bool over) {  // the later boards', made wider or narrower
 	int const scale = (int) (((r[1] & 0x3FF) + 1) << 7), tile = scale * ROAD_TILE;                        // in 65536ths; it stays in its middle
 	int const width = ((scale + 1024) * ROAD_TILE + 0x8000) >> 16;                                        // (tiles of 64 dots, that leave no gap)
@@ -140,9 +156,7 @@ static void roadDraw(unsigned which, unsigned from, unsigned to, bool over) {   
 		if (wide) {
 			roadWide(dots[y], line, r, color, over);
 		} else {
-			for (unsigned x = 0; x < WIDTH; x++) {
-				roadDot(&dots[y][x], line, (r[1] + x) & 1023, color, over);
-			}
+			roadPlain(dots[y], line, r[1] & 1023, color, over);
 		}
 	}
 }
