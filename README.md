@@ -57,13 +57,15 @@ An earlier run of 218 FBNeo sets, without MAME, had all but those of QSound and 
 | Bootlegs, the kiddie ride board | Their memory maps, protection answers, scroll offsets, the raster counters, the calendar | They load and start, and the pictures of all but the sets above are MAME's | Play beyond the first 30 seconds |
 | Save states | Yes | Load in every mode and play the same again: pictures and sound over 350 frames of each program | |
 | Modes | Exact, Balanced and Fast. Fast draws on a thread of its own. Balanced does what Exact does, for now | The same pictures and sound in all three, on x86-64 and AArch64 (a Pi 5, at commit f0c2593) | |
-| Speed | About 20 times full speed on the x86-64 machine this was made on | | The RG353M and the Pi 5 |
+| Speed | About 20 times full speed on the x86-64 machine this was made on | On an overclocked Pi 5, one game of each of 483 boards in Fast: all average more than five times full speed, and most more than ten | The RG353M, but for a few games: of the heaviest, `f1en` averaged 1.1 times full speed there and fell to 0.8 at its slowest |
 | Controls | Joysticks, up to four players, on the D-pad or the left stick (an option, on by default, for games with no use of their own for the stick), dials, trackballs, pedals, wheels, light guns, the keys of mahjong and card games, and each board's DIP switches as options | The options and the inputs of one set | The rest |
-| A machine's first start | As on the real board, whose memory is empty then: `funcube` and `funcube3` stop with a memory error until their reset key is pressed (the service key, L3 on the first player's pad). It is kept from then on | Both start after it and take a coin | |
+| A machine's first start | As on the real board, whose memory is empty then: `funcube` and `funcube3` stop with a memory error until their reset key is pressed (the service key, L3 on the first player's pad). It is kept from then on. `zookeep`, `joust2` and `opwolf3` play from their second start on, once they have set their memory up, and `qtono1` and `qsangoku` show their test menu the first time, where the second player's start begins the game | All of these play after it | |
 | Sounds that a board makes by circuits | Worked out from the circuit's parts where that is known (`src/discrete`, `src/nodal.c`). Elsewhere recordings stand in, as in MAME: the packs that MAME's and FBNeo's players have, one for each game, in a folder `samples` beside the sets, or in the system folder's `samples`, `arqcade/samples` or `fbneo/samples` | 92 circuits beside MAME's; the packs' rates and loops by a test of its own | Against boards |
 | Monitors with lines instead of dots | Drawn at any size, with the lines' width and glow as options | 14 sets beside MAME, line by line | On a handheld |
 | Lamps and digits of a cabinet | A strip under the picture, which an option turns off | By eye | |
-| Not there yet | High scores, cheats, the standalone app | | |
+| High scores | Kept in a `.hi` file beside the saves, for games whose board forgets them without power. This needs MAME's `hiscore.dat` in the system folder, and has an option | 143 of 157 score tables that were looked for were found | The other 14: `crkdown`, `crzrally`, `demoderb`, `gondo`, `jumpkids`, `kouyakyu`, `mechatt`, `pbancho`, `psychos`, `scion`, `skullfng`, `spnchout`, `turbo`, `vaportra` |
+| Cheats | The frontend's own: values that are put into the main memory before each frame | | Cheats that change a program which runs from RAM may do nothing with a recompiler |
+| Not there yet | The standalone app | | |
 
 ## Building
 
