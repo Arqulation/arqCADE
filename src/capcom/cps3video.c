@@ -6,46 +6,111 @@
  * LICENSES/BSD-3-Clause-MAME.txt). */
 
 #include "cps3video.h"
+#include "../simd.h"
 
 #include <stdbool.h>
 #include <string.h>
 
+#if defined(__aarch64__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#include <arm_neon.h>
+#endif
+
 // The frame buffer holds color numbers. It is up to twice the screen's size, for a picture zoomed out.
-enum { BUFFER_WIDTH = 1024, BUFFER_HEIGHT = 2 * CPS3_HEIGHT };
-static uint32_t buffer[BUFFER_HEIGHT][BUFFER_WIDTH];
+// Tiles are drawn whole: a line has room for one past either end.
+enum { BUFFER_WIDTH = 1024, BUFFER_HEIGHT = 2 * CPS3_HEIGHT, ROOM = 16, BLOCK_MOST = 144 };
+static uint32_t buffer[BUFFER_HEIGHT][ROOM + BUFFER_WIDTH + ROOM];
 static int right, bottom;  // the first dot and line past what is used of it
 
-// How a block's dots go into the buffer
+// How a block's dots go into the buffer. The numbers have 17 bits: eight of them are drawn as their lower and upper halves.
 struct Ink {
-	uint32_t base;      // added to a dot
-	uint32_t mask;      // what a dot of a shadow keeps
-	unsigned shift;     // and where it goes, over what is there
-	uint32_t also;
+	uint16_t low, high;  // added to a dot
+	uint16_t mask;       // what a dot of a shadow keeps
+	uint8_t shift;       // and where it goes, over what is there
 	bool shadow;
 };
 
-static struct Ink ink(unsigned color, bool small, bool shadow) {
-	struct Ink i = { .base = (color * (small ? 64 : 256)) & 0x1FFFF, .shadow = shadow };
-	if (small) {
-		i.mask = 15, i.shift = 13;
-	} else {
-		i.mask = 1, i.shift = 15, i.also = (color & 1) << 16;
+static inline struct Ink ink(unsigned color, bool small, bool shadow) {
+	if (shadow) {
+		return small ? (struct Ink) { .mask = 15, .shift = 13, .shadow = true } : (struct Ink) { .high = color & 1, .mask = 1, .shift = 15, .shadow = true };
 	}
-	return i;
+	uint32_t const base = color * (small ? 64 : 256);
+	return (struct Ink) { .low = (uint16_t) base, .high = base >> 16 & 1 };
 }
 
-static inline void dot(uint32_t* to, unsigned c, const struct Ink* i) {
-	if (c) {
-		*to = i->shadow ? *to | (c & i->mask) << i->shift | i->also : c | i->base;
+// Eight dots, the first in the lowest byte. The clear ones, which are 0, leave what is there.
+static inline void eightDots(uint32_t* to, uint64_t eight, const struct Ink* i) {
+	if (!eight) {
+		return;
+	}
+	Dots const dots = dotsBytes(eight), seen = (Dots) (dots != 0);
+	uint32_t over[8], where[8];
+	typedef uint32_t Four __attribute__((vector_size(16)));
+	if (i->shadow) {
+		Dots const kept = dots & i->mask;
+		dotsPixels(over, kept << i->shift & seen, (kept >> (16 - i->shift) | i->high) & seen);
+		for (unsigned half = 0; half < 8; half += 4) {
+			Four o, t;
+			memcpy(&o, over + half, sizeof(o)), memcpy(&t, to + half, sizeof(t));
+			t |= o;
+			memcpy(to + half, &t, sizeof(t));
+		}
+		return;
+	}
+	Dots const none = { 0 };
+	dotsPixels(over, dots | i->low, none + i->high);
+	dotsPixels(where, seen, seen);
+	for (unsigned half = 0; half < 8; half += 4) {
+		Four o, w, t;
+		memcpy(&o, over + half, sizeof(o)), memcpy(&w, where + half, sizeof(w)), memcpy(&t, to + half, sizeof(t));
+		t = (o & w) | (t & ~w);
+		memcpy(to + half, &t, sizeof(t));
 	}
 }
 
-// One line of a block at its own size
-static void plainLine(const uint8_t* from, int x, int y, bool flip, const struct Ink* i) {
-	int const first = x < 0 ? -x : 0, last = x + 16 > right ? right - x : 16;
-	uint32_t* const to = buffer[y];
-	for (int k = first; k < last; k++) {
-		dot(&to[x + k], from[flip ? 15 - k : k], i);
+static inline uint64_t eightBytes(const uint8_t* from) {
+	uint64_t eight;
+	memcpy(&eight, from, sizeof(eight));
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+	eight = __builtin_bswap64(eight);
+#endif
+	return eight;
+}
+
+// One line of a block at its own size, of which some is between 0 and `right`
+static inline void plainLine(const uint8_t* from, int x, int y, bool flip, const struct Ink* i) {
+	uint64_t one = eightBytes(from), two = eightBytes(from + 8);
+	if (flip) {
+		uint64_t const last = two;
+		two = __builtin_bswap64(one), one = __builtin_bswap64(last);
+	}
+	if (__builtin_expect(x < 0, 0)) {
+		unsigned const off = (unsigned) -x;
+		one = off < 8 ? one >> off * 8 << off * 8 : 0;
+		two = off > 8 ? two >> (off - 8) * 8 << (off - 8) * 8 : two;
+	}
+	if (__builtin_expect(x + 16 > right, 0)) {
+		unsigned const off = (unsigned) (x + 16 - right);
+		two = off < 8 ? two << off * 8 >> off * 8 : 0;
+		one = off > 8 ? one << (off - 8) * 8 >> (off - 8) * 8 : one;
+	}
+	uint32_t* const to = buffer[y] + ROOM + x;
+	eightDots(to, one, i), eightDots(to + 8, two, i);
+}
+
+// A block's line of another width: `count` of its dots, and clear ones up to a multiple of eight
+static inline void zoomedLine(uint8_t* to, const uint8_t from[16], const uint8_t* columns, int count) {
+	int k = 0;
+#if defined(__aarch64__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	uint8x16_t const all = vld1q_u8(from);
+	for (; k + 8 <= count; k += 8) {
+		vst1_u8(to + k, vqtbl1_u8(all, vld1_u8(columns + k)));
+	}
+#endif
+	for (; k < count; k++) {
+		to[k] = from[columns[k]];
+	}
+	for (; k & 7; k++) {
+		to[k] = 0;
 	}
 }
 
@@ -55,17 +120,36 @@ static void block(const uint8_t* from, const struct Ink* i, bool flipX, bool fli
 	if (wide <= 0 || high <= 0 || x >= right || y >= bottom || x + wide <= 0 || y + high <= 0) {
 		return;
 	}
-	int const stepX = (16 << 16) / wide, stepY = (16 << 16) / high;
-	int const first = x < 0 ? -x : 0, last = x + wide > right ? right - x : wide;
-	for (int line = y < 0 ? -y : 0; line < high && y + line < bottom; line++) {
-		const uint8_t* const row = from + ((flipY ? high - 1 - line : line) * stepY >> 16) * 16;
-		if (wide == 16) {
-			plainLine(row, x, y + line, flipX, i);
-			continue;
+	int const stepY = (16 << 16) / high;
+	int const last = high < bottom - y ? high : bottom - y;
+	int line = y < 0 ? -y : 0;
+	if (wide == 16) {
+		for (; line < last; line++) {
+			plainLine(from + ((flipY ? high - 1 - line : line) * stepY >> 16) * 16, x, y + line, flipX, i);
 		}
-		uint32_t* const to = buffer[y + line];
-		for (int k = first; k < last; k++) {
-			dot(&to[x + k], row[(flipX ? wide - 1 - k : k) * stepX >> 16], i);
+		return;
+	}
+	// Which of a line's 16 dots each one is: the same for all blocks of a sprite
+	static uint8_t columns[2][BLOCK_MOST];
+	static int columnsWide[2];
+	if (columnsWide[flipX] != wide) {
+		int const stepX = (16 << 16) / wide;
+		for (int k = 0; k < wide; k++) {
+			columns[flipX][k] = (uint8_t) ((flipX ? wide - 1 - k : k) * stepX >> 16);
+		}
+		columnsWide[flipX] = wide;
+	}
+	int const first = x < 0 ? -x : 0, count = (x + wide > right ? right - x : wide) - first;
+	uint8_t dots[BLOCK_MOST + 8];
+	for (int before = -1; line < last; line++) {
+		int const row = (flipY ? high - 1 - line : line) * stepY >> 16;
+		if (row != before) {
+			zoomedLine(dots, from + row * 16, columns[flipX] + first, count);
+			before = row;
+		}
+		uint32_t* const to = buffer[y + line] + ROOM + x + first;
+		for (int k = 0; k < count; k += 8) {
+			eightDots(to + k, eightBytes(dots + k), i);
 		}
 	}
 }
@@ -82,12 +166,12 @@ static void layerLine(const struct Cps3Picture* p, const uint32_t* regs, int y) 
 	if (regs[1] & 0x4000) {
 		scroll += p->objects[lines + ((line + 16) & 0x3FF)] >> 16 & 0x3FF;
 	}
-	const uint32_t* const row = p->objects + map + ((line / 16 + 1) & 63) * 64;
-	for (int x = 0; x < (right - 1) / 16 + 2; x++) {
+	const uint32_t* const row = p->objects + ((map + ((line / 16 + 1) & 63) * 64) & (CPS3_OBJECT_RAM / 4 - 1));
+	for (int x = 0, at = -(int) (scroll % 16); at < right; x++, at += 16) {
 		uint32_t const tile = row[(((unsigned) x + scroll / 16) & 63) ^ (flipX ? 63 : 0)];
 		struct Ink const i = ink(tile & 0x1FF, tile & 0x200, tile & 0x400);
 		unsigned const down = tile & 0x0800 ? 15 - line % 16 : line % 16;
-		plainLine(p->characters + (size_t) (tile >> 17) * 256 + down * 16, x * 16 - (int) (scroll % 16), y, !(tile & 0x1000) == flipX, &i);
+		plainLine(p->characters + (size_t) (tile >> 17) * 256 + down * 16, at, y, !(tile & 0x1000) == flipX, &i);
 	}
 }
 
@@ -153,6 +237,9 @@ static void text(const struct Cps3Picture* p, unsigned width, uint32_t* out) {
 			const uint8_t* const at = row + (column & 63) * 2;
 			unsigned const tile = at[0] | (unsigned) at[1] << 8, down = tile & 0x4000 ? 7 - y % 8 : y % 8;
 			const uint8_t* const dots = p->text + 0x4000 + (tile & 0x1FF) * 32 + down * 4;
+			if (!(dots[0] | dots[1] | dots[2] | dots[3])) {
+				continue;
+			}
 			const uint32_t* const colors = p->colors + ((((tile >> 9 & 31) + (p->textColors << 5)) * 16) & (CPS3_COLORS - 1));
 			for (unsigned k = 0; k < 8; k++) {
 				unsigned const x = column * 8 + k - by, from = tile & 0x8000 ? 7 - k : k;
@@ -174,16 +261,26 @@ void cps3Draw(const struct Cps3Picture* p, unsigned width, uint32_t* out) {
 	unsigned zoomX = p->screen[3] & 0xFF, zoomY = p->screen[7] & 0xFF;
 	zoomX = (zoomX > 0x80 ? 0x80 : zoomX) * 0x400, zoomY = (zoomY > 0x80 ? 0x80 : zoomY) * 0x400;  // 65536: as it is
 	right = (int) ((width * zoomX + 0x8000) >> 16), bottom = (int) ((CPS3_HEIGHT * zoomY + 0x8000) >> 16);
-	for (int y = 0; y < bottom; y++) {
-		memset(buffer[y], 0, sizeof(buffer[y][0]) * (size_t) right);
+	// A picture zoomed in can show the dot and the line after the last ones drawn (MAME's too), which mustn't be an earlier picture's.
+	for (int y = 0; y < bottom + (bottom < BUFFER_HEIGHT); y++) {
+		memset(buffer[y] + ROOM, 0, sizeof(buffer[y][0]) * (size_t) (right + (right < BUFFER_WIDTH)));
 	}
 	if (right > 0 && bottom > 0) {
 		sprites(p);
 	}
 	for (unsigned y = 0; y < CPS3_HEIGHT; y++) {
-		const uint32_t* const from = buffer[y * zoomY >> 16];
-		for (unsigned x = 0; x < width; x++) {
-			out[y * width + x] = p->colors[from[x * zoomX >> 16] & (CPS3_COLORS - 1)];
+		const uint32_t* const from = buffer[y * zoomY >> 16] + ROOM;
+		uint32_t* const to = out + y * width;
+		if (y && y * zoomY >> 16 == (y - 1) * zoomY >> 16) {
+			memcpy(to, to - width, sizeof(*to) * width);
+		} else if (zoomX == 0x10000) {
+			for (unsigned x = 0; x < width; x++) {
+				to[x] = p->colors[from[x] & (CPS3_COLORS - 1)];
+			}
+		} else {
+			for (unsigned x = 0; x < width; x++) {
+				to[x] = p->colors[from[x * zoomX >> 16] & (CPS3_COLORS - 1)];
+			}
 		}
 	}
 	text(p, width, out);
