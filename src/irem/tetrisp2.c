@@ -11,6 +11,9 @@
 //
 // How the layers lie over each other hangs on a RAM whose meaning isn't known: MAME's reading of it is used here. MAME shows the turning map shifted
 // only. Its registers are those of the Mega System 32, and it is turned by them here.
+//
+// rocknms has two of these boards, which tell each other a byte and share the YMZ280B, with a screen each: the second's lies above the first's, which
+// stands upright. They are shown side by side here.
 
 #include "tetrisp2.h"
 #include "../ymz280b.h"
@@ -30,9 +33,13 @@ enum Control { CONTROL, BLANK_ACROSS, ACROSS, BLANK_DOWN = 5, DOWN, TIMER = 12, 
 enum { FAST = 1, TURNED = 2, TIMED = 8 };                // bits of the first
 enum Irq { IRQ_FIELD = 1, IRQ_BLANK = 2, IRQ_TIMER = 4 };
 enum { BACK_BIT = 1, TURNING_BIT = 2, TEXT_BIT = 4 };    // which maps have a dot somewhere
-enum Kind { TETRISP2, NNDMSEAL, ROCKN, ROCKN2 };
+enum Kind { TETRISP2, NNDMSEAL, ROCKN, ROCKN2, ROCKNMS };
+enum {                                                   // rocknms' two screens, side by side: the upper one, and the lower one, which stands upright
+	SCREEN_ACROSS = 320, SCREEN_DOWN = 224, BOTH_WIDTH = SCREEN_ACROSS + SCREEN_DOWN, BOTH_HEIGHT = SCREEN_ACROSS,
+	UPPER_TOP = (BOTH_HEIGHT - SCREEN_DOWN) / 2,
+};
 
-static struct {
+struct Board {
 	struct Arc68k cpu;
 	struct ArcClock clock, soundClock;
 	struct Ymz280b ymz;
@@ -49,12 +56,12 @@ static struct {
 	uint8_t asks;                                        // interrupts, a bit for each level
 	uint8_t odd, late, lower, upper;                     // the last two: the MSM6295's banks
 	uint8_t spare[7];
-} board;
+};
 struct Sheet {                                           // tiles or sprites, a byte for each dot
 	const uint8_t* dots;
 	uint32_t count;
 };
-static struct {
+struct Parts {
 	enum Kind kind;
 	uint32_t hertz;                                      // the picture's crystal, whose waves are the board's ticks
 	unsigned across, down, blankAcross, blankDown;       // the picture's size and its blanks in this frame
@@ -63,10 +70,24 @@ static struct {
 	const struct ArcMemory* samples;
 	struct Ymz280bRom rom;
 	const uint32_t* port[4];                             // at BE0002, BE0004, BE0006 and BE0008
-} hw;
-static struct Arc68kBus bus;
+};
+static struct Side {
+	struct Board state;
+	struct Parts parts;
+	struct Arc68kBus lines;
+	uint32_t shown[COLORS];
+} sides[2], *sideNow = sides;                            // rocknms' two boards, and the one that has its turn
+static unsigned sideCount = 1;
+#define board (sideNow->state)
+#define hw (sideNow->parts)
+#define bus (sideNow->lines)
+#define hues (sideNow->shown)
+#define shared (sides[0].state)                          // what has to do with the sound
+static struct {
+	uint16_t ram[0x2000];                                // the second board has more at 904000
+	uint16_t says[2];                                    // what each has told the other
+} between;
 static struct ArcStream stream;
-static uint32_t hues[COLORS];
 static uint16_t bodies[TALL][WIDE], maps[TALL][WIDE];    // sprites: their priority, color and dot
 static uint8_t has[TALL][WIDE];
 
@@ -215,10 +236,13 @@ static void mapsDraw(bool turned) {
 	*(ordered(0x2E00) == 0x34 ? &text : &back) += 1;
 	*(ordered(0x3A00) == 0x0C ? &back : &turning) += 1;
 	const uint16_t *const t = board.textAt, *const b = board.backAt;
-	bool const strip = hw.kind == ROCKN || hw.kind == ROCKN2;  // of 256 by 16 tiles instead of 64 by 64
+	bool const strip = hw.kind >= ROCKN;  // of 256 by 16 tiles instead of 64 by 64
 	for (unsigned place = 0; place < 3; place++) {
 		if (turning == place) {
 			turningDraw(turned);
+		} else if (back == place && hw.kind == ROCKNMS) {
+			bool const second = sideNow != sides;
+			mapDraw(&hw.back, board.back, 16, second ? 32 : 256, second ? 256 : 16, b[2], b[5], BACK_PENS, BACK_BIT);
 		} else if (back == place) {
 			mapDraw(&hw.back, board.back, 16, strip ? 256 : 64, strip ? 16 : 64, b[0] + b[2] + (hw.kind == NNDMSEAL ? 0x18u : 0x14u), b[3] + b[5],
 				BACK_PENS, BACK_BIT);
@@ -228,20 +252,17 @@ static void mapsDraw(bool turned) {
 	}
 }
 
-static void behindSet(uint8_t* behind) {                 // for each priority of the sprites: the sets of maps that lie before them, a bit each
+static void behindSet(const uint8_t* order, uint8_t* behind) {                 // for each priority of the sprites: the sets of maps that lie before them, a bit each
 	static const uint16_t places[8] = { 0x1500, 0x1400, 0x1100, 0x1000, 0x0500, 0x0400, 0x0100, 0x0000 };
 	for (unsigned priority = 0; priority < 16; priority++) {
 		behind[priority] = 0;
 		for (unsigned i = 0; i < 8; i++) {
-			behind[priority] |= (uint8_t) (ordered(priority << 4 | 0x0A00 | places[i]) & 0x38 ? 1u << i : 0);
+			behind[priority] |= (uint8_t) (order[(priority << 4 | 0x0A00 | places[i]) >> 1] & 0x38 ? 1u << i : 0);
 		}
 	}
 }
 
-static void show(void) {
-	if (arcPictureSkipped) {
-		return;
-	}
+static void sideShow(void) {
 	uint8_t behind[16];
 	bool const turned = board.controls[CONTROL] & TURNED;
 	bool const mirrored = turned != (hw.kind == NNDMSEAL);  // (its screen is seen in a mirror)
@@ -252,7 +273,7 @@ static void show(void) {
 	for (unsigned i = 0; i + 1 < SPRITES; i++) {
 		bodyDraw(board.ram + 8 * i);
 	}
-	behindSet(behind);
+	behindSet(arcMameLike ? shared.order : board.order, behind);  // (MAME has the first board's for both)
 	for (unsigned y = 0; y < hw.down; y++) {
 		uint32_t* const out = arcPicture + (turned ? hw.down - 1 - y : y) * (unsigned) arcOutput.width;
 		for (unsigned x = 0; x < hw.across; x++) {
@@ -275,6 +296,38 @@ static void show(void) {
 	}
 }
 
+static void show(void) {
+	if (arcPictureSkipped) {
+		return;
+	} else if (sideCount == 1) {
+		sideShow();
+		return;
+	}
+	static uint32_t screens[2][SCREEN_DOWN][SCREEN_ACROSS];
+	int const width = arcOutput.width;
+	for (unsigned n = 0; n < 2; n++) {
+		sideNow = &sides[n];
+		arcOutput.width = SCREEN_ACROSS;
+		hw.across = SCREEN_ACROSS, hw.down = SCREEN_DOWN;
+		sideShow();
+		memcpy(screens[n], arcPicture, sizeof(screens[n]));
+	}
+	sideNow = sides, arcOutput.width = width;
+	if (arcMameLike) {                                   // (which compares one screen: the second board's is there now)
+		return;
+	}
+	memset(arcPicture, 0, sizeof(uint32_t) * BOTH_WIDTH * BOTH_HEIGHT);
+	for (unsigned y = 0; y < SCREEN_DOWN; y++) {
+		memcpy(arcPicture + (UPPER_TOP + y) * BOTH_WIDTH, screens[1][y], sizeof(screens[1][y]));
+	}
+	for (unsigned y = 0; y < SCREEN_ACROSS; y++) {
+		uint32_t* const to = arcPicture + y * BOTH_WIDTH + SCREEN_ACROSS;
+		for (unsigned x = 0; x < SCREEN_DOWN; x++) {
+			to[x] = screens[0][x][SCREEN_ACROSS - 1 - y];
+		}
+	}
+}
+
 // --- Sound ---
 
 static inline uint8_t okiByte(const struct ArcMemory* m, uint32_t at) {  // the upper half has a second bank within the lower one's
@@ -287,9 +340,9 @@ static inline uint8_t okiByte(const struct ArcMemory* m, uint32_t at) {  // the 
 #include "msm6295.inc"
 
 static void soundTo(uint64_t ticks) {
-	int64_t const until = arcCycles(&board.soundClock, ticks);
+	int64_t const until = arcCycles(&shared.soundClock, ticks);
 	if (hw.kind != NNDMSEAL) {
-		ymz280bTo(&board.ymz, &hw.rom, until, &stream);
+		ymz280bTo(&shared.ymz, &hw.rom, until, &stream);
 		return;
 	}
 	int64_t const each = tetrisp2OkiDivider(&board.oki);
@@ -306,19 +359,19 @@ static void banksSet(void) {                             // what the later three
 	static const uint8_t places[9][3] = {
 		{ 0, 1, 2 }, { 3, 4, 5 }, { 6, 7, 8 }, { 9, 10, 11 }, { 12, 13, 14 }, { 15, 16, 17 }, { 18, 19, 20 }, { 0, 0, 0 }, { 0, 5, 14 },
 	};
-	unsigned const bank = board.samplesAt >> 2;
-	if (hw.kind != ROCKN && hw.kind != ROCKN2) {
+	unsigned const bank = shared.samplesAt >> 2;
+	if (hw.kind < ROCKN) {
 		return;
 	}
 	for (unsigned i = 0; i < 3; i++) {
-		unsigned const place = hw.kind == ROCKN ? (bank & 7) * 3 + i : places[(bank & 15) < 9 ? bank & 15 : 0][i];
-		board.ymz.shares[i + 1] = (place + 1) * SHARE;
+		unsigned const place = hw.kind != ROCKN2 ? (bank & 7) * 3 + i : places[(bank & 15) < 9 ? bank & 15 : 0][i];
+		shared.ymz.shares[i + 1] = (place + 1) * SHARE;
 	}
 }
 
 static uint8_t soundRead(unsigned port) {
 	soundTo(nowTicks());
-	return hw.kind == NNDMSEAL ? tetrisp2OkiRead(&board.oki) : ymz280bRead(&board.ymz, &hw.rom, port);
+	return hw.kind == NNDMSEAL ? tetrisp2OkiRead(&board.oki) : ymz280bRead(&shared.ymz, &hw.rom, port);
 }
 
 static void soundWrite(unsigned port, uint8_t data) {
@@ -326,7 +379,7 @@ static void soundWrite(unsigned port, uint8_t data) {
 	if (hw.kind == NNDMSEAL) {
 		tetrisp2OkiWrite(hw.samples, &board.oki, data);
 	} else {
-		ymz280bWrite(&board.ymz, &hw.rom, port, data);
+		ymz280bWrite(&shared.ymz, &hw.rom, port, data);
 	}
 }
 
@@ -380,6 +433,10 @@ static void sizeSet(void) {                              // what the program has
 	}
 	arcOutput.width = (int) hw.across, arcOutput.height = (int) hw.down;
 	arcOutput.frameRate = (double) hw.hertz / lineTicks() / (hw.down + hw.blankDown);
+	if (sideCount > 1) {
+		arcOutput.width = arcMameLike ? SCREEN_ACROSS : BOTH_WIDTH, arcOutput.height = arcMameLike ? SCREEN_DOWN : BOTH_HEIGHT;
+		arcOutput.aspect = arcMameLike ? 4.0 / 3.0 : (double) BOTH_WIDTH / BOTH_HEIGHT;
+	}
 }
 
 // --- The 68000's bus ---
@@ -403,10 +460,13 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		if (address < 0xA40004) {
 			return soundRead(address >> 1 & 1);
 		}
-		return address >> 1 == 0xA44000 >> 1 ? (uint16_t) ((board.samplesAt & 0xF0FF) | hw.number << 8) : 0;
+		return address >> 1 == 0xA44000 >> 1 ? (uint16_t) ((shared.samplesAt & 0xF0FF) | hw.number << 8) : 0;
 	case 0xBE:
 		if ((address & 0xFFFE) == 4 && hw.kind == TETRISP2) {
 			return (uint16_t) ((*hw.port[1] & 0xFCFF) | noisy() << 8);
+		}
+		if ((address & 0xFFFE) == 2 && hw.kind == ROCKNMS) {
+			return sideNow == sides ? (uint16_t) (*hw.port[0] | (between.says[1] & 3)) : between.says[0];
 		}
 		return (address & 0xFFFE) >= 2 && (address & 0xFFFE) <= 8 && hw.port[(address >> 1 & 7) - 1] ? (uint16_t) *hw.port[(address >> 1 & 7) - 1] : 0;
 	default: return 0;
@@ -414,7 +474,7 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 }
 
 static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
-	uint32_t const text = hw.kind == ROCKN2 ? 0x800000 : 0x400000;
+	uint32_t const text = hw.kind >= ROCKN2 ? 0x800000 : 0x400000;
 	unsigned const at = address >> 1 & 0x7FFF;
 	if (address >= text && address < text + 0x4000) {
 		// (A byte for the upper half goes to the lower, and the upper is cleared: so the later sets of this family write their letters.)
@@ -437,8 +497,16 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 			soundWrite(address >> 1 & 1, (uint8_t) data);
 		} else if (address >> 1 == 0xA44000 >> 1) {
 			soundTo(nowTicks());
-			put(&board.samplesAt, data, mask);
+			put(&shared.samplesAt, data, mask);
 			banksSet();
+		}
+		break;
+	case 0xA0: case 0xB0: case 0xBE:                     // (the first board has a coin counter at B0)
+		if (hw.kind == ROCKNMS && mask & 0xFF) {
+			bool const second = sideNow != sides;
+			if (address >> 16 == 0xBE ? second && at == 1 : at == 0 && second == (address >> 16 == 0xB0)) {
+				between.says[second] = data ^ 0xFFFF;
+			}
 		}
 		break;
 	case 0xB4:
@@ -479,8 +547,8 @@ static bool sheet(struct Sheet* t, const char* tag, uint32_t each) {
 }
 
 static void busSet(const struct ArcMemory* program) {
-	uint32_t const map = hw.kind == ROCKN2 ? 0x800000 : 0x400000;
-	bool const plain = hw.kind == ROCKN || hw.kind == ROCKN2;
+	uint32_t const map = hw.kind >= ROCKN2 ? 0x800000 : 0x400000;
+	bool const plain = hw.kind >= ROCKN;
 	memset(&bus, 0, sizeof(bus));
 	bus.readOther = readOther, bus.writeOther = writeOther;
 	arc68kMap(&bus, 0x000000, (uint32_t) program->size - 1, program->data, NULL);
@@ -495,22 +563,25 @@ static void busSet(const struct ArcMemory* program) {
 		arc68kMap(&bus, 0x650000, 0x651FFF, board.turning, board.turning);
 	}
 	arc68kMap(&bus, 0x900000, 0x903FFF, plain ? board.keeps : NULL, board.keeps);
+	if (sideNow != sides) {
+		arc68kMap(&bus, 0x904000, 0x907FFF, between.ram, between.ram);
+	}
 	if (hw.kind == TETRISP2) {
 		arc68kMap(&bus, 0x904000, 0x907FFF, NULL, board.keeps);
 	}
 }
 
 static void clocksSet(void) {
-	board.clock.hertz = (uint64_t) MAIN_HERTZ * arcCpuPercent / 100, board.soundClock.hertz = hw.kind == NNDMSEAL ? OKI_HERTZ : YMZ_HERTZ;
-	board.clock.base = board.soundClock.base = hw.hertz;
-	board.clock.rest %= hw.hertz, board.soundClock.rest %= hw.hertz;
+	board.clock.hertz = (uint64_t) MAIN_HERTZ * arcCpuPercent / 100, shared.soundClock.hertz = hw.kind == NNDMSEAL ? OKI_HERTZ : YMZ_HERTZ;
+	board.clock.base = shared.soundClock.base = hw.hertz;
+	board.clock.rest %= hw.hertz, shared.soundClock.rest %= hw.hertz;
 }
 
-static void stateLoaded(void) {
+static void sideLoaded(void) {
 	clocksSet();
 	sizeSet();
 	arc68kLoaded(&board.cpu);
-	ymz280bLoaded(&board.ymz);
+	ymz280bLoaded(&shared.ymz);
 	banksSet();
 	tetrisp2OkiLoaded(&board.oki);
 	arcStreamLoaded(&stream);
@@ -524,27 +595,36 @@ static void stateLoaded(void) {
 	}
 }
 
-static bool load(char* problem, size_t size) {
-	static const char* const names[] = { [TETRISP2] = "tetrisp2", [NNDMSEAL] = "nndmseal", [ROCKN] = "rockn", [ROCKN2] = "rockn2" };
+static void stateLoaded(void) {
+	for (unsigned n = 0; n < sideCount; n++) {
+		sideNow = &sides[n];
+		sideLoaded();
+	}
+	sideNow = sides;
+}
+
+static bool sideLoad(char* problem, size_t size) {
+	bool const second = sideNow != sides;
+	static const char* const names[] = { [TETRISP2] = "tetrisp2", [NNDMSEAL] = "nndmseal", [ROCKN] = "rockn", [ROCKN2] = "rockn2", [ROCKNMS] = "rocknms" };
 	static const char* const ports[4] = { "PLAYERS", "SYSTEM", NULL, "DSW" };
 	static const char* const sealPorts[4] = { "BUTTONS", "COINS", "PRINT", "DSW" };
 	const char* const machine = arcGame.set->machine;
 	unsigned kind = 0;
-	while (kind <= ROCKN2 && strcmp(names[kind], machine)) {
+	while (kind <= ROCKNMS && strcmp(names[kind], machine)) {
 		kind++;
 	}
-	if (kind > ROCKN2) {
+	if (kind > ROCKNMS) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", machine);
 		return false;
 	}
 	memset(&hw, 0, sizeof(hw));
 	hw.kind = (enum Kind) kind, hw.hertz = kind == NNDMSEAL ? 42954545 : 48000000;
 	const char* const init = arcGame.set->init ? arcGame.set->init : "";
-	hw.number = !strcmp(init, "rockn") ? 1 : !strcmp(init, "rockn2") ? 2 : !strcmp(init, "rockn3") ? 4 : 0;
-	struct ArcMemory* const program = (struct ArcMemory*) arcMemory("maincpu");
+	hw.number = !strcmp(init, "rockn") ? 1 : !strcmp(init, "rockn2") ? 2 : !strcmp(init, "rockn3") ? 4 : !strcmp(init, "rocknms") ? 3 : 0;
+	struct ArcMemory* const program = (struct ArcMemory*) arcMemory(second ? "sub" : "maincpu");
 	hw.samples = arcMemory(kind == NNDMSEAL ? "oki" : "ymz");
-	if (!program || program->size < 0x80000 || !hw.samples || !sheet(&hw.text, "tiles_fg", 64) || !sheet(&hw.back, "tiles_bg", 256)
-			|| !sheet(&hw.turning, "tiles_rot", 256) || !sheet(&hw.bodies, "sprite", 0x10000)) {
+	if (!program || program->size < 0x80000 || !hw.samples || !sheet(&hw.text, second ? "sub_tiles_fg" : "tiles_fg", 64) || !sheet(&hw.back, second ? "sub_tiles_bg" : "tiles_bg", 256)
+			|| !sheet(&hw.turning, second ? "sub_tiles_rot" : "tiles_rot", 256) || !sheet(&hw.bodies, second ? "sub_sprite" : "sprite", 0x10000)) {
 		snprintf(problem, size, "ROMs are missing");
 		return false;
 	}
@@ -552,11 +632,26 @@ static bool load(char* problem, size_t size) {
 	hw.rom = (struct Ymz280bRom) { hw.samples->data, (uint32_t) hw.samples->size, NULL };
 	for (unsigned i = 0; i < 4; i++) {
 		const char* const tag = kind == NNDMSEAL ? sealPorts[i] : ports[i];
-		hw.port[i] = tag ? arcPort(tag) : NULL;
+		hw.port[i] = tag && !second ? arcPort(tag) : NULL;
 	}
 	busSet(program);
 	sizeSet();
+	return true;
+}
+
+static bool load(char* problem, size_t size) {
+	unsigned const kind = !strcmp(arcGame.set->machine, "nndmseal") ? NNDMSEAL : !strcmp(arcGame.set->machine, "rockn2") || !strcmp(arcGame.set->machine, "rocknms") ? ROCKN2 : TETRISP2;
+	sideCount = !strcmp(arcGame.set->machine, "rocknms") ? 2 : 1;
+	for (unsigned n = 0; n < sideCount; n++) {
+		sideNow = &sides[n];
+		if (!sideLoad(problem, size)) {
+			sideNow = sides;
+			return false;
+		}
+	}
+	sideNow = sides;
 	arcOutput.aspect = 4.0 / 3.0;
+	sizeSet();
 	arcOutput.soundRate = kind == NNDMSEAL ? (double) OKI_HERTZ / OKI_STEP : (double) YMZ_HERTZ / YMZ280B_SAMPLE;
 	memset(board.keeps, 0, sizeof(board.keeps));
 	arcKept = (struct ArcKept) { (uint8_t*) board.keeps, sizeof(board.keeps) };
@@ -567,6 +662,10 @@ static bool load(char* problem, size_t size) {
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) board.back, sizeof(board.back), kind == ROCKN2 ? 0x804000 : 0x404000 };
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) board.turning, sizeof(board.turning), 0x600000 };
 	arcWatched[5] = (struct ArcWork) { (uint8_t*) board.ram, SPRITES * 16, 0x100000 };
+	if (sideCount > 1) {
+		arcStatePart(&sides[1].state, sizeof(sides[1].state), NULL);
+		arcStatePart(&between, sizeof(between), NULL);
+	}
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	arcStreamPart(&stream);
 	return true;
@@ -575,9 +674,11 @@ static bool load(char* problem, size_t size) {
 static void unload(void) {
 }
 
-static void power(void) {
-	uint16_t keeps[sizeof(board.keeps) / 2];
-	memcpy(keeps, board.keeps, sizeof(keeps));
+static void sidePower(void) {
+	uint16_t keeps[sizeof(board.keeps) / 2] = { 0 };
+	if (sideNow == sides) {
+		memcpy(keeps, board.keeps, sizeof(keeps));
+	}
 	memset(&board, 0, sizeof(board));
 	memcpy(board.keeps, keeps, sizeof(keeps));
 	board.controls[BLANK_ACROSS] = 0x1000 - 64, board.controls[ACROSS] = 0x1000 - 320;
@@ -586,7 +687,7 @@ static void power(void) {
 	clocksSet();
 	sizeSet();
 	arc68kPower(&board.cpu, &bus);
-	ymz280bPower(&board.ymz);
+	ymz280bPower(&shared.ymz);
 	banksSet();
 	tetrisp2OkiPower(&board.oki, true);
 	if (hw.kind == NNDMSEAL) {
@@ -597,6 +698,15 @@ static void power(void) {
 	for (unsigned i = 0; i < COLORS; i++) {
 		hueSet(i);
 	}
+}
+
+static void power(void) {
+	memset(&between, 0, sizeof(between));
+	for (unsigned n = 0; n < sideCount; n++) {
+		sideNow = &sides[n];
+		sidePower();
+	}
+	sideNow = sides;
 }
 
 // --- Running ---
@@ -620,7 +730,7 @@ static void soundOut(uint32_t length) {
 	soundTo(length);
 	unsigned n = stream.count - 1;
 	if (hw.kind == NNDMSEAL) {
-		n = (unsigned) ((arcCycles(&board.soundClock, length) - board.mixAt) / OKI_STEP);
+		n = (unsigned) ((arcCycles(&shared.soundClock, length) - board.mixAt) / OKI_STEP);
 		board.mixAt += (int64_t) n * OKI_STEP;
 	}
 	memset(sums, 0, 2 * n * sizeof(sums[0]));
@@ -628,31 +738,52 @@ static void soundOut(uint32_t length) {
 	arcSoundFinish(sums, n);
 }
 
-static void frame(void) {                                // from one blank's start to the next one's
-	clocksSet();
-	sizeSet();
-	uint32_t const line = lineTicks(), blank = line * hw.blankDown, length = blank + line * hw.down;
-	if (!board.late) {
+static void frameTo(uint64_t from, uint64_t to) {        // a part of a frame
+	uint64_t const blank = (uint64_t) lineTicks() * hw.blankDown;
+	if (from == 0 && !board.late) {
 		ask(IRQ_BLANK, true);
 	}
-	runTo(blank);
-	if (board.odd && !board.late) {                      // (with every second picture; why isn't known)
-		ask(IRQ_FIELD, true);
+	if (from <= blank && blank < to) {
+		runTo(blank);
+		if (board.odd && !board.late) {                  // (with every second picture; why isn't known)
+			ask(IRQ_FIELD, true);
+		}
 	}
-	runTo(length);
-	board.odd ^= 1, board.late = 0;
+	runTo(to);
+}
+
+static void frame(void) {                                // from one blank's start to the next one's
+	for (unsigned n = sideCount; n--;) {                 // (the first's size is what counts, so it is the last)
+		sideNow = &sides[n];
+		clocksSet();
+		sizeSet();
+	}
+	uint32_t const line = lineTicks(), length = line * (hw.blankDown + hw.down);
+	uint32_t const step = sideCount > 1 ? line : length;
+	for (uint32_t at = 0; at < length; at += step) {
+		for (unsigned n = 0; n < sideCount; n++) {
+			sideNow = &sides[n];
+			frameTo(at, at + step);
+		}
+	}
+	sideNow = sides;
 	show();
 	soundOut(length);
-	arc68kFrame(&board.cpu, arcClockFrame(&board.clock, length));
-	int64_t const passed = arcClockFrame(&board.soundClock, length);
+	int64_t const passed = arcClockFrame(&shared.soundClock, length);
 	if (hw.kind == NNDMSEAL) {
 		board.okiAt -= passed, board.mixAt -= passed;
 	} else {
-		ymz280bFrame(&board.ymz, passed);
+		ymz280bFrame(&shared.ymz, passed);
 	}
-	if (board.timerAt != INT64_MAX) {
-		board.timerAt -= length;
+	for (unsigned n = 0; n < sideCount; n++) {
+		sideNow = &sides[n];
+		board.odd ^= 1, board.late = 0;
+		arc68kFrame(&board.cpu, arcClockFrame(&board.clock, length));
+		if (board.timerAt != INT64_MAX) {
+			board.timerAt -= length;
+		}
 	}
+	sideNow = sides;
 }
 
 static void mode(void) {
