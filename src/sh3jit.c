@@ -127,12 +127,17 @@ static void freeBlock(struct Block* b) {
 	free(b->out), free(b->bytes), free(b);
 }
 
+// What nothing finds: a place that belongs to another entry. (A program that has gone astray can jump to any address, odd ones too, and there is no code here.)
+static struct Lookup nowhere(uint32_t n) {
+	return (struct Lookup) { .pc = lookupAt(1) == n ? 3 : 1 };
+}
+
 static void setLookup(struct Jit* j, uint32_t pc, void* code) {
 	struct Lookup* const l = &j->lookup[lookupAt(pc)];
 	if (code) {
 		*l = (struct Lookup) { .pc = pc, .code = code };
 	} else if (l->pc == pc) {
-		*l = (struct Lookup) { .pc = 1 };    // nothing has this
+		*l = nowhere(lookupAt(pc));
 	}
 }
 
@@ -300,7 +305,7 @@ static void flush(struct Jit* j) {
 	}
 	memset(j->map, 0, sizeof(j->map));
 	for (unsigned n = 0; n < 1u << LOOKUP_BITS; n++) {
-		j->lookup[n] = (struct Lookup) { .pc = 1 };
+		j->lookup[n] = nowhere(n);
 	}
 	j->linkCount = j->linkSpare = 0;
 	j->used = 1;
