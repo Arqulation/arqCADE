@@ -10,6 +10,7 @@
 
 #include "b.h"
 #include "../eeprom.h"
+#include "../hd63484.h"
 #include "taitosound.h"
 #include "tc0180vcu.h"
 
@@ -21,8 +22,9 @@
 enum {
 	BASE_HERTZ = 24000000, FRAMES_SECOND = 60, TICKS_FRAME = BASE_HERTZ / FRAMES_SECOND,
 	LINES = 256, TICKS_SECOND_ASK = TICKS_FRAME / LINES * 8 + TICKS_FRAME % LINES * 8 / LINES,  // the picture chip's second interrupt comes 8 lines after its first
-	RAM = 0x10000, COLORS_ALL = 0x1000, AREAS = 20,
+	RAM = 0x10000, MORE_RAM = 0x30000, DRAWN = 0x100000, COLORS_ALL = 0x1000, AREAS = 20,
 };
+enum { SENSED = 4 };                // the level of realpunc's pad
 enum Kind {
 	END, ROM, WORK, COLORS, PICTURE, SOUND,
 	IO, IO_EITHER, IO_SWAPPED,  // the TC0220IOC; one that takes a byte on either half; and that with each two registers swapped
@@ -30,12 +32,13 @@ enum Kind {
 	PORT, TRACKS,
 	SAVE, COINS34, VOLUME,      // the save chip, the coin slots of players 3 and 4, and the MB87078
 	DOTS, DOTS_SCROLL,
+	MORE, DRAWER, LAYERS, SOUND_BYTES,  // realpunc's: further RAM, a chip that draws, what shows of all, and the sound side's data again
 };
 enum Lane { BOTH, HIGH, LOW };      // the half of the bus a chip is on
 enum Port { IO0, IO1, IO2, IO3, IO7, IN3, IN4, IN5, P3_P4, P3_P4_A, P3_P4_B, TRACKX1, TRACKX2, TRACKY1, TRACKY2, PORTS };
 enum Sounds { FM_2610, FM_2610B, FM_2203, FM_2203_OKI };
 struct Place {
-	uint8_t kind, lane, port;       // (SAVE, COINS34: whether it can be read)
+	uint8_t kind, lane, port;       // (SAVE, COINS34: whether it can be read; SOUND: whether it can't)
 	uint32_t first, last;
 };
 struct Machine {
@@ -89,6 +92,9 @@ static const struct Machine machines[] = {
 	{ "selfeena", 0x10, 0x30, 0x20, 0x00, 6, 4, true, FM_2610, 4, 12, { { ROM, 0, 0, 0x000000, 0x07FFFF }, { WORK, 0, 0, 0x100000, 0x103FFF },
 		{ PICTURE, 0, 0, 0x200000, 0x27FFFF }, { COLORS, 0, 0, 0x300000, 0x301FFF }, { IO, HIGH, 0, 0x400000, 0x40000F }, { IO, HIGH, 0, 0x410000, 0x41000F },
 		{ SOUND, HIGH, 0, 0x500000, 0x500003 } } },
+	{ "realpunc", 0x40, 0xC0, 0x80, 0x00, 2, 3, true, FM_2610B, 6, 12, { { ROM, 0, 0, 0x000000, 0x0FFFFF }, { WORK, 0, 0, 0x100000, 0x10FFFF },
+		{ MORE, 0, 0, 0x110000, 0x13FFFF }, { IO_SWAPPED, 0, 0, 0x180000, 0x18000F }, { LAYERS, 0, 0, 0x184000, 0x184001 }, { SOUND, HIGH, 1, 0x188000, 0x188003 },
+		{ PICTURE, 0, 0, 0x200000, 0x27FFFF }, { COLORS, 0, 0, 0x280000, 0x281FFF }, { DRAWER, 0, 0, 0x300000, 0x300003 }, { SOUND_BYTES, HIGH, 0, 0x320002, 0x320003 } } },
 	{ "sbm", 0x40, 0xC0, 0x80, 0x00, 4, 5, false, FM_2610B, 4, 12, { { ROM, 0, 0, 0x000000, 0x07FFFF }, { WORK, 0, 0, 0x100000, 0x10FFFF },
 		{ COLORS, 0, 0, 0x200000, 0x201FFF }, { IO_SWAPPED, 0, 0, 0x300000, 0x30000F }, { SOUND, HIGH, 0, 0x320000, 0x320003 }, { PICTURE, 0, 0, 0x900000, 0x97FFFF } } },
 };
@@ -105,15 +111,22 @@ static struct {
 	uint8_t coins;               // what the I/O chip was last told of the coin slots
 	uint8_t ioAt;                // the TC0040IOC's register that is behind its first
 	uint8_t volumeAt;            // the MB87078's channel, and how its next level is meant
-	uint8_t spare[7];
+	uint8_t sensors;             // the pad's, as they were a frame ago
+	uint16_t layers;             // of realpunc: bit 0: its sprites are behind what is drawn; 1: which shows; 2: and else a camera's picture
+	uint8_t spare[4];
 } board;
+static struct {
+	struct Hd63484 chip;
+	uint16_t memory[DRAWN / 2], ram[MORE_RAM / 2];
+} drawer;
+static const struct Hd63484Memory drawn = { drawer.memory, DRAWN / 2 };
 static struct Tc0180Dots dots;
 static struct Eeprom eeprom;
 static struct {
 	const struct Machine* machine;
 	const uint32_t* port[PORTS];
 	struct Tc0180Rom rom;
-	bool dots, save;
+	bool dots, save, drawer;
 } hw;
 static struct Arc68kBus bus;
 
@@ -175,7 +188,7 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 	case PICTURE:
 		return n >= 0x20000 ? tc0180FrameRead(&board.video, n - 0x20000) : n >= 0xC000 && n < 0xC010 ? board.video.control[n - 0xC000] : 0;
 	case SOUND:
-		if (n == 1 && heard) {
+		if (n == 1 && heard && !p->port) {
 			taitoSoundTo(nowTicks());
 			return onLane(p, taitoSoundRead());
 		}
@@ -193,6 +206,8 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		uint16_t const at = (uint16_t) *hw.port[balls[n >> 1]];
 		return n & 1 ? at : (uint16_t) (at << 8);
 	}
+	case DRAWER:
+		return hd63484Read(&drawer.chip, n, (unsigned) (nowTicks() * LINES / TICKS_FRAME));
 	case SAVE:
 		return p->port ? board.saveLast : 0;
 	case COINS34:
@@ -256,6 +271,18 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 			coinsWrite(byte);
 		}
 		break;
+	case SOUND_BYTES:
+		if (heard) {
+			taitoSoundTo(nowTicks());
+			taitoSoundWrite(byte);
+		}
+		break;
+	case DRAWER:
+		hd63484Write(&drawer.chip, &drawn, n, data);
+		break;
+	case LAYERS:
+		board.layers = merged(board.layers, data, mask);
+		break;
 	case SAVE:
 		board.saveLast = merged(board.saveLast, data, mask);
 		if (mask & 0xFF00) {
@@ -281,11 +308,11 @@ static void writeOther(uint32_t address, uint16_t data, uint16_t mask) {
 
 static void interrupts(void) {
 	int const first = board.asks & 1 ? hw.machine->first : 0, second = board.asks & 2 ? hw.machine->second : 0;
-	arc68kIrq(&board.cpu, first > second ? first : second);
+	arc68kIrq(&board.cpu, board.asks & 4 ? SENSED : first > second ? first : second);
 }
 
 static void acknowledge(int level) {
-	board.asks &= (uint8_t) ~(level == hw.machine->first ? 1 : level == hw.machine->second ? 2 : 0);
+	board.asks &= (uint8_t) ~(hw.drawer && level == SENSED ? 4 : level == hw.machine->first ? 1 : level == hw.machine->second ? 2 : 0);
 	interrupts();
 }
 
@@ -307,6 +334,9 @@ static void mapAll(void) {
 			arc68kMap(&bus, p->first, p->first + sizeof(board.video.ram) - 1, board.video.ram, board.video.ram);
 			arc68kMap(&bus, p->first + 0x10000, p->first + 0x10000 + sizeof(board.video.second) - 1, board.video.second, board.video.second);
 			break;
+		case MORE:
+			arc68kMap(&bus, p->first, p->last, drawer.ram, drawer.ram);
+			break;
 		case DOTS:
 			arc68kMap(&bus, p->first, p->last, dots.ram, dots.ram);
 			break;
@@ -326,7 +356,10 @@ static void stateLoaded(void) {
 	if (hw.save) {
 		eepromLoaded(&eeprom);
 	}
-	board.asks &= 3, board.late &= 1, board.volumeAt &= 0x1F;
+	if (hw.drawer) {
+		hd63484Loaded(&drawer.chip);
+	}
+	board.asks &= hw.drawer ? 7 : 3, board.late &= 1, board.volumeAt &= 0x1F;
 	interrupts();
 }
 
@@ -390,7 +423,7 @@ static bool load(char* problem, size_t size) {
 		hw.port[i] = portOf(tags[i]);
 	}
 	for (const struct Place* p = hw.machine->places; p->kind != END; p++) {
-		hw.dots |= p->kind == DOTS, hw.save |= p->kind == SAVE;
+		hw.dots |= p->kind == DOTS, hw.save |= p->kind == SAVE, hw.drawer |= p->kind == DRAWER;
 	}
 	if (!sounds(problem, size)) {
 		return false;
@@ -423,6 +456,9 @@ static bool load(char* problem, size_t size) {
 	if (hw.dots) {
 		arcStatePart(&dots, sizeof(dots), NULL);
 	}
+	if (hw.drawer) {
+		arcStatePart(&drawer, sizeof(drawer), NULL);
+	}
 	if (hw.save) {
 		memset(eeprom.data, 0xFF, sizeof(eeprom.data));
 		arcKept = (struct ArcKept) { eeprom.data, sizeof(eeprom.data) };
@@ -443,6 +479,9 @@ static void clockSet(void) {
 static void power(void) {
 	memset(&board, 0, sizeof(board));
 	memset(&dots, 0, sizeof(dots));
+	memset(&drawer, 0, sizeof(drawer));
+	hd63484Power(&drawer.chip);
+	board.sensors = (uint8_t) *hw.port[IO7];
 	clockSet();
 	tc0180Power(&board.video);
 	eepromPower(&eeprom, true);
@@ -453,6 +492,26 @@ static void power(void) {
 
 static uint32_t five(unsigned x) {
 	return (x & 31) << 3 | (x >> 2 & 7);
+}
+
+// Before that of the picture chip and behind its text: what the other one has drawn, with 5 bits a color as well, but their lowest in another order; 0 is
+// clear. (The first line on the screen is the 17th of both. A camera's picture isn't emulated: black, as in MAME.)
+static void drawnShow(const uint32_t* shown) {
+	static uint16_t front[TC0180_HEIGHT][TC0180_WIDTH];
+	tc0180Front(&board.video, &hw.rom, !(board.layers & 1), front);
+	for (unsigned y = 0; y < TC0180_HEIGHT; y++) {
+		uint16_t line[TC0180_WIDTH] = { 0 };
+		uint32_t* const to = arcPicture + y * TC0180_WIDTH;
+		unsigned const below = y + TC0180_TOP;
+		if (board.layers & 2) {
+			hd63484Line(&drawer.chip, &drawn, TC0180_TOP, below + TC0180_TOP, TC0180_WIDTH, line);
+		}
+		for (unsigned x = 0; x < TC0180_WIDTH; x++) {
+			unsigned const c = line[x];
+			to[x] = front[y][x] ? shown[front[y][x] & (COLORS_ALL - 1)] : board.layers & 2 ? c ?
+				five((c >> 11 & 30) | (c >> 1 & 1)) << 16 | five((c >> 7 & 30) | (c >> 2 & 1)) << 8 | five((c >> 3 & 30) | (c >> 3 & 1)) : to[x] : board.layers & 4 ? 0 : to[x];
+		}
+	}
 }
 
 static void show(void) {
@@ -472,10 +531,18 @@ static void show(void) {
 			arcPicture[y * TC0180_WIDTH + x] = shown[picture[y][x] & (COLORS_ALL - 1)];
 		}
 	}
+	// (MAME 0.289 has a routine for this, screen_update_realpunc, that its machine doesn't call: the player's photo is never seen there.)
+	if (hw.drawer && !arcMameLike && board.layers & 6 && board.video.control[7] >> 8 & 0x20) {
+		drawnShow(shown);
+	}
 }
 
 static void frame(void) {
 	clockSet();
+	if (hw.drawer && ((board.sensors ^ *hw.port[IO7]) & 0x70)) {
+		board.asks |= 4;
+	}
+	board.sensors = (uint8_t) *hw.port[IO7];
 	if (!board.late) {
 		board.asks |= 1;
 		interrupts();

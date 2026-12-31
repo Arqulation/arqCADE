@@ -220,3 +220,19 @@ void tc0180Draw(const struct Tc0180* v, const struct Tc0180Rom* rom, const struc
 		}
 	}
 }
+
+void tc0180Front(const struct Tc0180* v, const struct Tc0180Rom* rom, bool sprites, uint16_t to[TC0180_HEIGHT][TC0180_WIDTH]) {
+	uint8_t const look = reg(v, LOOK);
+	memset(to, 0, sizeof(uint16_t) * TC0180_HEIGHT * TC0180_WIDTH);
+	for (unsigned y = TC0180_TOP; y < BOTTOM && look & SHOWS; y++) {
+		uint16_t line[TC0180_WIDTH] = { 0 };
+		if (sprites) {
+			page(v, rom, y, look & SPRITES_ABOVE ? 0 : 0x10, 0, line);
+		}
+		text(v, rom, y, line);
+		uint16_t* const row = to[look & TURNED ? BOTTOM - 1 - y : y - TC0180_TOP];
+		for (unsigned x = 0; x < TC0180_WIDTH; x++) {
+			row[x] = line[look & TURNED ? TC0180_WIDTH - 1 - x : x];
+		}
+	}
+}

@@ -43,5 +43,7 @@ uint16_t tc0180FrameRead(const struct Tc0180* v, unsigned n);
 void tc0180FrameWrite(struct Tc0180* v, unsigned n, uint16_t data, uint16_t mask);
 void tc0180Blank(struct Tc0180* v, const struct Tc0180Rom* rom);       // the blank starts: the other page, and its sprites
 void tc0180Draw(const struct Tc0180* v, const struct Tc0180Rom* rom, const struct Tc0180Dots* dots, uint16_t to[TC0180_HEIGHT][TC0180_WIDTH]);
+// What goes before something of the board's own: the text, and with sprites those before the front tiles. 0 where there is none
+void tc0180Front(const struct Tc0180* v, const struct Tc0180Rom* rom, bool sprites, uint16_t to[TC0180_HEIGHT][TC0180_WIDTH]);
 
 #endif
