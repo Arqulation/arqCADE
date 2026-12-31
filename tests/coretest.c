@@ -38,6 +38,8 @@ static char logged[8192], set_[2][128];
 static struct retro_core_options_v2* options;
 static bool renewed;  // an option has another value now
 static char shown[4096];
+static char said[256];  // the last message on the screen
+static int sayings;
 
 static void record(enum retro_log_level level, const char* format, ...) {
 	(void) level;
@@ -99,6 +101,9 @@ static bool environment(unsigned command, void* data) {
 		}
 		return true;
 	case RETRO_ENVIRONMENT_SET_MESSAGE:
+		snprintf(said, sizeof(said), "%s", ((const struct retro_message*) data)->msg);
+		sayings++;
+		return true;
 	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
 		return true;
 	default:
@@ -385,6 +390,43 @@ int main(int argc, char** argv) {
 		p_retro_unload_game();
 	}
 	strcpy(set_[0], "arq_cade_version_picker"), strcpy(set_[1], "disabled");
+
+	// A machine whose empty battery memory needs a hand says so once, also in another version; not when the frontend brings its memory back, nor elsewhere
+	static const struct {
+		const char *name, *says;
+	} firsts[] = { { "zookeep", "Restart it" }, { "joust2r1", "restart it" }, { "funcube", "L3" }, { "qtono1", "Start" }, { "robotron", NULL } };
+	for (size_t i = 0; i < sizeof(firsts) / sizeof(firsts[0]); i++) {
+		const struct ArcSet* const one = arcSetNamed(firsts[i].name);
+		struct MadeFiles files = { 0 };
+		snprintf(named, sizeof(named), "%s/%s.zip", folder, firsts[i].name);
+		struct MadeZip zip;
+		if (!CHECK(one && madeZipOpen(&zip, named))) {
+			continue;
+		}
+		madeSet(&files, one, NULL);
+		madeZipAdd(&zip, &files, "", NULL);
+		madeZipClose(&zip);
+		madeFree(&files);
+		game.path = named;
+		for (int again = 0; again < 2; again++) {
+			*logged = *said = 0, sayings = 0;
+			if (!CHECK(p_retro_load_game(&game))) {
+				printf("%s: %s\n", firsts[i].name, logged);
+				break;
+			}
+			uint8_t* const kept = p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+			CHECK(kept && p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM) && !sayings);
+			if (again && kept) {
+				kept[0] ^= 1;
+			}
+			p_retro_run();
+			p_retro_run();
+			if (!CHECK(firsts[i].says && !again ? sayings == 1 && strstr(said, firsts[i].says) : !sayings)) {
+				printf("%s, %s: %d messages, %s\n", firsts[i].name, again ? "again" : "first", sayings, said);
+			}
+			p_retro_unload_game();
+		}
+	}
 
 	// A file that is nothing of ours
 	snprintf(named, sizeof(named), "%s/none.zip", folder);

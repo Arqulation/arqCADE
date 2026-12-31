@@ -538,6 +538,49 @@ static void setDescriptors(void) {
 	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, list);
 }
 
+// What a machine whose battery memory is still empty waits for, where its own screen doesn't say so or a pad's
+// player can't know which key is meant. (These and their other versions; every other board sets itself up.)
+static const struct FirstStart { const char* set; const char* says; } firstStarts[] = {
+	{ "zookeep", "First start: the machine asks for its location's name. Restart it once to play." },
+	{ "opwolf3", "First start: the machine sets up its memory. Wait ten seconds, then restart it once to play." },
+	{ "joust2", "First start: once the machine says FACTORY SETTINGS RESTORED, restart it to play." },
+	{ "qtono1", "First start: press the second player's Start to begin." },
+	{ "qsangoku", "First start: press the second player's Start to begin." },
+	{ "funcube", "First start: press the service key (L3) to clear the memory error." },
+	{ "funcube3", "First start: press the service key (L3) to clear the memory error." },
+};
+static const char* firstStart;  // to be said at the first frame, unless the frontend brings back what the battery kept
+static uint32_t keptAtStart;
+
+static uint32_t keptHash(void) {
+	uint32_t hash = 2166136261;
+	const uint8_t* const kept = arcSaveData();
+	for (size_t i = 0; i < arcSaveSize(); i++) {
+		hash = (hash ^ kept[i]) * 16777619;
+	}
+	return hash;
+}
+
+static void firstStartFind(void) {
+	const struct ArcSet* const set = arcGame.set;
+	const char* const parent = set->parent < 0 ? "" : arcSets[set->parent].name;
+	firstStart = NULL;
+	for (size_t i = 0; i < sizeof(firstStarts) / sizeof(firstStarts[0]); i++) {
+		if (!strcmp(set->name, firstStarts[i].set) || !strcmp(parent, firstStarts[i].set)) {
+			firstStart = firstStarts[i].says;
+		}
+	}
+	keptAtStart = firstStart ? keptHash() : 0;
+}
+
+static void firstStartSay(void) {
+	if (firstStart && keptHash() == keptAtStart) {
+		struct retro_message message = { firstStart, 900 };
+		environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &message);
+	}
+	firstStart = NULL;
+}
+
 static bool start(const char* set) {
 	char problem[1024];
 	vectorOptions();
@@ -559,6 +602,7 @@ static bool start(const char* set) {
 	readOptions();
 	showOptions();
 	arcPower();  // with the switches as they're set
+	firstStartFind();
 	memset(&beside, 0, sizeof(beside));
 	scoresStart(optionIs(environ_cb, "arq_cade_scores", "disabled") ? NULL : systemFolder, saveFolder, arcGame.set->name, arcGame.set->name);
 	setDescriptors();
@@ -919,6 +963,7 @@ void retro_run(void) {
 	if (!loaded) {
 		return;
 	}
+	firstStartSay();
 	readOptions();
 	static bool stickWas;
 	bool const stick = !optionIs(environ_cb, "arq_cade_left_stick_dpad", "disabled");
