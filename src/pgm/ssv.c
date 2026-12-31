@@ -68,6 +68,7 @@ static const struct Machine {
 	{ "janjans1", 336, 240, 0xC00000, RAM, 0, 0, { 0x800000, 0x800002, 1, true, "3210", 0xFFC0 }, { 0 }, { 0 } },
 	{ "keithlcy", 336, 238, 0xE00000, RAM, 0, 0, { 0 }, { 0 }, { 0 } },
 	{ "pastelis", 352, 240, 0xE00000, RAM, 0, ASKS_IN_MIDDLE, { 0 }, { 0 }, { 0 } },
+	{ "meosism", 338, 236, 0xF00000, RAM, 0, DOG_READ, { 0 }, { 0 }, { 0x580000, BATTERY } },
 	{ "mslider", 352, 240, 0xF00000, RAM, 0x010000, 0, { 0 }, { 0 }, { 0 } },
 	{ "ryorioh", 336, 240, 0xC00000, RAM, 0, DOG_WRITTEN, { 0 }, { 0 }, { 0 } },
 	{ "vasara", 336, 240, 0xC00000, RAM, 0, DOG_WRITTEN, { 0 }, { 0 }, { 0 } },

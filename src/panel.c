@@ -15,6 +15,7 @@ enum { WIDE = 320, MOST_LINES = 200 };  // the units across; the strip's most li
 static uint32_t strip[ARC_WIDTH_MAX * MOST_LINES];  // as the player sees it
 static struct {
 	bool off;                        // the player doesn't want it
+	bool needed;                     // but the board does
 	int width, lines;                // the strip's, in dots; no lines: there is none
 	double across, down;             // how many dots a unit is
 	uint8_t shown[ARC_PANEL_SHOWN];  // what it was drawn from
@@ -30,7 +31,7 @@ void arcSetPanel(bool on) {
 }
 
 bool arcPanelOpen(double height, uint32_t color, const void* shown, size_t size) {
-	if (panel.off || arcMameLike) {
+	if ((panel.off && !panel.needed) || arcMameLike) {
 		panel.lines = 0;
 		return false;
 	}
@@ -157,5 +158,24 @@ void arcPanelAway(void) {
 }
 
 void arcPanelFree(void) {
-	panel.there = false, panel.lines = 0, panel.size = 0;
+	panel.there = panel.needed = false, panel.lines = 0, panel.size = 0;
+}
+
+void arcPanelNeeded(void) {
+	panel.needed = true;
+}
+
+bool arcPanelAt(int across, int down, double height, double* x, double* y) {
+	unsigned const turns = arcOutput.rotate & 3;       // (as in arcPanelShow: a quarter's left edge is the player's lower one)
+	int const right = turns == 1 ? down : turns == 2 ? -across : turns == 3 ? -down : across;
+	int const below = turns == 1 ? -across : turns == 2 ? -down : turns == 3 ? across : down;
+	int const high = turns & 1 ? arcOutput.width : arcOutput.height;
+	double const part = (below + 32767) / 65534.0;
+	*x = (right + 32767) / 65534.0 * WIDE;
+	if (arcMameLike) {
+		*y = part * height;
+		return true;
+	}
+	*y = panel.lines ? (part * (high + panel.lines) - high) / panel.down : -1;
+	return *y >= 0;
 }

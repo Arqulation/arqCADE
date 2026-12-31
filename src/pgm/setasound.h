@@ -6,7 +6,7 @@
  * After MAME's seta/seta.cpp (BSD-3-Clause). */
 
 // The sound side of the boards in seta.c: the X1-010 on the 68000's bus, or on a Z80's with a YM3438 beside it (utoukond), an MSM6295 on one or the
-// other (triplfun, wiggie), or with a YM3812 (crazyfgt). Times are the board's ticks from the frame's start.
+// other (triplfun, wiggie), a Z80 with a YM2151 (thunderlbl, blockcarb), or with a YM3812 (crazyfgt). Times are the board's ticks from the frame's start.
 
 #ifndef ARQCADE_SETASOUND_H
 #define ARQCADE_SETASOUND_H
@@ -28,6 +28,7 @@ void setaSoundWrite(unsigned word, uint16_t data, uint16_t mask, uint64_t ticks)
 void setaSoundBank(uint8_t bank, uint64_t ticks);
 uint8_t setaOkiRead(uint64_t ticks);
 void setaOkiWrite(uint8_t data, uint64_t ticks);
+void setaVoicesBank(unsigned bank, uint64_t ticks);              // of the MSM6295's upper half
 void setaOplWrite(unsigned port, uint8_t data, uint64_t ticks);
 bool setaOplIrq(uint64_t ticks);
 uint64_t setaOplNext(void);                                      // when its line may change next, or UINT64_MAX

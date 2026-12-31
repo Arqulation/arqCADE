@@ -16,7 +16,7 @@
 
 enum { SETA_COLORS = 0xC00, SETA_BEHIND = 0x1F0 };          // the longest palette; and its color where nothing is, on boards without a layer
 enum SetaSprites { SETA_PLAIN, SETA_WIGGIE, SETA_SUPERBAR };  // how the sprites' ROMs are laid out
-enum SetaTiles { SETA_4, SETA_6, SETA_6_APART };              // and the layers': bits to a dot, together or in ROMs of their own
+enum SetaTiles { SETA_4, SETA_6, SETA_6_APART, SETA_8 };      // and the layers': bits to a dot, together or in ROMs of their own
 enum SetaOrder { SETA_FIRST_OVER = 1, SETA_SPRITES_UNDER = 2, SETA_SHADES = 4 };  // of a board's register for it
 
 struct SetaVideo {                    // part of a board's state

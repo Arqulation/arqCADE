@@ -304,7 +304,7 @@ BOARDS = {
 		"size": "320x224",
 		"watch": [("work RAM", 0x8000), ("palette", 0x20000), ("front map", 0x4000), ("rear map", 0x4000), ("turning map", 0x10000), ("sprites", 0x4000)],
 		"places": [0x108000, 0x300000, 0x400000, 0x404000, 0x600000, 0x100000],
-		"machines": {"rockn2": [0x108000, 0x300000, 0x800000, 0x804000, 0x600000, 0x100000]},
+		"machines": {m: [0x108000, 0x300000, 0x800000, 0x804000, 0x600000, 0x100000] for m in ("rockn2", "rocknms")},  # (rocknms: the upper screen is compared, the memories are the other's)
 	},
 	"f1gp": {
 		"size": "320x240", "watch": [("work RAM", 0x4000), ("front map", 0x1000), ("turning map", 0x2000), ("palette", 0x1000), ("shared RAM", 0x1000)],

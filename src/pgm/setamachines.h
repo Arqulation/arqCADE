@@ -44,6 +44,8 @@ enum SetaKind {
 	SETA_KEYS,          // jockeyc's
 	SETA_SIX,           // inttoote's
 	SETA_OKI, SETA_OPL,
+	SETA_TABLE,         // setaroul's
+	SETA_CODE_BYTES,    // the sprites', a byte in each word: the upper one's first
 	// Written only
 	SETA_WRITTEN,
 	SETA_ACK = SETA_WRITTEN,
@@ -53,6 +55,9 @@ enum SetaKind {
 	SETA_LOGIC_SET, SETA_PRIZE, SETA_GUN_SET, SETA_RACE_OUT,
 	SETA_LATCH, SETA_LATCH_HIGH,  // to the sound's processor
 	SETA_ONE_LINE,      // crazyfgt's EEPROM
+	SETA_PLACE_HIGH,    // the first of the sprites' registers, on the bus's upper half
+	SETA_LINE_BYTES, SETA_PLACE_BYTES,  // the places down and the registers in every other word's upper byte
+	SETA_VOICES,        // the bank of the MSM6295's upper half
 	SETA_KINDS,
 };
 struct SetaArea {
@@ -67,8 +72,9 @@ enum SetaAsks {         // when the 68000 is interrupted
 	SETA_TWICE_1_2,     // at line 240 and at line 112
 	SETA_TWICE_2_4,
 	SETA_RACE,          // at many lines
+	SETA_EVERY_32,      // at every 32nd line and at the blank
 };
-enum SetaColors { SETA_NO_LAYERS, SETA_ONE_LAYER, SETA_FOURS, SETA_SIX_OR_FOUR, SETA_SIXES, SETA_SIXES_BY_64, SETA_SIXES_BY_64_OTHER, SETA_SIX_AND_FOUR, SETA_SIXES_APART };
+enum SetaColors { SETA_NO_LAYERS, SETA_ONE_LAYER, SETA_FOURS, SETA_SIX_OR_FOUR, SETA_SIXES, SETA_SIXES_BY_64, SETA_SIXES_BY_64_OTHER, SETA_SIX_AND_FOUR, SETA_SIXES_APART, SETA_ONE_OF_8 };
 enum SetaHas {
 	SETA_HOLDS = 1,         // the blank's interrupt lasts until the program ends it
 	SETA_TWO_SPEAKERS = 2,

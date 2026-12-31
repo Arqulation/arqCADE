@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { PORTS = 32, SWITCHES = 48, PUSHED = 12000, ROLL = 10 };  // ROLL: a trackball's counts a frame at a stick's end
+enum { PORTS = 48, SWITCHES = 48, PUSHED = 12000, ROLL = 10 };  // ROLL: a trackball's counts a frame at a stick's end
 static const struct ArcInputList* list;
 static uint32_t values[PORTS];
 static const uint32_t open_ = 0xFFFFFFFF;

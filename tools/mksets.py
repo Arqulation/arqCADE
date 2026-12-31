@@ -48,7 +48,7 @@ MORE_INPUTS = {
 # A file's machines that aren't boards of ours: drivedge draws in three dimensions, with two TMS320C31s
 NOT_OURS = {("src/mame/itech/itech32.cpp", "drivedge")}
 # And those that another of our boards runs than the rest of their file
-OTHER_BOARD = {("src/mame/midw8080/mw8080bw.cpp", "invaders"): "INVADERS"}
+OTHER_BOARD = {("src/mame/midw8080/mw8080bw.cpp", "invaders"): "INVADERS", ("src/mame/atlus/cave.cpp", "ppsatan"): "PPSATAN", ("src/mame/konami/combatsc.cpp", "combatscb"): "COMBATSCB"}
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
 	("src/mame/igs/pgm2.cpp", "pgm2"): """
@@ -56,6 +56,22 @@ OUR_INPUTS = {
 		PORT_CONFNAME( 0x01, 0x00, "Memory Cards" )
 		PORT_CONFSETTING( 0x00, "Out" )
 		PORT_CONFSETTING( 0x01, "In" )
+	""",
+	# kokoroj2's music is on its CD, which it plays with this switch on: it is here from the start, and in MAME off
+	("src/mame/sega/segas32.cpp", "kokoroj2"): """
+		PORT_MODIFY("mainpcb:SERVICE34_A")
+		PORT_DIPNAME( 0x08, 0x08, "CD & Printer" ) PORT_DIPLOCATION("SW1:4")
+		PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+		PORT_DIPSETTING(    0x08, DEF_STR( On ) )
+	""",
+	# The betting table under setaroul's screen is a touch panel, whose fields MAME has as keys: here it is pointed at
+	("src/mame/seta/seta.cpp", "setaroul"): """
+		PORT_START("TABLE_X")
+		PORT_BIT( 0xffff, 0x8000, IPT_LIGHTGUN_X ) PORT_CROSSHAIR(X, 1.0, 0.0, 0)
+		PORT_START("TABLE_Y")
+		PORT_BIT( 0xffff, 0x8000, IPT_LIGHTGUN_Y ) PORT_CROSSHAIR(Y, 1.0, 0.0, 0)
+		PORT_START("TABLE")
+		PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_NAME("Touch the Table")
 	""",
 	# And what a device brings to its cabinets: the T5182 reads the coins itself
 	**{("src/mame/seibu/%s.cpp" % f, f): """

@@ -24,7 +24,7 @@ void setaRaceLoad(uint64_t base);  // ticks a second
 void setaRacePower(struct SetaRace* r);
 uint16_t setaRaceKeys(const struct SetaRace* r);
 uint16_t setaRaceSwitches(unsigned word);
-uint8_t setaRaceClock(unsigned word);
+uint8_t setaRaceClock(unsigned word, int64_t time);  // seconds since 2000 began
 uint16_t setaRaceCoins(struct SetaRace* r, uint16_t port, uint64_t ticks);          // the coins' port with the hoppers' switches
 void setaRaceWrite(struct SetaRace* r, bool out, uint16_t data, uint16_t mask, uint64_t ticks);
 void setaRaceFrame(struct SetaRace* r, uint64_t ticks);

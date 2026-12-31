@@ -105,6 +105,9 @@ BOARDS = {
 		"watch": [("work RAM", 0x4000), ("priorities", 0x1000), ("colors' low bytes", 0x800), ("colors' high bytes", 0x800), ("layer 0", 0x20000), ("layer 1", 0x20000),
 			("layer 2", 0x20000), ("layer 3", 0x20000)],
 		"places": [0x100000, 0x200000, ":palette", ":palette_ext", ":igs011:layer0_ram", ":igs011:layer1_ram", ":igs011:layer2_ram", ":igs011:layer3_ram"],
+		"machines": {"xymg": [0x1F0000, 0x200000, ":palette", ":palette_ext", ":igs011:layer0_ram", ":igs011:layer1_ram", ":igs011:layer2_ram", ":igs011:layer3_ram"],
+			"lhb2": [0x100000, 0x20C000, ":palette", ":palette_ext", ":igs011:layer0_ram", ":igs011:layer1_ram", ":igs011:layer2_ram", ":igs011:layer3_ram"],
+			"nkishusp": [0x100000, 0x20C000, ":palette", ":palette_ext", ":igs011:layer0_ram", ":igs011:layer1_ram", ":igs011:layer2_ram", ":igs011:layer3_ram"]},
 	},
 	"pgm": {
 		"size": "448x224",
@@ -113,6 +116,12 @@ BOARDS = {
 		"places": pgm(),
 		"machines": {"pgm_022_025_killbld": pgm(0x300000), "pgm_022_025_dw3": pgm(0x300000), "pgm_028_025_ol": pgm(0x400000), "pgm_arm_type2": pgm(0xD00000),
 			"pgm_arm_type2_22m": pgm(0xD00000)},
+	},
+	"ppsatan": {
+		"size": "320x224",
+		"watch": [("work RAM", 0x10000), ("upper sprites", 0x8000), ("left sprites", 0x8000), ("right sprites", 0x8000), ("upper layer", 0x8000), ("left layer", 0x8000),
+			("right layer", 0x8000), ("upper colors", 0x9000)],
+		"places": [0x040000, 0x9C0000, 0x1C0000, 0x5C0000, 0x900000, 0x100000, 0x500000, 0x980000],
 	},
 	"cave": {
 		"size": "320x240",
@@ -140,7 +149,7 @@ BOARDS = {
 	},
 	"seta": {
 		"size": "384x240",
-		"sizes": {"eightfrc": "384x224", "madshark": "384x224", "utoukond": "384x224", "crazyfgt": "384x224", "extdwnhl": "320x240", "keroppi": "320x240",
+		"sizes": {"eightfrc": "384x224", "madshark": "384x224", "madsharkbl": "384x224", "utoukond": "384x224", "crazyfgt": "384x224", "extdwnhl": "320x240", "keroppi": "320x240",
 			"orbs": "304x240", "krzybowl": "304x240", "oisipuzl": "320x224", "triplfun": "320x224"},
 		"watch": [("work RAM", 0x10000), ("colors", 0xC00), ("layer 1", 0x4000), ("layer 2", 0x4000), ("sprites", 0x4000), ("places down", 0x300),
 			("layer 1's registers", 6), ("layer 2's registers", 6)],
@@ -151,10 +160,11 @@ BOARDS = {
 			"crazyfgt": seta(0x400000),
 			"umanclub": seta(0x200000, (0x300000, 0xC00), 0),
 			**{name: seta(0xF00000, SETA_FEW, 1) for name in ("drgnunit", "stg", "qzkklogy", "qzkklgy2")},
-			**{name: seta(0xF00000, SETA_FEW, 0) for name in ("orbs", "keroppi", "krzybowl", "blockcar")},
+			**{name: seta(0xF00000, SETA_FEW, 0) for name in ("orbs", "keroppi", "krzybowl", "blockcar", "blockcarb")},
 			"pairlove": seta(0xF00000, ":paletteram1", 0),
-			**{name: seta((0xFFC000, 0x4000), SETA_FEW, 0) for name in ("thunderl", "wits", "wiggie", "superbar")},
+			**{name: seta((0xFFC000, 0x4000), SETA_FEW, 0) for name in ("thunderl", "thunderlbl", "wits", "wiggie", "superbar")},
 			**{name: seta((0xFFC000, 0x4000), None, 1) for name in ("jockeyc", "inttoote")},
+			"setaroul": seta((0xC00000, 0x4000), None, 1),
 		},
 	},
 	"downtown": {
@@ -177,13 +187,13 @@ BOARDS = {
 	"seta2": {
 		"size": "384x240",
 		"sizes": {"gundamex": "384x224", "grdians": "304x232", "grdiansa": "304x232", "myangel": "376x240", "myangel2": "376x240", "penbros": "320x224",
-			"samshoot": "320x240"},
+			"samshoot": "320x240", "reelquak": "320x240"},
 		"watch": [("work RAM", 0x10000), ("colors", 0x10000), ("sprites", 0x40000), ("sprite chip", 0x40)],
 		"places": [0x200000, ":palette", ":video:spriteram", ":video:vregs"],
 	},
 	"ssv": {
 		"size": "336x240",
-		"sizes": {"drifto94": "336x238", "keithlcy": "336x238", "gdfs": "338x240", "hypreact": "338x240", "hypreac2": "338x240", "cairblad": "338x240",
+		"sizes": {"drifto94": "336x238", "keithlcy": "336x238", "meosism": "338x236", "gdfs": "338x240", "hypreact": "338x240", "hypreac2": "338x240", "cairblad": "338x240",
 			"sxyreact": "338x240", "stmblade": "352x240", "pastelis": "352x240", "mslider": "352x240", "srmp7": "336x239", "eaglshot": "320x224"},
 		"watch": [("work RAM", 0x10000), ("sprites", 0x40000), ("colors", 0x20000), ("picture chip", 0x80)],
 		"places": [":mainram", ":spriteram", ":palette", ":scroll"],

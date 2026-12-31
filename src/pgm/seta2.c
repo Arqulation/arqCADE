@@ -6,10 +6,11 @@
  * After MAME's seta/seta2.cpp (BSD-3-Clause). */
 
 // A TMP68301, the X1-020 for the picture and the X1-010 with banks for the sound. The boards differ in where things lie, and in what they have beside
-// them: an EEPROM, a battery, rows of mahjong keys, light guns.
+// them: an EEPROM, a battery, rows of mahjong keys, light guns, what gives out tickets or medals.
 
 #include "seta2.h"
 #include "../eeprom.h"
+#include "../ticket.h"
 #include "../tmp68301.h"
 #include "../x1010.h"
 #include "../x1020.h"
@@ -23,12 +24,13 @@ enum {
 	TICKS_SECOND = RATE * TICKS_FRAME, TICKS_BLANK = TICKS_SECOND / 400,  // (2,500 us: MAME's guess)
 	DOG_SECONDS = 3, FRAME_US = 1000000 / RATE, HEIGHT_MOST = 240,
 	MEMORY_PAGE = 0x10000, MEMORY_PAGES = 5, INPUTS = 8, ROWS = 5, KEYS = 0x3F,
+	TICKET_TICKS = TICKS_SECOND / 5,
 };
 enum { VIDEO_COLORS = 0x40000, VIDEO_MORE = 0x50000, VIDEO_REGS = 0x60000, DARK = 0x30 / 2 };
 enum { PIN_BLANK, PIN_LINE, PIN_TICK };
 #define NEVER INT64_MAX
 
-enum Has { HAS_SETTINGS = 1, HAS_BATTERY = 2, HAS_KEYS = 4, HAS_GUNS = 8, HAS_CHECK = 0x10, HAS_SLOW_CRYSTAL = 0x20 };
+enum Has { HAS_SETTINGS = 1, HAS_BATTERY = 2, HAS_KEYS = 4, HAS_GUNS = 8, HAS_CHECK = 0x10, HAS_SLOW_CRYSTAL = 0x20, HAS_TICKETS = 0x40, HAS_HOPPER = 0x80 };
 struct Input {
 	uint32_t at;
 	const char* tag;
@@ -60,6 +62,10 @@ static const struct Machine {
 	{ "penbros", 320, 224, 0xB00000, 0xA00000, 0x500300, 0x600006, 0, 4,
 		{ { 0x210000, 0x21FFFF }, { 0x220000, 0x22FFFF }, { 0x230000, 0x23FFFF }, { 0x300000, 0x30FFFF } },
 		{ { 0x600000, "P1" }, { 0x600002, "P2" }, { 0x600004, "SYSTEM" }, { 0x500300, "DSW1" }, { 0x500302, "DSW2" } } },
+	{ "reelquak", 320, 240, 0xC00000, 0xB00000, 0x400300, 0x400006, HAS_BATTERY | HAS_TICKETS, 1, { { 0x300000, 0x303FFF } },
+		{ { 0x400000, "P1" }, { 0x400002, "TICKET" }, { 0x400004, "SYSTEM" }, { 0x400300, "DSW1" }, { 0x400302, "DSW2" } } },
+	{ "telpacfl", 384, 240, 0xB00000, 0x900000, 0xE00010, 0xD00006, HAS_BATTERY | HAS_HOPPER, 1, { { 0x300000, 0x303FFF } },
+		{ { 0x600000, "DSW1" }, { 0x600002, "DSW2" }, { 0x700000, "COIN" }, { 0x700002, "P1" }, { 0x700004, "SERVICE" }, { 0x700006, "UNKNOWN" } } },
 	{ "samshoot", 320, 240, 0x800000, 0x900000, 0x400300, 0x700006, HAS_BATTERY | HAS_GUNS, 1, { { 0x300000, 0x30FFFF } },
 		{ { 0x500000, "GUN1" }, { 0x580000, "GUN2" }, { 0x700000, "TRIGGER" }, { 0x700002, "PUMP" }, { 0x700004, "COIN" }, { 0x400000, "DSW1" },
 			{ 0x400002, "BUTTONS" } } },
@@ -72,6 +78,7 @@ static struct {
 	struct X1010 waves;
 	struct X1020 video;
 	struct Eeprom settings;
+	struct ArcTicket ticket;
 	int64_t line;                     // when the X1-020 asks next, or NEVER; in ticks, as the next
 	int64_t dog;                      // when the watchdog resets the board, or NEVER
 	uint32_t random;
@@ -92,7 +99,7 @@ static struct {
 	uint32_t banks;                   // of 128 KB that the samples have
 	const uint16_t* program;
 	uint32_t words;
-	const uint32_t *input[INPUTS], *key[2 * ROWS], *switches;
+	const uint32_t *input[INPUTS], *key[2 * ROWS], *switches, *knob;
 } hw;
 static uint16_t picture[LINES][X1020_WIDTH];
 static int drawn;                     // lines of the present picture
@@ -182,12 +189,17 @@ static uint16_t linesRead(void) {
 	if (hw.is->has & HAS_SETTINGS) {
 		return eepromOut(&board.settings, microseconds(now())) ? 8 : 0;
 	}
+	if (hw.is->has & HAS_HOPPER) {
+		return (uint16_t) *hw.knob;
+	}
 	return hw.is->has & HAS_GUNS && !arcMameLike ? (uint16_t) *hw.switches : 0xFFFF;  // (MAME has the second switches at the lines that are written)
 }
 
 static void linesWrite(uint16_t data) {
 	if (hw.is->has & HAS_SETTINGS) {
 		eepromSet(&board.settings, data & 4, data & 2, data & 1, microseconds(now()));
+	} else if (hw.is->has & HAS_TICKETS) {
+		arcTicketMotor(&board.ticket, (int64_t) now(), TICKET_TICKS, data >> 8 & 1);
 	}
 }
 
@@ -225,6 +237,11 @@ static uint16_t inputRead(uint32_t at) {
 					board.random = 1664525 * board.random + 1013904223;
 				}
 				data = (uint16_t) ((data & 0x7F) | (arcMameLike ? board.random >> 16 & SHOWS : board.blank ? 0 : SHOWS));
+			}
+			if (hw.is->has & HAS_TICKETS && at == 0x400002) {
+				data = (uint16_t) ((data & ~1) | arcTicketOut(&board.ticket, (int64_t) now(), TICKET_TICKS));
+			} else if (hw.is->has & HAS_HOPPER && at == 0x700002) {
+				data = (uint16_t) ((data & ~8) | arcHopperOut(&board.ticket, (int64_t) now(), TICKET_TICKS) << 3);
 			}
 			return data;
 		}
@@ -296,6 +313,10 @@ static void writeOther(uint32_t at, uint16_t data, uint16_t mask) {
 		board.rows = (uint8_t) data;
 	} else if (hw.is->has & HAS_GUNS && at == 0x700004 && mask & 0xFF) {
 		arcCoinLocks(3, ~data >> 6 & 3);
+	} else if (hw.is->has & HAS_HOPPER && at == 0x70000C && mask & 0xFF) {
+		arcHopperMotor(&board.ticket, (int64_t) now(), TICKET_TICKS, data >> 3 & 1);
+	} else if (hw.is->has & HAS_HOPPER && at == 0x800000 && mask & 0xFF) {
+		arcCoinLocks(3, ~data >> 2 & 3);
 	}
 }
 
@@ -321,6 +342,11 @@ static void stateLoaded(void) {
 	tmp68301Loaded(&board.own);
 	x1010Loaded(&board.waves);
 	eepromLoaded(&board.settings);
+	if (hw.is->has & HAS_HOPPER) {
+		arcHopperLoaded(&board.ticket, TICKET_TICKS);
+	} else {
+		arcTicketLoaded(&board.ticket);
+	}
 	arcStreamLoaded(&waves);
 	board.line = board.line == NEVER || (board.line >= 0 && board.line <= 3 * (int64_t) TICKS_FRAME) ? board.line : NEVER;
 	board.dog = board.dog == NEVER || (board.dog >= 0 && board.dog <= (int64_t) DOG_SECONDS * TICKS_SECOND + TICKS_FRAME) ? board.dog : NEVER;
@@ -359,7 +385,7 @@ static void inputsFind(void) {
 		tag[3] = (char) ('0' + i);
 		hw.key[i] = arcPort(tag);
 	}
-	hw.switches = arcPort("DSW2");
+	hw.switches = arcPort("DSW2"), hw.knob = arcPort("KNOB");
 }
 
 static void keptSet(void) {
@@ -371,7 +397,7 @@ static void keptSet(void) {
 		memcpy(settings, first->data, size);
 	}
 	arcKept = hw.is->has & HAS_SETTINGS ? (struct ArcKept) { settings, size }
-		: hw.is->has & HAS_BATTERY ? (struct ArcKept) { (uint8_t*) memory[1], sizeof(memory[1]) } : (struct ArcKept) { NULL, 0 };
+		: hw.is->has & HAS_BATTERY ? (struct ArcKept) { (uint8_t*) memory[1], hw.is->memory[0][1] + 1 - hw.is->memory[0][0] } : (struct ArcKept) { NULL, 0 };
 }
 
 static bool load(char* problem, size_t size) {
@@ -510,6 +536,11 @@ static void frame(void) {
 	arcSoundFinish(sums, samples);
 	x1010Frame(&board.waves, arcClockFrame(&board.waveClock, TICKS_FRAME));
 	eepromFrame(&board.settings, FRAME_US);
+	if (hw.is->has & HAS_HOPPER) {
+		arcHopperFrame(&board.ticket, TICKS_FRAME);
+	} else {
+		arcTicketFrame(&board.ticket, TICKS_FRAME);
+	}
 	board.line -= board.line == NEVER ? 0 : TICKS_FRAME;
 	board.dog -= board.dog == NEVER ? 0 : TICKS_FRAME;
 	int64_t const cycles = arcClockFrame(&board.clock, TICKS_FRAME);

@@ -43,8 +43,8 @@ BOARDS = {
 	},
 	"hangon": {"size": "320x224", "watch": [("work RAM", 0x4000), ("tiles", 0x8000), ("text", 0x1000), ("colors", 0x1000), ("objects", 0x1000), ("road", 0x1000)],
 		"places": [":workram", ":tileram", ":textram", ":paletteram", ":sprites", ":segaic16road:roadram"]},
-	"xboard": {
-		"size": "320x224", "watch": [("work RAM", 0x8000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x4000), ("objects", 0x1000)],
+	"xboard": {  # (a twin cabinet's two pictures are side by side)
+		"size": "320x224", "sizes": {"sega_xboard_fd1094_double": "640x224"}, "view": {"sega_xboard_fd1094_double": "screens"}, "watch": [("work RAM", 0x8000), ("tiles", 0x10000), ("text", 0x1000), ("colors", 0x4000), ("objects", 0x1000)],
 		"places": [":mainpcb:backup1+:mainpcb:backup2", ":mainpcb:tileram", ":mainpcb:textram", ":mainpcb:paletteram", ":mainpcb:sprites"],
 	},
 	"yboard": {"size": "320x224", "watch": [("shared RAM", 0x10000), ("objects", 0x10000), ("turning", 0x800), ("colors", 0x4000), ("front objects", 0x1000)],

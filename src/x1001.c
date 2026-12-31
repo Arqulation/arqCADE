@@ -78,7 +78,7 @@ void x1001DrawLines(const struct X1001* x, const struct X1001Rom* rom, int from,
 	unsigned const columns = (buffers & 15) == 1 ? 16 : buffers & 15, first = (x->control[0] & 3) * 4u;
 	unsigned const left = x->control[2] | (unsigned) x->control[3] << 8;  // the columns that are 256 dots to the left
 	for (unsigned c = 0; c < columns; c++) {
-		int const across = x->lines[COLUMN_LINES + c * 16 + 4] - (left >> c & 1 ? 256 : 0);
+		int const across = x->lines[COLUMN_LINES + c * 16 + 4] - (left >> c & 1 ? 256 : 0) + (turned ? rom->backAcrossTurned : rom->backAcross);
 		int const down = x->lines[COLUMN_LINES + c * 16] + (turned ? rom->backDownTurned : rom->backDown);
 		for (int n = 0; n < 32; n++) {
 			unsigned const at = ((c + first) & 15) * 32 + (unsigned) n;

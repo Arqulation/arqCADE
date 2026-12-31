@@ -801,6 +801,8 @@ src/h83007.c and src/h83007.h:
   src/devices/cpu/h8/h8_sci.cpp                 Copyright Olivier Galibert
   src/devices/cpu/h8/h8_timer16.cpp             Copyright Olivier Galibert
   src/devices/cpu/h8/h8_watchdog.cpp            Copyright Olivier Galibert
+src/hd63484.c and src/hd63484.h:
+  src/devices/video/hd63484.cpp                 Copyright Angelo Salese, Sandro Ronco
 src/i8155.c and src/i8155.h:
   src/devices/machine/i8155.cpp                 Copyright Curt Coder, AJR
 src/ics2115.c and src/ics2115.h:
@@ -1107,6 +1109,9 @@ src/konami/circusc.c:
   src/mame/konami/mikie.cpp                     Copyright Allard van der Bas
   src/mame/konami/yiear.cpp                     Copyright Phil Stroffolino
   src/mame/konami/shaolins.cpp                  Copyright Allard van der Bas
+src/konami/combatscb.c:
+  src/mame/konami/combatsc.cpp                  Copyright Phil Stroffolino, Manuel Abadia
+  src/mame/konami/combatsc_v.cpp                Copyright Phil Stroffolino, Manuel Abadia
 src/konami/dbz.c:
   src/mame/konami/dbz.cpp                       Copyright David Haywood, R. Belmont, Pierpaolo Prazzoli
 src/konami/divebomb.c:
@@ -1576,6 +1581,9 @@ src/pgm/pgmprot.c and src/pgm/pgmprot.h:
   src/mame/igs/pgmprot_igs025_igs022.cpp        Copyright David Haywood, ElSemi
   src/mame/igs/pgmprot_igs025_igs028.cpp        Copyright David Haywood, ElSemi
   src/mame/igs/pgmprot_orlegend.cpp             Copyright Olivier Galibert, iq_132
+src/pgm/ppsatan.c:
+  src/mame/atlus/cave.cpp                       Copyright Luca Elia
+  src/mame/atlus/cave_v.cpp                     Copyright Luca Elia
 src/pgm/rabbit.c and src/pgm/rabbit.h:
   src/mame/metro/rabbit.cpp                     Copyright David Haywood
 src/pgm/seta.c:
@@ -1587,6 +1595,9 @@ src/pgm/setamachines.c and src/pgm/setamachines.h:
 src/pgm/setarace.c and src/pgm/setarace.h:
   src/mame/seta/seta.cpp                        Copyright Luca Elia
   src/devices/machine/upd4992.cpp               Copyright Angelo Salese
+  src/devices/machine/ticket.cpp                Copyright Aaron Giles
+src/pgm/setaroulette.c and src/pgm/setaroulette.h:
+  src/mame/seta/seta.cpp                        Copyright Luca Elia
   src/devices/machine/ticket.cpp                Copyright Aaron Giles
 src/pgm/setasound.c and src/pgm/setasound.h:
   src/mame/seta/seta.cpp                        Copyright Luca Elia

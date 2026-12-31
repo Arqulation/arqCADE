@@ -30,6 +30,7 @@ struct X1001Rom {
 	int8_t down, downTurned;       // where the sprites are, by a board's wiring, and turned over; and the columns
 	int8_t backDown, backDownTurned;
 	int8_t across, acrossTurned;   // the sprites again, to the right
+	int8_t backAcross, backAcrossTurned;  // and the columns
 	bool banked;                   // two bits of a sprite's color say which 16,384 tiles its number is one of
 	bool together;                 // at the blank the columns are copied the same way as the sprites
 	uint16_t color;                // the first color

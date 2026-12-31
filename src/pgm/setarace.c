@@ -54,14 +54,14 @@ uint16_t setaRaceSwitches(unsigned word) {
 }
 
 // A digit of the time and date: two each for the seconds, minutes and hours, one for the weekday, two each for the day, month and year
-uint8_t setaRaceClock(unsigned word) {
+uint8_t setaRaceClock(unsigned word, int64_t now) {
 	static const uint8_t fields[] = { CALENDAR_SECOND, CALENDAR_MINUTE, CALENDAR_HOUR, CALENDAR_WEEKDAY, CALENDAR_DAY, CALENDAR_MONTH, CALENDAR_YEAR };
 	uint8_t time[CALENDAR_FIELDS];
 	unsigned const digit = word < 7 ? word : word + 1;
 	if (digit >= DIGITS) {
 		return 0;
 	}
-	calendarSet(time, arcTime());
+	calendarSet(time, now);
 	uint8_t const field = fields[digit / 2], two = (uint8_t) (time[field] - (field == CALENDAR_WEEKDAY));
 	return digit & 1 ? two >> 4 : two & 15;
 }

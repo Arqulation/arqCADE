@@ -43,6 +43,7 @@ Sega published nothing on these boards. Unless a row says otherwise, everything 
 | `hangon.c`, `outrun.c`, `xboard.c`, `yboard.c`: the boards with scaled sprites | sega/segahang.cpp, segaorun.cpp, segaxbd.cpp and segaybd.cpp | How often the processors take turns is ours: fine enough for every set's handshakes to finish. A few sets' pictures come some frames apart from MAME's because of it |
 | `s24.c`, `s24video.c`: System 24 | sega/segas24.cpp and segaic24.cpp | The floppy's speed is MAME's. Unconfirmed |
 | `s32.c`, `s32video.c`: System 32 and Multi 32 | sega/segas32.cpp, segas32_v.cpp and s32comm.cpp | The picture is drawn whole at the blank's start, as in MAME: whether the chip reads its registers line by line is not known |
+| `s32cd.c`: the board with a CD drive | sega/segas32.cpp, and Fujitsu's MB89352 and the SCSI-2 commands as known | Whole commands are carried out, not each phase of the bus. The printer is always ready and prints nothing |
 | `s32mcu.c`: the protection board with a V25 | sega/segas32.cpp and segas32_m.cpp | The V25's encryption table is inside the chip. MAME has the instructions that the programs show by what they must do, and so do we: a list of facts worked out from programs, not a dump |
 | `s16video.c`, `s16road.c`, `scaler.c`: tilemaps, sprites and roads | sega/segaic16.cpp, segaic16_road.cpp, sega16sp.cpp and segas16b_v.cpp | |
 | `s5195.c`, `s5296.c`, `maths.c`: the mapper, the I/O chip, and the multiplier, divider and comparer | sega/315_5195.cpp, 315_5296.cpp and segaic16_m.cpp | |
@@ -109,6 +110,9 @@ From MAME, and unconfirmed but by the sets that run and whose pictures are MAME'
 | `irem/drums.c`: the M62's drums | irem/nl_kidniki.cpp, in the same way | |
 | `misc/lockon.c`: a flight cabinet with three V30s | tatsumi/lockon.cpp and lockon_v.cpp | |
 | `misc/indervid.c`: Inder's picture board with a TMS34010 | shared/inder_vid.cpp | How a row that the chip has taken comes to be shown is a guess of MAME's |
+| `hd63484.c`: Hitachi's drawing chip | video/hd63484.cpp | Its commands are carried out at once. How long they take isn't modeled |
+| `cpu8051.c`'s 87C751: its timer that reloads itself | The chip's sheet as known, and what its program expects | MAME runs it as an 8751 |
+| `pgm/setaroulette.c`, `setarace.c`, `ppsatan.c`; `konami/combatscb.c`; `irem/tetrisp2.c`'s two linked boards | seta/seta.cpp, konami/combatsc.cpp and jaleco/tetrisp2.cpp | Where a cabinet has several screens they are side by side, and what was a touch panel is pointed at. How often `ppsatan`'s panel is read is a guess |
 | `misc/pengadvb.c`: a home computer's cartridge on a board | msx/pengadvb.cpp, with Arqulators' TMS9918 | |
 | `misc/xyonix.c`: a board whose 68705 was read out badly | misc/xyonix.cpp | What the 68705 does is done here as the Z80's program shows it |
 | `misc/galgame.c`: a PDP-11 of 1971 with a monitor | misc/galgame.cpp, and the listing that is its program | It runs on a T-11 at 3 MHz, as in MAME. How fast the PDP-11/20 was isn't modeled |

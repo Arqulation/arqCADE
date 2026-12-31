@@ -66,6 +66,10 @@ static const struct SetaArea blockcar[] = {
 	{ 0x200001, 0x200001, SETA_ACK_ZERO, 3 }, { 0x400001, 0x400001, SETA_LOCKS, 0 },
 	{ 0 },
 };
+static const struct SetaArea blockcarb[] = {  // the copies' sound is another board's
+	{ 0x500009, 0x500009, SETA_OKI, 0 }, { 0x50000D, 0x50000D, SETA_LATCH, 0 },
+	{ 0 },
+};
 static const struct SetaArea daioh[] = {
 	{ 0x100000, 0x10FFFF, SETA_WORK, 0 }, { 0x500001, 0x500001, SETA_LOCKS, 0 }, { 0x500006, 0x500007, SETA_PORTS, SETA_EXTRA },
 	{ 0x700400, 0x700FFF, SETA_PALETTE, 0 }, { 0x701000, 0x70FFFF, SETA_RAM, 0 }, { 0x804000, 0x80FFFF, SETA_RAM, 0 },
@@ -121,6 +125,12 @@ static const struct SetaArea madshark[] = {
 	{ 0x600006, 0x600007, SETA_ACK, 4 }, { 0xC00000, 0xC00007, SETA_TIMER, 0 }, { 0xD00000, 0xD03FFF, SETA_SOUND, 0 },
 	{ 0 },
 };
+static const struct SetaArea madsharkbl[] = {
+	{ 0x100001, 0x100001, SETA_OKI, 0 }, { 0x500000, 0x500005, SETA_PORTS, SETA_P1 }, { 0x500008, 0x50000B, SETA_SWITCHES, 0 },
+	{ 0x50000D, 0x50000D, SETA_VOICES, 0 }, { 0x600001, 0x600001, SETA_LOCKS, 0 }, { 0x600003, 0x600003, SETA_ORDER, 0 },
+	{ 0x600004, 0x600005, SETA_ACK, 2 }, { 0x600006, 0x600007, SETA_ACK, 4 },
+	{ 0 },
+};
 static const struct SetaArea magspeed[] = {
 	{ 0x500000, 0x500005, SETA_PORTS, SETA_P1 }, { 0x500008, 0x50000B, SETA_SWITCHES, 0 }, { 0x50000C, 0x50000D, SETA_DOG, 0 },
 	{ 0x500011, 0x500011, SETA_COUNTERS, 0 }, { 0x500015, 0x500015, SETA_ORDER, 0 }, { 0x500018, 0x500019, SETA_ACK, 2 },
@@ -165,6 +175,11 @@ static const struct SetaArea rezon[] = {
 static const struct SetaArea thunderl[] = {
 	{ 0x200000, 0x200001, SETA_ACK_BOTH, 2 }, { 0x400000, 0x41FFFF, SETA_LOGIC_SET, 0 }, { 0x500001, 0x500001, SETA_LOCKS, 0 },
 	{ 0xB0000C, 0xB0000D, SETA_LOGIC, 0 }, { 0xFFC000, 0xFFFFFF, SETA_WORK, 0 },
+	{ 0 },
+};
+static const struct SetaArea thunderlbl[] = {
+	{ 0x200000, 0x200001, SETA_ACK_BOTH, 2 }, { 0x500001, 0x500001, SETA_LOCKS, 0 }, { 0xB00008, 0xB00008, SETA_LATCH_HIGH, 0 },
+	{ 0xB0000C, 0xB0000D, SETA_PLACE_HIGH, 0 }, { 0xFFC000, 0xFFFFFF, SETA_WORK, 0 },
 	{ 0 },
 };
 static const struct SetaArea umanclub[] = {
@@ -215,6 +230,13 @@ static const struct SetaArea inttoote[] = {
 	{ 0x700000, 0x700101, SETA_SIX, 0 },
 	{ 0 },
 };
+static const struct SetaArea setaroul[] = {
+	{ 0xC00000, 0xC03FFF, SETA_WORK, 0 }, { 0xC00000, 0xC03FFF, SETA_KEPT, 0 }, { 0xCC0000, 0xCC001F, SETA_CLOCK, 0 }, { 0xD00000, 0xD00001, SETA_DOG, 0 },
+	{ 0xD40000, 0xD4001F, SETA_TABLE, 0 }, { 0xDC0000, 0xDC3FFF, SETA_SOUND, 0 }, { 0xE00000, 0xE03FFF, SETA_MAP, 0 },
+	{ 0xE40000, 0xE40005, SETA_CONTROL, 0 }, { 0xF00000, 0xF03FFF, SETA_CODE_BYTES, 0 }, { 0xF40000, 0xF40BFF, SETA_LINE_BYTES, 0 },
+	{ 0xF40C00, 0xF40C11, SETA_PLACE_BYTES, 0 },
+	{ 0 },
+};
 
 // name, maps, the 68000's clock, picture rate, the X1-010's clock, interrupts, colors, what else it has, what is seen, sprites and layers to the right
 const struct SetaMachine setaMachines[] = {
@@ -224,6 +246,7 @@ const struct SetaMachine setaMachines[] = {
 	{ "blandiap", { panel, standard, usual, blandiap }, MHZ_16, 600000, MHZ_16, SETA_TWICE_2_4, 0, SETA_SIX_OR_FOUR,
 		SETA_HOLDS | SETA_COPIES | SETA_COPIES_FIRST | SETA_BANKS, 0, 8, 384, 240, 0, 8, -2, 6 },
 	{ "blockcar", { late, blockcar }, MHZ_16 / 2, 600000, MHZ_16, SETA_BLANK, 3, SETA_NO_LAYERS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, 0, 0 },
+	{ "blockcarb", { late, blockcar, blockcarb }, MHZ_16 / 2, 600000, 0, SETA_BLANK, 3, SETA_NO_LAYERS, SETA_HOLDS | SETA_NO_SOUND, 0, 8, 384, 240, 0, 0, 0, 0 },
 	{ "daioh", { panel, standard, daioh }, MHZ_16, 574200, MHZ_16, SETA_TWICE_1_2, 0, SETA_FOURS, 0, 0, 8, 384, 240, 0, 0, -2, -2 },
 	{ "daiohp", { panel, standard, usual, daiohp }, MHZ_16, 574200, MHZ_16, SETA_TWICE_1_2, 0, SETA_FOURS, 0, 0, 8, 384, 240, 0, 0, -2, -2 },
 	{ "drgnunit", { early, drgnunit }, MHZ_16 / 2, 600000, MHZ_16, SETA_TWICE_1_2, 0, SETA_ONE_LAYER, SETA_COPIES, 0, 8, 384, 240, 2, 2, -2, -2 },
@@ -240,6 +263,7 @@ const struct SetaMachine setaMachines[] = {
 	{ "jjsquawb", { panel, jjsquawb }, MHZ_16, 600000, MHZ_16, SETA_TWICE_1_2, 0, SETA_SIXES_APART, 0, 0, 8, 384, 240, 1, 1, -1, -1 },
 	{ "kamenrid", { standard, usual, kamenrid }, MHZ_16, 600000, MHZ_16, SETA_BLANK, 2, SETA_FOURS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, -2, -2 },
 	{ "madshark", { standard, usual, madshark }, MHZ_16, 600000, MHZ_16, SETA_BLANK, 2, SETA_SIXES, SETA_HOLDS, 0, 16, 384, 224, 0, 0, 0, 0 },
+	{ "madsharkbl", { standard, usual, madsharkbl }, MHZ_16, 600000, 0, SETA_BLANK, 2, SETA_SIXES, SETA_HOLDS | SETA_NO_SOUND, 0, 16, 384, 224, 0, 0, 0, 0 },
 	{ "magspeed", { standard, usual, magspeed }, MHZ_16, 600000, MHZ_16, SETA_BLANK, 2, SETA_FOURS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, -2, -2 },
 	{ "orbs", { late, orbs }, MHZ_14 / 2, 600000, MHZ_14, SETA_TWICE_1_2, 0, SETA_NO_LAYERS, SETA_TWO_SPEAKERS, 8, 8, 304, 240, 0, 0, 0, 0 },
 	{ "keroppi", { late, keroppi }, MHZ_14 / 2, 600000, MHZ_14, SETA_TWICE_1_2, 0, SETA_NO_LAYERS, SETA_TWO_SPEAKERS, 0, 8, 320, 240, 0, 0, 0, 0 },
@@ -253,6 +277,7 @@ const struct SetaMachine setaMachines[] = {
 		SETA_TURNED | SETA_TWO_SPEAKERS | SETA_NO_SOUND, 0, 16, 320, 224, 1, 1, -1, -1 },
 	{ "rezon", { panel, standard, usual, rezon }, MHZ_16, 574200, MHZ_16, SETA_BLANK, 2, SETA_FOURS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, -2, -2 },
 	{ "thunderl", { early, thunderl }, MHZ_16 / 2, 600000, MHZ_16, SETA_BLANK, 2, SETA_NO_LAYERS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, 0, 0 },
+	{ "thunderlbl", { early, thunderlbl }, MHZ_16 / 2, 600000, 0, SETA_BLANK, 2, SETA_NO_LAYERS, SETA_HOLDS | SETA_NO_SOUND, 0, 8, 384, 240, 0, 0, 0, 0 },
 	{ "wits", { early, wits }, MHZ_16 / 2, 600000, MHZ_16, SETA_BLANK, 2, SETA_NO_LAYERS, SETA_HOLDS, 0, 8, 384, 240, 0, 0, 0, 0 },
 	{ "wiggie", { early, wiggie }, MHZ_16 / 2, 600000, 0, SETA_BLANK, 2, SETA_NO_LAYERS, SETA_HOLDS | SETA_NO_SOUND, 0, 8, 384, 240, 0, 0, 0, 0 },
 	{ "superbar", { early, wiggie }, MHZ_16 / 2, 600000, 0, SETA_BLANK, 2, SETA_NO_LAYERS, SETA_HOLDS | SETA_NO_SOUND, 0, 8, 384, 240, 0, 0, 0, 0 },
@@ -265,5 +290,7 @@ const struct SetaMachine setaMachines[] = {
 		SETA_HOLDS | SETA_NO_SOUND, 0, 16, 384, 224, 0, 0, -2, 0 },
 	{ "jockeyc", { races, jockeyc }, MHZ_16 / 2, 600000, MHZ_16, SETA_RACE, 0, SETA_ONE_LAYER, SETA_TWO_SPEAKERS, 0, 8, 384, 240, 0, 0, -2, 126 },
 	{ "inttoote", { races, inttoote }, MHZ_16, 600000, MHZ_16, SETA_RACE, 0, SETA_ONE_LAYER, SETA_TWO_SPEAKERS, 0, 8, 384, 240, 0, 0, -2, 0 },
+	{ "setaroul", { setaroul }, MHZ_16 / 2, 600000, MHZ_16, SETA_EVERY_32, 0, SETA_ONE_OF_8,
+		SETA_TWO_SPEAKERS | SETA_COPIES, 0, 8, 384, 240, 7, 0, 5, 0 },
 };
 const unsigned setaMachineCount = sizeof(setaMachines) / sizeof(setaMachines[0]);

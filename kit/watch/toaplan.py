@@ -152,6 +152,7 @@ BOARDS = {
 		"places": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x800)],
 		"machines": {
 			"tharrier": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x400)],
+			"tharrierb": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x400)],
 			"manybloc": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x400)],
 			"acrobatm": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x600)],
 			"acrobatmbl": [":mainram", (":bgvideoram0", 0x4000), None, (":txvideoram", 0x800), (":palette", 0x600)],
@@ -275,6 +276,8 @@ BOARDS = {
 			"rranger": [(0xC800, 0x1800), 0xC600, (0xE000, 0x2000)],
 			"hardhea2": [(":hardhea2_protram", 0x1800), 0xC600, ":banked_spriteram"],
 			"hardhea2b": [(":hardhea2_protram", 0x1800), 0xC600, ":banked_spriteram"],
+			"brickzn": [(0xC800, 0x1800), (":paletteram", 0x200), ":banked_spriteram"],
+			"brickzn11": [(0xC800, 0x1800), (":paletteram", 0x200), ":banked_spriteram"],
 		},
 	},
 	"goindol": {
@@ -291,6 +294,7 @@ BOARDS = {
 			"bigtwin": [0xFF0000, (":fgvideoram", 0x1000), None, (":txtvideoram", 0x2000), (0x440000, 0x400), (":palette", 0x800), ":#m_scroll"],
 			"bigtwinb": [0xFF0000, (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, (0x201000, 0x400), (0x280000, 0x800), ":#m_scroll"],
 			"wbeachvl_pic": [0xFF0000, (0x500000, 0x2000), (0x504000, 0x2000), (0x508000, 0x2000), 0x440000, ":palette", ":#m_scroll"],
+			"wbeachvl_mcs": [0xFF0000, (0x500000, 0x2000), (0x504000, 0x2000), (0x508000, 0x2000), 0x440000, ":palette", ":#m_scroll"],
 			"excelsr": [0xFF0000, (0x500000, 0x1000), None, (0x501000, 0x1000), (0x440000, 0xD00), (0x780000, 0x800), ":#m_scroll"],
 			"hrdtimes": [0x080000, (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, 0x200000, (0x280000, 0x800), ":#m_scroll"],
 			"luckboomh": [(0xFF8000, 0x8000), (0x100000, 0x4000), (0x104000, 0x4000), 0x108000, 0x200000, (":palette", 0x800), ":#m_scroll"],

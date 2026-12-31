@@ -10,6 +10,7 @@
 #include "ds2430a.h"
 #include "setamachines.h"
 #include "setarace.h"
+#include "setaroulette.h"
 #include "setasound.h"
 #include "setavideo.h"
 #include "../pit8253.h"
@@ -37,12 +38,14 @@ static struct {
 	struct SetaVideo video;
 	struct Pit8253 timer;
 	struct SetaRace race;
+	struct SetaRoulette roulette;
 	struct Ds2430a chip;
 	struct Upd4701 dials[2];
 	struct Adc0834 gun;
 	int64_t timerAt;                    // clocks that the uPD71054 has run since the frame's start
 	int64_t dog;                        // when the watchdog resets the board, or NEVER
 	int64_t prize;                      // when keroppi's prize is out, or NEVER
+	uint64_t passed;                    // ticks since power on, for the clock chip
 	uint16_t pairs[2][PAIRS];           // pairlove's memory, and what was in it before
 	uint16_t sixes[SIXES];              // inttoote's
 	uint16_t logic;                     // what thunderl's chip has made of the last address
@@ -70,7 +73,7 @@ static struct {
 	unsigned blank;                     // the line of the picture at which its blank starts
 	uint32_t work;                      // where the program's own memory is
 	uint8_t lasting;                    // the interrupts that the program has to end, a bit a level
-	bool timer, oneLine, dials, guns, race, opl;
+	bool timer, oneLine, dials, guns, race, opl, table;
 	uint32_t chipBit;                   // of the coins' port on crazyfgt
 	const uint32_t *port[SETA_PORTS_ALL], *switches, *dial[2][2], *aims[4];
 	uint8_t slotOf[PAGES];
@@ -200,7 +203,7 @@ static uint16_t partRead(const struct SetaArea* a, unsigned word) {
 	case SETA_LOGIC: return board.logic;
 	case SETA_GUN: return board.gun.out;
 	case SETA_RACE_SWITCHES: return setaRaceSwitches(word);
-	case SETA_CLOCK: return setaRaceClock(word);
+	case SETA_CLOCK: return setaRaceClock(word, arcTime() + (int64_t) ((board.passed + now()) / hw.base));
 	case SETA_FLAG: return board.flag;
 	case SETA_CONTROL: return word < 3 ? board.video.layer[a->n].control[word] : 0;
 	case SETA_LINES: return board.video.sprites.lines[word % X1001_LINES];
@@ -223,6 +226,11 @@ static uint16_t partRead(const struct SetaArea* a, unsigned word) {
 	case SETA_KEYS: return setaRaceKeys(&board.race);
 	case SETA_SIX: return board.sixes[word % SIXES] & 0x3F;
 	case SETA_OKI: return setaOkiRead(now());
+	case SETA_TABLE: return setaRouletteRead(&board.roulette, word, (int64_t) now());
+	case SETA_CODE_BYTES: {
+		uint16_t const code = board.video.sprites.codes[word / 2 % X1001_CODES];
+		return (uint16_t) (word & 1 ? code << 8 : code & 0xFF00);
+	}
 	default: return 0;
 	}
 }
@@ -267,6 +275,7 @@ static void registerWrite(const struct SetaArea* a, unsigned word, uint16_t data
 		setaSoundRun(now());
 		setaLatchWrite(low, now());
 		break;
+	case SETA_VOICES: setaVoicesBank((low >> 3 & 1) << 1 | (low >> 2 & 1), now()); break;
 	case SETA_ONE_LINE: ds2430aSet(&board.chip, !(low & 0x20), nanos(now())); break;
 	default: break;
 	}
@@ -287,6 +296,22 @@ static void partWrite(const struct SetaArea* a, unsigned word, uint16_t data, ui
 		board.pairs[0][word % PAIRS] = data;
 		break;
 	case SETA_KEYS: case SETA_RACE_OUT: setaRaceWrite(&board.race, a->kind == SETA_RACE_OUT, data, mask, now()); break;
+	case SETA_TABLE: setaRouletteWrite(&board.roulette, word, data, mask, (int64_t) now()); break;
+	case SETA_CODE_BYTES: {
+		uint16_t* const code = &board.video.sprites.codes[word / 2 % X1001_CODES];
+		put(code, word & 1 ? data >> 8 : data, word & 1 ? mask >> 8 : mask & 0xFF00);
+		break;
+	}
+	case SETA_LINE_BYTES:
+		if (mask & 0xFF00 && !(word & 1)) {
+			board.video.sprites.lines[word / 2 % X1001_LINES] = (uint8_t) (data >> 8);
+		}
+		break;
+	case SETA_PLACE_BYTES:
+		if (mask & 0xFF00 && !(word & 1) && word / 2 < 4) {
+			board.video.sprites.control[word / 2] = (uint8_t) (data >> 8);
+		}
+		break;
 	case SETA_SIX: put(&board.sixes[word % SIXES], data, mask); break;
 	case SETA_FLAG:
 		put(&board.flag, data, mask);
@@ -303,6 +328,11 @@ static void partWrite(const struct SetaArea* a, unsigned word, uint16_t data, ui
 		if (mask & 0xFF00) {
 			setaSoundRun(now());
 			setaLatchWrite((uint8_t) (data >> 8), now());
+		}
+		break;
+	case SETA_PLACE_HIGH:
+		if (mask & 0xFF00) {
+			board.video.sprites.control[0] = (uint8_t) (data >> 8);
 		}
 		break;
 	default:
@@ -349,6 +379,7 @@ static void stateLoaded(void) {
 	arc68kLoaded(&board.cpu);
 	pit8253Loaded(&board.timer);
 	setaRaceLoaded(&board.race);
+	setaRouletteLoaded(&board.roulette);
 	ds2430aLoaded(&board.chip);
 	board.timerAt = board.timerAt < -1000 || board.timerAt > 1000 ? 0 : board.timerAt;
 	board.dog = board.dog < 0 ? 0 : board.dog, board.prize = board.prize < 0 ? 0 : board.prize;
@@ -455,6 +486,7 @@ static bool mapsMake(const struct ArcMemory* program) {
 				}
 				hw.timer |= a->kind == SETA_TIMER, hw.oneLine |= a->kind == SETA_ONE_LINE, hw.dials |= a->kind == SETA_DIALS;
 				hw.guns |= a->kind == SETA_GUN, hw.race |= a->kind == SETA_KEYS, hw.opl |= a->kind == SETA_OPL;
+				hw.table |= a->kind == SETA_TABLE;
 				break;
 			}
 		}
@@ -466,6 +498,7 @@ static bool videoLoad(void) {
 	enum { FIRST = 0, OTHER = 1 };
 	static const struct { enum SetaTiles tiles[2]; struct X1012Colors ways[2][2]; } kinds[] = {  // of each layer, by its bit for them
 		[SETA_ONE_LAYER] = { { SETA_4, SETA_4 }, { { { 0, 0x1F, 0xF }, { 0, 0x1F, 0xF } } } },
+		[SETA_ONE_OF_8] = { { SETA_8, SETA_8 }, { { { 0, 0x1F, 0xFF }, { 0, 0x1F, 0xFF } } } },
 		[SETA_FOURS] = { { SETA_4, SETA_4 }, { { { 0x400, 0x1F, 0xF }, { 0x400, 0x1F, 0xF } }, { { 0x200, 0x1F, 0xF }, { 0x200, 0x1F, 0xF } } } },
 		[SETA_SIX_OR_FOUR] = { { SETA_6, SETA_6 }, { { { 0x400, 0x1F, 0xF }, { 0x400, 0, 0x3F } }, { { 0x200, 0x1F, 0xF }, { 0x200, 0, 0x3F } } } },
 		[SETA_SIXES] = { { SETA_6, SETA_6 }, { { { 0x400, 0x1F, 0x3F }, { 0x400, 0x1F, 0x3F } }, { { 0x200, 0x1F, 0x3F }, { 0x200, 0x1F, 0x3F } } } },
@@ -479,7 +512,7 @@ static bool videoLoad(void) {
 	enum SetaSprites const sprites = !strcmp(m->name, "wiggie") ? SETA_WIGGIE : !strcmp(m->name, "superbar") ? SETA_SUPERBAR : SETA_PLAIN;
 	hw.video.left = m->left, hw.video.top = m->top, hw.video.width = m->width, hw.video.height = m->height;
 	hw.video.layersTurned = m->has & SETA_TURNED;
-	hw.video.layers = m->colors == SETA_NO_LAYERS ? 0 : m->colors == SETA_ONE_LAYER ? 1 : 2;
+	hw.video.layers = m->colors == SETA_NO_LAYERS ? 0 : m->colors == SETA_ONE_LAYER || m->colors == SETA_ONE_OF_8 ? 1 : 2;
 	hw.video.sprites = (struct X1001Rom) {
 		.bank = 0x1000, .down = 0xE, .downTurned = -0x12, .backDown = -1, .backDownTurned = 1, .across = m->across, .acrossTurned = m->acrossTurned,
 		.banked = true, .together = true, .color = !strcmp(m->name, "pairlove") ? 0x200 : 0,
@@ -488,6 +521,10 @@ static bool videoLoad(void) {
 		hw.video.sprites.downTurned = -6, hw.video.sprites.backDownTurned = -3;
 	} else if (m->asks == SETA_RACE) {
 		hw.video.sprites.downTurned = -0xA;
+	}
+	if (m->asks == SETA_EVERY_32) {
+		hw.video.sprites.bank = 0x800, hw.video.sprites.together = false, hw.video.sprites.color = 0x100;
+		hw.video.sprites.backAcross = 2, hw.video.sprites.backDownTurned = 0;
 	}
 	for (unsigned i = 0; i < hw.video.layers; i++) {
 		hw.video.layer[i] = (struct X1012Wiring) { .colors = { kinds[m->colors].ways[i][FIRST], kinds[m->colors].ways[i][OTHER] },
@@ -551,6 +588,9 @@ static bool load(char* problem, size_t size) {
 		uint16_t const word = (uint16_t) (colorRom->data[2 * i] << 8 | colorRom->data[2 * i + 1]);
 		setaColors(&colors[i], &word, 1);
 	}
+	if (hw.table) {  // (its sprites have 16 of the 32 colors that they can name, twice)
+		memcpy(colors + 0x200, colors + 0x100, 0x100 * sizeof(*colors));
+	}
 	if (hw.oneLine) {
 		memcpy(board.chip.data, chip->data, DS2430A_BYTES);
 		memcpy(board.chip.number, chip->data + DS2430A_BYTES, DS2430A_NUMBER);
@@ -558,6 +598,9 @@ static bool load(char* problem, size_t size) {
 	}
 	if (hw.race) {
 		setaRaceLoad(hw.base);
+	}
+	if (hw.table) {
+		setaRouletteLoad(hw.base);
 	}
 
 	arcOutput.width = hw.is->width, arcOutput.height = hw.is->height;
@@ -598,6 +641,7 @@ static void power(void) {
 	adc0834Power(&board.gun);
 	ds2430aPower(&board.chip);
 	setaRacePower(&board.race);
+	setaRoulettePower(&board.roulette);
 	setaSoundPower();
 	arc68kPower(&board.cpu, &bus);
 	board.dog = board.prize = NEVER;
@@ -623,6 +667,7 @@ static void restart(void) {
 static unsigned levelsAt(unsigned line) {
 	enum { RACE_COMMON = 15, RACE_FIRST = 38, RACE_SECOND = 61, RACE_REST = 85, RACE_STEP = 23 };
 	switch (hw.is->asks) {
+	case SETA_EVERY_32: return line == hw.blank ? 1u << 4 : line % 32 ? 0 : 1u << 2;
 	case SETA_TWICE_1_2: return line == LINE_FIRST ? 1u << 1 : line == LINE_SECOND ? 1u << 2 : 0;
 	case SETA_TWICE_2_4: return line == LINE_FIRST ? 1u << 2 : line == LINE_SECOND ? 1u << 4 : 0;
 	case SETA_RACE:
@@ -681,6 +726,9 @@ static void picture(void) {
 	}
 	setaVideoDraw(&board.video, &hw.video, 0, X1001_HEIGHT);
 	setaVideoShow(&hw.video, colors);
+	if (hw.table) {
+		setaRouletteShow(&board.roulette, colors[0]);
+	}
 	if (copies && !(hw.is->has & SETA_COPIES_FIRST)) {
 		x1001Blank(&board.video.sprites, &hw.video.sprites);
 	}
@@ -692,6 +740,9 @@ static void frame(void) {
 	for (unsigned i = 0; hw.dials && i < 4; i++) {
 		upd4701Move(&board.dials[i / 2], i % 2, *hw.dial[i / 2][i % 2]);
 	}
+	if (hw.table) {
+		setaRouletteTouch(&board.roulette);
+	}
 	for (unsigned i = 0; i < SETA_LINES_ALL; i++) {
 		if (i || !board.late) {
 			board.asked |= (uint8_t) levelsAt((hw.blank + i) % SETA_LINES_ALL);
@@ -701,6 +752,7 @@ static void frame(void) {
 		setaSoundRun((uint64_t) (i + 1) * SETA_TICKS_LINE);
 	}
 	board.late = 0;
+	board.passed += SETA_TICKS;
 	picture();
 	setaSoundFrame();
 	if (hw.timer) {
@@ -708,6 +760,9 @@ static void frame(void) {
 	}
 	if (hw.race) {
 		setaRaceFrame(&board.race, SETA_TICKS);
+	}
+	if (hw.table) {
+		setaRouletteFrame(&board.roulette, SETA_TICKS);
 	}
 	if (hw.oneLine) {
 		ds2430aFrame(&board.chip, nanos(SETA_TICKS));

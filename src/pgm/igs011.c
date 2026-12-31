@@ -6,7 +6,7 @@
  * After MAME's igs/igs011.cpp, igs011_video.cpp and igs012.cpp (BSD-3-Clause). */
 
 // IGS's boards of 1995 and 1996 around the 011, a chip that draws rectangles of its ROM into layers as large as the screen: a 68000 at 7.33 MHz whose RAM
-// has a battery, and an MSM6295 with a YM3812, or an ICS2115.
+// has a battery, and an MSM6295 with a YM3812, a YM2413 or neither, or an ICS2115. The mahjong ones have a matrix of keys and a coin hopper.
 //
 // The programs are ciphered and full of checks. The 011, the 012 and something else on the board hold a small number each, which writes to certain
 // addresses in the ROM's range change; what comes of it is read back in that range too. As these words only change with such a write, they are put into the
@@ -14,6 +14,8 @@
 
 #include "igs011.h"
 #include "../ics2115.h"
+#include "../ticket.h"
+#include "../ym2413.h"
 #include "../ym3812.h"
 
 #include "msm6295.h"
@@ -37,15 +39,38 @@ enum {
 	SOUND_RATE = 48000, SAMPLES = SOUND_RATE / FRAMES,
 	WIDE = 512, HIGH = 240, ROWS = 256, LAYERS = 4, LAYER_SIZE = WIDE * ROWS, ROM_SIZE = 0x80000, DRAWING_TURNED = 0x400000, COLORS = 0x800,
 	WORK_WORDS = 0x2000, PRIORITY_WORDS = 0x800, SOUND_LEVEL = 3, TIMER_LEVEL = 5, BLANK_LEVEL = 6, NO_ADDRESS = 0x10000,
+	SWITCHES = 5, KEY_ROWS = 5, OKI_BANK = 0x40000, HOPPER_TICKS = TICKS_SECOND / 20,
 };
 enum Blit { BLIT_X, BLIT_Y, BLIT_WIDE, BLIT_HIGH, BLIT_FROM_LOW, BLIT_FROM_HIGH, BLIT_FLAGS, BLIT_PEN, BLIT_DEPTH, BLIT_REGISTERS };
 enum { FLAG_LAYER = 0x07, FLAG_HOLES = 0x08, FLAG_CLEAR = 0x10, FLAG_FLIP_X = 0x20, FLAG_FLIP_Y = 0x40, FLAG_GO = 0x400, DEPTH_OFF = 0x10 };
+
+enum Answer { ANSWER_LHB, ANSWER_DBC, ANSWER_RYUKOBOU, ANSWER_LHB2 };
+enum Layout { LAYOUT_LHB, LAYOUT_XYMG, LAYOUT_WLCC, LAYOUT_LHB2 };  // where its chips are
+
+// The mahjong boards
+static const struct Mahjong {
+	const char *machine, *init;        // init NULL: any
+	enum Layout layout;
+	enum Answer answer;
+	uint32_t up, mix, out, zero;       // where the third number is counted up, mixed, seen, and set to 0 (0: nowhere)
+	uint8_t switches, level, timers;   // its banks of DIP switches; the timer's interrupt, and how many of them to a frame
+	uint8_t hopperBit;                 // where the coins' port has the hopper's switch
+} mahjongs[] = {
+	{ "lhb", "dbc", LAYOUT_LHB, ANSWER_DBC, 0x10200, 0x10400, 0x10600, 0, 5, 5, 2, 0x01 },
+	{ "lhb", "ryukobou", LAYOUT_LHB, ANSWER_RYUKOBOU, 0x10200, 0x10400, 0x10600, 0, 5, 5, 2, 0x01 },
+	{ "lhb", NULL, LAYOUT_LHB, ANSWER_LHB, 0x10200, 0x10400, 0x10600, 0, 5, 5, 2, 0x01 },
+	{ "xymg", NULL, LAYOUT_XYMG, ANSWER_LHB, 0x10200, 0x10400, 0x10600, 0, 3, 3, 1, 0x01 },
+	{ "wlcc", NULL, LAYOUT_WLCC, ANSWER_LHB, 0, 0, 0, 0, 4, 3, 1, 0x80 },  // (its number isn't in the ROM's range)
+	{ "lhb2", NULL, LAYOUT_LHB2, ANSWER_LHB2, 0x20000, 0x20200, 0x20400, 0x20600, 3, 5, 4, 0x08 },
+	{ "nkishusp", NULL, LAYOUT_LHB2, ANSWER_LHB2, 0x23000, 0x23200, 0x23400, 0x23600, 3, 3, 4, 0x08 },
+};
 
 static struct {
 	struct Arc68k cpu;
 	struct ArcClock clock, okiClock, oplClock, icsClock;
 	struct Msm6295 oki;
 	struct Ym3812 opl;
+	struct Ym2413 opll;
 	struct Ics2115 ics;
 	int64_t okiAt;
 	uint8_t layers[LAYERS][LAYER_SIZE];
@@ -63,8 +88,13 @@ static struct {
 	uint8_t spare;
 	uint16_t ball[2];                      // the trackball's place, a frame ago and now
 	uint8_t ballLast[2], spare2[2];
+	// The mahjong boards'
+	struct ArcTicket hopper;
+	uint16_t rows, interruptsOn;           // which keys are read
+	uint8_t okiBank, spare3[3];
 } board;
 static uint16_t work[WORK_WORDS];          // (has a battery, so is apart)
+static uint16_t plainWork[WORK_WORDS];     // one board's other RAM, without one
 static struct {
 	uint16_t* program;
 	uint16_t original[ROM_SIZE / 2];       // the program without the chips' words
@@ -72,7 +102,10 @@ static struct {
 	uint32_t drawingMask, drawingHighMask;
 	struct Samples samples;
 	struct Ics2115Rom icsRom;
-	const uint32_t *in[3], *dips[4], *coins, *ball[2], *turned;
+	const uint32_t *in[3], *dips[SWITCHES], *coins, *ball[2], *turned, *keys[KEY_ROWS];
+	const struct Mahjong* mahjong;         // NULL on the others
+	const uint8_t* allSamples;             // both banks
+	unsigned switches;
 	bool has12, bowling, hongKong, v21, v40k;
 } hw;
 static struct Arc68kBus bus;
@@ -137,6 +170,17 @@ static uint16_t answerBowling(void) {
 	return (uint16_t) (yes << 9);
 }
 
+static uint16_t answerMahjong(void) {
+	unsigned const x = board.value;
+	bool const b0 = bit(x, 0), b1 = bit(x, 1), b2 = bit(x, 2);
+	switch (hw.mahjong->answer) {
+	case ANSWER_DBC: return (uint16_t) ((!b1 || (!b0 && b2)) << 9);
+	case ANSWER_RYUKOBOU: return (uint16_t) (((!b1 || b2) && b0) << 9);
+	case ANSWER_LHB2: return (uint16_t) ((!b2 || !b1 || b0) << 3);
+	default: return (uint16_t) ((!b2 || (b1 && b0)) << 9);
+	}
+}
+
 static void wordsPut(uint32_t from, uint32_t to, uint16_t data) {
 	for (uint32_t at = from; at < to; at += 2) {
 		hw.program[at / 2] = data;
@@ -156,6 +200,9 @@ static void answersPut(void) {
 			wordsPut(again + 0x1660, again + 0x1670, answer);
 		}
 		wordsPut(0xD4C0, 0xD500, answerOther());
+	}
+	if (hw.mahjong && hw.mahjong->out) {
+		wordsPut(hw.mahjong->out, hw.mahjong->out + 0x200, answerMahjong());
 	}
 	if (board.place11 != NO_ADDRESS && place11() + 8 < ROM_SIZE) {
 		hw.program[place11() / 2 + 4] = answer11();
@@ -213,11 +260,58 @@ static void checkOther(unsigned what, bool bowling) {
 	}
 }
 
+// The same on the mahjong boards: up, mixed, or 0
+static void checkMahjong(unsigned what) {
+	unsigned const x = board.value, b0 = bit(x, 0), b1 = bit(x, 1), b2 = bit(x, 2), b3 = bit(x, 3), b4 = bit(x, 4);
+	if (what == 0) {
+		board.value++;
+	} else if (what == 1) {
+		board.value = (uint8_t) (hw.mahjong->layout == LAYOUT_WLCC ? (b3 ^ b2) << 4 | (b2 ^ b1) << 3 | (b1 ^ b0) << 2 | !(b4 ^ b0) << 1 | !(b4 ^ b3)
+			: ((b0 ^ 1) | b1) << 2 | b2 << 1 | (b0 & b1));
+	} else {
+		board.value = 0;
+	}
+}
+
+static void okiTo(uint64_t ticks);
+
+static void okiBankSet(unsigned bank) {
+	hw.samples.rom = hw.allSamples + bank * OKI_BANK;
+}
+
+static void okiBankWrite(unsigned bank) {
+	okiTo(nowTicks());
+	board.okiBank = (uint8_t) bank;
+	okiBankSet(bank);
+}
+
+static void mahjongWrite(uint32_t address, uint16_t mask) {
+	const struct Mahjong* const m = hw.mahjong;
+	uint32_t const block = address & ~0x1FFu;
+	for (unsigned low = 0; low < 2; low++) {  // (a word is two bytes to it)
+		if (mask & (low ? 0x00FF : 0xFF00)) {
+			if (m->up && block == m->up) {
+				checkMahjong(0);
+			} else if (m->mix && block == m->mix) {
+				checkMahjong(1);
+			} else if (m->zero && block == m->zero) {
+				checkMahjong(2);
+			}
+		}
+	}
+}
+
 static void programWrite(uint32_t address, uint16_t data, uint16_t mask) {
 	if (board.place11 != NO_ADDRESS && address >= place11() && address < place11() + 8) {
 		if (mask & 0xFF00) {
 			check11((address - place11()) / 2, (uint8_t) (data >> 8));
 		}
+	} else if (hw.mahjong) {
+		if (address == 0x10000 && hw.mahjong->layout <= LAYOUT_XYMG && (mask & 0xFF00)) {
+			okiBankWrite(data >> 9 & 1);
+			return;
+		}
+		mahjongWrite(address, mask);
 	} else if (hw.has12) {
 		for (unsigned low = 0; low < 2; low++) {  // (a word is two bytes to them)
 			if (!(mask & (low ? 0x00FF : 0xFF00))) {
@@ -239,13 +333,62 @@ static void hashStep(unsigned which, uint16_t data) {
 	uint16_t const old = board.hash;
 	unsigned const x = board.hashMix, in = bit(data & 0xFF, which);
 	uint16_t const turned = (uint16_t) ((old << 1 | old >> 15) ^ 0x2BAD ^ in);
+	if (hw.mahjong) {
+		board.hash = (uint16_t) (turned ^ bit(old, 12) ^ bit(old, 8) ^ bit(old, 3) ^ bit(x, 0) << 4 ^ bit(x, 1) << 6 ^ bit(x, 2) << 10 ^ bit(x, 3) << 12);
+		return;
+	}
 	board.hash = (uint16_t) (hw.hongKong ? turned ^ bit(old, 7) ^ bit(old, 6) ^ bit(old, 5) ^ bit(x, 0) << 3 ^ bit(x, 1) << 8 ^ bit(x, 2) << 10 ^ bit(x, 3) << 14
 		: turned ^ bit(old, 10) ^ bit(old, 8) ^ bit(old, 5) ^ bit(x, 0) << 4 ^ bit(x, 1) << 6 ^ bit(x, 2) << 10 ^ bit(x, 3) << 12);
 }
 
-static void ioWrite(uint16_t data) {
+// --- The mahjong boards' keys and coins ---
+
+static uint16_t keysRead(void) {
+	uint16_t pressed = 0xFFFF;
+	for (unsigned i = 0; i < KEY_ROWS; i++) {
+		pressed &= board.rows >> i & 1 ? 0xFFFF : (uint16_t) *hw.keys[i];
+	}
+	return pressed;
+}
+
+static void hopperMotor(bool on) {
+	arcHopperMotor(&board.hopper, (int64_t) nowTicks(), HOPPER_TICKS, on);
+}
+
+static uint16_t coinsRead(void) {
+	uint16_t const coins = (uint16_t) *hw.coins;
+	if (!hw.mahjong) {
+		return coins;
+	}
+	return (uint16_t) ((coins & ~hw.mahjong->hopperBit) | (arcHopperOut(&board.hopper, (int64_t) nowTicks(), HOPPER_TICKS) ? 0 : hw.mahjong->hopperBit));
+}
+
+static void rowsWrite(uint16_t data, uint16_t mask) {
+	board.rows = (uint16_t) ((board.rows & ~mask) | (data & mask));
+	if (mask & 0xFF) {
+		hopperMotor(data >> 7 & 1);
+	}
+}
+
+static void ioWrite(uint16_t data, uint16_t mask) {
 	uint16_t const reg = board.ioReg;
-	if (!hw.bowling) {
+	if (hw.mahjong) {
+		enum Layout const layout = hw.mahjong->layout;
+		if (reg == (layout == LAYOUT_XYMG ? 1 : 0) && layout != LAYOUT_WLCC) {
+			rowsWrite(data, mask);
+			return;
+		}
+		if (reg == 2 && (mask & 0xFF) && layout == LAYOUT_WLCC) {
+			okiBankWrite(data >> 4 & 1);
+			hopperMotor(data >> 5 & 1);
+		} else if (reg == 2 && (mask & 0xFF) && layout == LAYOUT_LHB2) {
+			board.penHigh = data & 7;
+			okiBankWrite(data >> 3 & 1);
+		}
+		if (layout != LAYOUT_LHB2) {
+			return;
+		}
+	} else if (!hw.bowling) {
 		return;  // (a coin counter)
 	}
 	if (reg == 0x40) {
@@ -266,10 +409,18 @@ static uint16_t ioRead(void) {
 	static const uint8_t name[] = { 0x49, 0x47, 0x53, 0, 0x41, 0x41, 0x7F, 0x41, 0x41, 0, 0x3E, 0x41, 0x49, 0xF9, 0x0A, 0, 0x26, 0x49, 0x49, 0x49, 0x32 };  // ("IGS", and how it is drawn)
 	static const uint8_t bits[] = { 5, 2, 9, 7, 10, 13, 12, 15 };
 	uint16_t const reg = board.ioReg;
-	if (reg < (hw.bowling ? 2 : 3)) {
+	enum Layout const layout = hw.mahjong ? hw.mahjong->layout : LAYOUT_LHB;
+	if (hw.mahjong) {
+		if (reg == 0 && layout != LAYOUT_LHB2) {
+			return layout == LAYOUT_WLCC ? (uint16_t) *hw.in[0] : coinsRead();
+		}
+		if ((reg == 2 && layout == LAYOUT_XYMG) || (reg == 1 && layout == LAYOUT_LHB2)) {
+			return keysRead();
+		}
+	} else if (reg < (hw.bowling ? 2 : 3)) {
 		return (uint16_t) *hw.in[reg];
 	}
-	if (reg == 3 && hw.bowling) {
+	if (reg == 3 && (hw.bowling || layout == LAYOUT_LHB2)) {
 		unsigned data = 0;
 		for (unsigned i = 0; i < 8; i++) {
 			data = data << 1 | bit(board.hash, bits[i]);
@@ -406,6 +557,10 @@ static void okiTo(uint64_t ticks) {
 }
 
 static void oplTo(uint64_t ticks) {
+	if (hw.mahjong) {
+		ym2413To(&board.opll, arcCycles(&board.oplClock, ticks), &opl);
+		return;
+	}
 	ym3812To(&board.opl, arcCycles(&board.oplClock, ticks), &opl);
 }
 
@@ -445,13 +600,55 @@ static uint8_t* layerAt(uint32_t address) {
 
 static uint16_t dipsRead(void) {
 	unsigned data = 0xFF;
-	for (unsigned i = 0; i < (hw.bowling ? 4 : 3); i++) {
+	for (unsigned i = 0; i < hw.switches; i++) {
 		data &= board.dipsWanted >> i & 1 ? 0xFF : *hw.dips[i];
 	}
 	return (uint16_t) data;  // (bit 8 is up while the 011 draws; here it is always done at once)
 }
 
+// Where the other boards have what a mahjong board has at this address
+static uint32_t usual(uint32_t address) {
+	enum { NOWHERE = 0xF00000 };
+	enum Layout const layout = hw.mahjong->layout;
+	if (layout == LAYOUT_LHB2) {
+		uint32_t const chip = address & 0xFFC000, at = address & 0x3FFF;
+		switch (chip) {
+		case 0x200000: return 0x600000 + at;
+		case 0x204000: return 0x700000 + at;
+		case 0x208000: return 0x800000 + at;
+		case 0x210000: return 0x400000 + at;
+		case 0x214000: return 0x500000 + at;
+		default: return address >= 0x400000 && address < 0xA00000 ? NOWHERE : address;
+		}
+	}
+	if (layout == LAYOUT_WLCC) {
+		return address == 0x520000 ? 0x500000 : address >= 0x700000 && address < 0x700006 ? NOWHERE : address;
+	}
+	if (address >= 0x800000 && address < 0x900000) {
+		return address + 0x200000;
+	}
+	if (layout == LAYOUT_XYMG && address >= 0x700000 && address < 0x700004) {
+		return address + 0x100000;
+	}
+	return address == 0x700000 ? 0x500000 : address;
+}
+
 static uint16_t read(uint32_t address, uint16_t mask) {
+	if (hw.mahjong) {
+		if (hw.mahjong->layout == LAYOUT_LHB && (address == 0x700002 || address == 0x700004)) {
+			return address == 0x700002 ? board.rows : keysRead();
+		}
+		if (hw.mahjong->layout == LAYOUT_WLCC && address >= 0x518800 && address < 0x519600) {
+			if (address < 0x518A00) {
+				checkMahjong(2);
+			}
+			return address >= 0x519000 ? answerMahjong() : 0;
+		}
+		address = usual(address);
+		if (address >= 0x300000 && address < 0x400000) {
+			return *layerAt(address);
+		}
+	}
 	if (address >= 0x400000 && address < 0x402000) {
 		return board.colors[address >> 12 & 1][address >> 1 & 0x7FF];
 	}
@@ -481,7 +678,7 @@ static uint16_t read(uint32_t address, uint16_t mask) {
 		default: break;
 		}
 	} else if (address == 0x500000) {
-		return (uint16_t) *hw.coins;
+		return coinsRead();
 	} else if (address == 0x600000) {
 		okiTo(nowTicks());
 		return mask & 0xFF ? igsOkiRead(&board.oki) : 0;
@@ -497,6 +694,34 @@ static void write(uint32_t address, uint16_t data, uint16_t mask) {
 	if (address < 0x100000) {
 		programWrite(address, data, mask);
 		return;
+	}
+	if (hw.mahjong) {
+		if (hw.mahjong->layout == LAYOUT_LHB && address == 0x700002) {
+			rowsWrite(data, mask);
+			return;
+		}
+		if (hw.mahjong->layout == LAYOUT_WLCC && address >= 0x518000 && address < 0x518400) {
+			for (unsigned low = 0; low < 2; low++) {
+				if (mask & (low ? 0x00FF : 0xFF00)) {
+					checkMahjong((address - 0x518000) >> 9);
+				}
+			}
+			return;
+		}
+		address = usual(address);
+		if (address >= 0x300000 && address < 0x400000) {
+			if (mask & 0xFF) {
+				*layerAt(address) = (uint8_t) data;
+			}
+			return;
+		}
+		if (address == 0x700000 || address == 0x700002) {
+			if (hw.mahjong->layout == LAYOUT_LHB2 && (mask & 0xFF)) {
+				oplTo(nowTicks());
+				ym2413Write(&board.opll, address >> 1 & 1, (uint8_t) data);
+			}
+			return;
+		}
 	}
 	if (address >= 0x400000 && address < 0x402000) {
 		if (mask & 0xFF) {
@@ -572,10 +797,13 @@ static void write(uint32_t address, uint16_t data, uint16_t mask) {
 		combine(&board.ioReg, data, mask);
 		break;
 	case 0x800002:
-		ioWrite(data);
+		ioWrite(data, mask);
 		break;
 	case 0xA20000:
 		combine(&board.choice, data, mask);
+		break;
+	case 0xA38000:
+		combine(&board.interruptsOn, data, mask);
 		break;
 	case 0xA40000:
 		combine(&board.dipsWanted, data, mask);
@@ -636,6 +864,83 @@ static uint16_t plain(const char* how, uint32_t i, uint16_t x) {
 	return x;
 }
 
+// Bit n of what comes out is bit from[n] of what goes in.
+static uint32_t turned(uint32_t x, const uint8_t* from, unsigned bits) {
+	uint32_t y = 0;
+	for (unsigned n = 0; n < bits; n++) {
+		y |= (x >> from[n] & 1) << n;
+	}
+	return y;
+}
+
+// The mahjong programs' ciphers. The later ones have address lines crossed too.
+static bool mahjongPlain(const char* how, uint16_t* program) {
+	enum { LINES = 18 };
+	static const uint8_t lines[LINES] = { 0, 1, 12, 3, 4, 5, 6, 7, 2, 9, 10, 11, 8, 13, 14, 15, 16, 17 };
+	bool const second = !strcmp(how, "lhb2"), last = !strcmp(how, "nkishusp");
+	uint16_t* const from = malloc(ROM_SIZE);
+	if (!from) {
+		return false;
+	}
+	memcpy(from, program, ROM_SIZE);
+	for (uint32_t n = 0; n < ROM_SIZE / 2; n++) {
+		uint32_t const to = second || last ? turned(n, lines, LINES) : n, i = last ? to : n;
+		bool const four = (i & 0x0100) || (i & 0x0040) || (i & 0x0012) == 0x0012, twenty = !(i & 0x0004) || !(i & 0x2000) || !(i & 0x0090);
+		uint16_t x = from[n];
+		if (!strcmp(how, "wlcc")) {
+			x ^= twenty ? 0x0004 : 0;
+			x ^= four ? 0x0020 : 0;
+			x ^= !(i & 0x2400) || (i & 0x4100) == 0x4100 || ((i & 0x2000) && (i & 0x0C00)) ? 0x0200 : 0;
+			x ^= (x & 0x0024) == 0x0004 || (x & 0x0024) == 0x0020 ? 0x0024 : 0;
+		} else if (!strcmp(how, "dbc")) {
+			x ^= (i & 0x0A00) == 0x0800 ? 0x0200 : 0;
+			x ^= !(i & 0x2000) || (i & 0x0080 ? !(i & 0x0004) : (i & 0x0014) != 0x0014) ? 0x0020 : 0;
+			x ^= (i & 0x0100) || (i & 0x0040) || (i & 0x0012) == 0x0012 ? 0x0004 : 0;
+		} else if (second) {
+			x ^= (i & 0x0054) && (i & 0x0056) != 0x0010 ? 0x0004 : 0;
+			x ^= !(i & 0x0204) ? 0x0008 : 0;
+			x ^= (i & 0x3080) != 0x3080 && (i & 0x3090) != 0x3010 ? 0x0020 : 0;
+		} else if (last || !strcmp(how, "ryukobou")) {
+			x ^= four ? 0x0004 : 0;
+			x ^= twenty ? 0x0020 : 0;
+			x ^= last ? ((i & 0x5200) == 0x1200 ? 0x0008 : 0) : (i & 0x0500) == 0x0500 ? 0x0200 : 0;
+		} else {
+			x ^= (i & 0x1100) != 0x0100 ? 0x0200 : 0;
+			x ^= (i & 0x0150) && (i & 0x0152) != 0x0010 ? 0x0004 : 0;
+			x ^= (i & 0x2084) != 0x2084 && (i & 0x2094) != 0x2014 ? 0x0020 : 0;
+		}
+		program[to] = x;
+	}
+	free(from);
+	if (last) {  // (what its checks want isn't known yet: MAME has it pass them so)
+		static const struct { uint32_t at; uint16_t word; } passed[] = {
+			{ 0x03624, 0x6042 }, { 0x1A9D2, 0x6034 }, { 0x26306, 0x6036 }, { 0x29190, 0x6038 }, { 0x2B82A, 0x6036 }, { 0x2FF20, 0x6036 },
+			{ 0x3151C, 0x6036 }, { 0x33DFC, 0x6036 }, { 0x3460E, 0x6038 }, { 0x3F09E, 0x6034 }, { 0x406A8, 0x6036 }, { 0x4376A, 0x6034 },
+			{ 0x462D6, 0x6034 }, { 0x471EC, 0x6036 }, { 0x49C46, 0x6000 }, { 0x4A2B6, 0x6036 }, { 0x4C67A, 0x6038 },
+		};
+		for (unsigned n = 0; n < sizeof(passed) / sizeof(passed[0]); n++) {
+			program[passed[n].at / 2] = passed[n].word;
+		}
+	}
+	return true;
+}
+
+// The first 2 MB of the later mahjong boards' drawings have address lines crossed.
+static bool drawingCross(uint8_t* data) {
+	enum { LINES = 21, SIZE = 1 << LINES };
+	static const uint8_t lines[LINES] = { 0, 18, 14, 11, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 15, 16, 17, 19, 20 };
+	uint8_t* const from = malloc(SIZE);
+	if (!from) {
+		return false;
+	}
+	memcpy(from, data, SIZE);
+	for (uint32_t i = 0; i < SIZE; i++) {
+		data[i] = from[turned(i, lines, LINES)];
+	}
+	free(from);
+	return true;
+}
+
 // The 011 has 23 address lines for its drawings. Where a small ROM follows the large one, it is seen again and again up to the end.
 static bool drawingFill(struct ArcMemory* m) {
 	uint32_t large = 1;
@@ -693,7 +998,14 @@ static void stateLoaded(void) {
 		arcStreamLoaded(&ics);
 		arcStreamRate(&ics, (double) ICS_HERTZ / ics2115Each(&board.ics), SOUND_RATE);
 	} else {
-		ym3812Loaded(&board.opl);
+		if (hw.mahjong) {
+			ym2413Loaded(&board.opll);
+			board.okiBank &= 1;
+			arcHopperLoaded(&board.hopper, HOPPER_TICKS);
+			okiBankSet(board.okiBank);
+		} else {
+			ym3812Loaded(&board.opl);
+		}
 		igsOkiLoaded(&board.oki);
 		arcStreamLoaded(&opl);
 		arcStreamLoaded(&oki);
@@ -709,20 +1021,32 @@ static bool load(char* problem, size_t size) {
 	hw.has12 = hw.bowling || !strcmp(machine, "drgnwrld_igs012");
 	hw.hongKong = !strcmp(machine, "vbowlhk");
 	hw.v21 = !strcmp(init, "drgnwrldv21"), hw.v40k = !strcmp(init, "drgnwrldv40k");
-	if (!hw.has12 && strcmp(machine, "drgnwrld")) {
+	for (unsigned i = 0; i < sizeof(mahjongs) / sizeof(mahjongs[0]) && !hw.mahjong; i++) {
+		if (!strcmp(machine, mahjongs[i].machine) && (!mahjongs[i].init || !strcmp(init, mahjongs[i].init))) {
+			hw.mahjong = &mahjongs[i];
+		}
+	}
+	bool const crossed = hw.mahjong && hw.mahjong->layout == LAYOUT_LHB2;
+	hw.switches = hw.mahjong ? hw.mahjong->switches : hw.bowling ? 4 : 3;
+	if (!hw.has12 && !hw.mahjong && strcmp(machine, "drgnwrld")) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", machine);
 		return false;
 	}
 	struct ArcMemory *const program = arcMemory("maincpu"), *const drawing = arcMemory("igs011"), *const high = arcMemory("igs011:gfx_hi");
 	const struct ArcMemory* const samples = arcMemory(hw.bowling ? "ics" : "oki");
-	if (!program || program->size < ROM_SIZE || !drawing || drawing->size < (hw.bowling ? 1 : DRAWING_TURNED) || !drawingFill(drawing) || !samples || (hw.bowling && (!high || (high->size & (high->size - 1))))) {
+	if (!program || program->size < ROM_SIZE || !drawing || drawing->size < (hw.bowling ? 1 : hw.mahjong ? 0x200000 : DRAWING_TURNED) || !drawingFill(drawing) || !samples
+		|| (hw.mahjong && samples->size < 2 * OKI_BANK) || ((hw.bowling || crossed) && (!high || (high->size & (high->size - 1))))) {
 		snprintf(problem, size, "A memory of this set is missing");
 		return false;
 	}
 	arcWordsToHost(program->data, program->size);
 	hw.program = (uint16_t*) program->data;
-	for (uint32_t i = 0; i < ROM_SIZE / 2; i++) {
+	for (uint32_t i = 0; i < ROM_SIZE / 2 && !hw.mahjong; i++) {
 		hw.program[i] = plain(init, i, hw.program[i]);
+	}
+	if (hw.mahjong && (!mahjongPlain(init, hw.program) || (crossed && !drawingCross(drawing->data)))) {
+		snprintf(problem, size, "There isn't enough memory");
+		return false;
 	}
 	if (!strcmp(init, "vbowl")) {
 		hw.program[0x80E0 / 2] = 0xE549;  // (the ROM was read badly; vbowlj has this word)
@@ -735,27 +1059,42 @@ static bool load(char* problem, size_t size) {
 		}
 		hw.drawingHigh = high->data, hw.drawingHighMask = (uint32_t) high->size - 1;
 		hw.icsRom = (struct Ics2115Rom) { samples->data, (uint32_t) samples->size };
+	} else if (hw.mahjong) {
+		if (crossed) {
+			hw.drawingHigh = high->data, hw.drawingHighMask = (uint32_t) high->size - 1;
+		}
+		hw.allSamples = samples->data;
+		hw.samples = (struct Samples) { samples->data, OKI_BANK };
 	} else {
 		drawingTurn(drawing->data);
 		hw.samples = (struct Samples) { samples->data, (uint32_t) samples->size };
 	}
 	hw.drawing = drawing->data, hw.drawingMask = (uint32_t) drawing->size - 1;
 	hw.in[0] = arcPort("IN0"), hw.in[1] = arcPort("IN1"), hw.in[2] = arcPort("IN2"), hw.coins = arcPort("COIN");
-	hw.dips[0] = arcPort("DSW1"), hw.dips[1] = arcPort("DSW2"), hw.dips[2] = arcPort("DSW3"), hw.dips[3] = arcPort("DSW4");
+	hw.dips[0] = arcPort("DSW1"), hw.dips[1] = arcPort("DSW2"), hw.dips[2] = arcPort("DSW3"), hw.dips[3] = arcPort("DSW4"), hw.dips[4] = arcPort("DSW5");
+	for (unsigned i = 0; i < KEY_ROWS; i++) {
+		static const char* const tags[KEY_ROWS] = { "KEY0", "KEY1", "KEY2", "KEY3", "KEY4" };
+		hw.keys[i] = arcPort(tags[i]);
+	}
 	hw.ball[0] = arcPort("AN0"), hw.ball[1] = arcPort("AN1"), hw.turned = arcPort("CONF");
 
 	memset(&bus, 0, sizeof(bus));
 	bus.readOther = read, bus.writeOther = write, bus.acknowledge = acknowledge;
 	arc68kMap(&bus, 0x000000, ROM_SIZE - 1, hw.program, NULL);
-	arc68kMap(&bus, 0x100000, 0x103FFF, work, work);
-	arc68kMap(&bus, 0x200000, 0x200FFF, board.priorities, board.priorities);
+	bool const two = hw.mahjong && hw.mahjong->layout == LAYOUT_XYMG;
+	arc68kMap(&bus, 0x100000, 0x103FFF, two ? plainWork : work, two ? plainWork : work);
+	if (two) {
+		arc68kMap(&bus, 0x1F0000, 0x1F3FFF, work, work);
+	}
+	uint32_t const priorities = crossed ? 0x20C000 : 0x200000;
+	arc68kMap(&bus, priorities, priorities + 0xFFF, board.priorities, board.priorities);
 
 	arcOutput.width = WIDE, arcOutput.height = HIGH;
 	arcOutput.frameRate = FRAMES;
 	arcOutput.soundRate = SOUND_RATE;
 	arcOutput.aspect = 4.0 / 3.0;
-	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(work), sizeof(work), 0x100000 };
-	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.priorities, sizeof(board.priorities), 0x200000 };
+	arcWork = arcWatched[0] = (struct ArcWork) { ARC_BIG(work), sizeof(work), two ? 0x1F0000 : 0x100000 };
+	arcWatched[1] = (struct ArcWork) { (uint8_t*) board.priorities, sizeof(board.priorities), priorities };
 	arcWatched[2] = (struct ArcWork) { board.colors[0], COLORS, 0 };
 	arcWatched[3] = (struct ArcWork) { board.colors[1], COLORS, 0 };
 	for (unsigned i = 0; i < LAYERS; i++) {
@@ -768,6 +1107,9 @@ static bool load(char* problem, size_t size) {
 	} else {
 		arcStreamPart(&opl);
 		arcStreamPart(&oki);
+	}
+	if (two) {
+		arcStatePart(plainWork, sizeof(plainWork), NULL);
 	}
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	return true;
@@ -789,10 +1131,17 @@ static void power(void) {
 		ics2115Power(&board.ics);
 		arcStreamSet(&ics, (double) ICS_HERTZ / ics2115Each(&board.ics), SOUND_RATE, 0.375);
 	} else {
-		ym3812Power(&board.opl);
+		if (hw.mahjong) {
+			ym2413Power(&board.opll);
+			arcStreamSet(&opl, (double) OPL_HERTZ / YM2413_SAMPLE, SOUND_RATE, 1.9 * YM2413_LEVEL);
+			okiBankSet(0);
+			memset(plainWork, 0, sizeof(plainWork));
+		} else {
+			ym3812Power(&board.opl);
+			arcStreamSet(&opl, (double) OPL_HERTZ / YM3812_SAMPLE, SOUND_RATE, 1.9);
+		}
 		igsOkiPower(&board.oki, 1);
-		arcStreamSet(&opl, (double) OPL_HERTZ / YM3812_SAMPLE, SOUND_RATE, 1.9);
-		arcStreamSet(&oki, (double) OKI_HERTZ / igsOkiDivider(&board.oki), SOUND_RATE, 0.95 * 16);
+		arcStreamSet(&oki, (double) OKI_HERTZ / igsOkiDivider(&board.oki), SOUND_RATE, (hw.mahjong && hw.mahjong->layout != LAYOUT_LHB2 ? 1.0 : 0.95) * 16);
 	}
 	arc68kPower(&board.cpu, &bus);
 	board.late = arcMameLike;  // (MAME's screens start at a blank that nobody is told of)
@@ -826,7 +1175,13 @@ static void soundFrame(void) {
 		okiTo(TICKS_FRAME);
 		arcStreamMix(&opl, sums, SAMPLES);
 		arcStreamMix(&oki, sums, SAMPLES);
-		ym3812Frame(&board.opl, arcClockFrame(&board.oplClock, TICKS_FRAME));
+		int64_t const oplClocks = arcClockFrame(&board.oplClock, TICKS_FRAME);
+		if (hw.mahjong) {
+			ym2413Frame(&board.opll, oplClocks);
+			arcHopperFrame(&board.hopper, TICKS_FRAME);
+		} else {
+			ym3812Frame(&board.opl, oplClocks);
+		}
 		board.okiAt -= arcClockFrame(&board.okiClock, TICKS_FRAME);
 	}
 	arcSoundFinish(sums, SAMPLES);
@@ -851,16 +1206,19 @@ static void cpuTo(uint64_t end) {
 // From one blank's start to the next
 static void frame(void) {
 	clocksSet();
+	const struct Mahjong* const m = hw.mahjong;
+	bool const gated = m && m->layout == LAYOUT_LHB;  // its program lets the interrupts through
+	unsigned const level = m ? m->level : hw.bowling ? SOUND_LEVEL : TIMER_LEVEL, timerEach = m ? TICKS_FRAME / m->timers : TIMER_EACH;
 	if (!board.late) {
 		if (hw.bowling) {
 			ballMove();
 		}
-		board.asks |= 1 << BLANK_LEVEL;
+		board.asks |= (uint8_t) ((!gated || board.interruptsOn) << BLANK_LEVEL);
 	}
 	board.late = 0;
 	for (uint64_t at = 0; at < TICKS_FRAME; at += TIMER_EACH) {
 		if (!icsAsks()) {
-			board.asks |= (uint8_t) ((board.running || at) << (hw.bowling ? SOUND_LEVEL : TIMER_LEVEL));  // (the timer's first comes after its first time)
+			board.asks |= (uint8_t) (((board.running || at) && at % timerEach == 0 && (!gated || board.interruptsOn)) << level);  // (the timer's first comes after its first time)
 		}
 		interrupts();
 		cpuTo(at + TIMER_EACH);

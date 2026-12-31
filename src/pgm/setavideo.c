@@ -52,8 +52,8 @@ static void spriteMake(uint64_t* to, const struct ArcMemory* from, enum SetaSpri
 }
 
 static uint8_t* layerMake(const struct ArcMemory* from, enum SetaTiles kind, uint32_t* count) {
-	unsigned const planes = kind == SETA_4 ? 4 : 6;
-	uint32_t const half = (uint32_t) (from->size / 2 * 8), line = kind == SETA_6 ? 24 : 16, group = line * 8;  // bits
+	unsigned const planes = kind == SETA_4 ? 4 : kind == SETA_8 ? 8 : 6;
+	uint32_t const half = (uint32_t) (from->size / 2 * 8), line = kind == SETA_6 ? 24 : kind == SETA_8 ? 32 : 16, group = line * 8;  // bits
 	struct ArcLayout l = { 16, 16, (uint8_t) planes, kind == SETA_6_APART ? half / 1024 : (uint32_t) (from->size * 8 / (line * 64)), line * 64, { 0 }, { 0 }, { 0 } };
 	struct ArcTiles made = { 0 };
 	const uint32_t apart[6] = { half, half + 4, 8, 12, 0, 4 };  // (four bits of a dot in one ROM, and the upper two in the other)

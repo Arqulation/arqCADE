@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 ARC_BOARD(CAVE, caveBoard, "atlus/cave.cpp")
+ARC_BOARD(PPSATAN, ppsatanBoard, "")
 ARC_BOARD(PGM, pgmBoard, "igs/pgm.cpp")
 ARC_BOARD(IGS011, igs011Board, "igs/igs011.cpp")
 ARC_BOARD(LORDGUN, lordgunBoard, "igs/lordgun.cpp")

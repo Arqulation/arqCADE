@@ -13,6 +13,11 @@ HYPER = [(0x1000, 0x100), 0x2000, 0x2800, 0x3000, 0x3800]  # (hyperspt and those
 BASKET = [(0x3800, 0x400), 0x3000, None, 0x2000, 0x2800]
 
 BOARDS = {
+	"combatscb": {
+		"size": "256x224",
+		"watch": [("work RAM", 0x1800), ("colors", 0x100), ("first view", 0x2000), ("second view", 0x2000)],
+		"places": [(":maincpu#800-1fff", 0x1800), (":palette", 0x100), ":videoram0", ":videoram1"],
+	},
 	"konami88": {
 		"size": "320x224",
 		"sizes": {"aliens": "288x224", "blockhl": "288x224", "ajax": "312x224", "bottom9": "288x224", "mainevt": "288x224", "devstors": "288x224",

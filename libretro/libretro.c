@@ -802,7 +802,7 @@ static void readGun(unsigned p) {
 		int const arrow[2] = { p ? 0 : state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_X), p ? 0 : state(p, RETRO_DEVICE_POINTER, RETRO_DEVICE_ID_POINTER_Y) };
 		to->aimed = arrow[0] || arrow[1];
 		for (unsigned i = 0; i < 2; i++) {
-			int const by = moved[i] * (65534 / ((i ? arcOutput.height : arcOutput.width) | 1));
+			int const by = moved[i] * (65534 / ((i == (unsigned) upright() ? arcOutput.width : arcOutput.height) | 1));
 			to->aim[i] = (int16_t) (to->aimed ? arrow[i] : by < -32767 ? -32767 : by > 32767 ? 32767 : by);
 		}
 		return;
@@ -823,6 +823,17 @@ static void readGun(unsigned p) {
 		to->aim[i] = (int16_t) (push < 0 ? -step : step);
 	}
 	to->aimed = points;
+}
+
+// The player sees the picture of a turned screen upright, and aims in what is seen: the board has it as it draws it
+static void turnAim(struct ArcPlayer* p) {
+	int16_t const across = p->aim[0], down = p->aim[1];
+	switch (upright() ? arcOutput.rotate & 3 : 0) {
+	case 1: p->aim[0] = (int16_t) -down, p->aim[1] = across; break;
+	case 2: p->aim[0] = (int16_t) -across, p->aim[1] = (int16_t) -down; break;
+	case 3: p->aim[0] = down, p->aim[1] = (int16_t) -across; break;
+	default: break;
+	}
 }
 
 // The guns' crosshairs, over the picture that was just made
@@ -897,6 +908,7 @@ static void readInput(void) {
 		}
 		if (guns && arcHasField(ARC_FIELD_GUN, (int) p)) {
 			readGun(p);
+			turnAim(&arcInput.player[p]);
 		}
 		if (arcHasDial()) {
 			int const stick = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
