@@ -461,12 +461,17 @@ static void turnEnds(void) {
 
 void arc68020Map(struct Arc68020Bus* b, uint32_t start, uint32_t end, const void* read, void* write) {
 	arcPagesOf(b->write, ARC_68K_PAGE, ARC_68K_PAGES);
+	bool another = false;
 	for (uint32_t page = start >> ARC_68K_PAGE; page <= end >> ARC_68K_PAGE; page++) {
 		size_t const at = (size_t) (page - (start >> ARC_68K_PAGE)) << ARC_68K_PAGE;
-		b->read[page] = read ? (const uint8_t*) read + at : NULL;
-		b->write[page] = write ? (uint8_t*) write + at : NULL;
+		const uint8_t* const from = read ? (const uint8_t*) read + at : NULL;
+		uint8_t* const to = write ? (uint8_t*) write + at : NULL;
+		another |= b->read[page] != from || b->write[page] != to;
+		b->read[page] = from, b->write[page] = to;
 	}
-	m20JitLoaded();
+	if (another) {                           // (some boards map all of it again when another processor's bank changes)
+		m20JitLoaded();
+	}
 }
 
 static void enter(struct Arc68020* p, struct Arc68020Bus* b) {
