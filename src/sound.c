@@ -24,7 +24,10 @@ void arcStreamRate(struct ArcStream* s, double rate, double mixRate) {
 	s->step = (uint64_t) (rate / mixRate * 4294967296.0 + 0.5);
 }
 
-enum { CARRIED = 4 };  // the most samples a stream has left after a mix
+enum {
+	CARRIED = 4,      // the most samples a stream has left after a mix
+	CARRIED_FAST = 8, // and one that a circuit reads (src/discrete), whose chip can make several for each of the circuit's
+};
 
 void arcStreamPart(struct ArcStream* s) {
 	arcStatePart(s, offsetof(struct ArcStream, left), NULL);
@@ -32,8 +35,13 @@ void arcStreamPart(struct ArcStream* s) {
 	arcStatePart(s->right, CARRIED * sizeof(s->right[0]), NULL);
 }
 
+void arcStreamPartFast(struct ArcStream* s) {
+	arcStatePart(s->left + CARRIED, (CARRIED_FAST - CARRIED) * sizeof(s->left[0]), NULL);
+	arcStatePart(s->right + CARRIED, (CARRIED_FAST - CARRIED) * sizeof(s->right[0]), NULL);
+}
+
 void arcStreamLoaded(struct ArcStream* s) {
-	s->count = s->count < 1 ? 1 : s->count > CARRIED ? CARRIED : s->count;
+	s->count = s->count < 1 ? 1 : s->count > CARRIED_FAST ? CARRIED_FAST : s->count;
 	s->at &= UINT64_C(0x3FFFFFFFF);
 	s->step &= UINT64_C(0xFFFFFFFFFF);
 }

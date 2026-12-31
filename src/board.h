@@ -200,6 +200,7 @@ void arcStreamSet(struct ArcStream* s, double rate, double mixRate, double gain)
 void arcStreamRate(struct ArcStream* s, double rate, double mixRate);  // a chip whose rate changes as it runs
 // Has the state keep what the stream carries from one frame to the next.
 void arcStreamPart(struct ArcStream* s);
+void arcStreamPartFast(struct ArcStream* s);  // besides: for one that a circuit reads, which can have more left where its chip makes over three for each of the circuit's
 void arcStreamLoaded(struct ArcStream* s);
 static inline void arcStreamAdd(struct ArcStream* s, int32_t left, int32_t right) {
 	if (s->count < ARC_STREAM_MAX) {

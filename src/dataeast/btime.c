@@ -885,6 +885,7 @@ static bool load(char* problem, size_t size) {
 	for (unsigned i = 0; i < CHANNELS; i++) {
 		arcStreamPart(&streams[i]);
 		if (hw.filtered) {
+			arcStreamPartFast(&streams[i]);
 			arcDiscreteStream(i, &streams[i], (double) hw.crystal / 8 / PSG_STEP, 1);
 		}
 	}
