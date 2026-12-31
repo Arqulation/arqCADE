@@ -496,7 +496,7 @@ void coldfireFrame(struct Coldfire* c, int64_t cycles) {
 	c->clock -= cycles;
 	for (unsigned n = 0; n < COLDFIRE_TIMERS; n++) {
 		c->due[n] -= c->due[n] == NEVER ? 0 : cycles;
-		c->since[n] -= c->own[TIMER + n * TIMER_SIZE + 1] & RUNS ? cycles : c->since[n];
+		c->since[n] = c->own[TIMER + n * TIMER_SIZE + 1] & RUNS ? c->since[n] - cycles : 0;
 	}
 }
 

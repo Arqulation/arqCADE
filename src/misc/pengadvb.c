@@ -57,7 +57,7 @@ static int32_t rowOf(unsigned line) {
 #define TMS9918_BUS struct Board
 #define TMS9918_STATE(m) (m)->video
 #define TMS9918_DOT uint8_t
-#define TMS9918_PICTURE(m) dots[0]
+#define TMS9918_PICTURE(m) (&dots[0][0])
 #define TMS9918_ROW(m, y) rowOf(y)
 #define TMS9918_IRQ(m, level) ((m)->cpu.irq = (level))
 #define TMS9918_FRAME(m) ((void) (m))

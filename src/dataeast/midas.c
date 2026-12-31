@@ -419,7 +419,7 @@ static void frame(void) {
 	eepromFrame(&eeprom, microseconds(TICKS_FRAME));
 	for (unsigned n = 0; n < PRIZES; n++) {
 		motorTo(n, TICKS_FRAME);
-		board.motors[n].next -= board.motors[n].runs ? TICKS_FRAME : board.motors[n].next;
+		board.motors[n].next = board.motors[n].runs ? board.motors[n].next - TICKS_FRAME : 0;
 	}
 }
 

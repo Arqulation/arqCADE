@@ -990,7 +990,7 @@ void arcSh3Frame(struct ArcSh3* p, int64_t clocks) {
 	p->backUntil -= clocks, p->chargedAt -= clocks;
 	p->event -= p->event == NEVER ? 0 : clocks;
 	for (unsigned n = 0; n < ARC_SH3_DMAS; n++) {
-		p->dmaEnd[n] -= p->dmaBusy >> n & 1 ? clocks : p->dmaEnd[n];
+		p->dmaEnd[n] = p->dmaBusy >> n & 1 ? p->dmaEnd[n] - clocks : 0;
 	}
 	for (unsigned n = 0; n < ARC_SH3_TIMERS; n++) {
 		p->timer[n].since -= clocks;
