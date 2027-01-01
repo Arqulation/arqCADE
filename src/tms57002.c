@@ -149,10 +149,17 @@ bool tms57002Empty(const struct Tms57002* p) {
 
 // --- The memory outside ---
 
+static uint32_t memoryMask(uint32_t st0) {
+	return (st0 & SIZE) == SIZE_256K ? 0x3FFFF : (st0 & SIZE) == SIZE_1M ? 0xFFFFF : (st0 & SIZE) ? 0 : 0xFFFF;
+}
+
+static unsigned memoryUp(uint32_t st0) {
+	return (st0 & WORD ? 2 : 1) + !(st0 & SEL);
+}
+
 static void memoryStart(struct Tms57002* p, uint32_t offset, uint32_t what) {
 	p->xoa = offset;
-	uint32_t const mask = (p->st0 & SIZE) == SIZE_256K ? 0x3FFFF : (p->st0 & SIZE) == SIZE_1M ? 0xFFFFF : (p->st0 & SIZE) ? 0 : 0xFFFF;
-	p->xAddress = ((p->xoa + p->xba) << ((p->st0 & WORD ? 2 : 1) + !(p->st0 & SEL))) & mask;
+	p->xAddress = ((p->xoa + p->xba) << memoryUp(p->st0)) & memoryMask(p->st0);
 	p->sti |= what;
 }
 
@@ -491,7 +498,8 @@ static void run(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned ste
 
 enum Kind {
 	DONE, SMHD, SMHC, SLMH, SLML, SRBD, DIS, DOMH,
-	MPY, MAC, MPYU, MACU, ZMAC, LMHD, LMHC, WRE, RDE, WRITTEN, READ
+	MPY, MAC, MPYU, MACU, ZMAC, LMHD, LMHC, WRE, RDE,
+	MAC_MAC, MPY_MAC, MAC_SMHD  // (two in one: the second stays in the list)
 };
 struct Planned {
 	uint8_t kind, c, d;
@@ -509,6 +517,8 @@ static struct Plan {     // the last program's: not part of the state
 	uint32_t st1After;
 	uint8_t ca, id;
 	bool isSaved;
+	unsigned up;                // how a place in the memory outside becomes an address
+	uint32_t mask;
 	struct Planned list[PLANNED];
 } plan;
 
@@ -521,7 +531,8 @@ static void planMake(const struct Tms57002* p, unsigned steps) {
 	struct Tms57002 at = { .st1 = p->st1 & MODES };  // only ca, id and the modes are used
 	struct Planned* to = plan.list;
 	unsigned count = 0, busy = 0;
-	bool isSaved = true, isReading = false;
+	bool isSaved = true;
+	struct Planned reading = { .kind = DONE };  // what the memory gives when it is done
 	struct { struct Planned* to; unsigned count; uint32_t st1; uint8_t ca, id; bool isSaved; } sure = { to, 0, at.st1, 0, 0, true };
 	for (; count + 1 < steps && count < 255; count++) {
 		if (!busy) {  // (never stop while the memory is at work)
@@ -529,8 +540,9 @@ static void planMake(const struct Tms57002* p, unsigned steps) {
 		}
 		uint32_t const opcode = p->program[count];
 		unsigned const move = opcode >> 11 & 0x7F, calculation = opcode >> 18;
-		if (busy && !--busy) {
-			*to++ = (struct Planned) { .kind = isReading ? READ : WRITTEN };
+		if (busy && !--busy && reading.kind != DONE) {
+			*to++ = reading;
+			reading.kind = DONE;
 		}
 		if (calculation == 0x3F) {
 			if (move == 0x18) {
@@ -552,7 +564,12 @@ static void planMake(const struct Tms57002* p, unsigned steps) {
 		before.which = (uint8_t) ((at.st1 >> SFMO & 3) << 3 | (at.st1 >> RND & 7) | (isSaved ? OUT_SAVED : 0) | (at.st1 & MOVM ? OUT_LIMITED : 0));
 		switch (move) {
 		case 0x03: before.kind = SMHD; atD(&at, &s); break;
-		case 0x05: before.kind = SMHC; atC(&at, &s); break;
+		case 0x05:
+			if (busy) {
+				goto end;
+			}
+			before.kind = SMHC; atC(&at, &s);
+			break;
 		case 0x06: before.kind = SLMH; atD(&at, &s); break;
 		case 0x07: before.kind = SLML; atD(&at, &s); break;
 		case 0x0F: before.kind = SRBD; atD(&at, &s); break;
@@ -585,8 +602,13 @@ static void planMake(const struct Tms57002* p, unsigned steps) {
 			if (busy) {
 				then.kind = DONE;
 			} else {
+				// Nobody sees the memory or the address in between, so that a write is made at once, and a read when it is done. (Its
+				// coefficient must still be there then.)
 				busy = memorySteps(p->st0);
-				isReading = calculation == 0x39;
+				if (calculation == 0x39) {
+					reading = then;
+					then.kind = DONE;
+				}
 			}
 		}
 		if (before.kind != DONE) {
@@ -605,6 +627,15 @@ end:
 		sure.to = to, sure.count = count, sure.st1 = at.st1, sure.ca = at.ca, sure.id = at.id, sure.isSaved = isSaved;
 	}
 	sure.to->kind = DONE;
+	for (struct Planned* o = plan.list; o->kind != DONE; o++) {
+		unsigned const next = o[1].kind;
+		unsigned const both = o->kind == MPY && next == MAC ? MPY_MAC : o->kind == MAC && next == MAC ? MAC_MAC : o->kind == MAC && next == SMHD ? MAC_SMHD : DONE;
+		if (both != DONE) {
+			o->kind = (uint8_t) both;
+			o++;
+		}
+	}
+	plan.up = memoryUp(p->st0), plan.mask = memoryMask(p->st0);
 	plan.count = sure.count, plan.st1After = sure.st1, plan.ca = sure.ca, plan.id = sure.id, plan.isSaved = sure.isSaved;
 	plan.st0 = p->st0, plan.st1 = p->st1 & MODES, plan.steps = steps;
 	memcpy(plan.program, p->program, sizeof(plan.program));
@@ -645,56 +676,123 @@ static inline int64_t goingOut(struct Tms57002* p, const struct Planned* o, int6
 	return m;
 }
 
+static inline int64_t productOf(const struct Tms57002* p, const struct Planned* o, uint32_t* creg, uint32_t word) {
+	*creg = coefficient(p, o);
+	return (int64_t) (int32_t) *creg * signed24(word) >> 7;
+}
+
+static inline int64_t sumOf(const struct Planned* o, int64_t macc) {
+	return left(macc, o->up) >> o->down;
+}
+
+static void planWrite(struct Tms57002* p, const struct Planned* o, uint8_t* memory, uint32_t size) {
+	p->xwr = *wordAt(p, o);
+	if ((p->st0 & (SEL | WORD)) == (SEL | WORD)) {  // three bytes
+		p->xoa = coefficient(p, o);
+		uint8_t* const m = &memory[((p->xoa + p->xba) << plan.up) & plan.mask & (size - 1)];
+		m[0] = (uint8_t) (p->xwr >> 16), m[1] = (uint8_t) (p->xwr >> 8), m[2] = (uint8_t) p->xwr;
+		p->xAddress = 0;
+		return;
+	}
+	memoryStart(p, coefficient(p, o), WRITES);
+	while (p->sti & WRITES) {
+		memoryStep(p, memory, size);
+	}
+}
+
+static void planRead(struct Tms57002* p, const struct Planned* o, uint8_t* memory, uint32_t size) {
+	if ((p->st0 & (SEL | WORD)) == (SEL | WORD)) {
+		p->xoa = coefficient(p, o);
+		const uint8_t* const m = &memory[((p->xoa + p->xba) << plan.up) & plan.mask & (size - 1)];
+		p->xrd = p->xrdNext = (p->xrdNext & 0xFF000000) | (uint32_t) m[0] << 16 | (uint32_t) m[1] << 8 | m[2];
+		p->xAddress = 0;
+		return;
+	}
+	memoryStart(p, coefficient(p, o), READS);
+	while (p->sti & READS) {
+		memoryStep(p, memory, size);
+	}
+}
+
+// Each step jumps to the next one by itself, which lets the processor guess where it goes from where it is.
 static void planRun(struct Tms57002* p, uint8_t* memory, uint32_t size) {
+	static const void* const steps[] = { &&done, &&smhd, &&smhc, &&slmh, &&slml, &&srbd, &&dis, &&domh, &&mpy, &&mac, &&mpyu, &&macu, &&zmac, &&lmhd, &&lmhc,
+		&&wre, &&rde, &&macMac, &&mpyMac, &&macSmhd };
 	int64_t macc = p->macc, saved = p->maccWrite;
 	uint32_t creg = p->creg;
-	for (const struct Planned* o = plan.list;; o++) {
-		switch ((enum Kind) o->kind) {
-		case DONE:
-			p->macc = macc, p->maccWrite = plan.isSaved ? saved : macc, p->creg = creg;
-			p->st1 = (p->st1 & (AOV | MOV | ~(uint32_t) 0xFFFFFF)) | plan.st1After;
-			p->ca = plan.ca, p->id = plan.id, p->pc = (uint8_t) plan.count;
-			return;
-		case SMHD: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF; break;
-		case SMHC: p->c[o->c] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 16); break;
-		case SLMH: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 24) & 0xFFFF00; break;
-		case SLML: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 8) & 0xFFFFFF; break;
-		case SRBD: *wordAt(p, o) = p->xrd; break;
-		case DIS: *wordAt(p, o) = p->in[o->which]; break;
-		case DOMH: p->out[o->d] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF; break;
-		case MPY: saved = macc; creg = coefficient(p, o); macc = (int64_t) (int32_t) creg * signed24(*wordAt(p, o)) >> 7; break;
-		case MAC:
-			saved = macc; creg = coefficient(p, o);
-			macc = add(left(macc, o->up) >> o->down, (int64_t) (int32_t) creg * signed24(*wordAt(p, o)) >> 7);
-			break;
-		case MPYU: saved = macc; creg = coefficient(p, o); macc = (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7; break;
-		case MACU:
-			saved = macc; creg = coefficient(p, o);
-			macc = add(left(macc, o->up) >> o->down, (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7);
-			break;
-		case ZMAC: macc = 0; break;
-		case LMHD: macc = left((int32_t) (*wordAt(p, o) << 8), 16); break;
-		case LMHC: macc = left((int32_t) coefficient(p, o), 16); break;
-		case WRE: p->xwr = *wordAt(p, o); memoryStart(p, coefficient(p, o), WRITES); break;
-		case RDE: memoryStart(p, coefficient(p, o), READS); break;
-		case WRITTEN: case READ:
-			if ((p->st0 & (SEL | WORD)) == (SEL | WORD)) {  // three bytes
-				uint8_t* const m = &memory[p->xAddress & (size - 1)];
-				if (o->kind == READ) {
-					p->xrd = p->xrdNext = (p->xrdNext & 0xFF000000) | (uint32_t) m[0] << 16 | (uint32_t) m[1] << 8 | m[2];
-				} else {
-					m[0] = (uint8_t) (p->xwr >> 16), m[1] = (uint8_t) (p->xwr >> 8), m[2] = (uint8_t) p->xwr;
-				}
-				p->sti &= ~(uint32_t) (READS | WRITES);
-				p->xAddress = 0;
-			} else {
-				while (p->sti & (READS | WRITES)) {
-					memoryStep(p, memory, size);
-				}
-			}
-			break;
-		}
-	}
+	const struct Planned* o = plan.list;
+#define NEXT goto *steps[(++o)->kind]
+	goto *steps[o->kind];
+mpyMac:
+	macc = productOf(p, o, &creg, *wordAt(p, o));
+	o++;
+	goto mac;
+macMac:
+	macc = add(sumOf(o, macc), productOf(p, o, &creg, *wordAt(p, o)));
+	o++;
+mac:
+	saved = macc;
+	macc = add(sumOf(o, macc), productOf(p, o, &creg, *wordAt(p, o)));
+	NEXT;
+macSmhd:
+	saved = macc;
+	macc = add(sumOf(o, macc), productOf(p, o, &creg, *wordAt(p, o)));
+	o++;
+smhd:
+	*wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF;
+	NEXT;
+smhc:
+	p->c[o->c] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 16);
+	NEXT;
+slmh:
+	*wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 24) & 0xFFFF00;
+	NEXT;
+slml:
+	*wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 8) & 0xFFFFFF;
+	NEXT;
+srbd:
+	*wordAt(p, o) = p->xrd;
+	NEXT;
+dis:
+	*wordAt(p, o) = p->in[o->which];
+	NEXT;
+domh:
+	p->out[o->d] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF;
+	NEXT;
+mpy:
+	saved = macc;
+	macc = productOf(p, o, &creg, *wordAt(p, o));
+	NEXT;
+mpyu:
+	saved = macc;
+	creg = coefficient(p, o);
+	macc = (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7;
+	NEXT;
+macu:
+	saved = macc;
+	creg = coefficient(p, o);
+	macc = add(sumOf(o, macc), (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7);
+	NEXT;
+zmac:
+	macc = 0;
+	NEXT;
+lmhd:
+	macc = left((int32_t) (*wordAt(p, o) << 8), 16);
+	NEXT;
+lmhc:
+	macc = left((int32_t) coefficient(p, o), 16);
+	NEXT;
+wre:
+	planWrite(p, o, memory, size);
+	NEXT;
+rde:
+	planRead(p, o, memory, size);
+	NEXT;
+done:
+	p->macc = macc, p->maccWrite = plan.isSaved ? saved : macc, p->creg = creg;
+	p->st1 = (p->st1 & (AOV | MOV | ~(uint32_t) 0xFFFFFF)) | plan.st1After;
+	p->ca = plan.ca, p->id = plan.id, p->pc = (uint8_t) plan.count;
+#undef NEXT
 }
 
 static unsigned planned(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned steps) {  // gives the instructions it has done
