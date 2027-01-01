@@ -474,7 +474,10 @@ static void state(struct ArcSh2* p, bool load) {
 	p->size = (uint32_t) (s.at - p->cpu);
 }
 
+static bool begins = true;  // the next run is a frame's first
+
 void arcSh2Power(struct ArcSh2* p) {
+	begins = true;
 	memset(p, 0, sizeof(*p));
 	self = p;
 	p->event = INT64_MAX, p->dma = NEVER;
@@ -494,6 +497,10 @@ void arcSh2Power(struct ArcSh2* p) {
 void arcSh2Run(struct ArcSh2* p, int64_t until) {
 	self = p;
 	limit = until;
+	if (begins) {
+		sh2FrameStart();
+	}
+	begins = false;
 	plan();
 	int32_t time = CPU[0].timestamp;
 	while (time < until) {
@@ -537,6 +544,7 @@ void arcSh2Frame(struct ArcSh2* p, int64_t cycles) {
 	p->event -= p->event == INT64_MAX ? 0 : cycles;
 	p->dma -= p->dma == NEVER ? 0 : past;
 	limit = 0;
+	begins = true;
 	state(p, false);
 }
 
@@ -554,6 +562,7 @@ static void ramLoaded(void) {
 }
 
 void arcSh2Loaded(struct ArcSh2* p) {
+	begins = true;
 	self = p;
 	limit = 0;
 	p->event = p->event == INT64_MAX || (p->event > -FAR && p->event < FAR) ? p->event : 0;

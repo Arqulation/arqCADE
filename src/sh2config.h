@@ -72,7 +72,7 @@ void arcSh2Bytes(struct ArcSh2Bytes* s, bool load, void* data, size_t size);
 #define SH2_JIT_RAM_AREA arcSh2Hooks.ramBits
 #define SH2_CODE(A) (arcSh2Kind[(A) >> 16] & ARC_SH2_CODE)
 #define SH2_CODE_STILL(A) (!((A) >> 30) && (arcSh2Kind[((A) & 0x07FFFFFF) >> 16] & ARC_SH2_STILL))
-#define SH2_JIT_KEPT(A) (!((A) >> 30) && (arcSh2Kind[((A) & 0x07FFFFFF) >> 16] & (ARC_SH2_STILL | ARC_SH2_TOLD)))
+#define SH2_JIT_KEPT(A) (!((A) >> 30) && (arcSh2Kind[((A) & 0x07FFFFFF) >> 16] & ARC_SH2_TOLD))
 
 #define SH2_DBG(...) ((void) 0)
 

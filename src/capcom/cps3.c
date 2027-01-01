@@ -1079,6 +1079,7 @@ static void draw(void) {
 
 // A frame from one vertical blank to the next, which shows what is in the RAM then
 static void frame(void) {
+	sh2FrameStart();
 	if (!flashStill) {
 		flashSet(flashQuiet, true);
 	}
