@@ -31,6 +31,7 @@ enum { ON_BLANK = 0x01, ON_LIST = 0x04, ON_ESC = 0x10, ON = 0x80, SYNC_BLANK = 0
 enum { NOT_ESC = 0x08, NOT_LIST = 0x80, LIST_BUSY = 0x02, READY = 0xFC };
 enum { RUNS = 0x40, ROMS = 0x10, FROM_SPRITE = 0x08, NO_TOP = 0x04, FAST = 0x01 };
 enum { BEHIND_RUNS = 0x20 };
+#define NOTHING 0xFFFFFFFFu
 enum { EFFECTS_RUN = 0x10, TIMER_ON = 0x01 };
 
 enum Esc { ESC_NONE, ESC_SALAMANDER, ESC_GATHER, ESC_COPY };
@@ -38,11 +39,18 @@ struct Kind {
 	const char* name;                        // a set's, or MAME's for the machine
 	uint8_t tileBits, spriteBits;
 	int8_t right;                            // the sprites' place from side to side
+	int8_t mapsRight;                        // and the maps'
 	enum Esc esc;
 	uint32_t from;                           // where in the work RAM the ESC finds its objects,
 	uint16_t count;                          // and how many
 	uint8_t mixAt;                           // where in a tile's word its mix is: the bit, 0 for none
-	bool shadowsAbove, fewer;                // (gxmix.h)
+	bool shadowsAbove, fewer, thirdBySecond; // (gxmix.h)
+	uint8_t numbered;                        // which bits of a sprite's word are its number, from the fifth on; 0 for the usual way
+	bool plain;                              // a sprite's color is its word's lowest five bits
+	bool guns;
+	bool asksCopies;                         // the ESC's place has a chip that copies parts of the work RAM when asked
+	uint16_t left, width;                    // the picture, where it is a wide one
+	float loud[2];                           // the second chip's voices 0 to 3 and 4 to 7, where not 1 (from the fourth on for the first game)
 	bool copies;                             // it has a chip that copies memory
 };
 
@@ -66,6 +74,8 @@ static struct {                              // a part of the state
 	uint8_t wanted, sync, ready, control, sideControl, half;
 	uint8_t toSide[4], toMain[2], mailOn, mailWaits;
 	uint8_t behind, spare;                   // what chooses the color behind everything
+	uint32_t asked;                          // what the chip in the ESC's place shall do, NOTHING for nothing
+	uint32_t askClock;
 	uint32_t copy[8];                        // the copying chip's registers
 	int32_t frames;                          // since it was switched on, as far as anybody asks
 } gx;
@@ -79,6 +89,7 @@ static struct {
 	const uint32_t* inputs;
 	const uint32_t* system;
 	const uint32_t* service;
+	const uint32_t* gun[2][2];               // across and down
 	struct K056832Wiring tiles;
 	struct K053247Wiring sprites;
 	struct K054539Wiring adpcm[2];
@@ -263,6 +274,35 @@ static void salamander(uint32_t from, unsigned count) {
 	}
 }
 
+static void escDone(void) {
+	if (gx.wanted & ON_ESC) {
+		gx.ready &= (uint8_t) ~NOT_ESC;
+		ask(4, true);
+	}
+}
+
+// The other chip gets a command, and does it as its clock falls
+static void askWrite(unsigned n, uint32_t data) {
+	enum { CHECK = 0xD1C, INPUTS = 0x57A, CLOCK = 0x200 };
+	static uint16_t const parts[][3] = { { 0x00F10, 0x10F00 / 2, 8 }, { 0x00F20, 0x10F20 / 2, 8 }, { 0x00F30, 0x0FE00 / 2, 8 } };  // from, to (in words), bytes
+	if (n) {
+		gx.asked = data >> 16;
+		return;
+	}
+	uint32_t const clock = data >> 16 & CLOCK;
+	if (!clock && gx.askClock && gx.asked != NOTHING) {
+		if (gx.asked == CHECK) {
+			memmove(&gx.ram[0x1400 / 2], &gx.ram[0x1000 / 2], 0x400);
+		}
+		for (unsigned i = 0; i < sizeof(parts) / sizeof(parts[0]) && gx.asked == INPUTS; i++) {
+			memcpy(&gx.ram[parts[i][1]], &gx.ram[parts[i][0] / 2], parts[i][2]);
+		}
+		escDone();
+		gx.asked = NOTHING;
+	}
+	gx.askClock = clock;
+}
+
 static void escWrite(uint32_t at) {
 	enum { MAGIC = 0xFEF724FB, RUN = 1, DONE = 2 };
 	if (at < WORK_AT || at > WORK_AT + WORK - 1 || longAt(at) != MAGIC) {
@@ -282,10 +322,7 @@ static void escWrite(uint32_t at) {
 		uint16_t* const word = &gx.ram[state / 2];
 		*word = (uint16_t) (state & 1 ? (*word & 0xFF00) | DONE : (*word & 0xFF) | DONE << 8);
 	}
-	if (gx.wanted & ON_ESC) {
-		gx.ready &= (uint8_t) ~NOT_ESC;
-		ask(4, true);
-	}
+	escDone();
 }
 
 // --- The sound ---
@@ -402,15 +439,21 @@ static uint8_t tileRom(unsigned n) {         // (one of two halves, the second f
 
 static uint16_t spriteRom(unsigned n) {
 	const uint8_t* const r = gx.sprites.registers;
-	if (hw.kind->spriteBits < 6) {
+	unsigned const bits = hw.kind->spriteBits;
+	if (bits < 6) {
 		return k055673Rom(&gx.sprites, &hw.sprites, hw.kind->spriteBits == 5, n);
 	}
-	uint32_t const at = (((uint32_t) r[6] << 16 | (uint32_t) r[7] << 8 | r[4]) >> 2) * 6 + (n & 4 ? 0 : 3) + (n & 3);
+	uint32_t const at = (((uint32_t) r[6] << 16 | (uint32_t) r[7] << 8 | r[4]) >> 2) * bits + (n & 4 ? 0 : bits / 2) + (n & 3);
 	return (uint16_t) (hw.sprites.rom[2 * at % hw.sprites.size] | hw.sprites.rom[(2 * at + 1) % hw.sprites.size] << 8);
 }
 
 static uint32_t systemPort(void) {
 	return (*hw.system & 0xFFFFFF00u) | (gx.ready & 0xFEu) | (unsigned) eepromOut(&settings, microseconds());
+}
+
+static uint16_t gunAt(unsigned player, unsigned down) {
+	unsigned const at = *hw.gun[player][down] & 0xFF, y = at * HEIGHT / 0xFF;
+	return (uint16_t) (!down ? at * 290 / 0xFF + 20 : y >= 0xDF ? 0 : y);  // (the lowest line counts as outside, which loads it)
 }
 
 static uint16_t readHalf(uint32_t address, uint16_t mask) {
@@ -420,6 +463,11 @@ static uint16_t readHalf(uint32_t address, uint16_t mask) {
 	case 0xD00: case 0xD01:
 		return (uint16_t) (mask & 0xFF00 ? tileRom(address & 0x1FFF) << 8 : mask & 0xFF ? tileRom((address & 0x1FFF) + 1) : 0);
 	case 0xD20: case 0xD21: case 0xD22: case 0xD23: return gx.list[(address & 0x3FFF) / 2];
+	case 0xD44:
+		if (!hw.kind->guns || (address & 0xFFF) > 7) {
+			return 0;
+		}
+		return gunAt(address >> 1 & 1, address >> 2 & 1);
 	case 0xD4A: return (address & 0xFFF) < 0x10 ? spriteRom(n & 7) : 0;
 	case 0xD4C: return (uint16_t) (k053252Read(&gx.beam, n, line()) << 8);
 	case 0xD52: return (uint16_t) ((n & 7) < 2 ? gx.toMain[n & 7] << 8 : 0);
@@ -581,6 +629,10 @@ static void writeOther(uint32_t address, uint32_t data, uint32_t mask) {
 		copyWrite(address >> 2 & 7, data, mask);
 		return;
 	}
+	if (hw.kind->asksCopies && (address & ~7u) == 0xCC0000) {
+		askWrite(address >> 2 & 1, data);
+		return;
+	}
 	if (address == 0xCC0000) {
 		escWrite(data);
 		return;
@@ -615,10 +667,11 @@ static void sprite(struct GxSprite* s) {
 		word = (word & 0x3FFF) | (s->word << 6 & 0xC000);
 	}
 	unsigned const bank = s->code >> 14 & 3, high = o[4 + bank / 2] >> (bank & 1 ? 8 : 0) & 15;
-	unsigned const mine = hw.kind->esc == ESC_SALAMANDER ? s->word >> 4 & 0x3F : word >> 8, kept = inside << 8 | 0xFF;
+	unsigned const own = hw.kind->numbered == 15 && (s->word & 0x200) ? 4 : s->word >> 4 & hw.kind->numbered;
+	unsigned const mine = hw.kind->plain ? s->word & 0xF0u : hw.kind->numbered ? own : word >> 8, kept = inside << 8 | 0xFF;
 	s->code = high << 14 | (s->code & 0x3FFF);
 	s->number = (uint8_t) ((mine & ~inside) | (number & inside));
-	s->color = ((word & kept) | ((unsigned) (r[K055555_COLORS_SPRITES] & 7) << 10 & ~kept)) >> shift;
+	s->color = hw.kind->plain ? s->word & 31u : ((word & kept) | ((unsigned) (r[K055555_COLORS_SPRITES] & 7) << 10 & ~kept)) >> shift;
 }
 
 static void draw(void) {
@@ -720,7 +773,7 @@ static void power(void) {
 	memset(&gx, 0, sizeof(gx));
 	memset(effectsRam, 0, sizeof(effectsRam));
 	clocksSet();
-	gx.ready = READY, gx.listEnds = -1;
+	gx.ready = READY, gx.listEnds = -1, gx.asked = NOTHING;
 	eepromPower(&settings, EEPROM_WORDS);
 	k056832Power(&gx.tiles), k053247Power(&gx.sprites), gxPower(&gx.mix);
 	k054539Power(&gx.adpcm[0]), k054539Power(&gx.adpcm[1]);
@@ -739,9 +792,15 @@ static const struct ArcLayout sixSprites = { .width = 16, .height = 16, .planes 
 	.x = { 0, 1, 2, 3, 4, 5, 6, 7, 48, 49, 50, 51, 52, 53, 54, 55 },
 	.y = { 0, 96, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440 } };
 
+static const struct ArcLayout eights = { .width = 8, .height = 8, .planes = 8, .step = 512, .plane = { 56, 24, 40, 8, 48, 16, 32, 0 },
+	.x = { 0, 1, 2, 3, 4, 5, 6, 7 }, .y = { 0, 64, 128, 192, 256, 320, 384, 448 } };
+static const struct ArcLayout eightSprites = { .width = 16, .height = 16, .planes = 8, .step = 2048, .plane = { 56, 48, 40, 32, 24, 16, 8, 0 },
+	.x = { 0, 1, 2, 3, 4, 5, 6, 7, 64, 65, 66, 67, 68, 69, 70, 71 },
+	.y = { 0, 128, 256, 384, 512, 640, 768, 896, 1024, 1152, 1280, 1408, 1536, 1664, 1792, 1920 } };
+
 static bool spritesLoad(void) {
 	const struct ArcMemory* const rom = arcMemory("k055673");
-	struct ArcLayout layout = sixSprites;
+	struct ArcLayout layout = hw.kind->spriteBits == 8 ? eightSprites : sixSprites;
 	if (hw.kind->spriteBits < 6) {
 		return k055673Load(&hw.sprites, "k055673", hw.kind->spriteBits == 5);
 	}
@@ -754,7 +813,8 @@ static bool spritesLoad(void) {
 }
 
 static const struct Kind kinds[] = {            // the first that fits; a set's own come before its machine's
-	{ .name = "salmndr2", .tileBits = 6, .spriteBits = 6, .right = -48, .esc = ESC_SALAMANDER, .from = WORK_AT + 4 * 0x1C8C, .count = 0x172, .mixAt = 4 },
+	{ .name = "salmndr2", .tileBits = 6, .spriteBits = 6, .right = -48, .esc = ESC_SALAMANDER, .from = WORK_AT + 4 * 0x1C8C, .count = 0x172, .mixAt = 4,
+		.numbered = 0x3F },
 	{ .name = "sexyparo", .tileBits = 5, .spriteBits = 5, .right = -42, .esc = ESC_GATHER, .from = WORK_AT + 0x604, .count = 0xFC, .mixAt = 6 },
 	{ .name = "tbyahhoo", .tileBits = 5, .spriteBits = 5, .right = -26, .esc = ESC_GATHER, .from = WORK_AT, .count = 0x100 },
 	{ .name = "crzcross", .tileBits = 5, .spriteBits = 5, .right = -46, .shadowsAbove = true },
@@ -763,7 +823,12 @@ static const struct Kind kinds[] = {            // the first that fits; a set's 
 	{ .name = "fantjoura", .tileBits = 5, .spriteBits = 5, .right = -46, .copies = true },
 	{ .name = "gokuparo", .tileBits = 5, .spriteBits = 5, .right = -46 },
 	{ .name = "daiskiss", .tileBits = 5, .spriteBits = 5, .right = -26, .esc = ESC_GATHER, .from = WORK_AT, .count = 0x100, .shadowsAbove = true, .fewer = true },
-	{ .name = "tkmmpzdm", .tileBits = 6, .spriteBits = 5, .right = -46, .esc = ESC_COPY, .from = WORK_AT + 4 * 0x142, .shadowsAbove = true },
+	{ .name = "tkmmpzdm", .tileBits = 6, .spriteBits = 5, .right = -46, .esc = ESC_COPY, .from = WORK_AT + 4 * 0x142, .shadowsAbove = true,
+		.loud = { 1, 2 } },
+	{ .name = "dragoonj", .tileBits = 5, .spriteBits = 4, .right = -53, .mapsRight = 1, .esc = ESC_COPY, .from = WORK_AT + 4 * 0x5C00, .numbered = 15, .left = 40, .width = 384,
+		.loud = { 0.8f, 2 } },
+	{ .name = "winspike", .tileBits = 8, .spriteBits = 8, .right = -53, .mixAt = 6, .asksCopies = true, .left = 39, .width = 384 },
+	{ .name = "le2", .tileBits = 8, .spriteBits = 8, .right = -46, .thirdBySecond = true, .plain = true, .guns = true },
 	{ .name = "tokkae", .tileBits = 6, .spriteBits = 5, .right = -46, .shadowsAbove = true },
 };
 
@@ -794,20 +859,30 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.slow = strstr(arcGame.set->init, "posthack");
 	hw.inputs = arcPort("INPUTS"), hw.system = arcPort("SYSTEM_DSW"), hw.service = arcPort("SERVICE");
-	if (!k056832Load(&hw.tiles, "k056832", hw.kind->tileBits == 6 ? &sixes : &fivesTiles) || !spritesLoad()
-			|| !konamiPictureLoad(&hw.picture, LEFT, TOP, WIDTH, HEIGHT)) {
+	int const pictureLeft = hw.kind->width ? hw.kind->left : LEFT, width = hw.kind->width ? hw.kind->width : WIDTH;
+	if (!k056832Load(&hw.tiles, "k056832", hw.kind->tileBits == 8 ? &eights : hw.kind->tileBits == 6 ? &sixes : &fivesTiles) || !spritesLoad()
+			|| !konamiPictureLoad(&hw.picture, pictureLeft, TOP, width, HEIGHT)) {
 		unload();
 		snprintf(problem, size, "This set (%s) lacks some of its ROMs", arcGame.set->name);
 		return false;
 	}
 	for (unsigned i = 0; i < K056832_LAYERS; i++) {
-		hw.tiles.right[i] = rights[i];
+		hw.tiles.right[i] = rights[i] + hw.kind->mapsRight;
 	}
 	hw.tiles.cell = tile;
 	hw.sprites.right = hw.kind->right, hw.sprites.up = -23, hw.sprites.early = true, hw.sprites.ignored = -1;
 	hw.chips = (struct GxChips) { .maps = &gx.tiles, .mapsWiring = &hw.tiles, .sprites = &gx.sprites, .spritesWiring = &hw.sprites, .chooser = &gx.chooser,
-		.mixer = &gx.mixer, .sprite = sprite, .colors = COLORS, .bits = hw.kind->spriteBits, .firstMixes = true, .runsLeft = LEFT, .runsTop = TOP, .shadowsAbove = hw.kind->shadowsAbove, .fewer = hw.kind->fewer };
+		.mixer = &gx.mixer, .sprite = sprite, .colors = COLORS, .bits = hw.kind->spriteBits, .firstMixes = true, .runsLeft = (uint16_t) pictureLeft, .runsTop = TOP, .shadowsAbove = hw.kind->shadowsAbove, .fewer = hw.kind->fewer,
+		.thirdBySecond = hw.kind->thirdBySecond };
 	k054539Rom(&hw.adpcm[0], samples->data, (uint32_t) samples->size), k054539Rom(&hw.adpcm[1], samples->data, (uint32_t) samples->size);
+
+	for (unsigned i = 0; i < 8 && hw.kind->loud[1] != 0; i++) {  // (as MAME, by ear)
+		hw.adpcm[1].gain[i] = hw.kind->loud[i >= (hw.kind->loud[0] == 1 ? 3 : 4)];
+	}
+	for (unsigned i = 0; i < 4 && hw.kind->guns; i++) {
+		static const char* const tags[4] = { "LIGHT0_X", "LIGHT0_Y", "LIGHT1_X", "LIGHT1_Y" };
+		hw.gun[i / 2][i % 2] = arcPort(tags[i]);
+	}
 
 	arcWordsToHost(rom->data, rom->size), arcWordsToHost(side->data, side->size);
 	hw.rom = (const uint16_t*) (const void*) rom->data;
@@ -830,7 +905,7 @@ static bool load(char* problem, size_t size) {
 	}
 	arcKept = (struct ArcKept) { settings.data, sizeof(settings.data) };
 	arcWork = (struct ArcWork) { ARC_BIG(gx.ram), WORK, WORK_AT };
-	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
+	arcOutput.width = width, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) DOTS / FRAME, arcOutput.soundRate = RATE, arcOutput.aspect = 4.0 / 3.0;
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) gx.ram, WORK, WORK_AT };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) gx.list, 0x1000, 0 };

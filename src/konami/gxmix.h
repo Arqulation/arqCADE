@@ -49,6 +49,7 @@ struct GxChips {
 	bool firstMixes;                          // MAME knows how to mix it
 	bool runs;                                // the color behind it all comes from the 055555: one, or one for each line or column
 	uint16_t runsLeft, runsTop;               // the picture's first column and line, as it counts them
+	bool thirdBySecond;                       // map C lies 20 behind map B, whatever its own number (MAME, for le2)
 	bool shadowsAbove;                        // no sprite's shadow lies lower than a map that the registers let none fall on
 	bool fewer;                               // MAME leaves out sprites that it can't draw right: those with a word of 0800 or 1000 and more
 	bool shareIsFront;                        // MAME's way around with the 054338's shares

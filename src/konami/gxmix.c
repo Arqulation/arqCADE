@@ -303,6 +303,7 @@ static void layersAdd(const struct GxChips* c) {
 	const uint8_t* const r = c->chooser->registers;
 	uint8_t number[LAYERS] = { r[K055555_NUMBER_A], r[K055555_NUMBER_B], r[K055555_NUMBER_C], r[K055555_NUMBER_D], r[K055555_NUMBER_1], r[K055555_NUMBER_2] };
 	uint8_t layer[LAYERS] = { 0, 1, 2, 3, FIRST, SECOND };
+	number[2] = c->thirdBySecond ? (uint8_t) (r[K055555_NUMBER_B] + 0x20) : number[2];
 	for (unsigned a = 0; a < LAYERS - 1; a++) {
 		for (unsigned b = a + 1; b < LAYERS; b++) {
 			if (number[a] <= number[b]) {
