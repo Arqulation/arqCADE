@@ -27,10 +27,12 @@ static int32_t aimsFirst[ARC_PLAYERS][2];
 static bool hasStick[ARC_PLAYERS];       // a player has a stick of switches besides
 static enum ArcHands hands;
 static uint32_t in[ARC_PLAYERS], before[ARC_PLAYERS];  // the buttons that stay, by number: which are in, and which were held
+static uint32_t inMame[ARC_PLAYERS];     // the first of them a frame late, as MAME has them
 enum { SWITCHES_A_PLAYER = 7 + ARC_BUTTONS };
 static struct {                          // for switches that count for a few frames only, as a coin that drops through or a trigger that fires once:
 	uint8_t player[ARC_PLAYERS][SWITCHES_A_PLAYER], service[ARC_SERVICES];  // the frames since one was closed, with this one; 0 once it is long ago
-	uint8_t serviceBefore, spare[3];
+	uint8_t serviceBefore;
+	uint8_t eased[3];                    // how far down the triggers that are only buttons are, four bits each; the fourth player's are at once
 } since;
 static uint8_t locks;                    // the coin slots that are locked, a bit each
 
@@ -143,7 +145,7 @@ static bool pressed(const struct ArcField* f) {
 	switch (f->kind) {
 	case ARC_FIELD_BUTTON:
 		return brief && f->number <= ARC_BUTTONS ? counts(&frames[__builtin_ctz(ARC_BUTTON1) + f->number - 1], f)
-			: (f->first && f->player < ARC_PLAYERS ? in[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
+			: (f->first && f->player < ARC_PLAYERS ? (arcMameLike ? inMame : in)[f->player] : held) & (uint32_t) ARC_BUTTON1 << (f->number - 1);
 	case ARC_FIELD_COIN:
 		if (f->player < 8 && locks >> f->player & 1) {
 			return false;
@@ -232,13 +234,31 @@ static void closed(uint8_t* frames, unsigned count, uint32_t now, uint32_t last)
 	}
 }
 
+static void ease(unsigned p) {
+	enum { STEPS = 8 };                  // (some games start a race only on a pedal that is halfway down)
+	struct ArcPlayer* const to = &arcInput.player[p];
+	for (unsigned i = 0; i < 2; i++) {
+		unsigned step = STEPS;
+		if (p < sizeof(since.eased)) {
+			unsigned const at = since.eased[p] >> (4 * i) & 15;
+			step = !(to->pressed >> i & 1) ? 0 : at < STEPS ? at + 1 : STEPS;
+			since.eased[p] = (uint8_t) ((since.eased[p] & ~(15u << (4 * i))) | step << (4 * i));
+		}
+		if (to->pressed >> i & 1) {
+			to->trigger[i] = (int16_t) (32767 * step / STEPS);
+		}
+	}
+}
+
 // Two opposite directions at once can't come from a stick, and some games go wrong on them: neither counts.
 static void straighten(void) {
 	for (int p = 0; p < ARC_PLAYERS; p++) {
+		ease((unsigned) p);
 		uint32_t* const b = &arcInput.player[p].buttons;
 		*b &= (*b & (ARC_UP | ARC_DOWN)) == (ARC_UP | ARC_DOWN) ? ~(uint32_t) (ARC_UP | ARC_DOWN) : ~0u;
 		*b &= (*b & (ARC_LEFT | ARC_RIGHT)) == (ARC_LEFT | ARC_RIGHT) ? ~(uint32_t) (ARC_LEFT | ARC_RIGHT) : ~0u;
 		turns[p] += (uint32_t) arcInput.player[p].turn;
+		inMame[p] = in[p];
 		in[p] ^= *b & ~before[p];
 		closed(since.player[p], SWITCHES_A_PLAYER, *b, before[p]);
 		before[p] = *b;

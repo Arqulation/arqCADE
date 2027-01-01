@@ -924,7 +924,7 @@ static void readInput(void) {
 			unsigned const trigger = i ? RETRO_DEVICE_ID_JOYPAD_R2 : RETRO_DEVICE_ID_JOYPAD_L2;
 			to->trigger[i] = input_state_cb(p, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_BUTTON, trigger);
 			if (!to->trigger[i] && input_state_cb(p, RETRO_DEVICE_JOYPAD, 0, trigger)) {
-				to->trigger[i] = 32767;  // (a trigger that is only a button)
+				to->pressed |= (uint8_t) (1u << i);  // (a trigger that is only a button)
 			}
 		}
 	}

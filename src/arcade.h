@@ -53,6 +53,7 @@ struct ArcPlayer {
 	int16_t mouse[2];      // how far a mouse moved since the last frame, right and down are more
 	int16_t stick[2][2];   // the left and the right analog stick, across and down, -32768 to 32767
 	int16_t trigger[2];    // the left and the right analog trigger, 0 to 32767
+	uint8_t pressed;       // a bit for each of them that is only a button, held: it goes down over a few frames, as a foot would
 	int16_t aim[2];        // where a gun points in the picture, across and down, -32767 to 32767; how much further than before unless `aimed`
 	bool aimed;
 };

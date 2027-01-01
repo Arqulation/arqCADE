@@ -32,7 +32,7 @@
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
 //                   select, b1 to b10, with a colon and the player after them if not the first (b1:2), service,
 //                   service2 to service4 (those that have names), test, turn=n for a dial, lx=n ly=n rx=n ry=n for the sticks (-32768 to 32767), lt=n rt=n for the
-//                   triggers, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
+//                   triggers, l2 r2 for triggers that are only buttons, gx=n gy=n for where a gun points (-32767 to 32767 over the picture; it stays there), and
 //                   key=n for a mahjong panel's key (sets.h), joined by +; reset: the machine starts again before the frame `from`,
 //                   with what its battery keeps; dip=NAME/SETTING: a DIP switch by its names, with _ for each space, from the start
 //                   whatever the frames say
@@ -53,6 +53,7 @@ struct Press {
 	uint32_t buttons[ARC_PLAYERS];
 	int16_t turn[ARC_PLAYERS];
 	int16_t stick[ARC_PLAYERS][4], trigger[ARC_PLAYERS][2], aim[ARC_PLAYERS][2];
+	uint8_t pressed[ARC_PLAYERS];
 	bool aimed[ARC_PLAYERS];
 	uint32_t keys;
 	uint8_t service;
@@ -114,6 +115,8 @@ static bool parsePress(char* text) {
 			p->service |= key[7] ? 1u << (key[7] - '1') : 1;
 		} else if (!strcmp(key, "test")) {
 			p->test = true;
+		} else if (!strcmp(key, "l2") || !strcmp(key, "r2")) {
+			p->pressed[player] |= key[0] == 'r' ? 2 : 1;
 		} else if (!strncmp(key, "dip=", 4) && switchedCount < 16) {
 			switched[switchedCount++] = key + 4;
 		} else if (!strcmp(key, "reset")) {
@@ -168,6 +171,7 @@ static void play(long frame) {
 					arcInput.player[k].stick[i / 2][i % 2] = p->stick[k][i] ? p->stick[k][i] : arcInput.player[k].stick[i / 2][i % 2];
 				}
 				arcInput.player[k].trigger[0] |= p->trigger[k][0], arcInput.player[k].trigger[1] |= p->trigger[k][1];
+				arcInput.player[k].pressed |= p->pressed[k];
 				if (p->aimed[k]) {
 					memcpy(arcInput.player[k].aim, p->aim[k], sizeof(p->aim[k]));
 					arcInput.player[k].aimed = true;
