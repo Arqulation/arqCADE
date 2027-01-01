@@ -184,6 +184,11 @@ BOARDS = {
 			**dict.fromkeys(["xevious", "battles"], [0x7800, 0x8000, 0x9000, 0xA000, 0xB000, 0xB800, 0xC000, 0xC800]),
 		},
 	},
+	"polepos": {
+		"size": "256x224",
+		"watch": [("kept", 0x800), ("sprites", 0x1000), ("road", 0x800), ("letters", 0x800), ("land", 0x1000), ("sound RAM", 0x3C0)],
+		"places": [0x3000, ":sprite16_memory", ":road16_memory", ":alpha16_memory", ":view16_memory", 0x8000],
+	},
 	"mappy": {
 		"size": "288x224",
 		"watch": [("RAM", 0x2800), ("shared", 0x400)],

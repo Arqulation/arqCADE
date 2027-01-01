@@ -426,6 +426,16 @@ src/classic/phoenix.c:
   src/mame/phoenix/safarir.cpp                  Copyright Zsolt Vasvari
 src/classic/phoenixsound.c:
   src/mame/phoenix/phoenix_a.cpp                Copyright Juergen Buchmueller, Derrick Renaud
+src/classic/polepos.c and src/classic/polepos.h:
+  src/mame/namco/polepos.cpp                    Copyright Ernesto Corvi, Juergen Buchmueller, Alex Pasadyn, Aaron Giles, Nicola Salmoria
+  src/mame/namco/polepos_v.cpp                  Copyright Ernesto Corvi, Juergen Buchmueller, Alex Pasadyn, Aaron Giles, Nicola Salmoria
+  src/mame/namco/polepos_a.cpp                  Copyright Derrick Renaud
+  src/devices/sound/namco.cpp                   Copyright Nicola Salmoria, Aaron Giles
+src/classic/polepossound.c:
+  src/mame/namco/polepos_a.cpp                  Copyright Derrick Renaud
+  src/devices/sound/namco.cpp                   Copyright Nicola Salmoria, Aaron Giles
+src/classic/poleposvideo.c:
+  src/mame/namco/polepos_v.cpp                  Copyright Ernesto Corvi, Juergen Buchmueller, Alex Pasadyn, Aaron Giles, Nicola Salmoria
 src/classic/popeye.c:
   src/mame/nintendo/popeye.cpp                  Copyright smf, Nicola Salmoria, Couriersud
   src/mame/nintendo/popeye_v.cpp                Copyright smf, Nicola Salmoria, Couriersud
@@ -1822,6 +1832,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/namco/rallyx.cpp                     Copyright Nicola Salmoria
   src/mame/namco/warpwarp.cpp                   Copyright Chris Hardy
   src/mame/namco/galaga.cpp                     Copyright Nicola Salmoria
+  src/mame/namco/polepos.cpp                    Copyright Ernesto Corvi, Juergen Buchmueller, Alex Pasadyn, Aaron Giles, Nicola Salmoria
   src/mame/namco/mappy.cpp                      Copyright Nicola Salmoria
   src/mame/namco/gaplus.cpp                     Copyright Manuel Abadia, Ernesto Corvi, Nicola Salmoria
   src/mame/namco/toypop.cpp                     Copyright Angelo Salese
@@ -2845,6 +2856,16 @@ src/ymz770.c and src/ymz770.h:
 src/z180.c and src/z180.h:
   src/devices/cpu/z180/z180.cpp                 Copyright Juergen Buchmueller
   src/devices/cpu/z180/hd647180x.cpp            Copyright AJR
+src/z8002.c and src/z8002.h:
+  src/devices/cpu/z8000/z8000.cpp               Copyright Juergen Buchmueller, Ernesto Corvi
+  src/devices/cpu/z8000/z8000.h                 Copyright Juergen Buchmueller, Ernesto Corvi
+  src/devices/cpu/z8000/z8000cpu.h              Copyright Juergen Buchmueller, Ernesto Corvi
+src/z8002dab.inc:
+  src/devices/cpu/z8000/z8000dab.h              Copyright Juergen Buchmueller, Ernesto Corvi
+src/z8002ops.inc:
+  src/devices/cpu/z8000/z8000ops.hxx            Copyright Juergen Buchmueller, Ernesto Corvi
+src/z8002table.inc:
+  src/devices/cpu/z8000/z8000tbl.hxx            Copyright Juergen Buchmueller, Ernesto Corvi
 src/z80ctc.c and src/z80ctc.h:
   src/devices/machine/z80ctc.cpp                Copyright Wilbert Pol
 src/z80dma.c and src/z80dma.h:
