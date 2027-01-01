@@ -642,7 +642,10 @@ static void stateLoaded(void) {
 
 // The PROM as it is; two of its lines count. A copy has none, and gets the order that MAME has for it.
 static void picksLoad(const struct ArcMemory* prom) {
-	bool const good = prom && prom->size >= 0x200;
+	bool good = false;                  // (a copy without the PROM has a region of FFs for it)
+	for (unsigned i = 0; prom && prom->size >= 0x200 && i < 0x200; i++) {
+		good |= prom->data[i] != 0xFF;
+	}
 	for (unsigned code = 0; code < 16; code++) {
 		for (unsigned i = 0; i < 32; i++) {
 			bool const low = i & 1, body = i & 0x10;
