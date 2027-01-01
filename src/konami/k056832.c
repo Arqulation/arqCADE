@@ -203,12 +203,20 @@ static const struct K056832Known* cellAt(struct K056832Reader* r, unsigned page,
 		cell->dots = tiles->dots + (size_t) (tile % tiles->count) * TILE + (r->isLines ? column % 8 * 8 : 0);
 		cell->color = (uint16_t) (c.color * 16), cell->kind = c.kind;
 		cell->turnX = c.turns & 1 && !r->isLines ? 7 : 0, cell->turnY = c.turns & 2 && !r->isLines ? 7 : 0;
+		uint64_t rows[TILE / 8], any = 0;
+		size_t const size = r->isLines ? 8 : TILE;
+		memcpy(rows, cell->dots, size);
+		for (size_t i = 0; i < size / 8; i++) {
+			any |= rows[i];
+		}
+		cell->blank = !any && !r->solid;
 		row->known |= (uint64_t) 1 << column;
 	}
 	return cell;
 }
 
-void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds) {
+bool k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds) {
+	bool any = false;
 	int const line = (r->turnY ? 2 * r->top + r->height - 1 - y : y) + r->down;
 	unsigned const across = r->columns * WIDTH, high = r->rows * HEIGHT, at = around(line, high);
 	// (MAME finds a turned map's page as if the picture's middle were always at line 128.)
@@ -227,8 +235,13 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 			continue;
 		}
 		const struct K056832Known* const cell = cellAt(r, page, at % HEIGHT, x % WIDTH / 8);
-		Dots const pens = dotsTurned(cell->dots + (r->isLines ? 0 : ((at & 7) ^ cell->turnY) * 8), cell->turnX), dot = pens + cell->color;
-		dotsStore(room + 8 * i, r->solid ? dot : dotsPick((Dots) (pens != 0), dot, (Dots) { 0 } + (uint16_t) ARC_CLEAR));
+		if (cell->blank) {
+			dotsStore(room + 8 * i, (Dots) { 0 } + (uint16_t) ARC_CLEAR);
+		} else {
+			any = true;
+			Dots const pens = dotsTurned(cell->dots + (r->isLines ? 0 : ((at & 7) ^ cell->turnY) * 8), cell->turnX), dot = pens + cell->color;
+			dotsStore(room + 8 * i, r->solid ? dot : dotsPick((Dots) (pens != 0), dot, (Dots) { 0 } + (uint16_t) ARC_CLEAR));
+		}
 		if (kinds) {
 			int const from = 8 * (int) i - (int) first;
 			if (from >= 0 && from + 8 <= r->width) {
@@ -240,6 +253,9 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 			memset(kinds + (r->turnX ? r->width - end : start), cell->kind, (size_t) (end - start));
 		}
 	}
+	if (!any) {
+		return false;
+	}
 	if (r->turnX) {
 		for (int i = 0; i < r->width; i++) {
 			dots[i] = room[first + (unsigned) (r->width - 1 - i)];
@@ -247,6 +263,7 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 	} else {
 		memcpy(dots, room + first, (size_t) r->width * sizeof(*dots));
 	}
+	return true;
 }
 
 static void draw(const struct K056832* k, const struct K056832Wiring* w, struct KonamiPicture* p, unsigned layer, unsigned kinds, uint8_t mark, bool mixed) {
@@ -259,7 +276,9 @@ static void draw(const struct K056832* k, const struct K056832Wiring* w, struct 
 		size_t const first = (size_t) line * (size_t) p->width;
 		uint16_t* const to = p->dots + first;
 		uint8_t* const marks = p->marks + first;
-		k056832Line(&r, p->top + line, dots, kind);
+		if (!k056832Line(&r, p->top + line, dots, kind)) {
+			continue;
+		}
 		int x = 0;
 		for (; x + 8 <= p->width; x += 8) {
 			Dots dot = dotsLoad(dots + x);

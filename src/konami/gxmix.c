@@ -179,7 +179,7 @@ static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct Konam
 	k056832Begin(&reader, c->maps, c->mapsWiring, p, map);
 	for (int line = p->from; line < p->to; line++) {
 		uint32_t* const to = arcPicture + (size_t) line * (size_t) p->width;
-		k056832Line(&reader, p->top + line, dots, kinds);
+		bool const any = k056832Line(&reader, p->top + line, dots, kinds);
 		for (int x = p->width - 1; x >= 0; x--) {              // (the last one that has a kind counts)
 			uint64_t eight = 0;
 			if (x >= 7 && (memcpy(&eight, kinds + x - 7, sizeof(eight)), !eight)) {
@@ -189,7 +189,7 @@ static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct Konam
 				break;
 			}
 		}
-		for (int x = 0; x < p->width; x++) {
+		for (int x = 0; any && x < p->width; x++) {
 			uint64_t two[2];
 			if (x + 8 <= p->width && (memcpy(two, dots + x, sizeof(two)), (two[0] & two[1]) == UINT64_MAX)) {
 				_Static_assert(ARC_CLEAR == 0xFFFF, "eight clear dots are all ones");

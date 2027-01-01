@@ -74,12 +74,14 @@ struct K056832Reader {
 			const uint8_t* dots;
 			uint16_t color;
 			uint8_t kind, turnX, turnY;
+			bool blank;                           // all its dots are clear
 		} cells[64];
 	} row[2];
 };
 void k056832Begin(struct K056832Reader* r, const struct K056832* k, const struct K056832Wiring* w, const struct KonamiPicture* p, unsigned layer);
-// The colors' numbers of what is seen of a line, ARC_CLEAR where nothing is; and each dot's kind, if anybody wants it
-void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds);
+// The colors' numbers of what is seen of a line, ARC_CLEAR where nothing is; and each dot's kind, if anybody wants it.
+// False: nothing is, and the dots aren't written
+bool k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds);
 
 // All of a map, or its tiles of some kinds (a bit each), and their dots of 0 as well if K056832_SOLID is with them. Mixed: what is beneath shines
 // through (KONAMI_MIXED).
