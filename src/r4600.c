@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <string.h>
+#undef OVERFLOW  // Apple's math.h has a macro of that name
 
 enum { INDEX, RANDOM, LOW0, LOW1, CONTEXT, PAGE_MASK, WIRED, BAD_ADDRESS = 8, COUNT, HIGH, COMPARE, STATUS, CAUSE, EPC, ID, CONFIG, LINKED, ERROR_EPC = 30 };
 enum { SR_IE = 1, SR_EXL = 2, SR_ERL = 4, SR_IRQS = 0xFF00, SR_BEV = 1 << 22, SR_FR = 1 << 26, SR_CU1 = 1 << 29 };
