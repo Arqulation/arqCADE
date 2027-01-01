@@ -217,6 +217,9 @@ void k056832Line(struct K056832Reader* r, int y, uint16_t* dots, uint8_t* kinds)
 	uint16_t room[WIDEST + 16];                           // whole tiles, from the left or, if it is turned, from the right
 	unsigned const first = x & 7, tiles = (first + (unsigned) r->width + 7) >> 3;
 	x &= ~7u;
+	if (kinds) {
+		memset(kinds, 0, (size_t) r->width);              // (where the map has no page, nothing else writes them)
+	}
 	for (unsigned i = 0; i < tiles; i++, x = x + 8 == across ? 0 : x + 8) {
 		unsigned const page = pageAt(r->chip, r->layer, row, x / WIDTH);
 		if (!r->has[page] || (r->isLines && !r->wiring->lines)) {
