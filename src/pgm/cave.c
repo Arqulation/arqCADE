@@ -29,7 +29,7 @@
 
 enum {
 	BASE_HERTZ = 16000000, TICKS_US = BASE_HERTZ / 1000000, FRAME_US = 17376, TICKS_FRAME = FRAME_US * TICKS_US,  // 271.5 lines of 64 us
-	BLANK_US = 2000, HOPPER_US = 200000, DOG_US = 3000000, SPIN = 800,
+	BLANK_US = 2000, HOPPER_US = 200000, DOG_US = 3000000, AGAIN_US = 1000, SPIN = 800,
 	HIGH = 240, WIDTH_MOST = 384, COLORS = 0x8000, LAYERS = 4, SPARE = 0xC000, ODD = 4, AREAS = 28,
 };
 #define NEVER INT64_MAX
@@ -80,6 +80,7 @@ struct Machine {
 	bool second;                  // another interrupt at the blank's end
 	bool link;                    // the sound side is at the 013's registers
 	bool dog;                     // a watchdog, that is started with the board
+	bool again;                   // a circuit starts the 68000 a second time, soon after the first
 	bool battery;                 // the work RAM is kept
 	bool bets;                    // three buttons bet by pressing two of the panel's switches
 	uint8_t level;
@@ -179,7 +180,7 @@ static const struct Machine machines[] = {
 	{ SPRITES, 0, 0x500000, 0x50FFFF }, { ODD_WORD, 2, 0x510000, 0x510001 }, { PORT, 0, 0x600000, 0x600001 }, { PORT, 1, 0x600002, 0x600003 }, \
 	{ SETTINGS_BANK, 0, 0x700000, 0x700001 }, { LAYER, 0, 0x800000, 0x807FFF }, { LAYER, 1, 0x880000, 0x887FFF }, { LAYER, 2, 0x900000, 0x907FFF }, \
 	{ ODD_WORD, 3, 0x908000, 0x908001 }, { REGS, 0, 0xA00000, 0xA00005 }, { REGS, 1, 0xA80000, 0xA80005 }, { REGS, 2, 0xB00000, 0xB00005 }, { VIDEO, 0, 0xB80000, 0xB8007F }
-#define MACHINE_SAILORMN .hertz = 16000000, .sound = CAVE_SAILORMN, .level = 1, .outPort = 1, .outBit = 0x800, .link = true, .wide = 321, .left = 1, .width = 320, \
+#define MACHINE_SAILORMN .hertz = 16000000, .again = true, .sound = CAVE_SAILORMN, .level = 1, .outPort = 1, .outBit = 0x800, .link = true, .wide = 321, .left = 1, .width = 320, \
 	.height = 240, .colors = 0x2000, .background = 0x7F0, .spriteEach = 16, .layer = { { FOUR, 0x400 }, { FOUR, 0x800 }, { SIX_SPLIT, 0xC00 } }
 	{ "sailormn", MACHINE_SAILORMN, .ahead = 2000, .lines = LINES_SAILORMN, .places = { PLACES_SAILORMN } },
 	{ "agallet", MACHINE_SAILORMN, .ahead = 100, .places = { PLACES_SAILORMN } },
@@ -832,7 +833,7 @@ static void power(void) {
 	eepromPower(&lasting.eeprom, true);
 	clocksSet();
 	board.blankEnd = board.hopperNext = NEVER;
-	board.dogBites = m->dog ? (int64_t) DOG_US * TICKS_US : NEVER;
+	board.dogBites = m->dog ? (int64_t) DOG_US * TICKS_US : m->again ? (int64_t) AGAIN_US * TICKS_US : NEVER;
 	ymz280bPower(&board.ymz);
 	arcStreamSet(&ymz, 1.0, 1.0, YMZ280B_GAIN);
 	if (m->sound != CAVE_YMZ280B) {
@@ -893,7 +894,10 @@ static void frame(void) {
 			board.asks |= m->second ? ASKS_SECOND : 0;
 			interrupts();
 		}
-		if (runsTo >= board.dogBites) {
+		if (runsTo >= board.dogBites && m->again) {             // (agalleta and its kin write a mark and wait for it. When it comes is MAME's guess)
+			board.dogBites = NEVER;
+			arc68kReset(&board.cpu, &bus);
+		} else if (runsTo >= board.dogBites) {
 			reset();
 		}
 		if (runsTo >= ymzNext) {
