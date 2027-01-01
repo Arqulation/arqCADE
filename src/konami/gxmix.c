@@ -322,9 +322,16 @@ static void spritesAdd(const struct GxChips* c, struct GxSprite* seen, const boo
 	const uint16_t* const list = c->spritesWiring->list ? c->spritesWiring->list : c->sprites->ram;
 	const uint8_t* const r = c->chooser->registers;
 	unsigned const options = c->sprites->options[OPTIONS];
+	uint32_t least = 0;
+	if (c->shadowsAbove) {
+		static uint8_t const numbers[MAPS] = { K055555_NUMBER_A, K055555_NUMBER_B, K055555_NUMBER_C, K055555_NUMBER_D };
+		for (unsigned i = 0; i < MAPS; i++) {
+			least = !(r[K055555_SHADOWS_ON] >> i & 1) && r[numbers[i]] > least ? r[numbers[i]] : least;
+		}
+	}
 	for (unsigned i = 0; i < SPRITES; i++) {
 		const uint16_t* const words = &list[i * WORDS];
-		if (!(words[0] & 0x8000)) {
+		if (!(words[0] & 0x8000) || (c->fewer && arcMameLike && (words[6] & 0x3000 || words[6] == 0x0800))) {
 			continue;
 		}
 		struct GxSprite* const s = &seen[i];
@@ -338,7 +345,7 @@ static void spritesAdd(const struct GxChips* c, struct GxSprite* seen, const boo
 			unsigned const which = s->shadow ? SHADOWS : 0;
 			if (s->shadow || (on[0] && !s->bare)) {
 				uint32_t const number = s->shadow || options & OWN_NUMBER ? s->number : r[K055555_SHADOW_NUMBER];
-				itemAdd(number << 24 | place | SHADOW_ALL << 4 | which, LAYERS + 1, -1, i, SHADOW_ALL, which);
+				itemAdd((number < least ? least : number) << 24 | place | SHADOW_ALL << 4 | which, LAYERS + 1, -1, i, SHADOW_ALL, which);
 			}
 			continue;
 		}
@@ -346,7 +353,7 @@ static void spritesAdd(const struct GxChips* c, struct GxSprite* seen, const boo
 		itemAdd((uint32_t) s->number << 24 | place | (uint32_t) how << 4, LAYERS + 1, -1, i, how, 0);
 		if (code && on[code - 1] && !s->bare) {
 			uint32_t const number = options & OWN_NUMBER ? s->number : r[K055555_SHADOW_NUMBER + code - 1];
-			itemAdd(number << 24 | place | SHADOW_LAST << 4 | (code - 1), LAYERS + 1, -1, i, SHADOW_LAST, code - 1);
+			itemAdd((number < least ? least : number) << 24 | place | SHADOW_LAST << 4 | (code - 1), LAYERS + 1, -1, i, SHADOW_LAST, code - 1);
 		}
 	}
 }
@@ -366,14 +373,28 @@ static void shadowsFind(struct GxMix* m, const struct GxChips* c, struct K054338
 	shadows[SHADOWS] = (struct K054338Shadow) { .add = { BLACKER, BLACKER, BLACKER } };
 }
 
+// The color behind everything: the 054338's, or from the colors, where the 055555 says: one for all, for each line, or for each column
+static void behindAll(const struct GxMix* m, const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors) {
+	enum { RUNS = 2, ACROSS = 1, BLOCK = 512 };
+	const uint8_t* const r = c->chooser->registers;
+	uint32_t const one = k054338Behind(c->mixer);
+	unsigned const way = r[K055555_BEHIND_COLORS + 1];
+	uint32_t* to = arcPicture + (size_t) p->from * (size_t) p->width;
+	const uint32_t* const from = c->runs && arcMameLike ? brightColors(c, colors, m->bright) : colors;
+	for (int y = p->from; y < p->to; y++) {
+		for (int x = 0; x < p->width; x++) {
+			unsigned const n = !(way & RUNS) ? 0 : way & ACROSS ? c->runsLeft + (unsigned) x : c->runsTop + (unsigned) y;
+			*to++ = c->runs ? from[(r[K055555_BEHIND_COLORS] * BLOCK + n) & (c->colors - 1)] : one;
+		}
+	}
+}
+
 void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors) {
 	static struct GxSprite seen[SPRITES];
 	const uint8_t* const r = c->chooser->registers;
 	size_t const first = (size_t) p->from * (size_t) p->width, count = (size_t) (p->to - p->from) * (size_t) p->width;
-	uint32_t const behind = k054338Behind(c->mixer);
-	for (size_t i = first; i < first + count; i++) {
-		arcPicture[i] = behind;
-	}
+	tableCount = 0;
+	behindAll(m, c, p, colors);
 	if (!r[K055555_SOURCES] || !(c->mixer->registers[K054338_CONTROL] & K054338_ON) || first + count > sizeof(deep)) {
 		return;
 	}
@@ -391,7 +412,6 @@ void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture*
 	// The sprites and SUB1 have two bits each in a register of their own. (viostorm's program darkens them so together with the maps. In MAME they
 	// are as bright as the map that was drawn last, maybe in the picture before.)
 	unsigned const asked = m->kind, others = r[K055555_OTHER_BRIGHT] & r[K055555_OTHER_BRIGHT_ALWAYS];
-	tableCount = 0;
 	const uint32_t* forSprites = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others & 3));
 	const uint32_t* forFirst = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others >> 2 & 3));
 	for (unsigned i = 0; i < itemCount; i++) {
