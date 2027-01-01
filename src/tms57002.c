@@ -27,6 +27,8 @@ enum {  // sti
 #define BOTTOM (-TOP - 1)
 #define SIGN INT64_C(0x8000000000000)
 
+static bool isNew = true;  // a program may have changed since it was last worked out ahead (planned())
+
 static inline int64_t left(int64_t value, unsigned by) {
 	return (int64_t) ((uint64_t) value << by);
 }
@@ -36,6 +38,7 @@ static inline int64_t left(int64_t value, unsigned by) {
 void tms57002Power(struct Tms57002* p) {
 	memset(p, 0, sizeof(*p));
 	p->sti = IDLE;
+	isNew = true;
 }
 
 static void reset(struct Tms57002* p) {
@@ -91,6 +94,7 @@ void tms57002Write(struct Tms57002* p, uint8_t data) {
 				p->sti = (p->sti & ~(uint32_t) LOADS) | LOADS_PROGRAM;
 			} else {
 				p->program[p->pc++] = value;
+				isNew = true;
 			}
 		}
 		break;
@@ -479,6 +483,236 @@ static void run(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned ste
 	}
 }
 
+// --- The same, worked out ahead ---
+
+// A program runs from its start for each sample, and as long as it neither jumps nor repeats, where each instruction finds its coefficient and its
+// word, the modes it has, and when the memory outside is done are always the same. So they are worked out once, as a list of what is left to do; what
+// the list can't hold, run() goes on with from there. The last instruction is always left to run(), which then leaves everything as it would have.
+
+enum Kind {
+	DONE, SMHD, SMHC, SLMH, SLML, SRBD, DIS, DOMH,
+	MPY, MAC, MPYU, MACU, ZMAC, LMHD, LMHC, WRE, RDE, WRITTEN, READ
+};
+struct Planned {
+	uint8_t kind, c, d;
+	uint8_t bank;     // the word's: 0 for d0, 1 for d1
+	uint8_t up, down; // the sum's shifts, or the product's
+	uint8_t half;     // the coefficient's part
+	uint8_t which;    // the sum going out: how it is shifted and rounded (bits 0-4), whether it is limited, and whether it is as the last instruction found it; or the port
+};
+enum { OUT_SAVED = 0x80, OUT_LIMITED = 0x40, MODES = 0xFFFFFF & ~(AOV | MOV), PLANNED = 256 * 4 + 1 };
+
+static struct Plan {     // the last program's: not part of the state
+	const struct Tms57002* of;
+	uint32_t st0, st1, program[256];
+	unsigned steps, count;      // the instructions it has
+	uint32_t st1After;
+	uint8_t ca, id;
+	bool isSaved;
+	struct Planned list[PLANNED];
+} plan;
+
+static unsigned memorySteps(uint32_t st0) {
+	return (st0 & WORD ? 3 : 2) << !(st0 & SEL);
+}
+
+static void planMake(const struct Tms57002* p, unsigned steps) {
+	static uint8_t const sumUp[4] = { 0, 2, 4, 0 }, sumDown[4] = { 0, 0, 0, 16 };
+	struct Tms57002 at = { .st1 = p->st1 & MODES };  // only ca, id and the modes are used
+	struct Planned* to = plan.list;
+	unsigned count = 0, busy = 0;
+	bool isSaved = true, isReading = false;
+	struct { struct Planned* to; unsigned count; uint32_t st1; uint8_t ca, id; bool isSaved; } sure = { to, 0, at.st1, 0, 0, true };
+	for (; count + 1 < steps && count < 255; count++) {
+		if (!busy) {  // (never stop while the memory is at work)
+			sure.to = to, sure.count = count, sure.st1 = at.st1, sure.ca = at.ca, sure.id = at.id, sure.isSaved = isSaved;
+		}
+		uint32_t const opcode = p->program[count];
+		unsigned const move = opcode >> 11 & 0x7F, calculation = opcode >> 18;
+		if (busy && !--busy) {
+			*to++ = (struct Planned) { .kind = isReading ? READ : WRITTEN };
+		}
+		if (calculation == 0x3F) {
+			if (move == 0x18) {
+				at.ca = (uint8_t) opcode;
+			} else if (move == 0x20) {
+				at.id = (uint8_t) opcode;
+			} else {
+				break;
+			}
+			isSaved = false;
+			continue;
+		}
+		struct Step s = { .opcode = opcode };
+		struct Planned one = { .bank = at.st1 & DBP ? 1 : 0, .half = at.st1 >> CRM & 3 };
+		struct Step unused = s;
+		one.c = (uint8_t) atC(&at, &unused);
+		one.d = !(opcode & 0x400) && (opcode & 0x100) ? (uint8_t) opcode : at.id;
+		struct Planned before = one, then = one;
+		before.which = (uint8_t) ((at.st1 >> SFMO & 3) << 3 | (at.st1 >> RND & 7) | (isSaved ? OUT_SAVED : 0) | (at.st1 & MOVM ? OUT_LIMITED : 0));
+		switch (move) {
+		case 0x03: before.kind = SMHD; atD(&at, &s); break;
+		case 0x05: before.kind = SMHC; atC(&at, &s); break;
+		case 0x06: before.kind = SLMH; atD(&at, &s); break;
+		case 0x07: before.kind = SLML; atD(&at, &s); break;
+		case 0x0F: before.kind = SRBD; atD(&at, &s); break;
+		case 0x10: case 0x11: case 0x12: case 0x13: before.kind = DIS; before.which = move & 3; atD(&at, &s); break;
+		case 0x20: case 0x21: case 0x22: case 0x23: before.kind = DOMH; before.d = move & 3; break;
+		case 0x01: case 0x02: case 0x08: case 0x09: case 0x31: case 0x38: case 0x3A: goto end;
+		default: break;
+		}
+		unsigned const sumAt = at.st1 >> SFMA & 3;
+		bool isNext = false;  // the sum from before it is what the next one sends out
+		then.up = sumUp[sumAt], then.down = sumDown[sumAt];
+		switch (calculation) {
+		case 0x00: break;
+		case 0x21: then.kind = MPY; isNext = true; break;
+		case 0x24: then.kind = MAC; isNext = true; break;
+		case 0x28: then.kind = MPYU; isNext = true; break;
+		case 0x29: then.kind = MACU; isNext = true; break;
+		case 0x30: then.kind = ZMAC; break;
+		case 0x31: then.kind = LMHD; atD(&at, &s); break;
+		case 0x33: then.kind = LMHC; atC(&at, &s); break;
+		case 0x38: atD(&at, &s); then.kind = WRE; break;
+		case 0x39: then.kind = RDE; break;
+		default: goto end;
+		}
+		if (isNext) {
+			atD(&at, &s), atC(&at, &s);
+		}
+		if (calculation == 0x38 || calculation == 0x39) {
+			atC(&at, &s);
+			if (busy) {
+				then.kind = DONE;
+			} else {
+				busy = memorySteps(p->st0);
+				isReading = calculation == 0x39;
+			}
+		}
+		if (before.kind != DONE) {
+			*to++ = before;
+		}
+		if (then.kind != DONE) {
+			*to++ = then;
+		}
+		isSaved = isNext;
+		modesAfter(&at, move);
+		at.ca = (uint8_t) (at.ca + s.nextC);
+		at.id = (uint8_t) (at.id + s.nextD);
+	}
+end:
+	if (!busy && (count + 1 >= steps || count >= 255)) {
+		sure.to = to, sure.count = count, sure.st1 = at.st1, sure.ca = at.ca, sure.id = at.id, sure.isSaved = isSaved;
+	}
+	sure.to->kind = DONE;
+	plan.count = sure.count, plan.st1After = sure.st1, plan.ca = sure.ca, plan.id = sure.id, plan.isSaved = sure.isSaved;
+	plan.st0 = p->st0, plan.st1 = p->st1 & MODES, plan.steps = steps;
+	memcpy(plan.program, p->program, sizeof(plan.program));
+}
+
+static inline uint32_t coefficient(const struct Tms57002* p, const struct Planned* o) {
+	uint32_t const c = p->c[o->c];
+	return o->half == 1 ? c & 0xFFFF0000 : o->half == 2 ? c << 16 : c;
+}
+
+static inline uint32_t* wordAt(struct Tms57002* p, const struct Planned* o) {
+	return o->bank ? &p->d1[(o->d + p->ba1) & 0x1F] : &p->d0[(o->d + p->ba0) & 0xFF];
+}
+
+static inline int64_t goingOut(struct Tms57002* p, const struct Planned* o, int64_t macc, int64_t saved, bool isPlain) {  // getM()'s and getMPlain()'s
+	static struct { int64_t over, add, mask; uint8_t up, down; } const ways[32] = {
+#define WAY(SHIFT, BITS) { (SHIFT) < 3 ? (INT64_C(1) << 52) - (INT64_C(1) << (47 - 2 * ((SHIFT) & 3))) : 0, (BITS) ? INT64_C(1) << (47 - (BITS)) : 0, \
+	(BITS) ? -(INT64_C(1) << (48 - (BITS))) : -1, (SHIFT) < 3 ? 2 * (SHIFT) : 0, (SHIFT) < 3 ? 0 : 8 }
+#define WAYS(SHIFT) WAY(SHIFT, 0), WAY(SHIFT, 32), WAY(SHIFT, 24), WAY(SHIFT, 30), WAY(SHIFT, 16), WAY(SHIFT, 0), WAY(SHIFT, 0), WAY(SHIFT, 0)
+		WAYS(0), WAYS(1), WAYS(2), WAYS(3)
+#undef WAYS
+#undef WAY
+	};
+	int64_t m = o->which & OUT_SAVED ? saved : macc;
+	unsigned const way = o->which & 31;
+	int64_t const high = m & ways[way].over;
+	bool over = high && high != ways[way].over;
+	if (!isPlain) {
+		m = (int64_t) ((uint64_t) (left(m, ways[way].up) >> ways[way].down) + (uint64_t) ways[way].add) & ways[way].mask;
+		over |= isOver(m, 47);
+	}
+	if (over) {
+		p->st1 |= MOV;
+		if (o->which & OUT_LIMITED) {
+			return m & SIGN ? BOTTOM : TOP;
+		}
+	}
+	return m;
+}
+
+static void planRun(struct Tms57002* p, uint8_t* memory, uint32_t size) {
+	int64_t macc = p->macc, saved = p->maccWrite;
+	uint32_t creg = p->creg;
+	for (const struct Planned* o = plan.list;; o++) {
+		switch ((enum Kind) o->kind) {
+		case DONE:
+			p->macc = macc, p->maccWrite = plan.isSaved ? saved : macc, p->creg = creg;
+			p->st1 = (p->st1 & (AOV | MOV | ~(uint32_t) 0xFFFFFF)) | plan.st1After;
+			p->ca = plan.ca, p->id = plan.id, p->pc = (uint8_t) plan.count;
+			return;
+		case SMHD: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF; break;
+		case SMHC: p->c[o->c] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 16); break;
+		case SLMH: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 24) & 0xFFFF00; break;
+		case SLML: *wordAt(p, o) = (uint32_t) (goingOut(p, o, macc, saved, true) >> 8) & 0xFFFFFF; break;
+		case SRBD: *wordAt(p, o) = p->xrd; break;
+		case DIS: *wordAt(p, o) = p->in[o->which]; break;
+		case DOMH: p->out[o->d] = (uint32_t) (goingOut(p, o, macc, saved, false) >> 24) & 0xFFFFFF; break;
+		case MPY: saved = macc; creg = coefficient(p, o); macc = (int64_t) (int32_t) creg * signed24(*wordAt(p, o)) >> 7; break;
+		case MAC:
+			saved = macc; creg = coefficient(p, o);
+			macc = add(left(macc, o->up) >> o->down, (int64_t) (int32_t) creg * signed24(*wordAt(p, o)) >> 7);
+			break;
+		case MPYU: saved = macc; creg = coefficient(p, o); macc = (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7; break;
+		case MACU:
+			saved = macc; creg = coefficient(p, o);
+			macc = add(left(macc, o->up) >> o->down, (int64_t) (int32_t) creg * (int64_t) *wordAt(p, o) >> 7);
+			break;
+		case ZMAC: macc = 0; break;
+		case LMHD: macc = left((int32_t) (*wordAt(p, o) << 8), 16); break;
+		case LMHC: macc = left((int32_t) coefficient(p, o), 16); break;
+		case WRE: p->xwr = *wordAt(p, o); memoryStart(p, coefficient(p, o), WRITES); break;
+		case RDE: memoryStart(p, coefficient(p, o), READS); break;
+		case WRITTEN: case READ:
+			if ((p->st0 & (SEL | WORD)) == (SEL | WORD)) {  // three bytes
+				uint8_t* const m = &memory[p->xAddress & (size - 1)];
+				if (o->kind == READ) {
+					p->xrd = p->xrdNext = (p->xrdNext & 0xFF000000) | (uint32_t) m[0] << 16 | (uint32_t) m[1] << 8 | m[2];
+				} else {
+					m[0] = (uint8_t) (p->xwr >> 16), m[1] = (uint8_t) (p->xwr >> 8), m[2] = (uint8_t) p->xwr;
+				}
+				p->sti &= ~(uint32_t) (READS | WRITES);
+				p->xAddress = 0;
+			} else {
+				while (p->sti & (READS | WRITES)) {
+					memoryStep(p, memory, size);
+				}
+			}
+			break;
+		}
+	}
+}
+
+static unsigned planned(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned steps) {  // gives the instructions it has done
+	if (p->updateHead != p->updateTail || p->sti & (READS | WRITES | BRANCH | UPDATE) || p->repeats || p->repeatsNext) {
+		return 0;
+	}
+	bool const isSame = plan.st0 == p->st0 && plan.st1 == (p->st1 & MODES) && plan.steps == steps;
+	if (!isSame || ((isNew || plan.of != p) && memcmp(plan.program, p->program, sizeof(plan.program)) != 0)) {
+		planMake(p, steps);
+	}
+	plan.of = p;
+	isNew = false;
+	if (plan.count) {
+		planRun(p, memory, size);
+	}
+	return plan.count;
+}
+
 void tms57002Sample(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned steps, const int32_t in[4], int32_t out[4]) {
 	for (unsigned i = 0; i < 4; i++) {
 		out[i] = (int32_t) (p->out[i] << 8) >> 8;
@@ -495,7 +729,7 @@ void tms57002Sample(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned
 	p->xba = (p->xba - 1) & 0x7FFFF;
 	p->st1 &= ~(uint32_t) (AOV | MOV);
 	p->sti &= ~(uint32_t) IDLE;
-	run(p, memory, size, steps);
+	run(p, memory, size, steps - planned(p, memory, size, steps));
 }
 
 void tms57002Loaded(struct Tms57002* p) {
@@ -503,4 +737,5 @@ void tms57002Loaded(struct Tms57002* p) {
 	p->updateTail %= TMS57002_UPDATES;
 	p->hostAt &= 3;
 	p->held = p->held != 0;
+	isNew = true;
 }
