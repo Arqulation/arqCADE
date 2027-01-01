@@ -491,3 +491,18 @@ pbaction4 ours/maincpu:50b=169d mame/decrypted_opcodes:50b=3e mame/maincpu:50c=3
 starforce ours/maincpu:7eb=9695 mame/decrypted_opcodes:7eb=3e mame/maincpu:7ec=35 ours/maincpu:2331=16cc mame/decrypted_opcodes:2331=3e mame/maincpu:2332=44 ours/maincpu:2eae=9627 mame/decrypted_opcodes:2eae=3e mame/maincpu:2eaf=8f
 starforcb ours/maincpu:7da=9ebd mame/decrypted_opcodes:7da=3e mame/maincpu:7db=35 ours/maincpu:22ce=96ec mame/decrypted_opcodes:22ce=3e mame/maincpu:22cf=44 ours/maincpu:2e4b=9627 mame/decrypted_opcodes:2e4b=3e mame/maincpu:2e4c=8f
 starforca ours/maincpu:7da=36bd mame/decrypted_opcodes:7da=3e mame/maincpu:7db=35 ours/maincpu:22ce=3ee4 mame/decrypted_opcodes:22ce=3e mame/maincpu:22cf=44 ours/maincpu:2e4b=3607 mame/decrypted_opcodes:2e4b=3e mame/maincpu:2e4c=8f
+# Midway's MCR boards: LD A,R
+tron maincpu:6f0f=3e35
+tron2 maincpu:6f0f=3e35
+tron3 maincpu:6f0f=3e35
+tron4 maincpu:6f0f=3e35
+kick maincpu:54=3e35 maincpu:52a1=3e44
+kickman maincpu:5c=3e35 maincpu:2ca1=3e44
+kickc maincpu:54=3e35 maincpu:53a1=3e44
+crater maincpu:46f4=3e35
+demoderb maincpu:4799=3e35 maincpu:6b9a=3e44 maincpu:6dc1=3e8f maincpu:7ca3=3e06 maincpu:b7ad=3e59 maincpu:b7c5=3ef8 maincpu:b809=3e13 maincpu:b821=3ea2
+demoderbc maincpu:46ec=3e35 maincpu:65c2=3e44 maincpu:67e9=3e8f maincpu:769b=3e06 maincpu:9ffb=3e59 maincpu:a013=3ef8 maincpu:a057=3e13 maincpu:a06f=3ea2
+maxrpm maincpu:6af=3e35
+rampage maincpu:fb1=3e35
+rampage2 maincpu:f55=3e35
+powerdrv maincpu:281c=3e35 maincpu:71cc=3e44 maincpu:7b24=3e8f
