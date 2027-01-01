@@ -1132,6 +1132,11 @@ src/konami/gradius3.c:
   src/mame/konami/gradius3.cpp                  Copyright Nicola Salmoria
 src/konami/guards.c and src/konami/guards.h:
   src/mame/konami/konamigx_m.cpp                Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
+src/konami/gx.c:
+  src/mame/konami/konamigx.cpp                  Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
+  src/mame/konami/konamigx_v.cpp                Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
+  src/mame/konami/konamigx_m.cpp                Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
+  src/devices/sound/k056800.cpp                 Copyright Ville Linde
 src/konami/gxmix.c and src/konami/gxmix.h:
   src/mame/konami/konamigx_v.cpp                Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
   src/mame/konami/k053246_k053247_k055673.cpp   Copyright David Haywood
@@ -2157,6 +2162,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/konami/bishi.cpp                     Copyright R. Belmont
   src/mame/konami/lethal.cpp                    Copyright R. Belmont, Nicola Salmoria
   src/mame/konami/mystwarr.cpp                  Copyright R. Belmont, Phil Stroffolino, Acho A. Tang, Nicola Salmoria
+  src/mame/konami/konamigx.cpp                  Copyright R. Belmont, Acho A. Tang, Phil Stroffolino, Olivier Galibert
   src/mame/orca/marineb.cpp                     Copyright Zsolt Vasvari
   src/mame/orca/zodiack.cpp                     Copyright Zsolt Vasvari
   src/mame/orca/espial.cpp                      Copyright Brad Oliver

@@ -294,6 +294,11 @@ BOARDS = {
 			"gaiapols": [":gx_workram", ":palette", PAGES, ":k055673#m_ram", None, ":k053936_0_li16", ":k053936_0_ct16"],
 		},
 	},
+	"konamigx": {
+		"size": "288x224",
+		"watch": [("work RAM", 0x20000), ("sprites", 0x1000), ("colors", 0x8000), ("tile RAM", 0x20000)],
+		"places": [":workram", ":k055673#m_ram", ":palette", PAGES],
+	},
 	"marineb": {
 		"size": "256x224",
 		"watch": [("RAM", 0x800), ("numbers and sprites", 0x400), ("how and sprites", 0x400), ("list", 0x40)],

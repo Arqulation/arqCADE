@@ -270,7 +270,7 @@ def calls(text, macros):
 			sys.exit("mksets: something it can't read: " + text[at:until].strip())
 
 	# (What says something about a port without having anything to add, PORT_REVERSE for one, has no brackets.)
-	call = re.compile(r"\b(?:([A-Z][A-Z0-9_]*(?:_x\d+)?)\s*\(|(PORT_\w+))")
+	call = re.compile(r"\b(?:([A-Z_][A-Z0-9_]*(?:_x\d+)?)\s*\(|(PORT_\w+))")
 	for m in iter(lambda: call.search(text, at), None):
 		nothing_left(m.start())
 		if m.group(2):
