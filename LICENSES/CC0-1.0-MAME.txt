@@ -4,6 +4,9 @@ below, version 1.0. The list is made by tools/licenses.py from what each source 
 
 src/classic/konamifilter.c:
   src/mame/galaxian/nl_konami.cpp               Copyright Couriersud
+src/classic/mw8080netlists.c and src/classic/mw8080netlists.h:
+  src/mame/midw8080/nl_gunfight.cpp             Copyright Colin Douglas Howell
+  src/mame/midw8080/nl_280zzzap.cpp             Copyright Colin Douglas Howell
 src/misc/driblesound.c:
   src/mame/modelracing/nl_dribling.cpp          Copyright Enzo Lombardi
 src/sega/g80sound.c:

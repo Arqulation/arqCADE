@@ -2604,6 +2604,9 @@ src/tms5110.c:
   src/devices/machine/tms6100.cpp               Copyright hap, Couriersud
 src/tms5220.c and src/tms5220.h:
   src/devices/sound/tms5220.cpp                 Copyright Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
+src/tms57002.c and src/tms57002.h:
+  src/devices/cpu/tms57002/tms57002.cpp         Copyright Olivier Galibert
+  src/devices/cpu/tms57002/tms57kdec.cpp        Copyright Olivier Galibert
 src/toaplan/calc.c and src/toaplan/calc.h:
   src/mame/kaneko/kaneko_hit.cpp                Copyright Luca Elia, David Haywood, Stephane Humbert
 src/toaplan/calc3keys.h:
