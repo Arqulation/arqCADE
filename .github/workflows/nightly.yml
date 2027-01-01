@@ -1,5 +1,5 @@
-# Each night that main has changed, the libretro core (arq_cade), built by Arqulators' nightly workflow and published to the
-# pre-release tagged nightly, replacing the last. There is no standalone app yet.
+# Each night that main has changed, the libretro core (arq_cade) and the standalone app (AppImages and an APK), built by
+# Arqulators' nightly workflow and published to the pre-release tagged nightly, replacing the last.
 name: nightly
 
 on:
@@ -31,6 +31,8 @@ jobs:
     uses: Arqulation/Arqulators/.github/workflows/nightly.yml@main
     with:
       cores: arq_cade
-      app: false
+      app: true
       force: ${{ inputs.force || false }}
       publish: ${{ github.event_name == 'schedule' || inputs.publish }}
+    secrets:
+      keystore: ${{ secrets.APK_KEYSTORE }}

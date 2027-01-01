@@ -88,6 +88,19 @@ if(ANDROID)
 endif()
 target_link_options(arq_cade_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
 
+# arq_cade, the standalone app: Arqulators' (arqulators/app) with the core linked in, named by app.cmake.
+option(ARQ_CADE_APP "Build arq_cade, the standalone SDL2 app" OFF)
+if(ARQ_CADE_APP)
+	set(ARC_APP_SOURCES libretro/libretro.c libretro/picker.c libretro/scores.c app/hooks.c)
+	set(ARC_APP_LIBS arq_cade arqulators-libretro)
+	if(ARQ_CADE_NEOGEO)
+		list(APPEND ARC_APP_SOURCES libretro/both.c)
+		list(INSERT ARC_APP_LIBS 0 arq_neo_frontend arq_neo)
+	endif()
+	arqulators_app(arq_cade-app DESCRIPTOR ${CMAKE_CURRENT_SOURCE_DIR}/app.cmake
+		SOURCES ${ARC_APP_SOURCES} INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/libretro LIBS ${ARC_APP_LIBS})
+endif()
+
 enable_testing()
 add_executable(cpsvideotest tests/cpsvideotest.c)
 target_include_directories(cpsvideotest PRIVATE src/capcom)
