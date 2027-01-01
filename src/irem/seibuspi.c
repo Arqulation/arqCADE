@@ -927,7 +927,8 @@ static void power(void) {
 	board.late = arcMameLike;                    // (MAME's screens start at a blank that nobody is told of)
 	kept.flash[0][0] = has(CARTRIDGE) ? hw.flashFirst : kept.flash[0][0];      // or a flash with another country's byte would never start again
 	clocksSet();
-	ds2404Power(&board.calendar, (uint32_t) (arcTime() - FIRST_DAY));
+	int64_t const now = arcTime();
+	ds2404Power(&board.calendar, now > FIRST_DAY ? (uint32_t) (now - FIRST_DAY) : 0);  // (a device without a clock of its own may be in 1970)
 	eepromPower(&eeprom, EEPROM_WORDS);
 	arc386Power(&board.cpu);
 	arcZ80Power(&board.z80);
