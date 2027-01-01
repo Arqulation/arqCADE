@@ -19,6 +19,7 @@
 #else
 #include "../arqulators/emit/a64emit.h"
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3, W4, W12 = 12,  // scratch
@@ -593,6 +594,7 @@ bool es5510BackendInit(uint8_t** code) {
 }
 
 bool es5510BackendCompile(struct Block* b, const struct Step* step) {
+	codeMemWrite();
 	struct Ctx x = { .step = step, .mode = b->mode, .end = b->mode.end, .outs = b->mode.outs };
 	struct A64* const e = &x.hot;
 	unsigned const end = x.end;
@@ -657,12 +659,14 @@ bool es5510BackendCompile(struct Block* b, const struct Step* step) {
 	a64_add_x_imm(e, SP, SP, FRAME);
 	a64_ret(e);
 	if (x.hot.full || x.cold.full) {
+		codeMemRun();
 		return false;
 	}
 	__builtin___clear_cache((char*) b->hot, (char*) x.hot.p);
 	__builtin___clear_cache((char*) b->cold, (char*) x.cold.p);
 	void* const code = b->hot;
 	memcpy(&b->code, &code, sizeof(code));
+	codeMemRun();
 	return true;
 }
 

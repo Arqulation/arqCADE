@@ -19,6 +19,7 @@
 #else
 #include "../arqulators/emit/a64emit.h"
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3, W4,            // scratch; a call loses them
@@ -469,11 +470,14 @@ bool tms32010BackendInit(struct Jit* j, size_t size) {
 		return false;
 	}
 	j->start = j->code + STUBS, j->codeEnd = j->start + size;
+	codeMemWrite();
 	stubs(j);
+	codeMemRun();
 	return true;
 }
 
 void tms32010BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, unsigned count, bool careful) {
+	codeMemWrite();
 	struct Ctx x = { .j = j, .b = b, .careful = careful };
 	struct A64 *const e = &x.hot, *const c = &x.cold;
 	uint8_t *const hot = j->hot, *const cold = j->cold;
@@ -516,6 +520,7 @@ void tms32010BackendCompile(struct Jit* j, struct Block* b, const struct Inst* i
 	} else {
 		j->hot = BYTES(e->p), j->cold = BYTES(c->p);
 	}
+	codeMemRun();
 }
 
 void tms32010BackendLink(uint8_t* site, const void* to) {
