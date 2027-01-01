@@ -116,7 +116,7 @@ static void customOut(unsigned chip, unsigned port, uint8_t data) {
 	int64_t const dots = customs.chips[chip].cpu.clock * NAMCO_CYCLE / UNITS;
 	uint64_t const at = dots < 0 ? 0 : (uint64_t) dots;
 	if (hw.circuit && chip == hw.chips - 1) {                            // the 54XX is the last one, bosco's 52XX before it
-		arcDiscreteWrite(at, NAMCO_54XX_DATA + (int) port, data);
+		arcDiscreteWrite(at, NODE_RELATIVE(NAMCO_54XX_DATA, (int) port), data);
 	} else if (hw.speech && chip == hw.chips - 2) {
 		arcDiscreteWrite(at, NAMCO_52XX_DATA, data);
 	}                                                                    // (the 51XX's: lamps and coin counters)

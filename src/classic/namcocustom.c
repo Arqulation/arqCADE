@@ -77,6 +77,10 @@ static void fourOf(uint8_t data) {
 	}
 }
 
+static bool serialOf(void) {
+	return w.pulled;
+}
+
 // --- The chips ---
 
 void namcoFree(void) {
@@ -100,7 +104,7 @@ bool namcoLoad(const struct NamcoWiring* wiring, struct Namco* state, char* prob
 			return false;
 		}
 		wires[i] = (struct Mb88Bus) { .program = programs[i], .mask = (uint16_t) (files[w.kinds[i]].size - 1), .k = kOf, .in = inOf, .out = outOf, .o = allOf,
-			.p = fourOf };
+			.p = fourOf, .serial = w.kinds[i] == NAMCO_52XX ? serialOf : NULL };
 	}
 	return true;
 }

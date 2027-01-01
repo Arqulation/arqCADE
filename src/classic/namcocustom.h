@@ -43,6 +43,7 @@ struct NamcoWiring {
 	uint8_t (*in)(unsigned chip, unsigned port);  // what is on its ports R0 to R3 and K (NAMCO_K), where a board has that to say
 	void (*out)(unsigned chip, unsigned port, uint8_t data);  // the 51XX's lamps and counters, the 52XX's sample, and the 54XX's three (0 to 2)
 	uint8_t (*speech)(uint16_t address);
+	bool pulled;                               // the 52XX's serial line is at 5 V, and not at ground
 	void (*nmi)(unsigned bus, bool on);
 	struct Later* later;                       // where it puts what happens later, as NAMCO_LATER and up
 	int64_t hair;                              // MAME counts whole attoseconds: 1 where its processors come a hair before the beat, else 0
