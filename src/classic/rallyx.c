@@ -372,7 +372,7 @@ static void colorsLoad(const uint8_t* proms) {
 static void starsMake(void) {
 	uint32_t shift = 0;
 	for (unsigned at = 0; at < 256 * WIDTH; at++) {
-		shift = shift << 1 | ((~shift >> 17 ^ shift >> 5) & 1);
+		shift <<= 1, shift |= (~shift >> 17 ^ shift >> 5) & 1;  // (the bits after the shift)
 		uint8_t const color = (uint8_t) (~shift >> 8 & 0x3F);
 		if (!(shift >> 16 & 1) && (shift & 0xFE) == 0xFE && color && hw.starCount < STARS) {
 			hw.stars[hw.starCount].x = at % WIDTH, hw.stars[hw.starCount].y = (uint8_t) (at / WIDTH), hw.stars[hw.starCount++].color = color;
