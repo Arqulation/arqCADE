@@ -392,6 +392,7 @@ static void power(void) {
 	board.late = arcMameLike;                    // (MAME's screens start at a blank that nobody is told of)
 	board.coins = COIN_1 | COIN_2, board.pins = 0xFF, board.from = 0xFF, board.told = 15;
 	board.beatAt = BEAT / 2, board.captureAt = INT64_MAX;
+	board.regs[7] = FRONT_ON | REAR_ON | TEXT_ON;  // (the program tells of its RAM before it has written here)
 	clocksSet();
 	opnSoundPower();
 	arcStreamSet(&voice, (double) BASE_HERTZ / BEAT, arcOutput.soundRate, 0.50 * 8);
