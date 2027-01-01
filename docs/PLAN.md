@@ -28,10 +28,11 @@ arqCADE is to run every arcade system that FBNeo does, but for those another arq
     - `cinematronics/cinemat.cpp` (lines), `atari/atarigt.cpp`, `bally/balsente.cpp`, `nintendo/n8080.cpp`, `universal/cosmic.cpp`
     - Atari's first ones: `atari/pong.cpp`, `atari/sprint2.cpp`, `atari/firetrk.cpp`
     - `cinematronics/dlair.cpp`, which needs images of laserdiscs
-11. **What FBNeo has beyond those**: `atari/atarig42.cpp`, `atarigx2.cpp`, `liberatr.cpp`, `dragrace.cpp`, `skyraid.cpp`, `tunhunt.cpp`, `tomcat.cpp` and `videopin.cpp`; `tatsumi/cyclwarr.cpp`, `apache3.cpp` and `roundup5.cpp`; `ussr/tiamc1.cpp`, `meadows/lazercmd.cpp`, `igs/igs_fear.cpp`, `zaccaria/laserbat.cpp`, `alpha/shougi.cpp`, `cinematronics/cchasm.cpp`, `konami/kontest.cpp`, `taito/galastrm.cpp`, `irem/m62_bkungfu.cpp`, `edevices/mugsmash.cpp`, `misc/alinvade.cpp`, `flipjack.cpp` and `tattack.cpp`; and about 30 games of its own that MAME doesn't have.
+11. **What FBNeo has beyond those**: `atari/atarig42.cpp`, `atarigx2.cpp`, `liberatr.cpp`, `dragrace.cpp`, `skyraid.cpp`, `tunhunt.cpp`, `tomcat.cpp` and `videopin.cpp`; `tatsumi/cyclwarr.cpp`, `apache3.cpp` and `roundup5.cpp`; `ussr/tiamc1.cpp`, `meadows/lazercmd.cpp`, `igs/igs_fear.cpp`, `zaccaria/laserbat.cpp`, `alpha/shougi.cpp`, `cinematronics/cchasm.cpp`, `konami/kontest.cpp`, `taito/galastrm.cpp`, `irem/m62_bkungfu.cpp`, `edevices/mugsmash.cpp`, `misc/alinvade.cpp`, `flipjack.cpp`, `tattack.cpp` and `esripsys.cpp`; `seibu/bloodbro_ms.cpp`; and the next point.
+12. **What FBNeo alone has**: 29 games that MAME doesn't have, and about 660 altered versions (hacks, translations) of games that are here already, most of them on CPS1, CPS2 and PGM. First those with the same ROM sizes as a set that is here (436), then those with others (192), then those that need more of the board (35). MAME can't be their reference: each has to start, play and go on from a state, with its parent matching MAME.
 
 Not part of it: consoles and arcade boards made of console hardware, which stay with the emulators of those consoles; and boards with 3D pictures. Other arq emulators have them.
 
 The Neo Geo is built in from arqNEO (the submodule `arqneo`, at a release of its own): it is worked on there, and a new release comes in by moving the submodule. `libretro/both.c` hands a game to one of the two.
 
-Not started: FBNeo's own sets that MAME doesn't have.
+Not started: points 11 and 12, and point 10 but for a part of Konami GX.

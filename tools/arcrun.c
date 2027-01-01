@@ -27,6 +27,7 @@
 //   -statemode m    the mode those frames are played in the second time
 //   -dip n=value    sets the nth DIP switch (-info numbers them)
 //   -vector n[,w[,g]]  how large a vector monitor's picture is drawn: its lines, the beam's width (1) and its glow (0)
+//   -date seconds  what the clock chips start at, counted from 1970 (without it, 0: the same at every run)
 //   -kept file      what the board's battery keeps: read from the file before the start, if it is there and of the right size, and written to it at the end
 //   -patch m:at=xx  puts bytes into a memory before the board takes it (maincpu:779=3e35), as kit/patches.txt has them
 //   -press keys@from-to   holds inputs over frames from-to, counted from 1: up, down, left, right, start, coin,
@@ -358,12 +359,12 @@ int main(int argc, char** argv) {
 				return usage("-press can't be read");
 			}
 		} else {
-			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch", "-vector", "-kept" };
+			static const char* const names[] = { "-f", "-set", "-system", "-mode", "-clock", "-ppm", "-shots", "-wav", "-hashes", "-state", "-statemode", "-dip", "-raw", "-memory", "-screens", "-patch", "-vector", "-kept", "-date" };
 			int k = 0;
-			while (k < 18 && strcmp(a, names[k])) {
+			while (k < 19 && strcmp(a, names[k])) {
 				k++;
 			}
-			if (k == 18 || ++i >= argc) {
+			if (k == 19 || ++i >= argc) {
 				return usage(a);
 			}
 			switch (k) {
@@ -372,6 +373,7 @@ int main(int argc, char** argv) {
 			case 2: folder = next; break;
 			case 3: mode = next; break;
 			case 4: arcCpuSpeed((unsigned) atoi(next)); break;
+			case 18: arcSetTime(atoll(next)); break;
 			case 5: ppm = next; break;
 			case 6: shots = next; break;
 			case 7: wav = next; break;
