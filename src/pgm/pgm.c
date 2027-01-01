@@ -414,8 +414,9 @@ static bool load(char* problem, size_t size) {
 	const struct ArcMemory* const kept = arcMemory("sram");
 	memset(work, 0, sizeof(work));
 	if (kept && kept->size == sizeof(work)) {
-		memcpy(work, kept->data, sizeof(work));
-		arcWordsToHost((uint8_t*) work, sizeof(work));
+		for (uint32_t i = 0; i < sizeof(work) / 2; i++) {  // (these files have a word's low byte first, unlike the programs)
+			((uint16_t*) work)[i] = (uint16_t) (kept->data[2 * i] | kept->data[2 * i + 1] << 8);
+		}
 	}
 	arcKept = (struct ArcKept) { (uint8_t*) work, sizeof(work) };
 	arcStreamPart(&ics);
