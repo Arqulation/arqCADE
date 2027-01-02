@@ -1,0 +1,44 @@
+/* Copyright (c) K.Wilkins, Derrick Renaud
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's atari/firetrk_a.cpp (BSD-3-Clause). */
+
+// What goes into the sound circuits of firetrk, superbug and montecar.
+
+#ifndef ARQCADE_FIRETRKCIRCUITS_H
+#define ARQCADE_FIRETRKCIRCUITS_H
+
+#include "../discrete/discrete.h"
+
+enum {
+	FIRETRUCK_MOTOR_DATA = NODE_01,
+	FIRETRUCK_HORN_EN = NODE_02,
+	FIRETRUCK_SIREN_DATA = NODE_03,
+	FIRETRUCK_CRASH_DATA = NODE_04,
+	FIRETRUCK_SKID_EN = NODE_05,
+	FIRETRUCK_BELL_EN = NODE_06,
+	FIRETRUCK_ATTRACT_EN = NODE_07,
+	FIRETRUCK_XTNDPLY_EN = NODE_08,
+};
+enum {
+	MONTECAR_MOTOR_DATA = FIRETRUCK_MOTOR_DATA,
+	MONTECAR_CRASH_DATA = FIRETRUCK_CRASH_DATA,
+	MONTECAR_DRONE_MOTOR_DATA = FIRETRUCK_SIREN_DATA,
+	MONTECAR_SKID_EN = FIRETRUCK_SKID_EN,
+	MONTECAR_DRONE_LOUD_DATA = FIRETRUCK_BELL_EN,
+	MONTECAR_BEEPER_EN = FIRETRUCK_XTNDPLY_EN,
+	MONTECAR_ATTRACT_INV = FIRETRUCK_ATTRACT_EN,
+	SUPERBUG_SPEED_DATA = FIRETRUCK_MOTOR_DATA,
+	SUPERBUG_CRASH_DATA = FIRETRUCK_CRASH_DATA,
+	SUPERBUG_SKID_EN = FIRETRUCK_SKID_EN,
+	SUPERBUG_ASR_EN = FIRETRUCK_XTNDPLY_EN,
+	SUPERBUG_ATTRACT_EN = FIRETRUCK_ATTRACT_EN,
+};
+
+const struct ArcNodeEntry* firetrkCircuit(void);
+const struct ArcNodeEntry* superbugCircuit(void);
+const struct ArcNodeEntry* montecarCircuit(void);
+
+#endif
