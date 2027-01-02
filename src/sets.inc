@@ -1,6 +1,6 @@
 // Made by tools/mksets.py from MAME 0.289's lists. Change the tool, not this.
 
-const char* const arcTags[] = {"maincpu", "gfx", "stars", "audiocpu", "oki", "aboardplds", "bboardplds", "cboardplds", "user1", "pal", "protection_pic", "user2", "plds", "patch", "patchpld", "qsound", "dboardplds", "audiorom_raw", "timekeeper", "gamecpu", "gfx2", "pld", "pals", "pic", "key", "mcu", "bios", "cdrom", "simm1.0", "simm1.1", "simm1.2", "simm1.3", "simm3.0", "simm3.1", "simm3.2", "simm3.3", "simm3.4", "simm3.5", "simm3.6", "simm3.7", "simm4.0", "simm4.1", "simm4.2", "simm4.3", "simm4.4", "simm4.5", "simm4.6", "simm4.7", "simm5.0", "simm5.1", "simm2.0", "simm2.1", "simm2.2", "simm2.3", "simm5.2", "simm5.3", "simm5.4", "simm5.5", "simm5.6", "simm5.7", "simm6.0", "simm6.1", "simm6.2", "simm6.3", "simm6.4", "simm6.5", "simm6.6", "simm6.7", "chars", "tiles", "sprites", "irqprom", "proms", "gfx1", "gfx3", "palproms", "charprom", "tileprom", "sprprom", "32x32tiles", "16x16tiles", "tilerom", "bgtiles", "gfx4", "soundcpu", "adpcmcpu", "gfx5", "eeprom", "extra", "text", "spritegen", "bgmap", "sample", "fgtiles", "okibank", "unused", "audio2", "protcpu", "maincpu:key", "soundcpu:key", "maincpux", "gamecart_rgn", "upd7751", "upd7751data", "samples", "decryption", "prom", "subcpu", "segaic16road", "pcm", "sprites:zoom", "soundboard_plds", "romboard_plds", "subcpu:key", "soundcpu2", "pcm2", "commcpu", "motorcpu", "subpcb:maincpu", "subpcb:maincpu:key", "subpcb:subcpu", "subpcb:gfx1", "subpcb:sprites", "subpcb:segaic16road", "subpcb:soundcpu", "subpcb:pcm", "satellite", "subx", "suby", "drive_board", "bsprites", "ysprites", "driver", "linkcpu", "floppy", "romboard", "dsp", "dspprg", "dspdata", "subpcb:tiles", "cpu2", "sega", "lookup_proms", "decryption_prom", "color_proms", "promsbl", "unk", "decryption_pal", "plds_main", "plds_600a", "plds_600b", "plds_unk", "timing_proms", "banked_roms", "bgtiles_top", "bgtiles_bottom", "spritegfx", "gfx_tx", "gfx_bg", "gfx_spr", "tilemap_dat", "usbcpu", "road", "unkproms", "bgcolor", "speech:cpu", "speech:proms", "speech:data", "005", "soundbrd:audiocpu", "soundbrd:upd7751", "speechcpu", "tms5100", "tc0100scn_1", "sprites_hi", "ymsnd:adpcma", "ymsnd:adpcmb", "tc0280grd", "cchip:cchip_eprom", "tc0100scn_2", "tc0480scp", "tc0480scp:textrom", "tc0430grw", "tc0180vcu", "pc080sn", "pc090oj", "adpcm", "sub", "tc0100scn", "msm", "tc0150rod", "spritemap", "sprites2", "sprmap_rom", "adpcm_0", "adpcm_1", "piv", "tc0100scn_3", "cpub", "tc0080vco", "slave", "maincpu:gfx", "mcu:mcu", "bmcu:mcu", "tilemap", "tilemap_hi", "taito_en:audiocpu", "taito_en:ensoniq", "palsgame", "palsbase", "tc0620scc", "tc0620scc:hi_gfx", "spritemaphi", "alt_mcus", "altgfx", "unknown", "protdata", "data", "sprite_zoom_table", "cpua", "cpuc", "bg0", "bg1", "prio_prom", "68705:mcu", "palette", "clut", "playfield", "crow", "ball1", "ball2", "collision_detection", "spot", "tx_tiles", "bg_tiles", "cctl", "ccpu", "ucpu", "csnd", "videocpu", "audio3", "mcu1", "mcu2", "mcu3", "sprites_0", "sprites_1", "sprites_2", "road_layout", "gfx_bank", "gfx1pal", "tilemap_data", "sprite_data", "unk_prom", "rombank", "questions", "cpu1", "sound_data", "nvram", "bgchars", "fgchars", "bgtile", "midlowtile", "midhightile", "txtile", "tiles2", "txtiles", "midhightiles", "midlowtiles", "oki1", "oki2", "bbx", "colors", "tiles_1", "tiles_2", "data_code", "pal_prom", "searchlight", "sl_map", "banks", "spr_p103a", "mid", "mid_hi", "bak", "bak_hi", "txt", "tracks", "sprtiles", "txttiles", "mastercpu", "slavecpu", "flower:samples", "flower:soundvol", "boot", "inder_sb:user2", "inder_sb:audiocpu", "copro", "blitter", "game", "speechdata", "ground", "object", "bgtiles_bank", "sprdata", "ym1", "ym2", "tilemap0_gfx", "tilemap2_gfx", "tilemap1_gfx", "spr_gfx", "road_data", "user3", "user4", "spritelut", "spr", "bgs", "okisfx", "okimusic", "guncpu", "code", "gaelco_ds5002fp:sram", "gaelco_ds5002fp:mcu:internal", "bmap", "gfx_temp", "iomcu", "gfx_8x8fg", "gfx_8x8mg", "gfx_16x16bg", "tiles0", "tiles1", "m72", "gfx8x8", "gfx16x16", "irem_audio:iremsound", "tx", "sp", "bg2", "tx_pal", "bg_pal", "spr_pal", "spr_clut", "unkprom", "spr_height_prom", "spr_color_proms", "chr_color_proms", "timing", "boot_proms", "boot_proms2", "fg_color_proms", "other_proms", "irem", "okidata", "sprtable", "starfield_data", "other_prom", "vrom1", "vrom2", "oki_rom", "tile", "bigsprite", "cclimber_audio:samples", "proms2", "speech", "cpu_pal", "gradient", "bgtiles1", "bgtiles2", "layer0", "layer1", "custom:samples", "custom:soundproms", "prot_chip", "bgdata", "bg_char_mixer_prom", "terrain", "sprpalbank_prom", "nb1414m4", "extra_banked_rom", "sprtile", "sprites1", "scroll_prom", "prot", "videoattr_proms", "scroll1", "scroll2", "scroll3", "extracpu", "okibanks", "fg_gfx", "bg_gfx", "bg_map", "bg_col_map", "fg_map", "maincpu_prom", "tiles3", "ymsnd", "soundbank", "sprlookuprom", "upd", "bankrom", "palbank_prom", "background", "wiping:samples", "wiping:soundproms", "bankedroms", "chars_sprites", "road1cpu", "road2cpu", "scroll0", "road0", "road1", "main_pcb_proms", "object_pcb_proms", "road_pcb_prom", "io_pcb_proms", "iocpu", "sprite", "roztiles", "ymf", "motherbrd_pals", "sprite.0", "sprite.1", "roztiles_l", "roztiles_r", "bgtiles_l", "txtiles_l", "bgtiles_r", "txtiles_r", "ymf.1", "ymf.2", "copx", "math", "char", "fore", "back", "stfight_vid:tx_gfx", "stfight_vid:fg_gfx", "stfight_vid:bg_gfx", "stfight_vid:spr_gfx", "stfight_vid:fg_map", "stfight_vid:bg_map", "stfight_vid:tx_clut", "stfight_vid:fg_clut", "stfight_vid:bg_clut", "stfight_vid:spr_clut", "airraid_vid:tx_gfx", "airraid_vid:tx_clut", "airraid_vid:bg_map", "airraid_vid:bg_gfx", "airraid_vid:bg_clut", "airraid_vid:fg_map", "airraid_vid:fg_gfx", "airraid_vid:fg_clut", "airraid_vid:spr_gfx", "airraid_vid:spr_clut", "adpcm1", "adpcm2", "adpcm_2", "bgmap1", "bgmap2", "t5182:external", "tx_gfx", "bg_clut", "fg_clut", "tx_clut", "mgtiles", "foreground", "5110ctrl", "tmsprom", "maincpu_proms", "tiles_bg", "tiles_rot", "tiles_fg", "ymz", "sub_sprite", "sub_tiles_bg", "sub_tiles_rot", "sub_tiles_fg", "sprite_l", "sprite_m", "sprite_r", "gal", "xilinx", "jaleco_vj_pc:pci:07.1:ide1:0:hdd", "bgrom", "sound01", "soundflash1", "gfxload1", "charset", "gfxtemp", "oki_bgm", "oki_sfx", "tiles2_hi", "tilegfx", "sprgfx", "protection", "mainbank", "bgtilemap", "z80", "card_chars", "video", "shared_gfx", "sp_gfx", "fg_gfx_src", "prosport_fg_gfx", "protenns_fg_gfx", "probowl_fg_gfx", "progolf_fg_gfx", "dongle", "cassette", "gals", "decobsmt:soundcpu", "decobsmt:bsmt", "c355spr", "dvi", "oki3", "fgtiles_sprites", "enc_chars", "adpcm_rom", "fg_tiles", "misc", "bgmaps", "bgtiles3", "dac", "decryption_proms", "characters", "extragfx", "tiles1_2", "tiles3_4", "chargfx", "layer2", "layer3", "sp16_tiles", "rjproms", "sp32_tiles", "bootleg_proms", "bg1_tiles", "bg2_tiles", "sprites1:scale_table", "sprites2:scale_table", "sprites:scale_table", "tilelut", "monochrome_sprites", "snk6502", "pic1", "pic2", "spritegen:zoomy", "clut_proms", "alpha8511", "alpha_8201:mcu", "sound_board:audiocpu", "scale1", "scale2", "k052109", "k051960", "k007232", "k051316", "k007232_1", "k007232_2", "upd1", "upd2", "priority", "k051316_1", "k051316_2", "k053245", "k053260", "k053244", "k053246", "title", "zoom", "zoomtmap", "k054539", "k051316_3", "k007121_1", "k007121_2", "vlm", "timeplt_audio:tpsound", "tc8830f", "pal_cpuvidbd", "pals_daughterbd", "blitrom", "daccpu", "fgcpu", "spritecpu", "rozcpu", "rozcpudata", "fgrom", "fg_proms", "k051316_1_pr", "k051316_2_pr", "spr_proms", "k005289", "maindata", "diagnostic", "bubblememory", "bubblememory_temp", "fixed", "gfxrom", "layers", "k007232_3", "k056832", "k053250", "roztiles0", "roztiles1", "k055673", "k053250_1", "videopcb", "videopcb:proms", "bgtiles0", "vasvid:proms", "vasvid:unkprom", "gfxbank1", "gfxbank2", "pal16r6", "audiopcb:melodycpu", "audiopcb:audiocpu", "grom", "ensoniq.2", "ensoniq.0", "ensoniq.1", "ensoniq.3", "bsmt", "gp9001_0", "gp9001_1", "altdumps", "gp9001", "musicoki", "dsp:dsp", "scu", "kan_spr", "view2_0", "bitmap", "view2_1", "mcudata", "calc3_rom", "view2", "maincpudata", "mermaid", "beast", "fgtile", "nmk_irq:htiming", "nmk_irq:vtiming", "nmk004", "bg2tile", "color", "unknown_rom", "p_rom", "spritegen1", "spritegen2", "rlebg", "fg0", "bg0_tmap", "fg0_tmap", "fg1", "tmap_hi", "bgfx", "pcm1", "fg_chars", "bg_chars", "audiopic", "pic_hex", "audiomcs", "pic16c74", "pic16c65", "gfx1_lower", "gfx2_lower", "gfx3_lower", "gfx4_lower", "bg3", "qs1000:cpu", "qs1000", "sounddata", "bankeddata", "sam9773", "sprites0", "igs023", "ics", "igs023:sprcol", "igs023:sprmask", "igs022", "sram", "igs028", "igs011", "igs011:gfx_hi", "nand", "ymz770", "mainrom", "sprites_mask", "sprites_colour", "ymz774", "default_card", "cpld", "tilesa", "tilesb", "vdp", "vdp2", "vdp3", "essnd", "coinmcu", "i5000snd", "fuukispr", "tiles_l0", "tiles_l1", "tiles_l2", "x1snd", "flash", "st010", "gfxdata", "st0020_spr", "namco", "gdp02_prom", "nvs", "bigeprom", "epos_pal10h8", "extra_prom", "epoxy_block_prom", "tempgfx", "game_0_cpu", "game_0_temp", "game_0_prom", "game_1_cpu", "game_1_temp", "game_1_prom", "game_2_cpu", "game_2_temp", "game_2_prom", "game_3_cpu", "game_3_temp", "game_3_prom", "game_4_cpu", "game_4_temp", "game_4_prom", "game_5_cpu", "game_5_temp", "game_5_prom", "game_6_cpu", "game_6_temp", "game_6_prom", "game_7_cpu", "game_7_temp", "game_7_prom", "game_8_cpu", "game_8_temp", "game_8_prom", "game_9_cpu", "game_9_temp", "game_9_prom", "selectcpu", "cpuprom", "digitalker", "extraproms", "i8039", "sbhoei_sound_rom", "mainproms", "unused_proms", "melody", "bg_proms", "soundproms", "m58819", "braze", "rp2a03a", "rp2a03b", "adrdecode", "tms", "gfx2_alt", "proms_alt", "soundrom", "decoder_prom", "sprpal", "blprot", "brazehs", "bullets", "sub2", "52xx", "pal_vidbd", "pals_vidbd", "sub3", "sub1", "bigsprites", "scalelut", "engine", "cpu_pals", "soundz80bl", "mcusub", "tiles_0", "namco2", "c65mcu:external", "c123tmap", "c123tmap:mask", "data_rom", "c45_road:clut", "c140", "s2roz", "c169roz", "c169roz:mask", "zoomlut", "c68mcu:external", "audiocpu1", "audiocpu2", "spr16tiles", "spr32tiles", "voice", "banked", "soundcpu_b", "bg:cpu", "ssio:cpu", "scpu_pals", "snt:cpu", "ipu", "ced_videodisc", "tcs:cpu", "sg:cpu", "sg:pal", "csd:cpu", "targ", "soundbd:audiocpu", "soundbd:cvsdcpu", "dvg:prom", "earom", "avg:prom", "vectorrom", "music", "alpha", "avg", "gamma", "syncprom", "addressprom", "wpprom", "priprom", "car", "truck", "sync_prom", "novram12b", "novram12c", "extra_rom", "um3482", "mainplds", "audioplds", "jsa:cpu", "sprites_pf", "spr_tiles", "jsa:oki1", "jsa:plds", "main:plds", "motherbrd_proms", "rle", "narcsnd:cpu0", "narcsnd:cpu1", "cvsd:cpu", "adpcm:cpu", "adpcm:oki", "dcs", "serial_security:pic", "440audio:audiocpu", "440audio:samples", "r1sound:audiocpu", "r2sound:audiocpu", "r2sound:speechcpu", "laserdisc", "p5sound:audiocpu", "p5sound:speechcpu", "epromboard", "cpu_plds", "snd_pld", "plds_monoboard", "bg_color", "ata:0:hdd", "maskrom", "c75data", "c352", "soundboard:cpu", "soundboard:sound_nl:2085.5e8e", "master", "bg_prom", "custom:audiocpu", "top_board_plds", "bottom_board_plds", "xrom", "custom:ext", "cars", "trailer", "drone", "tiles_2c", "tiles_4c", "sync"};
+const char* const arcTags[] = {"maincpu", "gfx", "stars", "audiocpu", "oki", "aboardplds", "bboardplds", "cboardplds", "user1", "pal", "protection_pic", "user2", "plds", "patch", "patchpld", "qsound", "dboardplds", "audiorom_raw", "timekeeper", "gamecpu", "gfx2", "pld", "pals", "pic", "key", "mcu", "bios", "cdrom", "simm1.0", "simm1.1", "simm1.2", "simm1.3", "simm3.0", "simm3.1", "simm3.2", "simm3.3", "simm3.4", "simm3.5", "simm3.6", "simm3.7", "simm4.0", "simm4.1", "simm4.2", "simm4.3", "simm4.4", "simm4.5", "simm4.6", "simm4.7", "simm5.0", "simm5.1", "simm2.0", "simm2.1", "simm2.2", "simm2.3", "simm5.2", "simm5.3", "simm5.4", "simm5.5", "simm5.6", "simm5.7", "simm6.0", "simm6.1", "simm6.2", "simm6.3", "simm6.4", "simm6.5", "simm6.6", "simm6.7", "chars", "tiles", "sprites", "irqprom", "proms", "gfx1", "gfx3", "palproms", "charprom", "tileprom", "sprprom", "32x32tiles", "16x16tiles", "tilerom", "bgtiles", "gfx4", "soundcpu", "adpcmcpu", "gfx5", "eeprom", "extra", "text", "spritegen", "bgmap", "sample", "fgtiles", "okibank", "unused", "audio2", "protcpu", "maincpu:key", "soundcpu:key", "maincpux", "gamecart_rgn", "upd7751", "upd7751data", "samples", "decryption", "prom", "subcpu", "segaic16road", "pcm", "sprites:zoom", "soundboard_plds", "romboard_plds", "subcpu:key", "soundcpu2", "pcm2", "commcpu", "motorcpu", "subpcb:maincpu", "subpcb:maincpu:key", "subpcb:subcpu", "subpcb:gfx1", "subpcb:sprites", "subpcb:segaic16road", "subpcb:soundcpu", "subpcb:pcm", "satellite", "subx", "suby", "drive_board", "bsprites", "ysprites", "driver", "linkcpu", "floppy", "romboard", "dsp", "dspprg", "dspdata", "subpcb:tiles", "cpu2", "sega", "lookup_proms", "decryption_prom", "color_proms", "promsbl", "unk", "decryption_pal", "plds_main", "plds_600a", "plds_600b", "plds_unk", "timing_proms", "banked_roms", "bgtiles_top", "bgtiles_bottom", "spritegfx", "gfx_tx", "gfx_bg", "gfx_spr", "tilemap_dat", "usbcpu", "road", "unkproms", "bgcolor", "speech:cpu", "speech:proms", "speech:data", "005", "soundbrd:audiocpu", "soundbrd:upd7751", "speechcpu", "tms5100", "tc0100scn_1", "sprites_hi", "ymsnd:adpcma", "ymsnd:adpcmb", "tc0280grd", "cchip:cchip_eprom", "tc0100scn_2", "tc0480scp", "tc0480scp:textrom", "tc0430grw", "tc0180vcu", "pc080sn", "pc090oj", "adpcm", "sub", "tc0100scn", "msm", "tc0150rod", "spritemap", "sprites2", "sprmap_rom", "adpcm_0", "adpcm_1", "piv", "tc0100scn_3", "cpub", "tc0080vco", "slave", "maincpu:gfx", "mcu:mcu", "bmcu:mcu", "tilemap", "tilemap_hi", "taito_en:audiocpu", "taito_en:ensoniq", "palsgame", "palsbase", "tc0620scc", "tc0620scc:hi_gfx", "spritemaphi", "alt_mcus", "altgfx", "unknown", "protdata", "data", "sprite_zoom_table", "cpua", "cpuc", "bg0", "bg1", "prio_prom", "68705:mcu", "palette", "clut", "playfield", "crow", "ball1", "ball2", "collision_detection", "spot", "tx_tiles", "bg_tiles", "cctl", "ccpu", "ucpu", "csnd", "videocpu", "audio3", "mcu1", "mcu2", "mcu3", "sprites_0", "sprites_1", "sprites_2", "road_layout", "gfx_bank", "gfx1pal", "tilemap_data", "sprite_data", "unk_prom", "rombank", "questions", "cpu1", "sound_data", "nvram", "bgchars", "fgchars", "bgtile", "midlowtile", "midhightile", "txtile", "tiles2", "txtiles", "midhightiles", "midlowtiles", "oki1", "oki2", "bbx", "colors", "tiles_1", "tiles_2", "data_code", "pal_prom", "searchlight", "sl_map", "banks", "spr_p103a", "mid", "mid_hi", "bak", "bak_hi", "txt", "tracks", "sprtiles", "txttiles", "mastercpu", "slavecpu", "flower:samples", "flower:soundvol", "boot", "inder_sb:user2", "inder_sb:audiocpu", "copro", "blitter", "game", "speechdata", "ground", "object", "bgtiles_bank", "sprdata", "ym1", "ym2", "tilemap0_gfx", "tilemap2_gfx", "tilemap1_gfx", "spr_gfx", "road_data", "user3", "user4", "spritelut", "spr", "bgs", "okisfx", "okimusic", "guncpu", "code", "gaelco_ds5002fp:sram", "gaelco_ds5002fp:mcu:internal", "bmap", "gfx_temp", "iomcu", "gfx_8x8fg", "gfx_8x8mg", "gfx_16x16bg", "tiles0", "tiles1", "m72", "gfx8x8", "gfx16x16", "irem_audio:iremsound", "tx", "sp", "bg2", "tx_pal", "bg_pal", "spr_pal", "spr_clut", "unkprom", "spr_height_prom", "spr_color_proms", "chr_color_proms", "timing", "boot_proms", "boot_proms2", "fg_color_proms", "other_proms", "irem", "okidata", "sprtable", "starfield_data", "other_prom", "vrom1", "vrom2", "oki_rom", "tile", "bigsprite", "cclimber_audio:samples", "proms2", "speech", "cpu_pal", "gradient", "bgtiles1", "bgtiles2", "layer0", "layer1", "custom:samples", "custom:soundproms", "prot_chip", "bgdata", "bg_char_mixer_prom", "terrain", "sprpalbank_prom", "nb1414m4", "extra_banked_rom", "sprtile", "sprites1", "scroll_prom", "prot", "videoattr_proms", "scroll1", "scroll2", "scroll3", "extracpu", "okibanks", "fg_gfx", "bg_gfx", "bg_map", "bg_col_map", "fg_map", "maincpu_prom", "tiles3", "ymsnd", "soundbank", "sprlookuprom", "upd", "bankrom", "palbank_prom", "background", "wiping:samples", "wiping:soundproms", "bankedroms", "chars_sprites", "road1cpu", "road2cpu", "scroll0", "road0", "road1", "main_pcb_proms", "object_pcb_proms", "road_pcb_prom", "io_pcb_proms", "iocpu", "sprite", "roztiles", "ymf", "motherbrd_pals", "sprite.0", "sprite.1", "roztiles_l", "roztiles_r", "bgtiles_l", "txtiles_l", "bgtiles_r", "txtiles_r", "ymf.1", "ymf.2", "copx", "math", "char", "fore", "back", "stfight_vid:tx_gfx", "stfight_vid:fg_gfx", "stfight_vid:bg_gfx", "stfight_vid:spr_gfx", "stfight_vid:fg_map", "stfight_vid:bg_map", "stfight_vid:tx_clut", "stfight_vid:fg_clut", "stfight_vid:bg_clut", "stfight_vid:spr_clut", "airraid_vid:tx_gfx", "airraid_vid:tx_clut", "airraid_vid:bg_map", "airraid_vid:bg_gfx", "airraid_vid:bg_clut", "airraid_vid:fg_map", "airraid_vid:fg_gfx", "airraid_vid:fg_clut", "airraid_vid:spr_gfx", "airraid_vid:spr_clut", "adpcm1", "adpcm2", "adpcm_2", "bgmap1", "bgmap2", "t5182:external", "tx_gfx", "bg_clut", "fg_clut", "tx_clut", "mgtiles", "foreground", "5110ctrl", "tmsprom", "maincpu_proms", "tiles_bg", "tiles_rot", "tiles_fg", "ymz", "sub_sprite", "sub_tiles_bg", "sub_tiles_rot", "sub_tiles_fg", "sprite_l", "sprite_m", "sprite_r", "gal", "xilinx", "jaleco_vj_pc:pci:07.1:ide1:0:hdd", "bgrom", "sound01", "soundflash1", "gfxload1", "charset", "gfxtemp", "oki_bgm", "oki_sfx", "tiles2_hi", "tilegfx", "sprgfx", "protection", "mainbank", "bgtilemap", "z80", "card_chars", "video", "shared_gfx", "sp_gfx", "fg_gfx_src", "prosport_fg_gfx", "protenns_fg_gfx", "probowl_fg_gfx", "progolf_fg_gfx", "dongle", "cassette", "gals", "decobsmt:soundcpu", "decobsmt:bsmt", "c355spr", "dvi", "oki3", "fgtiles_sprites", "enc_chars", "adpcm_rom", "fg_tiles", "misc", "bgmaps", "bgtiles3", "dac", "decryption_proms", "characters", "extragfx", "tiles1_2", "tiles3_4", "chargfx", "layer2", "layer3", "sp16_tiles", "rjproms", "sp32_tiles", "bootleg_proms", "bg1_tiles", "bg2_tiles", "sprites1:scale_table", "sprites2:scale_table", "sprites:scale_table", "tilelut", "monochrome_sprites", "snk6502", "pic1", "pic2", "spritegen:zoomy", "clut_proms", "alpha8511", "alpha_8201:mcu", "sound_board:audiocpu", "scale1", "scale2", "k052109", "k051960", "k007232", "k051316", "k007232_1", "k007232_2", "upd1", "upd2", "priority", "k051316_1", "k051316_2", "k053245", "k053260", "k053244", "k053246", "title", "zoom", "zoomtmap", "k054539", "k051316_3", "k007121_1", "k007121_2", "vlm", "timeplt_audio:tpsound", "tc8830f", "pal_cpuvidbd", "pals_daughterbd", "blitrom", "daccpu", "fgcpu", "spritecpu", "rozcpu", "rozcpudata", "fgrom", "fg_proms", "k051316_1_pr", "k051316_2_pr", "spr_proms", "k005289", "maindata", "diagnostic", "bubblememory", "bubblememory_temp", "fixed", "gfxrom", "layers", "k007232_3", "k056832", "k053250", "roztiles0", "roztiles1", "k055673", "k053250_1", "videopcb", "videopcb:proms", "bgtiles0", "vasvid:proms", "vasvid:unkprom", "gfxbank1", "gfxbank2", "pal16r6", "audiopcb:melodycpu", "audiopcb:audiocpu", "grom", "ensoniq.2", "ensoniq.0", "ensoniq.1", "ensoniq.3", "bsmt", "gp9001_0", "gp9001_1", "altdumps", "gp9001", "musicoki", "dsp:dsp", "scu", "kan_spr", "view2_0", "bitmap", "view2_1", "mcudata", "calc3_rom", "view2", "maincpudata", "mermaid", "beast", "fgtile", "nmk_irq:htiming", "nmk_irq:vtiming", "nmk004", "bg2tile", "color", "unknown_rom", "p_rom", "spritegen1", "spritegen2", "rlebg", "fg0", "bg0_tmap", "fg0_tmap", "fg1", "tmap_hi", "bgfx", "pcm1", "fg_chars", "bg_chars", "audiopic", "pic_hex", "audiomcs", "pic16c74", "pic16c65", "gfx1_lower", "gfx2_lower", "gfx3_lower", "gfx4_lower", "bg3", "qs1000:cpu", "qs1000", "sounddata", "bankeddata", "sam9773", "sprites0", "igs023", "ics", "igs023:sprcol", "igs023:sprmask", "igs022", "sram", "igs028", "igs011", "igs011:gfx_hi", "nand", "ymz770", "mainrom", "sprites_mask", "sprites_colour", "ymz774", "default_card", "cpld", "tilesa", "tilesb", "vdp", "vdp2", "vdp3", "essnd", "coinmcu", "i5000snd", "fuukispr", "tiles_l0", "tiles_l1", "tiles_l2", "x1snd", "flash", "st010", "gfxdata", "st0020_spr", "namco", "gdp02_prom", "nvs", "bigeprom", "epos_pal10h8", "extra_prom", "epoxy_block_prom", "tempgfx", "game_0_cpu", "game_0_temp", "game_0_prom", "game_1_cpu", "game_1_temp", "game_1_prom", "game_2_cpu", "game_2_temp", "game_2_prom", "game_3_cpu", "game_3_temp", "game_3_prom", "game_4_cpu", "game_4_temp", "game_4_prom", "game_5_cpu", "game_5_temp", "game_5_prom", "game_6_cpu", "game_6_temp", "game_6_prom", "game_7_cpu", "game_7_temp", "game_7_prom", "game_8_cpu", "game_8_temp", "game_8_prom", "game_9_cpu", "game_9_temp", "game_9_prom", "selectcpu", "cpuprom", "digitalker", "extraproms", "i8039", "sbhoei_sound_rom", "mainproms", "unused_proms", "melody", "bg_proms", "soundproms", "m58819", "braze", "rp2a03a", "rp2a03b", "adrdecode", "tms", "gfx2_alt", "proms_alt", "soundrom", "decoder_prom", "sprpal", "blprot", "brazehs", "bullets", "sub2", "52xx", "pal_vidbd", "pals_vidbd", "sub3", "sub1", "bigsprites", "scalelut", "engine", "cpu_pals", "soundz80bl", "mcusub", "tiles_0", "namco2", "c65mcu:external", "c123tmap", "c123tmap:mask", "data_rom", "c45_road:clut", "c140", "s2roz", "c169roz", "c169roz:mask", "zoomlut", "c68mcu:external", "audiocpu1", "audiocpu2", "spr16tiles", "spr32tiles", "voice", "banked", "soundcpu_b", "bg:cpu", "ssio:cpu", "scpu_pals", "snt:cpu", "ipu", "ced_videodisc", "tcs:cpu", "sg:cpu", "sg:pal", "csd:cpu", "targ", "soundbd:audiocpu", "soundbd:cvsdcpu", "dvg:prom", "earom", "avg:prom", "vectorrom", "music", "alpha", "avg", "gamma", "syncprom", "addressprom", "wpprom", "priprom", "car", "truck", "sync_prom", "novram12b", "novram12c", "extra_rom", "um3482", "mainplds", "audioplds", "jsa:cpu", "sprites_pf", "spr_tiles", "jsa:oki1", "jsa:plds", "main:plds", "motherbrd_proms", "rle", "narcsnd:cpu0", "narcsnd:cpu1", "cvsd:cpu", "adpcm:cpu", "adpcm:oki", "dcs", "serial_security:pic", "440audio:audiocpu", "440audio:samples", "r1sound:audiocpu", "r2sound:audiocpu", "r2sound:speechcpu", "laserdisc", "p5sound:audiocpu", "p5sound:speechcpu", "epromboard", "cpu_plds", "snd_pld", "plds_monoboard", "bg_color", "ata:0:hdd", "maskrom", "c75data", "c352", "soundboard:cpu", "soundboard:sound_nl:2085.5e8e", "master", "bg_prom", "custom:audiocpu", "top_board_plds", "bottom_board_plds", "xrom", "custom:ext", "cars", "trailer", "drone", "tiles_2c", "tiles_4c", "sync", "ball"};
 
 const struct ArcRom arcRoms[] = {
 	{0x73e920b7, 0xd986beb3, 0x000000, 0x020000, 0x020000, ARC_ROM_LOAD, 1, 1, 0},
@@ -87843,6 +87843,51 @@ const struct ArcRom arcRoms[] = {
 	{0xd1e74af1, 0x123ca75c, 0x000400, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, 0},
 	{0xb1369028, 0x1a00a4ae, 0x000600, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, 0},
 	{0x3610b453, 0x4a2ec637, 0x000000, 0x000100, 0x000100, ARC_ROM_LOAD, 1, 0, 0},
+	{0xc6a83795, 0xdbaf4a15, 0x002000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x9b5ef087, 0x1dd14125, 0x002000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0xdc87d023, 0x64c370e0, 0x002400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x280d9e67, 0xf282008d, 0x002400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x26fdd5a3, 0x42331579, 0x002800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x923b3609, 0x1b015034, 0x002800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x4c12a4b1, 0xee25d8a9, 0x002c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0xd487eff5, 0xf99e2571, 0x002c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x4858d87a, 0x60027a1d, 0x003000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0xd3083368, 0x601378aa, 0x003000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x39ff2d49, 0x4b8cab02, 0x003400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x692de455, 0x66c369bb, 0x003400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x5d416efc, 0x7ac73343, 0x003800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x9f120e95, 0x8f403902, 0x003800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0xda02c194, 0x5149e25c, 0x003c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x00000000, 0x00000000, 0x00fc00, 0x000400, 0x000000, ARC_ROM_RELOAD, 1, 0, ARC_ROM_LOW},
+	{0x5bfb83da, 0xc16a034b, 0x003c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x00000000, 0x00000000, 0x00fc00, 0x000400, 0x000000, ARC_ROM_RELOAD, 1, 0, ARC_ROM_HIGH},
+	{0x6cd98c06, 0x7c73dbbf, 0x000000, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x91a5f117, 0x954546cc, 0x000000, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x50245866, 0xfae3dfb2, 0x000000, 0x000020, 0x000020, ARC_ROM_LOAD, 1, 0, 0},
+	{0xb8094b4c, 0x5247f806, 0x000000, 0x000100, 0x000100, ARC_ROM_LOAD, 1, 0, 0},
+	{0x981b5986, 0x7dd08ab0, 0x002000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xc3eebf23, 0x2b0e2157, 0x002800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x5565ae42, 0xbf4f4861, 0x003000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x9f24428c, 0x97bc63bd, 0x003800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00003c00, 0xbebf3294, 0x00fc00, 0x000400, 0x000000, ARC_ROM_COPY, 1, 0, 0},
+	{0x0db9f0fc, 0x287af289, 0x002000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x64629efc, 0xd72ebec7, 0x002000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x63a25dee, 0x2a7681f8, 0x002400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x5fa64f47, 0x68428432, 0x002400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x5a85bca8, 0x3463c0ec, 0x002800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x6ce095a6, 0x9214cb58, 0x002800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0xa9e2e08f, 0xc3401c8b, 0x002c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x30b6eb18, 0xcdebf799, 0x002c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0xf702127c, 0xd1f2c5fc, 0x003000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x3dcded96, 0x2ea689b2, 0x003000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x3e176619, 0x745cc0ce, 0x003400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0xe51363fb, 0x792953c3, 0x003400, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x5ccbcf7e, 0x5ca89d8b, 0x003800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0xe2ee4f7d, 0x91cab347, 0x003800, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0xcec1baaa, 0xf90698b9, 0x003c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_LOW},
+	{0x00000000, 0x00000000, 0x00fc00, 0x000400, 0x000000, ARC_ROM_RELOAD, 1, 0, ARC_ROM_LOW},
+	{0x2606b87e, 0xb7950510, 0x003c00, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, ARC_ROM_HIGH},
+	{0x00000000, 0x00000000, 0x00fc00, 0x000400, 0x000000, ARC_ROM_RELOAD, 1, 0, ARC_ROM_HIGH},
 };
 
 const struct ArcRegion arcRegions[] = {
@@ -133842,6 +133887,18 @@ const struct ArcRegion arcRegions[] = {
 	{0x000800, 87832, 3, 881, 0, 0, 0},
 	{0x000800, 87835, 4, 882, 0, 0, 0},
 	{0x000100, 87839, 1, 883, 0, 0, 0},
+	{0x010000, 87840, 18, 0, 0, 0, 0},
+	{0x000200, 87858, 2, 69, 0, 0, 0},
+	{0x000020, 87860, 1, 884, 0, 0, 0},
+	{0x000100, 87861, 1, 830, 0, 0, 0},
+	{0x010000, 87862, 5, 0, 0, 0, 0},
+	{0x000200, 87858, 2, 69, 0, 0, 0},
+	{0x000020, 87860, 1, 884, 0, 0, 0},
+	{0x000100, 87861, 1, 830, 0, 0, 0},
+	{0x010000, 87867, 18, 0, 0, 0, 0},
+	{0x000200, 87858, 2, 69, 0, 0, 0},
+	{0x000020, 87860, 1, 884, 0, 0, 0},
+	{0x000100, 87861, 1, 830, 0, 0, 0},
 };
 
 const char* const arcStrings[] = {
@@ -142790,7 +142847,17 @@ const char* const arcStrings[] = {
 	"4.9 seconds",
 	"Number Of Heats",
 	"Player 1 Neutral",
-	"Player 2 Neutral"
+	"Player 2 Neutral",
+	"Left Flipper",
+	"Right Flipper",
+	"Off (award 80000 points instead)",
+	"Off (award 50000 points instead)",
+	"180000 (3 balls) / 300000 (5 balls)",
+	"210000 (3 balls) / 350000 (5 balls)",
+	"Replay Level",
+	"Nudge",
+	"Ball Shooter",
+	"300000 (3 balls) / 500000 (5 balls)"
 };
 
 const struct ArcSetting arcSettings[] = {
@@ -164215,6 +164282,14 @@ const struct ArcSetting arcSettings[] = {
 	{0xc0, 37},
 	{0x80, 8},
 	{0x00, 9},
+	{0x04, 8948},
+	{0x00, 14},
+	{0x02, 8949},
+	{0x00, 14},
+	{0x00, 8950},
+	{0x01, 8951},
+	{0x00, 8950},
+	{0x01, 8955},
 };
 
 const struct ArcField arcFields[] = {
@@ -217356,6 +217431,35 @@ const struct ArcField arcFields[] = {
 	{0x0004, 0x0000, 8901, 0, 0, ARC_FIELD_BUTTON, 1, 4},
 	{0x0008, 0x0000, 8902, 0, 0, ARC_FIELD_BUTTON, 1, 5},
 	{0x0010, 0x0000, 8945, 0, 0, ARC_FIELD_BUTTON, 1, 6},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_COIN, 0, 1},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_COIN, 1, 2},
+	{0x0004, 0x0004, 8946, 0, 0, ARC_FIELD_BUTTON, 0, 1},
+	{0x0008, 0x0008, 8947, 0, 0, ARC_FIELD_BUTTON, 0, 2},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_START, 0, 1},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0040, 0x0040, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x00c0, 0x0080, 120, 19867, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0030, 0x0000, 479, 19951, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0008, 0x0008, 2465, 979, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0004, 0x0000, 4250, 21421, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0002, 0x0000, 4556, 21423, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0001, 8952, 21425, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0001, 0x0001, 0, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0040, 0x0040, 8953, 0, 0, ARC_FIELD_BUTTON, 0, 3},
+	{0x0080, 0x0000, 484, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x00ff, 0x0000, 8954, 0, 0, ARC_FIELD_BUTTON, 0, 4},
+	{0x0008, 0x0008, 2465, 979, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0004, 0x0000, 4250, 21421, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0002, 0x0000, 4556, 21423, 2, ARC_FIELD_DIP, 0, 0},
+	{0x00c0, 0x0000, 120, 19867, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0030, 0x0030, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0001, 0x0001, 8952, 21427, 2, ARC_FIELD_DIP, 0, 0},
 };
 
 const struct ArcPort arcPorts[] = {
@@ -234334,6 +234438,14 @@ const struct ArcPort arcPorts[] = {
 	{432, 53133, 5},
 	{8218, 3316, 0},
 	{8219, 3316, 0},
+	{1, 53138, 8},
+	{625, 53146, 6},
+	{2, 53152, 8},
+	{108, 53160, 1},
+	{1, 53138, 8},
+	{625, 53161, 6},
+	{2, 53152, 8},
+	{108, 53160, 1},
 };
 
 const struct ArcInputList arcInputs[] = {
@@ -237524,6 +237636,8 @@ const struct ArcInputList arcInputs[] = {
 	{16949, 9},
 	{16958, 8},
 	{16966, 9},
+	{16975, 4},
+	{16979, 4},
 };
 
 const struct ArcSet arcSets[] = {
@@ -245677,6 +245791,9 @@ const struct ArcSet arcSets[] = {
 	{"firetrka", "Fire Truck / Smokey Joe (ROM version)", "Atari", "firetrk", "", "", 45980, 8146, 1978, 3184, ARC_BOARD_FIRETRK, 6, 1, 0},
 	{"montecar", "Monte Carlo", "Atari", "montecar", "", "", 45986, -1, 1979, 3185, ARC_BOARD_FIRETRK, 6, 1, 0},
 	{"dragrace", "Drag Race", "Atari (Kee Games)", "dragrace", "", "", 45992, -1, 1977, 3186, ARC_BOARD_DRAGRACE, 4, 0, 0},
+	{"videopin", "Video Pinball (16 PROMs version)", "Atari", "videopin", "", "", 45996, -1, 1979, 3187, ARC_BOARD_VIDEOPIN, 4, 1, 0},
+	{"videopina", "Video Pinball (4 ROMs version)", "Atari", "videopin", "", "", 46000, 8150, 1979, 3187, ARC_BOARD_VIDEOPIN, 4, 1, 0},
+	{"solarwar", "Solar War", "Atari", "videopin", "", "", 46004, -1, 1979, 3188, ARC_BOARD_VIDEOPIN, 4, 1, 0},
 };
 
-const int arcSetCount = 8150;
+const int arcSetCount = 8153;
