@@ -195,6 +195,10 @@ src/classic/dkongcircuits.c and src/classic/dkongcircuits.h:
   src/mame/nintendo/dkong_a.cpp                 Copyright Couriersud
 src/classic/dkongvideo.c and src/classic/dkongvideo.h:
   src/mame/nintendo/dkong_v.cpp                 Copyright Couriersud
+src/classic/dragrace.c:
+  src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
+src/classic/dragracecircuits.c and src/classic/dragracecircuits.h:
+  src/mame/atari/dragrace_a.cpp                 Copyright Derrick Renaud
 src/classic/eprom.c:
   src/mame/atari/eprom.cpp                      Copyright Aaron Giles
 src/classic/exidy.c:
@@ -1949,6 +1953,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/cinematronics/leland.cpp             Copyright Aaron Giles, Paul Leaman
   src/mame/atari/sprint2.cpp                    Copyright Mike Balfour
   src/mame/atari/firetrk.cpp                    Copyright Phil Stroffolino
+  src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
