@@ -95,6 +95,8 @@ extern struct Arc68020Bus atariTwentyBus;
 int64_t atariNow(void);
 int64_t atariFrame(void);                     // the units it has
 const struct AtariPace* atariPace(void);
+// Another chip's clock: both of its numbers without what they have in common, since a frame has so many units that the product would be too large
+void atariClock(struct ArcClock* c, uint64_t hertz, bool isNew);
 int atariLine(void);
 int atariDot(void);
 bool atariBlank(void);

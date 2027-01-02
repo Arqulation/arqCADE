@@ -23,7 +23,7 @@ static const struct AtariMachine* const machines[] = {
 	&hydraMachine, &hydrapMachine, &pfslap111, &pfslap112, &pfslap113, &pfslap114, &pitfightbMachine,
 	&gauntletMachine, &gauntletTwo, &gauntletSecond, &vindctr2Machine,
 	&marbleMachine, &peterpakMachine, &indytempMachine, &roadrunnMachine, &roadb109Machine, &roadb110Machine, &reliefs1Machine,
-	&g42x200, &g42x400, &gx2x200, &gx2x400,
+	&g42x200, &g42x400, &gx2x200, &gx2x400, &tmekMachine, &primrageMachine, &primrage20Machine,
 	&cyberbalMachine, &cyberbal2pMachine, &cyberbaltMachine,
 };
 static struct {
@@ -62,6 +62,15 @@ int64_t atariFrame(void) {
 }
 const struct AtariPace* atariPace(void) {
 	return &hw.pace;
+}
+void atariClock(struct ArcClock* c, uint64_t hertz, bool isNew) {
+	uint64_t const second = (uint64_t) hw.pace.second;
+	uint64_t a = second, b = hertz;
+	while (b) {
+		uint64_t const rest = a % b;
+		a = b, b = rest;
+	}
+	(isNew ? arcClockSet : arcClockRate)(c, hertz / a, second / a);
 }
 
 // (MAME says that the picture is at a dot from half a dot before it on)

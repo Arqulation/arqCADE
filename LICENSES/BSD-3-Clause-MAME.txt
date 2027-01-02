@@ -23,6 +23,9 @@ src/c140.c and src/c140.h:
   src/devices/sound/c140.cpp                    Copyright R. Belmont
 src/c355.c and src/c355.h:
   src/mame/shared/namco_c355spr.cpp             Copyright David Haywood, Phil Stroffolino, Bryan McPhail
+src/cage.c and src/cage.h:
+  src/mame/shared/cage.cpp                      Copyright Aaron Giles
+  src/devices/sound/dmadac.cpp                  Copyright Aaron Giles
 src/capcom/blktiger.c:
   src/mame/capcom/blktiger.cpp                  Copyright Paul Leaman
 src/capcom/cbasebal.c:
@@ -126,6 +129,11 @@ src/classic/atarigen.c and src/classic/atarigen.h:
   src/mame/atari/xybots.cpp                     Copyright Aaron Giles
   src/mame/atari/toobin.cpp                     Copyright Aaron Giles
   src/mame/atari/eprom.cpp                      Copyright Aaron Giles
+src/classic/atarigt.c:
+  src/mame/atari/atarigt.cpp                    Copyright Aaron Giles
+  src/mame/atari/atarigt.h                      Copyright Aaron Giles
+  src/mame/atari/atarigt_v.cpp                  Copyright Aaron Giles
+  src/mame/shared/cage.h                        Copyright Aaron Giles
 src/classic/atarijsa.c and src/classic/atarijsa.h:
   src/mame/atari/atarijsa.cpp                   Copyright Aaron Giles
   src/mame/atari/atariscom.cpp                  Copyright Aaron Giles
@@ -572,6 +580,10 @@ src/coldfire.c and src/coldfire.h:
   src/devices/cpu/m68000/mcf5206e.cpp           Copyright Karl Stenerud, NaokiS
 src/cpu2650.c:
   src/devices/cpu/s2650/s2650.cpp               Copyright Juergen Buchmueller
+src/cpu320c31.c and src/cpu320c31.h:
+  src/devices/cpu/tms320c3x/tms320c3x.cpp       Copyright Aaron Giles
+  src/devices/cpu/tms320c3x/tms320c3x.h         Copyright Aaron Giles
+  src/devices/cpu/tms320c3x/320c3x_ops.ipp      Copyright Aaron Giles
 src/cpu37450.c:
   src/devices/cpu/m6502/m3745x.cpp              Copyright R. Belmont, Olivier Galibert
   src/devices/cpu/m6502/m740.cpp                Copyright Olivier Galibert
@@ -2018,6 +2030,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
   src/mame/bally/balsente.cpp                   Copyright Aaron Giles
   src/mame/atari/tunhunt.cpp                    Copyright Phil Stroffolino
+  src/mame/atari/atarigt.cpp                    Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

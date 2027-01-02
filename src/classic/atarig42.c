@@ -508,7 +508,7 @@ static void loaded(void) {
 	atariRleLoaded();
 	tms32010Loaded(&board.asic);
 	laterLoaded(&board.later);
-	arcClockRate(&board.asicClock, ASIC_HERTZ, (uint64_t) atariPace()->second);
+	atariClock(&board.asicClock, ASIC_HERTZ, false);
 	board.asicAt = asicNow();
 	board.x &= 0x3FF, board.y &= 0x1FF, board.tiles &= hw.tileBits, board.colors &= 0x1F, board.bank &= 3, board.bankNext &= 3, board.last &= 3;
 	board.adc.busy &= 1, board.adc.done = board.adc.done < 0 ? 0 : board.adc.done, board.asic.held &= 1;
@@ -603,7 +603,7 @@ static void power(void) {
 	memset(&board, 0, sizeof(board));
 	board.adc.result = 0xFF;
 	tms32010Power(&board.asic);
-	arcClockSet(&board.asicClock, ASIC_HERTZ, (uint64_t) atariPace()->second);
+	atariClock(&board.asicClock, ASIC_HERTZ, true);
 }
 static void mix(int32_t* sums, unsigned n, int64_t frame) {  // (nothing to hear: its times go on to the next frame)
 	(void) sums, (void) n;
