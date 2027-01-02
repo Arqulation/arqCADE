@@ -91,6 +91,11 @@ src/capcom/vulgus.c:
   src/mame/capcom/gunsmoke.cpp                  Copyright Paul Leaman
   src/mame/capcom/1943.cpp                      Copyright Paul Leaman
   src/mame/capcom/1943_v.cpp                    Copyright Paul Leaman
+src/cem3394.c and src/cem3394.h:
+  src/devices/sound/cem3394.cpp                 Copyright Aaron Giles, m1macrophage
+  src/devices/sound/va_vco.cpp                  Copyright m1macrophage
+  src/devices/sound/va_vcf.cpp                  Copyright m1macrophage, Olivier Galibert
+  src/devices/sound/mm5837.h                    Copyright Dirk Best
 src/classic/akkaarrh.c:
   src/mame/atari/akkaarrh.cpp                   Copyright Aaron Giles
 src/classic/asteroid.c:
@@ -168,6 +173,10 @@ src/classic/avgdvg.c and src/classic/avgdvg.h:
 src/classic/badlands.c:
   src/mame/atari/badlands.cpp                   Copyright Aaron Giles
   src/mame/atari/badlands_v.cpp                 Copyright Aaron Giles
+src/classic/balsente.c:
+  src/mame/bally/balsente.cpp                   Copyright Aaron Giles
+  src/mame/bally/balsente_m.cpp                 Copyright Aaron Giles
+  src/mame/bally/balsente_v.cpp                 Copyright Aaron Giles
 src/classic/batman.c:
   src/mame/atari/thunderj.cpp                   Copyright Aaron Giles
   src/mame/atari/batman.cpp                     Copyright Aaron Giles
@@ -495,6 +504,10 @@ src/classic/relief.c:
 src/classic/resnet.c:
   src/emu/video/resnet.cpp                      Copyright Couriersud
   src/lib/util/palette.cpp                      Copyright Aaron Giles
+src/classic/sente6vb.c and src/classic/sente6vb.h:
+  src/mame/bally/sente6vb.cpp                   Copyright Aaron Giles
+  src/devices/machine/6850acia.cpp              Copyright smf
+  src/devices/sound/cem3394.h                   Copyright Aaron Giles, m1macrophage
 src/classic/shuuz.c:
   src/mame/atari/shuuz.cpp                      Copyright Aaron Giles
   src/mame/atari/offtwall.cpp                   Copyright Aaron Giles
@@ -2001,6 +2014,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
   src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
   src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
+  src/mame/bally/balsente.cpp                   Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
