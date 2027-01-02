@@ -215,7 +215,7 @@ static bool chipsLoad(void) {
 	w->cell = tile, w->firstKeeps = true;
 	w->down[0] = w->down[1] = w->down[2] = w->down[3] = -16;
 	// (The programs of dbz and dbza move both maps a dot further left than that of dbz2 does. MAME puts the first one of dbz back.)
-	w->right[0] = arcMameLike && !strcmp(arcGame.set->name, "dbz") ? -34 : -35, w->right[1] = w->right[2] = w->right[3] = -31;
+	w->right[0] = arcMameLike && !strcmp(arcGame.wiredAs->name, "dbz") ? -34 : -35, w->right[1] = w->right[2] = w->right[3] = -31;
 	for (unsigned i = 0; i < 2 && good; i++) {
 		const struct ArcMemory* const rom = arcMemory(tags[i]);
 		struct ArcLayout its = layout;

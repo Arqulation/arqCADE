@@ -498,7 +498,7 @@ static void busesMake(const uint8_t* sound) {
 static bool load(char* problem, size_t size) {
 	static const char* const tags[PORTS] = { "IN0", "IN1", "IN2", "IN3", "DSW1", "DSW2", "TILT" };
 	memset(&hw, 0, sizeof(hw));
-	const char *const machine = arcGame.set->machine, *const name = arcGame.set->name;
+	const char *const machine = arcGame.set->machine, *const name = arcGame.wiredAs->name;
 	bool const lanes = !strcmp(machine, "boomrang"), cab = !strcmp(machine, "kamikcab"), swapped = !strcmp(machine, "liberate");
 	struct ArcMemory* const program = arcMemory("maincpu");
 	const struct ArcMemory *const sound = arcMemory("audiocpu"), *const map = arcMemory("user1"), *const proms = arcMemory("proms");

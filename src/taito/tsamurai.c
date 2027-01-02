@@ -365,7 +365,7 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.marks[0] = hw.machine == M660 && strcmp(arcGame.set->init, "the26thz") ? 0x53 : 0x6B;
 	for (unsigned i = 0; hw.machine == VSGONGF && i < sizeof(guards) / sizeof(guards[0]); i++) {
-		if (!strcmp(arcGame.set->name, guards[i].name)) {
+		if (!strcmp(arcGame.wiredAs->name, guards[i].name)) {
 			memcpy(hw.marks, guards[i].marks, sizeof(hw.marks));
 		}
 	}

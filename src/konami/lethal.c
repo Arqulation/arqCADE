@@ -230,7 +230,7 @@ static bool chipsLoad(void) {
 		hw.port[i] = arcPort(tags[i]);
 	}
 	hw.maps.cell = tile, hw.maps.scrollsApart = hw.maps.mirrored = true;
-	hw.mirrorX = !strcmp(arcGame.set->name, "lethalenj");
+	hw.mirrorX = !strcmp(arcGame.wiredAs->name, "lethalenj");
 	const struct ArcMemory* const rom = arcMemory("k056832");
 	return rom && rom->size == 2 * HALF && k056832Load(&hw.maps, "k056832", &layout);
 }

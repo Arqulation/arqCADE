@@ -717,8 +717,8 @@ static bool load(char* problem, size_t size) {
 	hw.rom = rom->data;
 	hw.width = hw.m->family == SCROLLS ? HEIGHT : WIDTH;
 	hw.spriteLeft = hw.m->special == SOLARFOX ? 16 : 0, hw.spriteRight = hw.m->special == KICK || hw.m->special == DPOKER ? 16 : 0;
-	hw.mirrorX = hw.m->special == SOLARFOX || hw.m->special == CRATER || !strncmp(arcGame.set->name, "dotron", 6);
-	hw.mirrorY = hw.m->special == KICK && strcmp(arcGame.set->name, "kickc");
+	hw.mirrorX = hw.m->special == SOLARFOX || hw.m->special == CRATER || !strncmp(arcGame.wiredAs->name, "dotron", 6);
+	hw.mirrorY = hw.m->special == KICK && strcmp(arcGame.wiredAs->name, "kickc");
 	hw.scrolled = hw.m->special == CRATER ? 96 : hw.m->special == TURBOTAG ? 88 : 16;
 
 	// Ports

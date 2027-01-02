@@ -396,7 +396,7 @@ static void spread(struct ArcMemory* to, const struct ArcRom* rom, const uint8_t
 		uint64_t const at = rom->offset + (uint64_t) (i / group) * stride + ((i % group) ^ flip);
 		if (at < to->size) {
 			uint8_t* const byte = &to->data[at];
-			*byte = rom->flags & ARC_ROM_HIGH ? (uint8_t) ((*byte & 0x0F) | from[i] << 4) : rom->flags & ARC_ROM_LOW ? (uint8_t) ((*byte & 0xF0) | (from[i] & 0x0F)) : from[i];
+			*byte = rom->flags & ARC_ROM_HIGH ? (uint8_t) ((*byte & 0x0F) | from[i] << 4) : rom->flags & ARC_ROM_LOW ? (uint8_t) ((*byte & 0xF0) | (from[i] & 0x0F)) : rom->flags & ARC_ROM_XOR ? *byte ^ from[i] : from[i];
 		}
 	}
 }
@@ -544,6 +544,12 @@ bool arcGameLoad(const struct ArcSet* set, const char* path, const char* systemF
 	snprintf(gamePath, sizeof(gamePath), "%s", path);
 	snprintf(systemPath, sizeof(systemPath), "%s", systemFolder ? systemFolder : "");
 	arcGame.set = set;
+	arcGame.wiredAs = set;
+	for (size_t i = 0; i < sizeof(altered) / sizeof(altered[0]); i++) {
+		if (&arcSets[altered[i].set] == set) {
+			arcGame.wiredAs = &arcSets[altered[i].like];
+		}
+	}
 	char name[256];
 	nameOf(path, name, sizeof(name));
 	isRenamed = !isDisc(path) && !arcSetNamed(name);

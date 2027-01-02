@@ -11,6 +11,8 @@ From each driver below it takes facts: what a set is called, which files it has,
 checksums and where they go, and what the cabinet's ports are wired to. A new board is a line in its family's boards.inc
 and, if it brings any, new load macros in LOADS. Whatever the tool doesn't know stops it, so that nothing
 is dropped quietly.
+
+Behind them come the sets that MAME doesn't have, from src/altered.txt, each after one that it has (that file's head says how).
 """
 
 import re
@@ -18,6 +20,7 @@ import sys
 import zlib
 
 MAME = "0.289"
+ALTERED = "src/altered.txt"
 
 # The boards: arqCADE's name for each (enum ArcBoardId) and the MAME files that list its sets.
 def drivers():
@@ -33,7 +36,7 @@ DRIVERS = drivers()
 
 # Headers whose macros the drivers use
 SHARED = ["src/mame/sega/segaipt.h", "src/mame/taito/taitoipt.h", "src/mame/konami/konamipt.h", "src/mame/toaplan/toaplipt.h", "src/mame/kaneko/galpnipt.h",
-	"src/mame/irem/iremipt.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h", "src/mame/alpha/alpha68k.h",
+	"src/mame/irem/iremipt.h", "src/mame/igs/igsmahjong.h", "src/mame/midw8080/mw8080bw.h", "src/mame/midw8080/8080bw.h", "src/mame/atari/atarijsa.h", "src/mame/alpha/alpha68k.h",
 	"src/mame/shared/seibusound.h"]
 # And a file whose input lists they include
 SHARED_INPUTS = ["src/mame/shared/mahjong.cpp"]
@@ -42,6 +45,7 @@ MORE_INPUTS = {
 	"src/mame/igs/pgm.cpp": ["src/mame/igs/pgmprot_%s.cpp" % f for f in ("orlegend", "igs025_igs012", "igs025_igs022", "igs025_igs028", "igs027a_type1", "igs027a_type2", "igs027a_type3")],
 	"src/mame/igs/igs011.cpp": ["src/mame/igs/igsmahjong.cpp"],
 	"src/mame/sega/segas16b_isgsm.cpp": ["src/mame/sega/segas16b.cpp"],
+	"src/mame/irem/m62_bkungfu.cpp": ["src/mame/irem/m62.cpp"],
 	**{"src/mame/capcom/%s.cpp" % f: ["src/mame/capcom/cps1.cpp"] for f in ("fcrash", "cps1bl_5205", "cps1bl_pic", "kenseim")},
 	"src/mame/atari/badlands.cpp": ["src/mame/atari/badlands_m.cpp"],
 }
@@ -146,7 +150,7 @@ AT_REST = re.compile(r"LIGHTGUN_Z$|TILT$")
 PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "Key Out", "GAMBLE_BET": "Bet", "GAMBLE_DEAL": "Deal", "GAMBLE_TAKE": "Take Score",
 	"GAMBLE_D_UP": "Double Up", "GAMBLE_HALF": "Half Gamble", "GAMBLE_HIGH": "High", "GAMBLE_LOW": "Low", "GAMBLE_STAND": "Stand", "POKER_CANCEL": "Cancel"}
 PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
-PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 5)})
+PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 6)})
 STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
 CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
@@ -161,7 +165,12 @@ NOT_WIRED = "HW_TYPE"
 
 
 def crc(text):
-	return zlib.crc32(text.lower().encode())
+	check = zlib.crc32(text.lower().encode())
+	spelled[check] = text
+	return check
+
+
+spelled = {}  # every file's name by its checksum, which is all that the tables keep of it
 
 
 def without_comments(text):
@@ -651,16 +660,117 @@ def quoted(text):
 	return '"%s"' % text
 
 
+def altered_sets(text):
+	"""The sets of src/altered.txt: (what its first line says, its other lines as words)"""
+	out = []
+	for line in text.split("\n"):
+		if not line.strip() or line.startswith("#"):
+			continue
+		if line[0] != "\t":
+			words = [w.strip() for w in line.split("|")]
+			if len(words) not in (6, 7):
+				sys.exit("mksets: %s: not a set's first line: %s" % (ALTERED, line))
+			more = dict(w.split("=", 1) for w in words[6].split()) if len(words) == 7 else {}
+			if set(more) - {"machine", "board", "init", "inputs", "turn", "named", "flags"}:
+				sys.exit("mksets: %s: something it doesn't know: %s" % (ALTERED, line))
+			out.append((dict(zip(("name", "title", "maker", "year", "parent", "like"), words)) | {"more": more}, []))
+		else:
+			out[-1][1].append([w.replace("%20", " ") for w in line.split()])
+	return out
+
+
+def altered_rows(name, lines, held):
+	"""A set's memories from those of the one that it is like, held (tag: [size, fill, optional, inverted, rows]), and the lines on what it has otherwise."""
+	def wrong(words):
+		sys.exit("mksets: %s: %s: %s" % (ALTERED, name, " ".join(words)))
+
+	rows, last, used = None, None, set()
+	for words in lines:
+		what, rest = words[0], words[1:]
+		if what == "region":
+			size, more = int(rest[1], 0), rest[2:]
+			if set(more) - {"ff", "invert"}:
+				wrong(words)
+			rows = []
+			held[rest[0]] = [size, 255 if "ff" in more else 0, 0, int("invert" in more), rows]
+		elif what == "larger":  # TAG SIZE: with what it has, and what follows
+			rest[0] in held or wrong(words)
+			held[rest[0]][0], rows = int(rest[1], 0), held[rest[0]][4]
+		elif what == "drop":  # FILE… that it does without
+			for held_ in held.values():
+				held_[4][:] = [row for row in held_[4] if row[1] not in [crc(f) for f in rest] or row[5] != "LOAD"]
+		elif what == "without":
+			held.pop(rest[0], None) or wrong(words)
+		elif what == "load":  # OFFSET LENGTH NAME CRC and how it is spread
+			more = dict(w.split("=") if "=" in w else (w, "1") for w in rest[4:])
+			if set(more) - {"group", "skip", "swap", "high", "low", "xor", "size"}:
+				wrong(words)
+			length = int(rest[1], 0)
+			last = [int(rest[3], 16), crc(rest[2]), int(rest[0], 0), length, int(more.get("size", str(length)), 0), "LOAD", int(more.get("group", 1)), int(more.get("skip", 0)),
+				"|".join("ARC_ROM_" + w.upper() for w in ("swap", "high", "low", "xor") if w in more) or "0"]
+			rows.append(tuple(last))
+		elif what in ("continue", "reload", "ignore"):
+			at, length = (0, int(rest[0], 0)) if what == "ignore" else (int(rest[0], 0), int(rest[1], 0))
+			rows.append((0, 0, at, length, 0, what.upper()) + tuple(last[6:]))
+		elif what == "fill":
+			rows.append((int(rest[2], 0), 0, int(rest[0], 0), int(rest[1], 0), 0, "FILL", 1, 0, "0"))
+		elif what == "copy":  # TAG FROM TO LENGTH
+			rows.append((int(rest[1], 0), crc(rest[0]), int(rest[2], 0), int(rest[3], 0), 0, "COPY", 1, 0, "0"))
+		elif len(rest) >= 3 and rest[1] == "for":  # NAME CRC for OLD, or for REGION:OLD
+			found = 0
+			for old in rest[2:]:
+				region, _, file = old.rpartition(":")
+				for tag, held_ in held.items():
+					for i, row in enumerate(held_[4]):
+						if row[5] == "LOAD" and row[1] == crc(file) and region in ("", tag) and (tag, i) not in used:
+							flags = [f for f in row[8].split("|") if f not in ("0", "ARC_ROM_NODUMP", "ARC_ROM_BADDUMP")]
+							held_[4][i] = (int(rest[0], 16), crc(what)) + row[2:8] + ("|".join(flags) or "0",)
+							used.add((tag, i))
+							found += 1
+			found or wrong(words)
+		else:
+			wrong(words)
+	return held
+
+
 def main():
 	if len(sys.argv) != 2:
 		sys.exit(__doc__)
+	sets, regions, cabinets, cabinet_rows = read(sys.argv[1])
+	index = {s["name"]: i for i, s in enumerate(sets)}
+	likes = []
+	for first, lines in altered_sets(open(ALTERED, encoding="utf-8").read()):
+		name, more = first["name"], first["more"]
+		if name in index:
+			sys.exit("mksets: %s: %s is in the list already" % (ALTERED, name))
+		for other in [first["like"], more.get("inputs", first["like"])] + [first["parent"]] * (first["parent"] != "0"):
+			if other not in index:
+				sys.exit("mksets: %s: %s: no set %s" % (ALTERED, name, other))
+		like = sets[index[first["like"]]]
+		held = {tags.items[tag]: [size, fill, optional, inverted, roms.items[at:at + count]] for size, at, count, tag, fill, optional, inverted in
+			regions.items[like["first"]:like["first"] + like["regions"]]}
+		rows = [(size, roms.add([tuple(r) for r in list_]), len(list_), tags.add(tag), fill, optional, inverted)
+			for tag, (size, fill, optional, inverted, list_) in altered_rows(name, lines, held).items()]
+		marks = [m for m in like["flags"].split("|") if m not in ("0", "ARC_SET_NOT_WORKING", "ARC_SET_NOT_MAMES")] + ["ARC_SET_NOT_MAMES"]
+		marks += ["ARC_SET_" + f for f in more.get("flags", "").split(",") if f]
+		index[name] = len(sets)
+		likes.append((len(sets), more.get("named", first["like"])))
+		sets.append(like | dict(name=name, title=first["title"].replace("\\", "\\\\").replace('"', '\\"'), maker=first["maker"].replace('"', '\\"'), parent=first["parent"],
+			machine=more.get("machine", like["machine"]), board=more.get("board", like["board"]), init=more.get("init", like["init"]), turn=int(more.get("turn", like["turn"])),
+			first=regions.add(rows), regions=len(rows), year=int(re.sub(r"\D", "0", first["year"][:4]) or 0),
+			inputs=sets[index[more["inputs"]]]["inputs"] if "inputs" in more else like["inputs"], flags="|".join(marks)))
+	written(sets, regions, cabinet_rows, [(at, index[name] if name in index else sys.exit("mksets: %s: no set %s" % (ALTERED, name))) for at, name in likes])
+
+
+def read(source):
+	"""MAME's sets: them, the pool of their memories, and the cabinets"""
 	sets, regions, cabinets, cabinet_rows = [], Pool(), {}, []
 	for board, files in DRIVERS:
 		for path in files:
-			text = compiled(without_comments(open("%s/%s" % (sys.argv[1], path), encoding="utf-8").read()))
+			text = compiled(without_comments(open("%s/%s" % (source, path), encoding="utf-8").read()))
 			macros, common = {}, {}
 			for shared in SHARED:  # (what drivers of one family have in common)
-				header = without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read())
+				header = without_comments(open("%s/%s" % (source, shared), encoding="utf-8").read())
 				macros |= macros_of(header)
 				for m in re.finditer(r"^#define[ \t]+(\w+)[ \t]+(\([\w +*\-]+\)|\w+)[ \t]*$", header, re.M):  # numbers, and sums of those before them
 					if all(re.fullmatch(r"0x[0-9a-fA-F]+|\d+", w) or w in common for w in re.findall(r"\w+", m.group(2))):
@@ -673,7 +783,7 @@ def main():
 			lists = {m.group(1): m.group(2) for m in re.finditer(r"ROM_START\s*\(\s*(\w+)\s*\)(.*?)\bROM_END\b", body, re.S)}
 			blocks = {}
 			for shared in SHARED_INPUTS + MORE_INPUTS.get(path, []) + [None]:  # (each file's lists with its own macros)
-				listing = without_comments(open("%s/%s" % (sys.argv[1], shared), encoding="utf-8").read()) if shared else body
+				listing = without_comments(open("%s/%s" % (source, shared), encoding="utf-8").read()) if shared else body
 				theirs = macros | macros_of(listing, macros) if shared else macros
 				blocks |= {m.group(1): (m.group(2) + OUR_INPUTS.get((path, m.group(1)), ""), theirs) for m in re.finditer(r"INPUT_PORTS_START\s*\(\s*(\w+)\s*\)(.*?)\bINPUT_PORTS_END\b", listing, re.S)}
 			for m in re.finditer(r"^[ \t]*(GAMEL?|CONS)\(", body, re.M):  # (some stand after a comment)
@@ -697,6 +807,11 @@ def main():
 					init="" if init == "empty_init" else init.replace("init_", ""), first=regions.add(rows), regions=len(rows), parent=parent,
 					year=int(re.sub(r"\D", "0", year)) if "?" not in year else 0, inputs=cabinets[path, inputs], board=OTHER_BOARD.get((path, machine), board), turn=ROTATIONS[turn],
 					flags="|".join("ARC_SET_" + w for w in marks) or "0"))
+	return sets, regions, cabinets, cabinet_rows
+
+
+def written(sets, regions, cabinet_rows, likes):
+	"""src/sets.inc on the standard output"""
 	index = {s["name"]: i for i, s in enumerate(sets)}
 	if len(index) != len(sets):
 		names = [s["name"] for s in sets]
@@ -737,7 +852,12 @@ def main():
 			quoted(s["machine"]), quoted(s["init"]), quoted("" if s["parent"] == "0" or s["parent"] in index else s["parent"]), s["first"],
 			index.get(s["parent"], -1), s["year"], s["inputs"], s["board"], s["regions"], s["turn"], s["flags"]))
 	print("};\n\nconst int arcSetCount = %d;" % len(sets))
+	print("\nstatic const struct { int16_t set, like; } altered[] = {  // whose board a set has that MAME doesn't know")
+	for row in likes:
+		print("\t{%d, %d}," % row)
+	print("};")
 	print("mksets: %d sets, %d memories, %d files, %d cabinets" % (len(sets), len(regions.items), len(roms.items), len(cabinet_rows)), file=sys.stderr)
 
 
-main()
+if __name__ == "__main__":
+	main()

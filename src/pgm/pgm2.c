@@ -24,7 +24,7 @@
 enum {
 	HERTZ = 100000000,            // the processor's clock isn't known: MAME's guess
 	SOUND_HERTZ = 22579200, SOUND_RATE = 44100,
-	INNER = 0x4000, RAM = 0x80000, KEPT_RAM = 0x10000, CARTRIDGE_RAM = 0x200000, SPACE = 0x1000000, GRAIN = 0x100000,
+	INNER = 0x4000, RAM = 0x80000, KEPT_RAM = 0x10000, CARTRIDGE_RAM = 0x200000, SPACE = 0x1000000, GRAIN = 0x100000, TEXT_ROM = 0x200000,
 	RAM_AT = 0x20000000, ROM_AT = 0x10000000,
 	SOURCE_READER = 3, SOURCE_BLANK = 12,
 };
@@ -71,6 +71,8 @@ static struct {
 	struct Pgm2Rom pictures;
 	struct Ymz770Rom samples;
 	const struct Pgm2ModuleKey* moduleKey;
+	struct Pgm2ModuleKey plainKey;  // one with the sums of such a set
+	const uint8_t* deciphered;    // what the cartridge's RAM has once the processor deciphers it, where the set's files were read behind the cipher
 	const uint8_t* rom;           // the program as it is on the cartridge
 	uint32_t romSize;
 	uint8_t* plain;               // the cartridge's RAM, if it has one, and the program as the processor reads it
@@ -86,21 +88,23 @@ static struct ArcStream voices;
 
 // Puts what the processor sees in the ROM's place: the ROM, or what the module and the cipher make of it.
 static void romMap(void) {
-	bool const raw = !board.module.open && !board.deciphers, same = hw.made && hw.madeOpen == board.module.open && hw.madePlain == board.deciphers
-		&& (!board.deciphers || !memcmp(hw.madeKey, board.key, sizeof(board.key)));
+	// (A set that was read from behind the module: then it is the closed module that makes something else of it, by the same rule.)
+	bool const open = hw.moduleKey && (bool) board.module.open != hw.pictures.plain, ciphered = board.deciphers && !hw.pictures.plain;
+	bool const raw = !open && !ciphered, same = hw.made && hw.madeOpen == open && hw.madePlain == ciphered
+		&& (!ciphered || !memcmp(hw.madeKey, board.key, sizeof(board.key)));
 	uint8_t* const plain = hw.plain + hw.ramSize;
 	if ((!raw || hw.ramSize) && !same) {
 		const uint8_t* from = hw.rom;
-		if (board.module.open) {
+		if (open) {
 			pgm2ModuleOpen(hw.moduleKey, from, plain, hw.romSize);
 			from = plain;
 		}
-		if (board.deciphers) {
+		if (ciphered) {
 			igs036Decipher(from, plain, hw.romSize, hw.ramSize, board.key);
 		} else if (from != plain) {
 			memcpy(plain, from, hw.romSize);
 		}
-		hw.made = true, hw.madeOpen = board.module.open, hw.madePlain = board.deciphers;
+		hw.made = true, hw.madeOpen = open, hw.madePlain = ciphered;
 		memcpy(hw.madeKey, board.key, sizeof(board.key));
 		arcArm9Mapped();
 	}
@@ -115,7 +119,10 @@ static void romMap(void) {
 
 // (What is written to the RAM from then on isn't deciphered; the one program that has it writes nothing more.)
 static void decipher(void) {
-	if (!board.deciphers) {
+	if (!board.deciphers && hw.deciphered) {
+		memcpy(hw.plain, hw.deciphered, hw.ramSize);
+		arcArm9Mapped();
+	} else if (!board.deciphers) {
 		igs036Decipher(hw.plain, hw.plain, hw.ramSize, 0, board.key);
 		arcArm9Mapped();
 	}
@@ -335,7 +342,7 @@ static bool isPower(uint32_t size) {
 static bool load(char* problem, size_t size) {
 	struct ArcMemory *const inner = arcMemory("maincpu"), *const rom = arcMemory("mainrom"), *const tiles = arcMemory("tiles"), *const backs = arcMemory("bgtile");
 	struct ArcMemory *const masks = arcMemory("sprites_mask"), *const colors = arcMemory("sprites_colour"), *const samples = arcMemory("ymz774");
-	const struct ArcMemory *const first = arcMemory("sram"), *const card = arcMemory("default_card");
+	const struct ArcMemory *const first = arcMemory("sram"), *const card = arcMemory("default_card"), *const behind = arcMemory("mainram");
 	memset(&hw, 0, sizeof(hw));
 	for (unsigned i = 0; i < sizeof(machines) / sizeof(*machines); i++) {
 		hw.machine = strcmp(machines[i].name, arcGame.set->machine) ? hw.machine : &machines[i];
@@ -363,7 +370,13 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.rom = rom->data;
 	hw.moduleKey = pgm2ModuleKey(arcGame.set->init);
-	hw.pictures = (struct Pgm2Rom) { tiles->data, backs->data, masks->data, colors->data, tiles->size, backs->size, masks->size, colors->size };
+	hw.pictures = (struct Pgm2Rom) { tiles->data, backs->data, masks->data, colors->data, tiles->size, backs->size, masks->size, colors->size, tiles->size > TEXT_ROM };
+	if (hw.moduleKey && hw.pictures.plain) {
+		hw.plainKey = *hw.moduleKey;
+		pgm2ModuleSums(&hw.plainKey, hw.rom, hw.romSize);
+		hw.moduleKey = &hw.plainKey;
+	}
+	hw.deciphered = behind && behind->size == hw.ramSize ? behind->data : NULL;
 	pgm2RomDecode(&hw.pictures);
 	hw.samples = (struct Ymz770Rom) { samples->data, samples->size, true };
 	hw.ports[0] = arcPort("INPUTS0"), hw.ports[1] = arcPort("INPUTS1"), hw.cards = arcPort("CARDS");

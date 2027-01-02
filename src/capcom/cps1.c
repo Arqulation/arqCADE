@@ -201,7 +201,7 @@ static uint8_t soundRead(uint16_t address) {
 
 static void mapBank(void) {
 	uint32_t const at = 0x10000u + board.bank * 0x4000u;
-	arcZ80Map(&soundBus, 0x8000, 0xBFFF, at + 0x4000 <= hw.soundRomSize ? hw.soundRom + at : hw.soundRom + 0x10000, NULL);
+	arcZ80Map(&soundBus, 0x8000, 0xBFFF, at + 0x4000 <= hw.soundRomSize ? hw.soundRom + at : hw.soundRomSize ? hw.soundRom + 0x10000 : hw.soundRom, NULL);
 }
 
 static void soundWrite(uint16_t address, uint8_t data) {
@@ -702,7 +702,7 @@ static void configureVideo(void) {
 	hw.pins = hw.game->quirk == 0x88;
 	// One bootleg sets the sprites' bit 7 and leaves nothing where the CPS-A would look for their colors: with the
 	// table its title is in the wrong ones, so its board's own chips can't have had it.
-	hw.video.noColorTable = strstr(arcGame.set->maker, "bootleg") != NULL;
+	hw.video.noColorTable = strstr(arcGame.wiredAs->maker, "bootleg") != NULL;
 }
 
 static void stateLoaded(void) {
@@ -740,7 +740,11 @@ static bool load(char* problem, size_t size) {
 	struct ArcMemory* const sound = arcMemory("audiocpu");
 	memset(&hw, 0, sizeof(hw));
 	hw.game = gameFind(set->name);
-	if (!hw.game || !program || !gfx || !sound || sound->size < 0x18000) {
+	if (!hw.game) {
+		hw.game = gameFind(arcGame.wiredAs->name);
+	}
+	static const uint8_t none[0x4000] = { 0x76 };            // (HALT: a few copies of which only the program and the pictures are known are silent)
+	if (!hw.game || !program || !gfx || (sound && sound->size < 0x18000)) {
 		snprintf(problem, size, "arqCADE has no board for this set");
 		return false;
 	}
@@ -770,7 +774,7 @@ static bool load(char* problem, size_t size) {
 	configureVideo();
 	arcWordsToHost(program->data, program->size);
 	hw.gfx = gfx->data, hw.gfxSize = gfx->size;
-	hw.soundRom = sound->data, hw.soundRomSize = sound->size;
+	hw.soundRom = sound ? sound->data : none, hw.soundRomSize = sound ? sound->size : 0;
 	struct ArcMemory* const raw = arcMemory("audiorom_raw");
 	hw.rawSound = raw && raw->size >= 0x8000 ? raw->data : NULL;
 	struct ArcMemory* const voices = arcMemory("oki");
@@ -799,7 +803,7 @@ static bool load(char* problem, size_t size) {
 	memset(&soundBus, 0, sizeof(soundBus));
 	soundBus.readOther = soundRead, soundBus.writeOther = soundWrite;
 	soundBus.event = soundEvent;
-	arcZ80Map(&soundBus, 0, 0x7FFF, hw.soundRom, NULL);
+	arcZ80Map(&soundBus, 0, hw.soundRomSize ? 0x7FFF : 0x3FFF, hw.soundRom, NULL);
 	arcZ80Map(&soundBus, 0xD000, 0xD7FF, board.soundRam, board.soundRam);
 	board.bank = 0;
 	mapBank();

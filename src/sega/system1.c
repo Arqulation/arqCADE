@@ -720,7 +720,7 @@ static bool load(char* problem, size_t size) {
 		hw.port[i] = arcPort(tags[i]);
 	}
 	colorsLoad(proms);
-	hw.moved = m->has & SWAPPED, hw.start = !strcmp(init, "nob"), hw.copy = !strcmp(init, "nobb"), hw.panel = !strcmp(arcGame.set->name, "dakkochn");
+	hw.moved = m->has & SWAPPED, hw.start = !strcmp(init, "nob"), hw.copy = !strcmp(init, "nobb"), hw.panel = !strcmp(arcGame.wiredAs->name, "dakkochn");
 	hw.bankCount = program->size > 0x10000 && strcmp(init, "bootleg") ? (uint8_t) ((program->size > 0x20000 ? 0x10000 : program->size - 0x10000) / WINDOW) : 1;
 	hw.banks = hw.bankCount > 1 ? hw.program + 0x10000 : hw.program + 0x8000;
 	if (!strcmp(init, "bank44") || hw.start || hw.copy) {

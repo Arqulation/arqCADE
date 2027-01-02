@@ -36,7 +36,7 @@ enum { ROWS_ON = 1, MAPS_ON = 0x0C };
 
 // What the 68000 finds in a place, or tells it
 enum What {
-	NOTHING, IN0, IN1, IN2, IN2_TWICE, SWITCHES, SWITCHES_TWICE, SWITCHES_ONLY, SOUND_ROM, EEPROM,
+	NOTHING, IN0, IN1, IN2, IN2_TWICE, SWITCHES, SWITCHES_TWICE, SWITCHES_ONLY, GUARD_50, GUARD_D0, SOUND_ROM, EEPROM,
 	LATCH, LATCH_LOW, LATCH_HIGH, LATCH_2, COINS, COINS_34, WORDS, MAP3, MAP3_CHECKED,
 	MEMORY, LIST, LIST_PICKED,                               // (the last: its first word isn't there, and says which half is shown)
 };
@@ -68,7 +68,7 @@ static const struct Words latest = { 6, { 0x14, 0x16, 0x10, 0x0C, 0x12, 0x0E }, 
 enum Kind { BY_END, TO_END, CAPCOM, CPS_A };
 enum Sound { SILENT, TWO_FM, ONLY_VOICES, NO_BANKS, CPS1_LIKE, PICKED, LOUDER, WITH_PIC };
 enum { READS_A = 1, READS_B = 2 };                           // the registers read back as RAM
-enum Quirk { NONE, KODB, MTWINSB, SF2M1, SGYXZ, WOFR1BL, CAPTCOMMB2, KNIGHTSB, SF2B, SF2MDT, PUNIPIC, SLAMPIC, SLAMPIC2 };
+enum Quirk { NONE, KODB, MTWINSB, SF2M1, SGYXZ, WOFR1BL, CAPTCOMMB2, KNIGHTSB, SF2B, SF2MDT, PUNIPIC, SLAMPIC, SLAMPIC2, DAIMAKAIB, SF2HFJB };
 static const struct Machine {
 	const char* name;
 	uint8_t megahertz, level;                                // its 68000's, and the blank's interrupt
@@ -98,10 +98,18 @@ static const struct Machine {
 			{ 0x930000, 0x93FFFF, MEMORY } } },
 	{ "sgyxz", 12, 2, false, 0x20, { 0x38, 0x3A, 0x3C, 0x3E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 0, true, READS_A | READS_B, CPS1_LIKE, SGYXZ, NULL,
 		{ { 0x880000, 0x880001, IN1 }, { 0x880006, 0x880007, IN0 }, { 0x880008, 0x88000D, SWITCHES_ONLY }, { 0x88000E, 0x88000F, LATCH },
-			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 } } },
+			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 }, { 0x880078, 0x880079, GUARD_D0 }, { 0x880E78, 0x880E79, GUARD_D0 } } },
+	{ "wofsjsa", 12, 2, false, 0x20, { 0x38, 0x3A, 0x3C, 0x3E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 0, true, READS_A | READS_B, CPS1_LIKE, SGYXZ, NULL,
+		{ { 0x880000, 0x880001, IN1 }, { 0x880006, 0x880007, IN0 }, { 0x880008, 0x88000D, SWITCHES_ONLY }, { 0x88000E, 0x88000F, LATCH },
+			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 }, { 0x880078, 0x880079, GUARD_50 }, { 0x880E78, 0x880E79, GUARD_50 } } },
 	{ "wofabl", 12, 2, false, 0x20, { 0x38, 0x3A, 0x3C, 0x3E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 0, true, READS_A | READS_B, CPS1_LIKE, SGYXZ, NULL,
 		{ { 0x880000, 0x880001, IN1 }, { 0x880006, 0x880007, LATCH }, { 0x880008, 0x880009, IN0 }, { 0x88000A, 0x88000F, SWITCHES_ONLY },
-			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 } } },
+			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 }, { 0x88007E, 0x88007F, GUARD_50 }, { 0x880E7E, 0x880E7F, GUARD_50 } } },
+	{ "sf2hfjb", 12, 2, true, 0x30, { 0x28, 0x2A, 0x2C, 0x2E }, { 12, 14, 16 }, CAPCOM, 0x8000, 0xFF00, 0, false, 0, CPS1_LIKE, SF2HFJB, NULL,
+		{ { 0x800000, 0x800007, IN1 }, { 0x800018, 0x80001F, SWITCHES_TWICE }, { 0x800030, 0x800037, COINS }, { 0x800180, 0x800187, LATCH },
+			{ 0x800188, 0x80018F, LATCH_2 } } },
+	{ "daimakaib", 10, 2, false, 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 2, true, 0, CPS1_LIKE, DAIMAKAIB, &usual,
+		{ ORIGINAL(0x800003), { 0x980000, 0x98000D, WORDS }, { 0x990000, 0x993FFF, LIST_PICKED } } },
 	{ "wofr1bl", 12, 2, false, 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 2, true, 0, CPS1_LIKE, WOFR1BL, &usual,
 		{ ORIGINAL(0x800007), { 0x800008, 0x800009, MAP3 }, { 0x980000, 0x98000D, WORDS }, PLAYER_3, SAVES, { 0x990000, 0x993FFF, LIST_PICKED } } },
 	{ "varthb", 12, 2, false, 0, { 0 }, { 0 }, CPS_A, 0, 0, 0, false, 0, CPS1_LIKE, NONE, &usual,
@@ -343,6 +351,8 @@ static uint16_t readOther(uint32_t address, uint16_t mask) {
 		case SWITCHES: return switchesRead(n) | 0xFF;
 		case SWITCHES_TWICE: return twice(switchesRead(n) >> 8);
 		case SWITCHES_ONLY: return switchesRead(n + 1) | 0xFF;
+		case GUARD_50: return arcMameLike ? 0 : 0x50FF;       // (the programs want these upper five bits. MAME has sgyxz's changed not to)
+		case GUARD_D0: return arcMameLike ? 0 : 0xD0FF;
 		case SOUND_ROM: return 0xFF00 | hw.soundRom[n];
 		case EEPROM: return eepromOut(&eeprom, microseconds());
 		}
@@ -413,6 +423,11 @@ static void wordWrite(unsigned n, uint16_t data) {
 			wofOrder(data);
 		}
 		break;
+	case DAIMAKAIB:                                          // (by the original's words for which its program writes each)
+		if (n == 0x06) {
+			*order = data == 1 ? 0x12CA : data == 2 ? 0x3948 : 0x12CE;
+		}
+		break;
 	case CAPTCOMMB2:
 		if (n == 0x06) {
 			*order = data;
@@ -475,10 +490,13 @@ static void wordsWrite(unsigned n, uint16_t data) {
 }
 
 static void registersWrite(uint32_t at, uint16_t data, uint16_t mask) {
-	unsigned const n = at & 0x3E;
+	unsigned n = at & 0x3E;
 	if (at & 0x40) {
 		cpsVideoWriteB(&video, n, data, mask);
 		return;
+	}
+	if (hw.machine->quirk == SF2HFJB) {                      // (these two are where no other board has them)
+		n = n == 0x28 ? A_ROWS : n == 0x24 ? A_ROWS_START : n;
 	}
 	cpsVideoWriteA(&video, n, data, mask);
 	if (hw.machine->kind == CPS_A && arcMameLike) {
@@ -642,7 +660,7 @@ static void show(void) {
 	*reg(shown.a, A_CONTROL) |= MAPS_ON;                     // all three are always there
 	bool const rows = *reg(video.a, A_CONTROL) & ROWS_ON;
 	for (unsigned i = 0; i < 3; i++) {
-		shown.config.moved[i] = (int16_t) (shown.config.moved[i] - (rows && i == 1 ? 0 : m->ahead[i]));
+		shown.config.moved[i] = (int16_t) (shown.config.moved[i] - (rows && i == 1 && m->quirk != SF2HFJB ? 0 : m->ahead[i]));
 	}
 	cpsCopyColors(&shown, board.graphics + ((*reg(video.a, A_COLORS) << 8 & 0x1FFFF) >> 1), m->plain, arcMameLike);
 	count = 0;
@@ -698,7 +716,7 @@ static void stateLoaded(void) {
 	cpsVideoLoaded(&video, &hw.config);
 	eepromLoaded(&eeprom);
 	board.asks &= 1, board.late &= 1, board.waiting &= 1;
-	board.list = board.list == 0x1800 && hw.machine->quirk == WOFR1BL ? board.list : hw.machine->list;
+	board.list = board.list == 0x1800 && (hw.machine->quirk == WOFR1BL || hw.machine->quirk == DAIMAKAIB) ? board.list : hw.machine->list;
 	if (hasZ80()) {
 		capSoundLoaded();
 		if (hw.machine->sound != ONLY_VOICES) {
@@ -858,12 +876,15 @@ static bool load(char* problem, size_t size) {
 	hw.list = m->quirk == SLAMPIC2 ? board.ram : board.graphics;
 	arcWordsToHost(program->data, program->size);
 	prepare((uint16_t*) (void*) program->data, tiles);
-	if (!cps1Wire(arcGame.set->name, &hw.config, hw.inputs)) {  // (then its tiles are where their numbers say)
+	if (!cps1Wire(arcGame.wiredAs->name, &hw.config, hw.inputs)) {  // (then its tiles are where their numbers say)
 		memset(hw.config.range, 0, sizeof(hw.config.range));
 		memset(hw.config.bank, 0, sizeof(hw.config.bank));
 		hw.config.bank[0] = (uint32_t) (tiles->size / 64);
 		hw.config.range[0].uses = CPSVIDEO_SCROLL1 | CPSVIDEO_SCROLL2 | CPSVIDEO_SCROLL3;
 		hw.config.range[0].end = 0x1FFFF;
+	}
+	if (m->quirk == SF2HFJB) {                               // (the layers' register and the colors' have changed places)
+		hw.config.palette = 0x26;
 	}
 	if (m->kind != CPS_A) {
 		hw.config.layers = m->layers;

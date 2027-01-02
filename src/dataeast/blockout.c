@@ -127,7 +127,7 @@ static bool load(char* problem, size_t size) {
 		hw.port[i] = arcPort(tags[i]);
 	}
 	arcWordsToHost(program->data, program->size);
-	if (!strncmp(arcGame.set->name, "agress", 6)) {
+	if (!strncmp(arcGame.wiredAs->name, "agress", 6)) {
 		// Its first instruction sets the trace bit too, which leads into its routine for errors; what keeps the board from that isn't known.
 		uint16_t* const status = (uint16_t*) (void*) (program->data + 0x82);
 		*status &= 0x7FFF;

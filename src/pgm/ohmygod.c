@@ -170,7 +170,7 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", arcGame.set->machine);
 		return false;
 	}
-	hw.bankShift = strcmp(arcGame.set->name, "naname") ? 4 : 0;
+	hw.bankShift = strcmp(arcGame.wiredAs->name, "naname") ? 4 : 0;
 	hw.voice = (struct Oki6295Rom) { voice->data, VOICES, VOICE_BANK };
 	hw.port[P1] = arcPort("P1"), hw.port[P2] = arcPort("P2"), hw.port[DSW1] = arcPort("DSW1"), hw.port[DSW2] = arcPort("DSW2");
 	for (unsigned i = 0; i < 32 * 16; i++) {

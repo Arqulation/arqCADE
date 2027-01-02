@@ -609,7 +609,7 @@ static void pagesMap(const struct ArcMemory* program) {
 
 static bool load(char* problem, size_t size) {
 	memset(&hw, 0, sizeof(hw));
-	const char* const set = arcGame.set->name;
+	const char* const set = arcGame.wiredAs->name;
 	// Three sets have a board of their own in the way of its register, which MAME sees to with the set, not with the machine
 	const char* const name = !strcmp(set, "carket") || !strcmp(set, "wlstar") || !strcmp(set, "wondl96") ? set : arcGame.set->machine;
 	for (unsigned i = 0; i < sizeof(machines) / sizeof(machines[0]); i++) {

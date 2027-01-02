@@ -1031,7 +1031,7 @@ static bool load(char* problem, size_t size) {
 	const struct ArcMemory* const first = arcMemory("eeprom");
 	memset(&hw, 0, sizeof(hw));
 	for (unsigned i = 0; i < sizeof(kinds) / sizeof(kinds[0]) && !hw.kind; i++) {
-		if (!strcmp(arcGame.set->name, kinds[i].name) || !strcmp(arcGame.set->machine, kinds[i].name)) {
+		if (!strcmp(arcGame.wiredAs->name, kinds[i].name) || !strcmp(arcGame.set->machine, kinds[i].name)) {
 			hw.kind = &kinds[i];
 		}
 	}
@@ -1102,7 +1102,7 @@ static bool load(char* problem, size_t size) {
 
 	arcWordsToHost(rom->data, rom->size), arcWordsToHost(side->data, side->size);
 	hw.rom = (const uint16_t*) (const void*) rom->data;
-	if (!strcmp(arcGame.set->name, "tkmmpzdm")) {  // (as MAME: three maps stay off after its first screens, for a reason that nobody knows)
+	if (!strcmp(arcGame.wiredAs->name, "tkmmpzdm")) {  // (as MAME: three maps stay off after its first screens, for a reason that nobody knows)
 		uint16_t* const words = (uint16_t*) (void*) rom->data;
 		words[2 * 0x810F1 + 1] &= (uint16_t) ~1, words[2 * 0x872EA] |= 0xE;
 	}

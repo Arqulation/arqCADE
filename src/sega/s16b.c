@@ -927,10 +927,31 @@ static void areas(void) {
 	}
 }
 
+// The tiles' ROMs: three, of a plane each. Sets from a collection for a console have them as one file of two dots a byte, whose highest bits are unused.
+static struct ArcMemory* tilesFind(void) {
+	struct ArcMemory* const packed = arcMemory("tiles:packed");
+	uint32_t const plane = packed ? packed->size / 4 : 0;
+	uint8_t* const planes = calloc(plane ? plane : 1, 3);
+	if (!packed || !planes) {
+		free(planes);
+		return arcMemory("tiles");
+	}
+	for (uint32_t i = 0; i < 8 * plane; i++) {
+		unsigned const dot = packed->data[i / 2] >> (i & 1 ? 0 : 4);
+		for (unsigned n = 0; n < 3; n++) {
+			planes[n * plane + i / 8] |= (uint8_t) ((dot >> n & 1) << (7 - i % 8));
+		}
+	}
+	memcpy(packed->data, planes, 3 * (size_t) plane);
+	packed->size = 3 * plane;
+	free(planes);
+	return packed;
+}
+
 static bool load(char* problem, size_t size) {
 	const struct ArcSet* const set = arcGame.set;
 	struct ArcMemory* const program = arcMemory("maincpu");
-	struct ArcMemory* const tiles = arcMemory("tiles");
+	struct ArcMemory* const tiles = tilesFind();
 	struct ArcMemory* const sprites = arcMemory("sprites");
 	struct ArcMemory* const sound = arcMemory("soundcpu");
 	memset(&hw, 0, sizeof(hw));

@@ -528,7 +528,7 @@ static void unload(void) {
 
 static const struct Copy* wanted(void) {
 	for (unsigned i = 0; i < KINDS; i++) {
-		if (!strcmp(copies[i].set, arcGame.set->name)) {
+		if (!strcmp(copies[i].set, arcGame.wiredAs->name)) {
 			return &copies[i];
 		}
 	}

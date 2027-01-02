@@ -32,4 +32,8 @@ BOARDS = {
 		"places": [0x8000, ":videoram", ":colorram", ":attributesram", ":spriteram"],
 		"machines": {"theportr": [0x4000, ":videoram", ":colorram", ":attributesram", ":spriteram"]},
 	},
+	"galastrm": {
+		"size": "320x232", "watch": [("work RAM", 0x20000), ("backgrounds", 0x10000), ("text", 0x10000), ("objects", 0x4000), ("colors", 0x2000), ("turners", 0x20)],
+		"places": [0x200000, 0x800000, 0xD00000, 0x300000, ":tc0110pcr#m_ram", ":#m_tc0610_ctrl_reg"],
+	},
 }

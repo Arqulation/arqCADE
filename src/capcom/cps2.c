@@ -29,7 +29,7 @@ enum { TICKS_DOT = 30, TICKS_LINE = 512 * TICKS_DOT, TICKS_FRAME = CPSVIDEO_LINE
 // The 68000 is clocked at 16 MHz, but its bus makes it wait, how long no document says. This is the speed that MAME
 // found to come out like the board's.
 #define MAIN_HERTZ UINT64_C(11800000)
-enum { PROGRAM_SIZE = 0x400000, GFX_BANK = 0x200000 };
+enum { PROGRAM_SIZE = 0x400000, GFX_BANK = 0x200000, GFX_CAPCOM = 0x2000000 };  // (the last: the most that Capcom's boards have)
 
 enum Dial { DIAL_NONE, DIAL_PADDLES, DIAL_SPINNERS };
 // The registers of the sprites' chips, as words
@@ -392,7 +392,7 @@ static bool load(char* problem, size_t size) {
 	hw.link = strstr(set->machine, "comm") != NULL;
 	hw.silent = !strcmp(set->machine, "gigaman2");
 	hw.dial = !strcmp(set->init, "pzloop2") ? DIAL_PADDLES : !strcmp(set->init, "ecofghtr") ? DIAL_SPINNERS : DIAL_NONE;
-	hw.openLow = !strncmp(set->name, "mmatrix", 7);
+	hw.openLow = !strncmp(arcGame.wiredAs->name, "mmatrix", 7);
 	// Bit 15 is 0 with the communication board connected, bit 14 with the extra RAM; the rest is the volume, here at
 	// its loudest. The single boards have no such volume.
 	hw.volume = !strcmp(set->init, "singbrd") ? 0xD000 : 0xE021;
@@ -508,7 +508,7 @@ static void drawLine(unsigned line) {
 static void frame(void) {
 	clock_.hertz = MAIN_HERTZ * arcCpuPercent / 100;
 	// The sprites shown in a frame are those in the RAM as the blank before it starts.
-	cps2SpritesTake(&sprites, board.objects[board.bank], board.out[OUT_PRIORITY]);
+	cps2SpritesTake(&sprites, board.objects[board.bank], board.out[OUT_PRIORITY], hw.gfxSize > GFX_CAPCOM);
 	sprites.moveX = board.out[OUT_X], sprites.moveY = board.out[OUT_Y];
 	if (hw.threaded) {
 		if (hw.stale) {

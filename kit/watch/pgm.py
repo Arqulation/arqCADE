@@ -89,6 +89,11 @@ BOARDS = {
 			("background's colors", 0x2000), ("text's colors", 0x800)],
 		"places": [":mainram", ":sram", ":sp_videoram", ":bg_videoram", ":fg_videoram", ":sp_palette", ":bg_palette", ":tx_palette"],
 	},
+	"igsfear": {
+		"size": "640x480",
+		"watch": [("RAM with a battery", 0x10000), ("RAM in the chip", 0x400), ("sprites", 0x2000), ("colors", 0x4000)],
+		"places": [":sram", ":iram", ":videoram", ":palette"],
+	},
 	"iqblock": {
 		"size": "512x240",
 		"watch": [("work RAM", 0x1000), ("small tiles", 0x1000), ("tall tiles", 0x200), ("colors' low bytes", 0x400), ("colors' high bytes", 0x400)],

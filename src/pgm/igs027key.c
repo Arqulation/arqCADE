@@ -219,6 +219,10 @@ static const struct Key {
 	{ "happy6", { 1, 1, 1, 1, 2, 1, 1, 2 }, 0x400000, happy6Table },
 	{ "dwpc", { 2, 1, 1, 2, 2, 1, 2, 1 }, 0x080000, NULL },
 	{ "pgm3in1", { 1, 1, 2, 2, 1, 1, 1, 2 }, 0x400000, pgm3in1Table },
+	{ "superkds", { 1, 2, 1, 1, 0, 1, 1, 1 }, 0x080000, NULL },
+	{ "fearless", { 1, 0, 3, 1, 0, 1, 1, 1 }, 0x080000, NULL },
+	{ "icescape", { 1, 2, 2, 1, 2, 1, 2, 1 }, 0x080000, NULL },
+	{ "mjzb", { 1, 2, 3, 1, 1, 2, 2, 1 }, 0x080000, NULL },
 };
 
 bool igs027Decrypt(const char* name, uint8_t* data, uint32_t size, bool arm) {
@@ -229,7 +233,12 @@ bool igs027Decrypt(const char* name, uint8_t* data, uint32_t size, bool arm) {
 	if (!key || size < key->size) {
 		return false;
 	}
-	for (uint32_t i = 0; i < key->size / 2; i++) {
+	// (A longer program has it over all, and so has a longer ROM of the chip's.)
+	bool longer = size > 0x500000 && !arm;
+	for (uint32_t i = key->size; arm && i < size; i++) {
+		longer |= data[i] != 0;
+	}
+	for (uint32_t i = 0; i < (longer ? size : key->size) / 2; i++) {
 		unsigned turned = 0;
 		for (unsigned bit = 0; bit < 8; bit++) {
 			unsigned const which = key->rule[bit];

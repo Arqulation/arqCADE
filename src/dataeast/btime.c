@@ -634,7 +634,7 @@ static void prepareTisland(uint8_t* program) {
 static void prepareRockduck(uint8_t* program) {
 	struct ArcMemory* const tiles = arcMemory("gfx1");
 	(void) program;
-	for (size_t i = 0x2000; tiles && !strcmp(arcGame.set->name, "rockduck") && i < 0x6000 && i < tiles->size; i++) {
+	for (size_t i = 0x2000; tiles && !strcmp(arcGame.wiredAs->name, "rockduck") && i < 0x6000 && i < tiles->size; i++) {
 		static const uint8_t from[8] = { 5, 7, 4, 1, 6, 3, 0, 2 };
 		uint8_t const v = tiles->data[i];
 		uint8_t out = 0;

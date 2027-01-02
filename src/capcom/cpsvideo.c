@@ -300,7 +300,7 @@ void cpsCopyLine(const struct CpsVideo* v, const struct CpsVideoBlock* list, uns
 
 // --- The CPS2 ---
 
-void cps2SpritesTake(struct Cps2Sprites* s, const uint16_t* ram, uint16_t priority) {
+void cps2SpritesTake(struct Cps2Sprites* s, const uint16_t* ram, uint16_t priority, bool large) {
 	unsigned count = 0;
 	while (count < CPS2_OBJECTS && ram[count * 4 + 1] < 0x8000 && ram[count * 4 + 3] < 0xFF00) {
 		++count;  // up to the end of the list
@@ -309,7 +309,7 @@ void cps2SpritesTake(struct Cps2Sprites* s, const uint16_t* ram, uint16_t priori
 	s->priority = priority;
 	for (unsigned i = 0; i < count; ++i) {
 		const uint16_t* const from = ram + (count - 1 - i) * 4;  // the last in the list is in front
-		s->sprite[i] = (struct Cps2Sprite) { from[0], from[1], from[2] | (uint32_t) (from[1] & 0x6000) << 3, from[3], 0 };
+		s->sprite[i] = (struct Cps2Sprite) { from[0], from[1], from[2] | (uint32_t) (from[1] & 0x6000) << 3 | (large ? (uint32_t) (from[1] & 0x1000) << 6 : 0), from[3], 0 };
 	}
 }
 

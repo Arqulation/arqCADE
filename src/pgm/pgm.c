@@ -79,6 +79,8 @@ static struct {
 	struct Igs023Of picture;
 	struct Ics2115Rom samples;
 	struct PgmProtOf prot;
+	const uint8_t* rom;
+	uint32_t romLast;                 // the last byte of the 68000's program
 	const uint32_t *players[2], *service, *dips, *region;
 	bool noPictureIrq;
 } hw;
@@ -231,7 +233,7 @@ static uint16_t read(uint32_t address, uint16_t mask) {
 	case 0xC08002: return (uint16_t) *hw.players[1];
 	case 0xC08004: return (uint16_t) *hw.service;
 	case 0xC08006: return (uint16_t) *hw.dips;
-	default: return 0;
+	default: return address <= hw.romLast && hw.romLast > m->romLast ? ((const uint16_t*) (const void*) hw.rom)[address / 2] : 0;
 	}
 }
 
@@ -283,7 +285,7 @@ static void busMap(uint8_t* program) {
 	memset(&bus, 0, sizeof(bus));
 	bus.readOther = read, bus.writeOther = write, bus.acknowledge = acknowledge;
 	if (m->arm) {
-		igs027Map(&bus, program, m->romLast);
+		igs027Map(&bus, program, hw.romLast);
 	} else {
 		arc68kMap(&bus, 0x000000, m->romLast, program, NULL);
 	}
@@ -378,6 +380,8 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "A memory of this set is missing");
 		return false;
 	}
+	hw.romLast = program->size > 0x600000 && m->romLast >= 0x4EFFFF ? (uint32_t) program->size - 1 : m->romLast;  // (altered games with more than 4 MB)
+	hw.rom = program->data;
 	hw.picture = (struct Igs023Of) { tiles->data, colors->data, masks->data, tiles->size, colors->size, masks->size };
 	hw.samples = (struct Ics2115Rom) { samples->data, samples->size };
 	hw.prot.rom = own ? own->data : NULL;

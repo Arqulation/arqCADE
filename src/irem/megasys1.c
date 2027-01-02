@@ -768,7 +768,7 @@ static bool load(char* problem, size_t size) {
 	bool const two = system == SYSTEM_Z || system == SYSTEM_D;
 	hw.raster = &rasters[hw.machine->kind & COPY ? hw.machine->kind & OTHER_PORTS ? SYSTEM_Z : SYSTEM_A : system], hw.at = &places[system];
 	struct ArcMemory* const program = (struct ArcMemory*) arcMemory("maincpu");
-	bool const real = !strncmp(arcGame.set->name, "hachoo", 6);         // (the one program that wants to know which voices play)
+	bool const real = !strncmp(arcGame.wiredAs->name, "hachoo", 6);         // (the one program that wants to know which voices play)
 	if (!program || program->size < (system == SYSTEM_Z || system == SYSTEM_D ? PROGRAM : 2 * PROGRAM)) {
 		unload();
 		snprintf(problem, size, "ROMs are missing");

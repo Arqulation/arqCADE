@@ -293,7 +293,7 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", name);
 		return false;
 	}
-	hw.kind = first ? BIGSTRKB : !strcmp(arcGame.set->name, "bestleaw") ? BESTLEAW : BESTLEAG;
+	hw.kind = first ? BIGSTRKB : !strcmp(arcGame.wiredAs->name, "bestleaw") ? BESTLEAW : BESTLEAG;
 	hw.okiHertz = first ? 4000000 : 1000000;     // (the second was set by ear in MAME)
 	struct ArcMemory* const program = (struct ArcMemory*) arcMemory("maincpu");
 	hw.samples[0] = arcMemory(first ? "oki1" : "oki"), hw.samples[1] = first ? arcMemory("oki2") : NULL;

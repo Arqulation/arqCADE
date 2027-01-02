@@ -32,7 +32,7 @@ enum {
 };
 
 enum Map {                     // how the addresses are given out
-	PACMAN, CANNONBP, BIRDIY, CRUSHS, MSPACMAN, EPOS, WOODPEK, CLUBPACM, DREMSHPR, ALIBABA, MSCHAMP, SUPERABC, MSPACTWIN,  // most of the lines are left out
+	PACMAN, CANNONBP, BIRDIY, CRUSHS, MSPACMAN, EPOS, WOODPEK, CLUBPACM, DREMSHPR, ALIBABA, MSCHAMP, SUPERABC, MSPACTWIN, WIDEL,  // most of the lines are left out
 	NUMCRASH, ROCKTRV2, BIGBUCKS, JRPACMAN, PENGOJPM, PENGO, JRPACMBL,                                                   // all of them are there
 	SMALL,                     // the 2650's
 };
@@ -68,6 +68,7 @@ static const struct Machine {
 	uint8_t map, sound, vectors, latch, ports;
 } machines[] = {
 	{ "pacman", PACMAN, WSG, PLAIN, OUT_PACMAN, AS_PACMAN },
+	{ "widel", WIDEL, WSG, PLAIN, OUT_PACMAN, AS_PACMAN },  // (not MAME's: a board in the processor's socket with 4 KiB of RAM more)
 	{ "crush2", PACMAN, WSG, PLAIN, OUT_PACMAN, AS_PACMAN },
 	{ "crush4", PACMAN, WSG, PLAIN, OUT_PACMAN, AS_PACMAN },
 	{ "korosuke", PACMAN, WSG, PLAIN, OUT_PACMAN, AS_PACMAN },
@@ -404,6 +405,9 @@ static void firstLay(void) {  // where most of the address lines aren't looked a
 		break;
 	case CANNONBP:
 		put(0x3000, 0x3FFF, NULL, NULL);
+		break;
+	case WIDEL:
+		put(0xF000, 0xFFFF, board.more, board.more);
 		break;
 	case SUPERABC:
 		put(0xA000, 0xBFFF, low + 0xA000, NULL);
@@ -795,6 +799,12 @@ static void writeOther(uint16_t at, uint8_t data) {
 	case MSPACMAN:
 		if (!(at & 0x4000)) {
 			trap(at);
+		}
+		break;
+	case WIDEL:
+		if (at == 0x5103) {          // (one of its games tells the watchdog so, and writes to no other place that does)
+			board.quiet = 0;
+			return;
 		}
 		break;
 	case MSPACTWIN:

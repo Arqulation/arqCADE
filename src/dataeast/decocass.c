@@ -739,7 +739,7 @@ static bool cartridgeFind(void) {
 		{ "cskater", "L1235467", { 0, 0 } }, { "csdtenis", "L1324657", { 0, 0 } }, { "czeroize", "L1324657", { 0, 0 } }, { "cgraplop", "L1234657", { 0, 0 } },
 		{ "cgraplop2", "L1234576", { 0, 0 } }, { "cburnrub", "L1234576", { 0, 0 } },
 	};
-	const char *const machine = arcGame.set->machine, *const name = arcGame.set->name;
+	const char *const machine = arcGame.set->machine, *const name = arcGame.wiredAs->name;
 	const struct ArcMemory* const memory = arcMemory("dongle");
 	size_t const bytes = memory ? memory->size : 0;
 	hw.cartridge = memory ? memory->data : NULL, hw.inCartridge = bytes ? (uint32_t) bytes - 1 : 0;

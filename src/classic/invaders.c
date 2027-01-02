@@ -805,7 +805,7 @@ static void filmsLoad(void) {
 		{ "sisv", "" }, { "sisv1", "" }, { "sisv2", "" }, { "sisv3", "" }, { "spcebttl", "" }, { "invaddlx", "" }, { "starw", "" }, { "ozmawarsmr", "" },
 		{ "spaceph", "" }, { "solfight", "" }, { "tst_invd", "" }, { "invmulti", "" }, { "astropal", "" }, { "claybust", "" }, { "cane", "" }, { "darthvdr", "" },
 	};
-	const char* const set = arcGame.set->name;
+	const char* const set = arcGame.wiredAs->name;
 	const char* name = set;
 	const struct Films* f = NULL;
 	for (unsigned i = 0; i < sizeof(named) / sizeof(named[0]); i++) {

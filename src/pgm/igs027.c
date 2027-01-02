@@ -16,7 +16,8 @@
 #include <string.h>
 
 enum { INNER_SIZE = 0x4000, SMALL_SIZE = 0x400, SHARED_SIZE = 0x10000, RAM_SIZE = 0x40000, RAM_SIZE_F = 0x10000, SHARED_WORDS_E = 0x20, OWN_REGION = 0xFF };
-enum Wires { WIRES_PLAIN, WIRES_KOVLSQH2, WIRES_KOVQHSGS, WIRES_KOVGSYX, WIRES_HAPPY6, WIRES_BYTES };
+enum Wires { WIRES_PLAIN, WIRES_KOVLSQH2, WIRES_KOVQHSGS, WIRES_KOVGSYX, WIRES_HAPPY6, WIRES_BYTES, WIRES_KOVASSGE,
+	WIRES_PROGRAM, WIRES_PICTURES, WIRES_TILES };  // (the last three: kovqhsgs's, but of the program alone; not of the program; nor of the sprites)
 enum Inner { INNER_WHOLE, INNER_NONE, INNER_PART, INNER_PART_SVG };  // how much of the chip's ROM could be read out
 
 struct Cartridge {
@@ -32,16 +33,24 @@ struct Cartridge {
 	enum Igs027Game game;    // and for the chips without a dumped ROM
 	uint32_t orders;         // where the 68000 has them
 	bool shares;             // and whether it reads the RAM at 4F0000
+	uint16_t sumBranch;      // where the ROM inside goes on only if the sum of the one beside it is right, for a set with another sum: it always goes on
 };
 static const struct Cartridge cartridges[] = {
 	{ .init = "photoy2k", .key = "photoy2k" },
 	{ .init = "kovsh", .key = "kovsh" },
 	{ .init = "kovqhsgs", .wires = WIRES_KOVQHSGS },
+	{ .init = "kovfyzq4in1", .wires = WIRES_PICTURES },
+	{ .init = "kovqhsgsd", .wires = WIRES_TILES },
+	{ .init = "kovshbl" },                                     // (its program isn't ciphered)
+	{ .init = "kovlsqho", .numbers = IGS027_KOVSHP, .wires = WIRES_KOVQHSGS },
+	{ .init = "kovassgn", .numbers = IGS027_KOVSHP, .wires = WIRES_PROGRAM },
+	{ .init = "kovassge", .numbers = IGS027_KOVSHP, .wires = WIRES_KOVASSGE },
 	{ .init = "kovshp", .key = "kovshp", .numbers = IGS027_KOVSHP },
 	{ .init = "kovshxas", .numbers = IGS027_KOVSHP },
 	{ .init = "kovlsqh2", .numbers = IGS027_LSQH, .wires = WIRES_KOVLSQH2, .latch = 0x600000 },
 	{ .init = "kov2", .key = "kov2", .regionAt = 0x190 },
 	{ .init = "kov2p", .key = "kov2p", .regionAt = 0x1B0 },
+	{ .init = "kov2pfwll", .key = "kov2p", .regionAt = 0x1B0, .sumBranch = 0x26C },
 	{ .init = "martmast", .key = "mm", .regionAt = 0x170 },
 	{ .init = "dw2001", .key = "mm" },
 	{ .init = "dwpc101j", .key = "mm" },
@@ -56,6 +65,7 @@ static const struct Cartridge cartridges[] = {
 	{ .init = "killbldp", .key = "killbldp" },
 	{ .init = "ddp3", .key = "py2k2", .game = SIM_DDP3, .orders = 0x500000 },
 	{ .init = "ket", .key = "ket", .game = SIM_DDP3, .orders = 0x400000 },
+	{ .init = "ketmatsuri", .game = SIM_DDP3, .orders = 0x400000 },
 	{ .init = "espgal", .key = "espgal", .game = SIM_DDP3, .orders = 0x400000 },
 	{ .init = "kov", .key = "kov", .game = SIM_KOV, .orders = 0x500000, .shares = true },
 	{ .init = "kovboot", .game = SIM_KOV, .orders = 0x500000, .shares = true },
@@ -317,8 +327,15 @@ void igs027Write(uint32_t address, uint16_t data, uint16_t mask, uint64_t now) {
 // them whatever the two below it say, so it is there four times, and the program calls its routines at all of these places.
 void igs027Map(struct Arc68kBus* b, const uint8_t* program, uint32_t last) {
 	arc68kMap(b, 0x000000, hw.cartridge->latch ? 0x4FFFFF : last, program, NULL);
-	for (uint32_t at = 0x500000; hw.cartridge->wires == WIRES_KOVGSYX && at < 0x800000; at += 0x100000) {
-		arc68kMap(b, at, at + 0xFFFFF, program + 0x400000, NULL);
+	if (last >= 0x500000 && (hw.kind == IGS027_E || hw.kind == IGS027_ALIKE)) {  // (a longer program goes on around what it has of the chip)
+		arc68kMap(b, 0x4F0000, 0x4F003F, NULL, NULL);
+		arc68kMap(b, 0x500000, 0x500005, NULL, NULL);
+	}
+	// The ROM's last megabyte is there again behind what the 68000 has of the chip: programs of others call routines there.
+	bool const again = last < 0x500000 && (hw.kind == IGS027_E || hw.cartridge->orders == 0x500000) && !hw.cartridge->latch;
+	for (uint32_t at = 0x500000; (again || hw.cartridge->wires == WIRES_KOVGSYX) && at < 0x800000; at += 0x100000) {
+		uint32_t const from = again && at == 0x500000 ? 0x1000 : 0;
+		arc68kMap(b, at + from, at + 0xFFFFF, program + 0x400000 + from, NULL);
 	}
 }
 
@@ -357,10 +374,10 @@ static bool regionLong(const char* tag, uint32_t from, uint32_t size, uint8_t** 
 }
 
 // The copies of kovshp by others have the ROMs' address and data wires in an order of their own.
-static bool wiresKovlsqh2(void) {
+static bool wiresKovlsqh2(bool sprites) {
 	enum { SIZE = 0x800000, SAMPLES = 0x400000 };
 	static const uint8_t tiles[] = { 9, 8, 21, 18, 0, 1, 2, 3, 16, 15, 14, 13, 12, 11, 10, 19, 20, 17, 7, 6, 5, 4 }, bits[] = { 1, 14, 8, 7, 0, 15, 6, 9, 13, 2, 5, 10, 12, 3, 4, 11 };
-	static const uint8_t sprites[] = { 10, 9, 22, 19, 18, 20, 21, 17, 16, 15, 14, 13, 12, 11, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
+	static const uint8_t blocks[] = { 10, 9, 22, 19, 18, 20, 21, 17, 16, 15, 14, 13, 12, 11, 8, 7, 6, 5, 4, 3, 2, 1, 0 };
 	uint8_t* data;
 	if (!regionLong("igs023", 0x180000, SIZE, &data) || !rewire(data, SIZE, 2, tiles)) {
 		return false;
@@ -373,8 +390,8 @@ static bool wiresKovlsqh2(void) {
 		}
 		data[i] = (uint8_t) turned, data[i + 1] = (uint8_t) (turned >> 8);
 	}
-	for (unsigned i = 0; i < 8; i++) {
-		if (!regionLong(i < 6 ? "igs023:sprcol" : "igs023:sprmask", (i < 6 ? i : i - 6) * SIZE, SIZE, &data) || !rewire(data, SIZE, 1, sprites)) {
+	for (unsigned i = 0; sprites && i < 8; i++) {
+		if (!regionLong(i < 6 ? "igs023:sprcol" : "igs023:sprmask", (i < 6 ? i : i - 6) * SIZE, SIZE, &data) || !rewire(data, SIZE, 1, blocks)) {
 			return false;
 		}
 	}
@@ -434,6 +451,40 @@ static bool wiresProgram(uint8_t* program, uint32_t size, enum Wires wires) {
 			memmove(program + 2 * MEGABYTE + i, program + 3 * MEGABYTE + i, sizeof(first));
 			memmove(program + 3 * MEGABYTE + i, program + 4 * MEGABYTE + i, sizeof(first));
 			memcpy(program + 4 * MEGABYTE + i, first, sizeof(first));
+		}
+	}
+	return true;
+}
+
+// Another's are crossed and turned by a chip on the cartridge, the last megabyte by rules of its own. They aren't in MAME: they come from setting how often
+// each word is in this ROM beside kovassgn's, and then the places of the words that are there once.
+static bool wiresKovassge(uint8_t* program, uint32_t size) {
+	enum { SIZE = 0x400000, MEGABYTE = 0x100000, PLACES = 10, WORDS = 1 << PLACES };
+	static const struct {
+		uint8_t word[16], place[PLACES];                       // for each bit, from the lowest up, where it is in the ROM
+		uint16_t turned, moved;                                // and which of the ROM's are the other way round
+	} ways[2] = {
+		{ { 9, 8, 14, 1, 6, 3, 13, 0, 12, 10, 15, 5, 2, 11, 7, 4 }, { 8, 5, 1, 7, 6, 9, 2, 4, 3, 0 }, 0x43DF, 0x0F9 },
+		{ { 3, 8, 11, 1, 5, 12, 9, 14, 6, 2, 13, 15, 0, 7, 4, 10 }, { 1, 6, 7, 8, 2, 4, 9, 0, 5, 3 }, 0x2191, 0x14F },
+	};
+	if (size < MEGABYTE + SIZE) {
+		return false;
+	}
+	for (uint32_t block = 0; block < SIZE; block += 2 * WORDS) {
+		uint8_t old[2 * WORDS];
+		uint8_t* const at = program + MEGABYTE + block;
+		unsigned const way = block >= 3 * MEGABYTE;
+		memcpy(old, at, sizeof(old));
+		for (unsigned i = 0; i < WORDS; i++) {
+			unsigned const word = (unsigned) (old[2 * i] << 8 | old[2 * i + 1]) ^ ways[way].turned, from = i ^ ways[way].moved;
+			unsigned data = 0, to = 0;
+			for (unsigned bit = 0; bit < 16; bit++) {
+				data |= (word >> ways[way].word[bit] & 1) << bit;
+			}
+			for (unsigned bit = 0; bit < PLACES; bit++) {
+				to |= (from >> ways[way].place[bit] & 1) << bit;
+			}
+			at[2 * to] = (uint8_t) (data >> 8), at[2 * to + 1] = (uint8_t) data;
 		}
 	}
 	return true;
@@ -525,7 +576,7 @@ bool igs027Load(enum Igs027 kind, uint32_t hertz, uint32_t ticks, uint8_t* progr
 	hw.kind = kind, hw.hertz = hertz, hw.ticks = ticks;
 	hw.region = arcPort("Region"), hw.hack = arcPort("RegionHack");
 	for (unsigned i = 0; i < sizeof(cartridges) / sizeof(cartridges[0]); i++) {
-		hw.cartridge = !strcmp(cartridges[i].init, cartridges[i].bySet ? arcGame.set->name : arcGame.set->init) ? &cartridges[i] : hw.cartridge;
+		hw.cartridge = !strcmp(cartridges[i].init, cartridges[i].bySet ? arcGame.wiredAs->name : arcGame.set->init) ? &cartridges[i] : hw.cartridge;
 	}
 	const struct Cartridge* const c = hw.cartridge;
 	if (!c || (kind == IGS027_ALIKE) != (c->orders != 0)) {
@@ -545,7 +596,10 @@ bool igs027Load(enum Igs027 kind, uint32_t hertz, uint32_t ticks, uint8_t* progr
 		case WIRES_PLAIN: break;
 		case WIRES_HAPPY6: fine = wiresHappy6(); break;
 		case WIRES_BYTES: bytesTurn(program + 0x100000, programSize - 0x100000); break;
-		default: fine = wiresProgram(program, programSize, c->wires) && wiresKovlsqh2(); break;
+		case WIRES_KOVASSGE: fine = wiresKovassge(program, programSize); break;
+		case WIRES_PROGRAM: fine = wiresProgram(program, programSize, WIRES_KOVQHSGS); break;
+		case WIRES_PICTURES: case WIRES_TILES: fine = wiresKovlsqh2(c->wires == WIRES_PICTURES); break;
+		default: fine = wiresProgram(program, programSize, c->wires) && wiresKovlsqh2(true); break;
 		}
 		fine = fine && (!c->key || igs027Decrypt(c->key, own ? outer->data : program + from, own ? (uint32_t) outer->size : programSize - from, own));
 	}
@@ -563,6 +617,9 @@ bool igs027Load(enum Igs027 kind, uint32_t hertz, uint32_t ticks, uint8_t* progr
 			innerOther();
 		}
 		memcpy(hw.innerRegion, hw.inner + c->regionAt, 2);
+	}
+	if (c->sumBranch) {
+		hw.inner[c->sumBranch + 3] = 0xEA;  // (BEQ becomes B)
 	}
 	if (!strcmp(c->init, "dwpc")) {
 		hw.inner[0x3C8] = 0x01;  // (only the Japanese ROM is known; this lets it run the Chinese program)
