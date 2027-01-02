@@ -400,7 +400,7 @@ static void power(void) {
 	arcPpiReset(&board.ppi);
 	for (unsigned i = 0; i < 2; i++) {
 		psgPower(&board.psg[i]);
-		arcStreamSet(&notes[i], (double) TICKS / hw.stepTicks / wiringOf(i)->steps, arcOutput.soundRate, hw.later ? 0.15 : 0.1);
+		arcStreamSet(&notes[i], (double) TICKS / hw.stepTicks / wiringOf(i)->steps, arcOutput.soundRate, hw.later ? 0.075 : 0.05);
 	}
 	arcStreamSet(&engines, ENGINE_HERTZ, arcOutput.soundRate, 0.2);
 	board.noise = 1 << 8;

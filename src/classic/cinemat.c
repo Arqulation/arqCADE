@@ -361,11 +361,11 @@ static void power(void) {
 	arcZ80Power(&board.sound);
 	z80CtcPower(&board.timers);
 	double const rate = (double) Z80_HERTZ / PSG_CLOCKS / PSG_STEPS;
-	arcStreamSet(&tones, rate, arcOutput.soundRate, 0.25);
+	arcStreamSet(&tones, rate, arcOutput.soundRate, 0.125);
 	for (unsigned i = 0; i < PSGS; i++) {
 		psgPower(&board.psg[i]);
 		if (i) {
-			arcStreamSet(&others[i - 1], rate, arcOutput.soundRate, 0.25);
+			arcStreamSet(&others[i - 1], rate, arcOutput.soundRate, 0.125);
 		}
 	}
 	bus.ram = board.ram[0];
