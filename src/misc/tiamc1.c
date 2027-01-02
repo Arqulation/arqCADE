@@ -309,7 +309,8 @@ static void power(void) {
 		gatesSet();
 	}
 	arcDacPower(&board.dac);
-	arcStreamSet(&said, arcOutput.soundRate, arcOutput.soundRate, (hw.letters ? 0.50 : 0.30) * 32768 / LEVEL);
+	// (MAME gives the later board's speaker 0.50, and its filter for speakers lets 0.546 of that through)
+	arcStreamSet(&said, arcOutput.soundRate, arcOutput.soundRate, (hw.letters ? 0.50 * 0.546 : 0.30) * 32768 / LEVEL);
 }
 
 // From one blank's start to the next
