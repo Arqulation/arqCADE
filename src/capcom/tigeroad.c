@@ -303,7 +303,9 @@ static void controlWrite(uint8_t data) {
 		arcCoinLocks(3, (~data >> 5 & 1) | (~data >> 3 & 2));
 	} else if (!hw.machine->last) {                          // (that one only counts its coins)
 		board.turned = data >> 1 & 1, board.bank = data >> 2 & 1;
-		arcCoinLocks(3, ~data >> 4 & 3);
+		if (hw.machine->guard != GUARD_68705) {              // (Comad's programs write 0 there forever: with a lock they'd never take a coin)
+			arcCoinLocks(3, ~data >> 4 & 3);
+		}
 	}
 }
 
