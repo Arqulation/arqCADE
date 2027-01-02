@@ -352,7 +352,7 @@ static bool load(char* problem, size_t size) {
 		pens[i / 4][i & 3] = (uint16_t) i, seen[i / 4][i & 3] = i & 3 ? (uint16_t) i : ARC_CLEAR;
 	}
 	if (hw.versus) {
-		decrypt(program->data, strcmp(arcGame.set->name, "kchampvs2") != 0);
+		decrypt(program->data, strcmp(arcGame.wiredAs->name, "kchampvs2") != 0);
 	}
 	hw.soundHertz = hw.versus ? 3000000 : copy ? 8867238 / 2 : 4000000, hw.steps = hw.versus ? 4 : 3;
 	// (MAME leaves the copy's sound program with the other crystal's NMIs.)

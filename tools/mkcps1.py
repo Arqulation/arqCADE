@@ -16,6 +16,16 @@ import re
 import sys
 
 SOURCE = "src/mame/capcom/cps1_v.cpp"
+# Sets of src/altered.txt whose boards are like none of MAME's, by where their programs write and read: (set, CPS-B, PAL, the same four numbers)
+OURS = [
+	("pang3b6", "CPS_B_04", "mapper_CP1B1F", [0, 0, 0, 0]), ("pang3b7", "CPS_B_04", "mapper_CP1B1F", [0, 0, 0, 0]),
+	("knightsb5", "CPS_B_21_DEF", "mapper_KR63B", [0x36, 0, 0x34, 0]), ("knightsh", "CPS_B_21_DEF", "mapper_KR63B", [0x36, 0, 0x34, 0]),
+	("knightsh2", "CPS_B_21_DEF", "mapper_KR63B", [0x36, 0, 0x34, 0]),
+	("kodda", "CPS_B_21_DEF", "mapper_KD29B", [0x36, 0, 0x34, 0]), ("kodh", "CPS_B_21_DEF", "mapper_KD29B", [0x36, 0, 0x34, 0]),
+	("dinoh", "CPS_B_21_DEF", "mapper_CD63B", [0x36, 0, 0, 0]), ("dinot", "CPS_B_21_DEF", "mapper_CD63B", [0x36, 0, 0, 0]),
+	("dinopic5", "CPS_B_21_QS2", "mapper_CD63B", [0, 0, 0, 0]), ("punisherb", "CPS_B_21_QS3", "mapper_PS63B", [0, 0, 0, 0]),
+	("cps1demo", "CPS_B_04", "mapper_S224B", [0, 0, 0, 0x80]),  # (it asks for its colors once, before it has any: made for a board that copies them at every frame)
+]
 LAYERS = {"SPRITES": "OBJ", "SCROLL1": "SCROLL1", "SCROLL2": "SCROLL2", "SCROLL3": "SCROLL3", "STARS": "STARS"}
 
 
@@ -48,6 +58,7 @@ def main():
 	table = text[text.index("cps1_config_table[]"):]
 	for m in re.finditer(r"\{\s*\"(\w+)\"\s*,\s*(\w+)\s*,\s*(mapper_\w+)\s*([^}]*)\}", table[:table.index("End of table") if "End of table" in table else None]):
 		games.append((m.group(1), m.group(2), m.group(3), (numbers(m.group(4)) + [0, 0, 0, 0])[:4]))
+	games += OURS
 	used = [sorted({g[k] for g in games}) for k in (1, 2)]
 
 	print("// Made by tools/mkcps1.py from MAME 0.289's lists. Change the tool, not this.\n")

@@ -330,7 +330,7 @@ static void huesMake(const uint8_t* proms) {
 
 // Two sets have their colors in other PROMs, and are the first board otherwise
 static bool promsPrepare(struct ArcMemory* proms) {
-	const char* const name = arcGame.set->name;
+	const char* const name = arcGame.wiredAs->name;
 	const struct ArcMemory* const user = arcMemory("user1");
 	if (!strcmp(name, "ringking3")) {
 		for (unsigned i = 0; i < HUES; i++) {

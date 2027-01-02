@@ -767,7 +767,7 @@ static bool boardLoad(void) {
 	const struct ArcMemory* const pictures = arcMemory("grom");
 	hw.w = &wirings[smallHw.machine - machines];
 	hw.pictures = pictures ? pictures->data : NULL, hw.size = pictures ? (uint32_t) pictures->size : 0;
-	hw.balls = !strcmp(arcGame.set->name, "stratabs");
+	hw.balls = !strcmp(arcGame.wiredAs->name, "stratabs");
 	hw.mux = smallHw.port[P_1] != arcPort("");
 	unsigned const kept = hw.w->wide ? KEPT_SIZE : KEPT_SIZE / 2;
 	if (!hw.size || !smallRom(MAIN, 0, hw.w->wide ? 0x40000 : hw.w->byRegister ? 0x10000 : 0x8000) || !smallRom(AUDIO, 0, 0x10000)

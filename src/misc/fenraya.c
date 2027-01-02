@@ -170,7 +170,7 @@ static void unload(void) {
 static bool scrambled(void) {
 	static const char* const sets[] = { "unkpacg", "unkpacgb", "unkpacga", "unksig", "unksiga" };
 	for (unsigned i = 0; i < sizeof(sets) / sizeof(sets[0]); i++) {
-		if (!strcmp(arcGame.set->name, sets[i])) {
+		if (!strcmp(arcGame.wiredAs->name, sets[i])) {
 			return true;
 		}
 	}

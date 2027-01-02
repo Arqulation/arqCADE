@@ -1221,7 +1221,7 @@ static void watch(void) {
 static void idleFind(void) {
 	for (unsigned i = 0; arcMameLike && !hw.idleAt && i < 2; i++) {
 		for (unsigned k = 0; k < sizeof(idles) / sizeof(idles[0]) && !hw.idleAt; k++) {
-			if (!strcmp(idles[k].name, i ? arcGame.set->machine : arcGame.set->name)) {
+			if (!strcmp(idles[k].name, i ? arcGame.set->machine : arcGame.wiredAs->name)) {
 				hw.idleAt = idles[k].at, hw.idlePc = idles[k].pc;
 			}
 		}

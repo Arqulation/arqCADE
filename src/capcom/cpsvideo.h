@@ -89,8 +89,8 @@ struct Cps2Sprites {
 		uint16_t attribute, spare;
 	} sprite[CPS2_OBJECTS];
 };
-// Takes a list from the object RAM's words.
-void cps2SpritesTake(struct Cps2Sprites*, const uint16_t* ram, uint16_t priority);
+// Takes a list from the object RAM's words. large: a board that isn't Capcom's, with 64 MiB of graphics, whose tiles' highest line is y's bit 12
+void cps2SpritesTake(struct Cps2Sprites*, const uint16_t* ram, uint16_t priority, bool large);
 // Draws a line as cpsVideoLine does, with these sprites. (The size of the ROM is at least 128 bytes.)
 void cps2VideoLine(const struct CpsVideo*, const struct Cps2Sprites*, unsigned line, const uint16_t* ram, const uint8_t* rom, size_t romSize,
 	uint32_t* out);

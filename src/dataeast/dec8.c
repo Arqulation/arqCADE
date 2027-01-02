@@ -802,7 +802,7 @@ static bool pictureLoad(void) {
 		good = good && proms && proms->size >= 2 * COLORS;
 		for (unsigned i = 0; good && i < COLORS; i++) {
 			unsigned low = proms->data[i];
-			if (!strcmp(arcGame.set->name, "meikyuhbl")) {  // its first PROM has the upper four bits the other way round
+			if (!strcmp(arcGame.wiredAs->name, "meikyuhbl")) {  // its first PROM has the upper four bits the other way round
 				low = (low & 15) | (low & 0x10) << 3 | (low & 0x20) << 1 | (low & 0x40) >> 1 | (low & 0x80) >> 3;
 			}
 			hw.proms[i] = hueOf(low | (unsigned) proms->data[COLORS + i] << 8);

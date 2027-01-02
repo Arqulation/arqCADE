@@ -452,7 +452,7 @@ static bool programLoad(void) {
 	memcpy(hw.program, program->data, CODE);
 	for (unsigned i = 0; i < 0x2000; i++) {
 		uint8_t const d = program->data[i];
-		if (!strcmp(arcGame.set->name, "motorace")) {  // (address and data lines of the first ROM are swapped about)
+		if (!strcmp(arcGame.wiredAs->name, "motorace")) {  // (address and data lines of the first ROM are swapped about)
 			static const uint8_t address[13] = { 11, 0, 2, 4, 6, 8, 10, 12, 1, 3, 5, 7, 9 }, data[8] = { 5, 0, 3, 6, 1, 4, 7, 2 };
 			unsigned at = 0, to = 0;
 			for (unsigned b = 0; b < 13; b++) {
@@ -462,7 +462,7 @@ static bool programLoad(void) {
 				to |= (d >> data[b] & 1u) << b;
 			}
 			hw.program[at] = (uint8_t) to;
-		} else if (!strcmp(arcGame.set->name, "shtridera")) {  // (only two pairs of data lines)
+		} else if (!strcmp(arcGame.wiredAs->name, "shtridera")) {  // (only two pairs of data lines)
 			hw.program[i] = (uint8_t) ((d & 0x87) | (d & 0x20) << 1 | (d & 0x40) >> 1 | (d & 0x08) << 1 | (d & 0x10) >> 1);
 		}
 	}

@@ -243,7 +243,7 @@ static bool load(char* problem, size_t size) {
 	const char* const machine = arcGame.set->machine;
 	memset(&hw, 0, sizeof(hw));
 	hw.kind = !strcmp(machine, "ripcord") ? RIPCORD : !strcmp(machine, "crash") ? CRASH : !strcmp(machine, "robotbwl") ? ROBOT
-		: !strcmp(arcGame.set->name, "trapeze") ? TRAPEZE : CIRCUS;
+		: !strcmp(arcGame.wiredAs->name, "trapeze") ? TRAPEZE : CIRCUS;
 	hw.side = hw.kind == ROBOT ? 8 : 16, hw.objects = hw.kind == ROBOT ? 1 : 16;
 	if (!program || program->size < 0x1000 || !chars || chars->size < 0x800 || !pictures || pictures->size < (hw.kind == ROBOT ? 8 : 0x200)) {
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", machine);

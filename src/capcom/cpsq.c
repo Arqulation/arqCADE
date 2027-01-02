@@ -43,6 +43,7 @@ static struct Samples samples;
 static struct ArcStream stream;
 static const uint8_t* rom;
 static uint32_t romSize;
+static uint8_t bankLines;     // those of the bank's bits that the ROM has: one more on a board with a larger one than Capcom's
 static uint64_t second;
 
 static void qsTo(int64_t clock) {
@@ -81,7 +82,7 @@ static void soundWrite(uint16_t address, uint8_t data) {
 		qsTo(chipNow());
 		cpsQsWrite(&qs, address & 3, data);
 	} else if (address == 0xD003) {
-		side.bank = data & 15;
+		side.bank = data & bankLines;
 		mapBank();
 	}
 }
@@ -119,7 +120,7 @@ static void stateLoaded(void) {
 	arcZ80Loaded(&z80_);
 	cpsQsLoaded(&qs);
 	arcStreamLoaded(&stream);
-	side.bank &= 15;
+	side.bank &= bankLines;
 	side.at = side.at < -100000 || side.at > 100000 ? 0 : side.at;
 	clocks.z80.hertz = Z80_CLOCK, clocks.chip.hertz = QSOUND_CLOCK;
 	clocks.z80.base = clocks.chip.base = second;
@@ -135,6 +136,7 @@ bool cpsqLoad(uint64_t ticks, const uint8_t* opcodes, char* problem, size_t size
 	}
 	second = ticks;
 	rom = program->data, romSize = program->size;
+	bankLines = romSize > 0x50000 ? 31 : 15;
 	samples.rom = voices ? voices->data : NULL;
 	samples.size = voices ? voices->size : 0;
 	uint8_t* const dsp = arcChipFile("qsound", 0xD6CF5EF5, 0x6000);

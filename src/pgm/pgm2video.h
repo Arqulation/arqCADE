@@ -14,6 +14,7 @@
 #ifndef ARQCADE_PGM2VIDEO_H
 #define ARQCADE_PGM2VIDEO_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 enum { PGM2_WIDE = 512, PGM2_HIGH = 240 };
@@ -31,6 +32,7 @@ struct Pgm2Video {               // part of a board's state: the chip's memories
 struct Pgm2Rom {                 // sizes: powers of two, in bytes
 	uint8_t *tiles, *backs, *masks, *colors;
 	uint32_t tilesSize, backsSize, masksSize, colorsSize;
+	bool plain;                  // they have been deciphered already
 };
 
 void pgm2RomDecode(struct Pgm2Rom* rom);       // the sprites' ROMs, whose lines are wired and scrambled

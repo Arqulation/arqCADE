@@ -448,7 +448,7 @@ static bool load(char* problem, size_t size) {
 	hw.lives[0] = arcPort("FAKE_LIVES.0"), hw.lives[1] = arcPort("FAKE_LIVES.1");
 	hw.coin = arcPort("COIN"), hw.cabinet = arcPort("COLOR_BW");
 	hw.coinage = strcmp(set->machine, "nsub") ? NULL : arcPort("COINAGE");
-	hw.coinIsNmi = !strcmp(set->name, "headonsa") || !strcmp(set->name, "headon2s");  // (two copies that have the coin on NMI, and look at it only briefly)
+	hw.coinIsNmi = !strcmp(arcGame.wiredAs->name, "headonsa") || !strcmp(arcGame.wiredAs->name, "headon2s");  // (two copies that have the coin on NMI, and look at it only briefly)
 	colorsLoad();
 	mapAll();
 	if (!answersLoad(problem, size) || !vicSoundLoad(hw.m->sound, hw.m->pack, BASE_HERTZ, problem, size)) {

@@ -747,7 +747,7 @@ static bool load(char* problem, size_t size) {
 	}
 	pensMake();
 	hw.program = program->data, hw.programSize = program->size;
-	hw.answered = !strcmp(arcGame.set->name, "tstrike");
+	hw.answered = !strcmp(arcGame.wiredAs->name, "tstrike");
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(m->ports[i]);
 	}

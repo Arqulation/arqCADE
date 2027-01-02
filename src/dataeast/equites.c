@@ -436,7 +436,7 @@ static bool memoriesLoad(char* problem, size_t size) {
 	colorsMake(proms->data);
 	unsigned percent = 0;
 	for (unsigned i = 0; i < sizeof(trimmers) / sizeof(trimmers[0]); i++) {
-		percent = !strncmp(arcGame.set->name, trimmers[i].set, strlen(trimmers[i].set)) ? trimmers[i].percent : percent;
+		percent = !strncmp(arcGame.wiredAs->name, trimmers[i].set, strlen(trimmers[i].set)) ? trimmers[i].percent : percent;
 	}
 	bus = (struct Arc68kBus) { .readOther = m->bends ? readBent : readFlat, .writeOther = m->bends ? writeBent : writeFlat, .acknowledge = taken };
 	arc68kMap(&bus, 0, 0xFFFF, program->data, NULL);

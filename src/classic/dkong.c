@@ -741,7 +741,7 @@ static bool setLoad(struct ArcMemory* program) {       // what single sets need
 		for (unsigned n = 0; n < BUCKETS; n++) {
 			hw.bucketOf[buckets->data[n]] = (int16_t) n;
 		}
-		const char* const name = arcGame.set->name;
+		const char* const name = arcGame.wiredAs->name;
 		hw.guard = hw.m->sound == SOUND_SN ? GUARD_COUNTS_FLAG : !strcmp(name, "herbiedk") || !strncmp(name, "8ballact", 8) ? GUARD_TOGGLE : GUARD_COUNTS;
 	}
 	return true;

@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-// The sets arqCADE knows (src/sets.inc, made by tools/mksets.py from MAME's lists), and one of them loaded
+// The sets arqCADE knows (src/sets.inc, made by tools/mksets.py from MAME's lists and src/altered.txt), and one of them loaded
 // from its zip into the memories its board reads.
 //
 // The tables are shared by every board: a set is a list of memories, a memory a list of files and where
@@ -32,6 +32,7 @@ enum {
 	ARC_ROM_BADDUMP = 4,  // known to be read out badly
 	ARC_ROM_HIGH = 8,     // of four bits: the upper half of each byte
 	ARC_ROM_LOW = 16,     // or the lower
+	ARC_ROM_XOR = 32,     // what changes in the bytes that are there already
 };
 
 // Bytes go to `offset` in the memory, `group` at a time, with `skip` passed over after each group.
@@ -55,6 +56,7 @@ enum {
 	ARC_SET_NOT_WORKING = 1,  // MAME lists it as not working
 	ARC_SET_IMPERFECT = 2,    // MAME lists its picture as imperfect
 	ARC_SET_FOUR_WAYS = 4,    // its cabinet's sticks know one direction at a time
+	ARC_SET_NOT_MAMES = 8,    // MAME doesn't have it: it is from src/altered.txt
 };
 
 struct ArcSet {
@@ -155,6 +157,7 @@ enum { ARC_MEMORIES = 48 };
 
 struct ArcGame {
 	const struct ArcSet* set;
+	const struct ArcSet* wiredAs;  // the set whose board it has, for what a board decides by a set's name: itself, or the one that src/altered.txt says
 	struct ArcMemory memory[ARC_MEMORIES];
 	int memories;
 	int renamed;    // files found by their name whose checksum isn't the listed one

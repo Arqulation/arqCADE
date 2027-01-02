@@ -702,7 +702,7 @@ static void configureVideo(void) {
 	hw.pins = hw.game->quirk == 0x88;
 	// One bootleg sets the sprites' bit 7 and leaves nothing where the CPS-A would look for their colors: with the
 	// table its title is in the wrong ones, so its board's own chips can't have had it.
-	hw.video.noColorTable = strstr(arcGame.set->maker, "bootleg") != NULL;
+	hw.video.noColorTable = strstr(arcGame.wiredAs->maker, "bootleg") != NULL;
 }
 
 static void stateLoaded(void) {
@@ -740,6 +740,9 @@ static bool load(char* problem, size_t size) {
 	struct ArcMemory* const sound = arcMemory("audiocpu");
 	memset(&hw, 0, sizeof(hw));
 	hw.game = gameFind(set->name);
+	if (!hw.game) {
+		hw.game = gameFind(arcGame.wiredAs->name);
+	}
 	if (!hw.game || !program || !gfx || !sound || sound->size < 0x18000) {
 		snprintf(problem, size, "arqCADE has no board for this set");
 		return false;

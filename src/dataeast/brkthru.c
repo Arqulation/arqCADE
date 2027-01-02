@@ -1509,7 +1509,7 @@ static bool load(char* problem, size_t size) {
 		hw.banks = data ? data->data : NULL, hw.banksSize = data ? (uint32_t) data->size : 0;
 		hw.guarded = m->guardIn != NULL;
 	}
-	if (good && !strcmp(arcGame.set->name, "wexpressb1")) {  // a CPU16's program with a 6502's vectors
+	if (good && !strcmp(arcGame.wiredAs->name, "wexpressb1")) {  // a CPU16's program with a 6502's vectors
 		for (unsigned i = 0; i < 6; i++) {
 			static const uint16_t to[] = { 0xFFF7, 0xFFF6, 0xFFF1, 0xFFF0, 0xFFF3, 0xFFF2 };
 			program->data[to[i]] = program->data[0xFFFA + i];

@@ -146,7 +146,7 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.colors = colors ? colors->data : NULL;
 	hw.top = hw.guarded ? 8 : 16, hw.bottom = hw.guarded ? 248 : 232;
-	hw.sheets = hw.nearer ? green : !strncmp(arcGame.set->name, "pacom", 5) ? pacom : beam;
+	hw.sheets = hw.nearer ? green : !strncmp(arcGame.wiredAs->name, "pacom", 5) ? pacom : beam;
 
 	memset(&bus, 0, sizeof(bus));
 	bus.readOther = readOther, bus.writeOther = writeOther, bus.in = in, bus.out = out, bus.acknowledge = acknowledge;

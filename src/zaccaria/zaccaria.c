@@ -213,7 +213,7 @@ static bool boardLoad(void) {
 			|| !arcTilesLoad(&hw.sprites, arcMemory("gfx1"), &shapes)) {
 		return false;
 	}
-	hw.first = !strcmp(arcGame.set->name, "monymony");
+	hw.first = !strcmp(arcGame.wiredAs->name, "monymony");
 	colorsSet(proms->data);
 	arcWatched[0] = (struct ArcWork) { small.ram + WORK, WORK_SIZE, 0 };
 	arcWatched[1] = (struct ArcWork) { small.ram + VIDEO, VIDEO_SIZE, 0 };

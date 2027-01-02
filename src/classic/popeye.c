@@ -404,7 +404,7 @@ static bool load(char* problem, size_t size) {
 	memset(&hw, 0, sizeof(hw));
 	bool known = false;
 	for (unsigned i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
-		if (!strcmp(kinds[i].set, set->name)) {
+		if (!strcmp(kinds[i].set, arcGame.wiredAs->name)) {
 			hw.kind = kinds[i].kind, known = true;
 		}
 	}

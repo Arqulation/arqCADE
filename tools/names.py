@@ -22,7 +22,7 @@ for path in sorted(root.glob("**/*.c")):
 	for found in re.finditer(r'str(n?)cmp\(([^,"]*), "([^"]*)"(?:, (\d+))?\)', text):
 		part, what, name = found[1], found[2].strip(), found[3]
 		key = next((k for k in known if re.search(r"(?:->|\.|\b)%s$" % k, what)), None)
-		if key == "name" and "set" not in what:
+		if key == "name" and "set" not in what and "wiredAs" not in what:
 			continue
 		if key and name and not (any(k.startswith(name) for k in known[key]) if part else name in known[key]):
 			print("%s:%d: no set has the %s \"%s\"" % (path.relative_to(root.parent), text.count("\n", 0, found.start()) + 1, key, name))

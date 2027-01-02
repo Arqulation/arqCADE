@@ -111,7 +111,7 @@ static void secretsMake(void) {
 	uint8_t* const s = board.secret;
 	memset(s, 0, sizeof(board.secret));
 	s[12] = midChance() & 0xFF, s[13] = midChance() & 0xFF;
-	unsigned const day = 0x174 * ((unsigned) arcGame.set->year - 1980) + 0x1F * 11 + 11;
+	unsigned const day = 0x174 * ((unsigned) arcGame.wiredAs->year - 1980) + 0x1F * 11 + 11;
 	s[10] = day >> 8 & 0xFF, s[11] = day & 0xFF;
 	uint32_t const third = (digit[4] + digit[7] * 10 + digit[1] * 100 + 5 * s[13]) * 0x1BCD + 0x1F3F0;
 	uint32_t const second = (digit[6] + digit[8] * 10 + digit[0] * 100 + digit[2] * 10000 + 2 * s[13] + s[12]) * 0x107F + 0x71E259;

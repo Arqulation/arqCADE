@@ -416,7 +416,7 @@ static uint8_t turnedBits(uint8_t data, const char* order) {  // order: which bi
 
 // Some boards have the picture ROMs' data lines crossed
 static void uncross(uint8_t* rom, size_t size) {
-	const char* const name = arcGame.set->name;
+	const char* const name = arcGame.wiredAs->name;
 	if (hw.is->s.kind == METRO_OPL4) {
 		for (size_t i = 0; i < size; i += 2) {
 			rom[i] = turnedBits(rom[i], "01234567");

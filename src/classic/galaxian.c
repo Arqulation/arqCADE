@@ -1229,7 +1229,7 @@ static bool load(char* problem, size_t size) {
 	const struct ArcMemory *const program = arcMemory("maincpu"), *const second = arcMemory("audiocpu"), *const third = arcMemory("audio2");
 	uint8_t more, ports;
 	memset(&hw, 0, sizeof(hw));
-	hw.m = galaxianMachine(set->machine, set->name);
+	hw.m = galaxianMachine(set->machine, arcGame.wiredAs->name);
 	hw.sound = hw.m ? &galaxianSounds[hw.m->sounds] : NULL;
 	hw.third = hw.m && (hw.m->sounds == BOARD_SFX || hw.m->sounds == BOARD_MONSTERZ);
 	if (!hw.m || !program || (hw.sound->processor && !second) || (hw.third && !third) || !galaxianLook(hw.m, set->init, &hw.look, &more, &ports)) {

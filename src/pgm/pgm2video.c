@@ -58,7 +58,24 @@ static void colorsDecode(uint8_t* data, uint32_t size) {
 	}
 }
 
+// What was read from a board that had deciphered it all: a text dot is a byte, and the masks' longwords have their highest byte last.
+static void plainPack(struct Pgm2Rom* rom) {
+	for (uint32_t i = 0; i < rom->tilesSize / 2; i++) {
+		rom->tiles[i] = (uint8_t) ((rom->tiles[2 * i] & 15) | rom->tiles[2 * i + 1] << 4);
+	}
+	rom->tilesSize /= 2;
+	for (uint32_t i = 0; i + 4 <= rom->masksSize; i += 4) {
+		uint8_t* const p = rom->masks + i;
+		uint8_t const four[4] = { p[3], p[2], p[1], p[0] };
+		memcpy(p, four, sizeof(four));
+	}
+}
+
 void pgm2RomDecode(struct Pgm2Rom* rom) {
+	if (rom->plain) {
+		plainPack(rom);
+		return;
+	}
 	masksDecode(rom->masks, rom->masksSize);
 	colorsDecode(rom->colors, rom->colorsSize);
 }
@@ -76,6 +93,7 @@ struct Across {                  // how a sprite's 32 columns of each longword l
 
 static uint32_t maskAt(const struct Pgm2Rom* rom, uint32_t at, uint32_t key) {
 	uint32_t const end = rom->masksSize - 1;
+	key = rom->plain ? 0 : key;
 	return ((uint32_t) rom->masks[at & end] << 24 | (uint32_t) rom->masks[(at + 1) & end] << 16 | (uint32_t) rom->masks[(at + 2) & end] << 8 | rom->masks[(at + 3) & end]) ^ key;
 }
 

@@ -375,7 +375,7 @@ static bool load(char* problem, size_t size) {
 	memset(cells, 0xFF, sizeof(cells));
 	arcKept = m->kind == VEGA ? (struct ArcKept) { cells, sizeof(cells) } : (struct ArcKept) { settings.chip.data, EEPROM66_SIZE };
 	// (Where most of the programs have their variables, for the comparison with MAME)
-	bool const low = m->kind != GRADATION || !strncmp(arcGame.set->name, "fort2b", 6);
+	bool const low = m->kind != GRADATION || !strncmp(arcGame.wiredAs->name, "fort2b", 6);
 	uint32_t const window = m->kind == KLONDIKE ? 0x10000 : m->kind == VEGA ? 0x40000 : 0x20000;
 	arcWork = low ? (struct ArcWork) { ARC_BIG(ram), sizeof(ram), 0 } : (struct ArcWork) { ARC_BIG(more), sizeof(more), MORE_AT };
 	arcWatched[0] = (struct ArcWork) { arcWork.data + window, WINDOW, arcWork.address + window };
