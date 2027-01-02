@@ -23,6 +23,9 @@ src/c140.c and src/c140.h:
   src/devices/sound/c140.cpp                    Copyright R. Belmont
 src/c355.c and src/c355.h:
   src/mame/shared/namco_c355spr.cpp             Copyright David Haywood, Phil Stroffolino, Bryan McPhail
+src/cage.c and src/cage.h:
+  src/mame/shared/cage.cpp                      Copyright Aaron Giles
+  src/devices/sound/dmadac.cpp                  Copyright Aaron Giles
 src/capcom/blktiger.c:
   src/mame/capcom/blktiger.cpp                  Copyright Paul Leaman
 src/capcom/cbasebal.c:
@@ -91,6 +94,11 @@ src/capcom/vulgus.c:
   src/mame/capcom/gunsmoke.cpp                  Copyright Paul Leaman
   src/mame/capcom/1943.cpp                      Copyright Paul Leaman
   src/mame/capcom/1943_v.cpp                    Copyright Paul Leaman
+src/cem3394.c and src/cem3394.h:
+  src/devices/sound/cem3394.cpp                 Copyright Aaron Giles, m1macrophage
+  src/devices/sound/va_vco.cpp                  Copyright m1macrophage
+  src/devices/sound/va_vcf.cpp                  Copyright m1macrophage, Olivier Galibert
+  src/devices/sound/mm5837.h                    Copyright Dirk Best
 src/classic/akkaarrh.c:
   src/mame/atari/akkaarrh.cpp                   Copyright Aaron Giles
 src/classic/asteroid.c:
@@ -108,6 +116,10 @@ src/classic/astrocde.c:
 src/classic/atarig1.c:
   src/mame/atari/atarig1.cpp                    Copyright Aaron Giles
   src/mame/atari/atarig1_v.cpp                  Copyright Aaron Giles
+src/classic/atarig42.c:
+  src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
+  src/mame/atari/asic65.cpp                     Copyright Aaron Giles
 src/classic/atarigen.c and src/classic/atarigen.h:
   src/mame/atari/atarigen.cpp                   Copyright Aaron Giles
   src/mame/atari/atariscom.cpp                  Copyright Aaron Giles
@@ -117,9 +129,15 @@ src/classic/atarigen.c and src/classic/atarigen.h:
   src/mame/atari/xybots.cpp                     Copyright Aaron Giles
   src/mame/atari/toobin.cpp                     Copyright Aaron Giles
   src/mame/atari/eprom.cpp                      Copyright Aaron Giles
+src/classic/atarigt.c:
+  src/mame/atari/atarigt.cpp                    Copyright Aaron Giles
+  src/mame/atari/atarigt.h                      Copyright Aaron Giles
+  src/mame/atari/atarigt_v.cpp                  Copyright Aaron Giles
+  src/mame/shared/cage.h                        Copyright Aaron Giles
 src/classic/atarijsa.c and src/classic/atarijsa.h:
   src/mame/atari/atarijsa.cpp                   Copyright Aaron Giles
   src/mame/atari/atariscom.cpp                  Copyright Aaron Giles
+  src/mame/atari/atarisac.cpp                   Copyright Aaron Giles
   src/mame/atari/badlands.cpp                   Copyright Aaron Giles
   src/mame/atari/gauntlet.cpp                   Copyright Aaron Giles
   src/mame/atari/atarisy1.cpp                   Copyright Aaron Giles
@@ -154,6 +172,8 @@ src/classic/atarivector.c:
 src/classic/atarivectorcircuits.c and src/classic/atarivectorcircuits.h:
   src/mame/atari/bwidow_a.cpp                   Copyright Couriersud
   src/mame/atari/bzone_a.cpp                    Copyright Couriersud
+src/classic/atarixga.c and src/classic/atarixga.h:
+  src/mame/atari/atarixga.cpp                   Copyright Morten Shearman Kirkegaard, Samuel Neves, Peter Wilhelmsen
 src/classic/atetris.c:
   src/mame/atari/atetris.cpp                    Copyright Zsolt Vasvari, Aaron Giles
 src/classic/avgdvg.c and src/classic/avgdvg.h:
@@ -161,6 +181,10 @@ src/classic/avgdvg.c and src/classic/avgdvg.h:
 src/classic/badlands.c:
   src/mame/atari/badlands.cpp                   Copyright Aaron Giles
   src/mame/atari/badlands_v.cpp                 Copyright Aaron Giles
+src/classic/balsente.c:
+  src/mame/bally/balsente.cpp                   Copyright Aaron Giles
+  src/mame/bally/balsente_m.cpp                 Copyright Aaron Giles
+  src/mame/bally/balsente_v.cpp                 Copyright Aaron Giles
 src/classic/batman.c:
   src/mame/atari/thunderj.cpp                   Copyright Aaron Giles
   src/mame/atari/batman.cpp                     Copyright Aaron Giles
@@ -172,14 +196,24 @@ src/classic/ccastles.c:
 src/classic/centiped.c:
   src/mame/atari/centiped.cpp                   Copyright Nicola Salmoria
   src/mame/atari/centiped_v.cpp                 Copyright Nicola Salmoria
+src/classic/cinemat.c:
+  src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
+  src/mame/cinematronics/cinemat_v.cpp          Copyright Aaron Giles
+  src/mame/cinematronics/cinemat_a.cpp          Copyright Aaron Giles
 src/classic/circus.c:
   src/mame/exidy/circus.cpp                     Copyright Mike Coates
   src/mame/exidy/circus_a.cpp                   Copyright Mike Coates
   src/mame/exidy/circus_v.cpp                   Copyright Mike Coates
 src/classic/cloak.c:
   src/mame/atari/cloak.cpp                      Copyright Dan Boris, Mirko Buffoni
+src/classic/cosmic.c:
+  src/mame/universal/cosmic.cpp                 Copyright Nicola Salmoria, Lee Taylor
+  src/mame/universal/cosmic_v.cpp               Copyright Nicola Salmoria, Lee Taylor
 src/classic/cus4x.c:
   src/mame/namco/namco_cus4xtmap.cpp            Copyright Manuel Abadia, Nicola Salmoria
+src/classic/cyberbal.c:
+  src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarisac.cpp                   Copyright Aaron Giles
 src/classic/dkong.c:
   src/mame/nintendo/dkong.cpp                   Copyright Couriersud
   src/mame/nintendo/dkong_a.cpp                 Copyright Couriersud
@@ -188,6 +222,10 @@ src/classic/dkongcircuits.c and src/classic/dkongcircuits.h:
   src/mame/nintendo/dkong_a.cpp                 Copyright Couriersud
 src/classic/dkongvideo.c and src/classic/dkongvideo.h:
   src/mame/nintendo/dkong_v.cpp                 Copyright Couriersud
+src/classic/dragrace.c:
+  src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
+src/classic/dragracecircuits.c and src/classic/dragracecircuits.h:
+  src/mame/atari/dragrace_a.cpp                 Copyright Derrick Renaud
 src/classic/eprom.c:
   src/mame/atari/eprom.cpp                      Copyright Aaron Giles
 src/classic/exidy.c:
@@ -207,6 +245,10 @@ src/classic/fastfred.c:
   src/mame/galaxian/fastfred.cpp                Copyright Zsolt Vasvari
   src/mame/galaxian/fastfred_v.cpp              Copyright Zsolt Vasvari
   src/mame/galaxian/galaxold_v.cpp              Copyright Nicola Salmoria
+src/classic/firetrk.c:
+  src/mame/atari/firetrk.cpp                    Copyright Phil Stroffolino
+src/classic/firetrkcircuits.c and src/classic/firetrkcircuits.h:
+  src/mame/atari/firetrk_a.cpp                  Copyright K.Wilkins, Derrick Renaud
 src/classic/foodf.c:
   src/mame/atari/foodf.cpp                      Copyright Aaron Giles
 src/classic/funcube.c:
@@ -301,6 +343,15 @@ src/classic/klax.c:
   src/mame/atari/klax.cpp                       Copyright Aaron Giles
 src/classic/konamifilter.c:
   src/mame/galaxian/galaxian.cpp                Copyright Aaron Giles, Couriersud, Stephane Humbert, Robbbert
+src/classic/leland.c:
+  src/mame/cinematronics/leland.cpp             Copyright Aaron Giles, Paul Leaman
+  src/mame/cinematronics/leland_m.cpp           Copyright Aaron Giles, Paul Leaman
+  src/mame/cinematronics/leland_v.cpp           Copyright Aaron Giles
+  src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
+src/classic/lelandsound.c:
+  src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
+src/classic/liberatr.c:
+  src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
 src/classic/mappy.c:
   src/mame/namco/mappy.cpp                      Copyright Nicola Salmoria
   src/mame/namco/mappy_v.cpp                    Copyright Nicola Salmoria
@@ -359,6 +410,9 @@ src/classic/mw8080.c:
   src/mame/midw8080/mw8080bw_v.cpp              Copyright Nicola Salmoria, Tormod Tjaberg, Mirko Buffoni, Lee Taylor, Valerio Verrando, Zsolt Vasvari
 src/classic/mw8080circuits.c and src/classic/mw8080circuits.h:
   src/mame/midw8080/mw8080bw_a.cpp              Copyright Nicola Salmoria, Tormod Tjaberg, Mirko Buffoni, Lee Taylor, Valerio Verrando, Zsolt Vasvari, Derrick Renaud
+src/classic/n8080.c:
+  src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/nintendo/n8080_a.cpp                 Copyright Pierpaolo Prazzoli
 src/classic/namcocustom.c and src/classic/namcocustom.h:
   src/mame/namco/namco06.cpp                    Copyright Mike Harris, Aaron Giles
   src/mame/namco/namco50.cpp                    Copyright Aaron Giles
@@ -458,6 +512,10 @@ src/classic/relief.c:
 src/classic/resnet.c:
   src/emu/video/resnet.cpp                      Copyright Couriersud
   src/lib/util/palette.cpp                      Copyright Aaron Giles
+src/classic/sente6vb.c and src/classic/sente6vb.h:
+  src/mame/bally/sente6vb.cpp                   Copyright Aaron Giles
+  src/devices/machine/6850acia.cpp              Copyright smf
+  src/devices/sound/cem3394.h                   Copyright Aaron Giles, m1macrophage
 src/classic/shuuz.c:
   src/mame/atari/shuuz.cpp                      Copyright Aaron Giles
   src/mame/atari/offtwall.cpp                   Copyright Aaron Giles
@@ -467,8 +525,16 @@ src/classic/skykid.c:
   src/mame/namco/skykid.cpp                     Copyright Manuel Abadia
   src/mame/namco/pacland.cpp                    Copyright Ernesto Corvi
   src/mame/namco/baraduke.cpp                   Copyright Manuel Abadia
+src/classic/skyraid.c:
+  src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
+src/classic/skyraidcircuits.c and src/classic/skyraidcircuits.h:
+  src/mame/atari/skyraid_a.cpp                  Copyright Derrick Renaud
 src/classic/spacefb.c:
   src/mame/nintendo/spacefb.cpp                 Copyright Chris Hardy
+src/classic/sprint2.c:
+  src/mame/atari/sprint2.cpp                    Copyright Mike Balfour
+src/classic/sprint2circuits.c and src/classic/sprint2circuits.h:
+  src/mame/atari/sprint2_a.cpp                  Copyright Hans Andersson
 src/classic/starwars.c:
   src/mame/atari/starwars.cpp                   Copyright Steve Baines, Frank Palazzolo
   src/mame/atari/starwars_m.cpp                 Copyright Steve Baines, Frank Palazzolo
@@ -478,12 +544,20 @@ src/classic/tceptor.c:
   src/mame/namco/tceptor.cpp                    Copyright BUT
   src/mame/namco/tceptor_v.cpp                  Copyright BUT
   src/devices/machine/adc0808.cpp               Copyright Dirk Best
+src/classic/tomcat.c and src/classic/tomcat.h:
+  src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
 src/classic/toobin.c:
   src/mame/atari/toobin.cpp                     Copyright Aaron Giles
 src/classic/toypop.c:
   src/mame/namco/toypop.cpp                     Copyright Angelo Salese
+src/classic/tunhunt.c:
+  src/mame/atari/tunhunt.cpp                    Copyright Phil Stroffolino
 src/classic/turns.c:
   src/emu/schedule.cpp                          Copyright Aaron Giles
+src/classic/videopin.c:
+  src/mame/atari/videopin.cpp                   Copyright Sebastien Monassa
+src/classic/videopincircuits.c and src/classic/videopincircuits.h:
+  src/mame/atari/videopin_a.cpp                 Copyright Derrick Renaud
 src/classic/vindictr.c:
   src/mame/atari/vindictr.cpp                   Copyright Aaron Giles
 src/classic/warpwarp.c:
@@ -506,6 +580,10 @@ src/coldfire.c and src/coldfire.h:
   src/devices/cpu/m68000/mcf5206e.cpp           Copyright Karl Stenerud, NaokiS
 src/cpu2650.c:
   src/devices/cpu/s2650/s2650.cpp               Copyright Juergen Buchmueller
+src/cpu320c31.c and src/cpu320c31.h:
+  src/devices/cpu/tms320c3x/tms320c3x.cpp       Copyright Aaron Giles
+  src/devices/cpu/tms320c3x/tms320c3x.h         Copyright Aaron Giles
+  src/devices/cpu/tms320c3x/320c3x_ops.ipp      Copyright Aaron Giles
 src/cpu37450.c:
   src/devices/cpu/m6502/m3745x.cpp              Copyright R. Belmont, Olivier Galibert
   src/devices/cpu/m6502/m740.cpp                Copyright Olivier Galibert
@@ -533,12 +611,19 @@ src/cpu6805.c and src/cpu6805.h:
   src/devices/cpu/m6805/m6805.cpp               Copyright Aaron Giles, Vas Crabb
   src/devices/cpu/m6805/m68705.cpp              Copyright Vas Crabb
   src/devices/cpu/m6805/6805ops.hxx             Copyright Aaron Giles, Vas Crabb
+src/cpu80186.c:
+  src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8080.c:
   src/devices/cpu/i8085/i8085.cpp               Copyright Juergen Buchmueller, Roberto Fresca, Grull Osgo
+src/cpu8086.c and src/cpu8086.inc:
+  src/devices/cpu/i86/i86.cpp                   Copyright Carl
+  src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8088.c:
   src/devices/cpu/i86/i86.cpp                   Copyright Carl
 src/cpuarm2.c and src/cpuarm2.h:
   src/devices/cpu/arm/arm.cpp                   Copyright Bryan McPhail, Phil Stroffolino
+src/cpuccpu.c and src/cpuccpu.h:
+  src/devices/cpu/ccpu/ccpu.cpp                 Copyright Aaron Giles
 src/cpukonami.c and src/cpukonami.h:
   src/devices/cpu/m6809/konami.cpp              Copyright Nathan Woods
 src/cpush3.h:
@@ -802,6 +887,8 @@ src/es5510jit-internal.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
 src/es8712.c and src/es8712.h:
   src/devices/sound/es8712.cpp                  Copyright Quench, David Graves, R. Belmont
+src/esrip.c and src/esrip.h:
+  src/devices/cpu/esrip/esrip.cpp               Copyright Philip Bennett
 src/gae1.c and src/gae1.h:
   src/devices/sound/gaelco.cpp                  Copyright Manuel Abadia, David Haywood
 src/h8.inc:
@@ -1374,6 +1461,10 @@ src/misc/epos.c and src/misc/epos.h:
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
 src/misc/esd16.c and src/misc/esd16.h:
   src/mame/misc/esd16.cpp                       Copyright Luca Elia, David Haywood
+src/misc/esripsys.c and src/misc/esripsys.h:
+  src/mame/misc/esripsys.cpp                    Copyright Philip Bennett
+  src/mame/misc/esripsys_v.cpp                  Copyright Philip Bennett
+  src/devices/cpu/esrip/esrip.h                 Copyright Philip Bennett
 src/misc/ettrivia.c and src/misc/ettrivia.h:
   src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
 src/misc/fantland.c and src/misc/fantland.h:
@@ -1496,6 +1587,18 @@ src/misc/tiamc1.c and src/misc/tiamc1.h:
   src/mame/ussr/tiamc1.cpp                      Copyright Eugene Sandulenko
 src/misc/timelimt.c and src/misc/timelimt.h:
   src/mame/misc/timelimt.cpp                    Copyright Ernesto Corvi
+src/misc/tx1.c and src/misc/tx1.h:
+  src/mame/tatsumi/tx1.cpp                      Copyright Philip Bennett
+  src/mame/tatsumi/tx1_a.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
+src/misc/tx1math.c:
+  src/mame/tatsumi/tx1_m.cpp                    Copyright Philip Bennett
+src/misc/tx1parts.h:
+  src/mame/tatsumi/tx1.h                        Copyright Philip Bennett
+  src/mame/tatsumi/tx1_m.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
+src/misc/tx1road.c:
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
 src/misc/tzbx15.c and src/misc/tzbx15.h:
   src/mame/tatsumi/tzbx15_sprites.cpp           Copyright Bryan McPhail, Angelo Salese
 src/misc/usgames.c and src/misc/usgames.h:
@@ -1947,6 +2050,23 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
+  src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
+  src/mame/universal/cosmic.cpp                 Copyright Nicola Salmoria, Lee Taylor
+  src/mame/cinematronics/leland.cpp             Copyright Aaron Giles, Paul Leaman
+  src/mame/atari/sprint2.cpp                    Copyright Mike Balfour
+  src/mame/atari/firetrk.cpp                    Copyright Phil Stroffolino
+  src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
+  src/mame/atari/videopin.cpp                   Copyright Sebastien Monassa
+  src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
+  src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
+  src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
+  src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
+  src/mame/bally/balsente.cpp                   Copyright Aaron Giles
+  src/mame/atari/tunhunt.cpp                    Copyright Phil Stroffolino
+  src/mame/atari/atarigt.cpp                    Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
@@ -2308,6 +2428,8 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/tatsumi/apache3.cpp                  Copyright Bryan McPhail, Angelo Salese
   src/mame/tatsumi/roundup5.cpp                 Copyright Bryan McPhail, Angelo Salese
   src/mame/misc/efg8080.cpp                     Copyright hap
+  src/mame/misc/esripsys.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1.cpp                      Copyright Philip Bennett
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert

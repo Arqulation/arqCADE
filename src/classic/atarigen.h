@@ -41,7 +41,9 @@ struct AtariMachine {
 	struct AtariPace pace, mame;
 	double dots;                              // in a second
 	uint16_t width, height, lineDots, lines;  // of the picture, and with what isn't seen
+	bool isPair;                              // its picture is those of two monitors side by side
 	bool isTen;                               // its processors are 68010s
+	bool isTwenty;                            // the only main one is a 68EC020, whose board is asked for longwords (atariTwentyBus)
 	uint8_t mains;                            // how many there are
 	bool levelsAdd;                           // two interrupts at once ask with the sum of their levels, not with the higher one
 	uint32_t turns, perfect;                  // the turns a second that its processors take at least (0: 60); and beside MAME, if they are other ones
@@ -54,6 +56,7 @@ struct AtariMachine {
 	bool colorsAtOnce;                        // a change of the palette is seen from the strip under way on, instead of in the whole frame
 	uint16_t palette;                         // its words
 	void (*color)(unsigned at, uint32_t* colors);            // word `at` of the palette is another now
+	void (*paint)(int top, int bottom);       // or NULL: it makes these lines of arcPicture itself, after draw
 	void (*draw)(struct ArcCanvas* c, struct ArcCanvas* o);  // draws the lines from c->top to c->bottom; o is for the objects
 	bool (*load)(void);                       // maps the memory; false if something isn't there
 	uint16_t (*read)(uint32_t at, uint16_t mask);            // for what isn't mapped
@@ -73,6 +76,7 @@ struct AtariMachine {
 
 extern struct AtariGen {
 	struct Arc68k main[ATARI_MAINS];
+	struct Arc68020 twenty;
 	struct AtariJsa sound;
 	int64_t at[ATARI_MAINS], early[ATARI_MAINS];  // the processors' clocks at their usual pace, and the part of a cycle that the frame before left
 	int64_t fineUntil;                        // the processors talk to one another
@@ -85,11 +89,14 @@ extern struct AtariGen {
 	int16_t line, drawn;                      // the next one that begins with something to do; and up to which one the picture is drawn
 } atari;
 extern struct Arc68kBus atariBus[ATARI_MAINS];
+extern struct Arc68020Bus atariTwentyBus;
 
 // The time of the access or the event under way, from the frame's start (which is the picture's end), and where the picture is then
 int64_t atariNow(void);
 int64_t atariFrame(void);                     // the units it has
 const struct AtariPace* atariPace(void);
+// Another chip's clock: both of its numbers without what they have in common, since a frame has so many units that the product would be too large
+void atariClock(struct ArcClock* c, uint64_t hertz, bool isNew);
 int atariLine(void);
 int atariDot(void);
 bool atariBlank(void);
@@ -109,6 +116,7 @@ void atariPut(uint16_t* to, uint16_t data, uint16_t mask);
 
 // Tiles of 8 x 8 dots with 16 colors: with the four bits of a dot next to one another, or each in a quarter of the ROMs of its own
 bool atariPackedLoad(struct ArcTiles* t, const char* tag);
+bool atariSixLoad(struct ArcTiles* t);        // those of G42 and its successors, with 64 colors
 bool atariPlanesLoad(struct ArcTiles* t, const char* tag, bool lastFirst);  // lastFirst: a dot's highest bit is in the last quarter, not in the first
 // A color of five bits each, with one more at the low end that they share
 uint32_t atariColorBright(uint16_t word);         // one of 4 bits each, as bright as the four highest bits say
@@ -132,6 +140,9 @@ void atariSoundAnswers(int64_t at, uint8_t data);  // for its wiring
 void atariSoundAsks(bool on);
 
 extern const struct AtariMachine vindictrMachine, klaxMachine, klaxBootleg, blstroidMachine, xybotsMachine, toobinMachine, epromMachine, epromKlax, epromGuts;
+extern const struct AtariMachine g42x200, g42x400, gx2x200, gx2x400;
+extern const struct AtariMachine tmekMachine, primrageMachine, primrage20Machine;
+extern const struct AtariMachine cyberbalMachine, cyberbal2pMachine, cyberbaltMachine;
 extern const struct AtariMachine batmanMachine, thunderjMachine, reliefMachine, shuuzMachine, offtwallMachine, skullxboMachine, badlandsMachine, rampartMachine, arcadeclMachine, sparkzMachine;
 extern const struct AtariMachine marblmd2Machine, hydraMachine, hydrapMachine, pfslap111, pfslap112, pfslap113, pfslap114, pitfightbMachine;
 extern const struct AtariMachine gauntletMachine, gauntletTwo, gauntletSecond, vindctr2Machine;

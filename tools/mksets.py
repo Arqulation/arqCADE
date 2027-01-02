@@ -48,11 +48,14 @@ MORE_INPUTS = {
 	"src/mame/irem/m62_bkungfu.cpp": ["src/mame/irem/m62.cpp"],
 	**{"src/mame/capcom/%s.cpp" % f: ["src/mame/capcom/cps1.cpp"] for f in ("fcrash", "cps1bl_5205", "cps1bl_pic", "kenseim")},
 	"src/mame/atari/badlands.cpp": ["src/mame/atari/badlands_m.cpp"],
+	"src/mame/tatsumi/tx1.cpp": ["src/mame/tatsumi/tx1_a.cpp"],
 }
 # A file's machines that aren't boards of ours: drivedge draws in three dimensions, with two TMS320C31s
 NOT_OURS = {("src/mame/itech/itech32.cpp", "drivedge")}
 # And those that another of our boards runs than the rest of their file
 OTHER_BOARD = {("src/mame/midw8080/mw8080bw.cpp", "invaders"): "INVADERS", ("src/mame/atlus/cave.cpp", "ppsatan"): "PPSATAN", ("src/mame/konami/combatsc.cpp", "combatscb"): "COMBATSCB"}
+# Machines whose inputs all belong to their sound board: by which list of it
+DEVICE_INPUTS = {("src/mame/tatsumi/tx1.cpp", "tx1"): "tx1_inputs", ("src/mame/tatsumi/tx1.cpp", "buggyboy"): "buggyboy_inputs", ("src/mame/tatsumi/tx1.cpp", "buggybjr"): "buggyboyjr_inputs"}
 # What an input list of a file has here besides MAME's: things that are put into the cabinet and that are no inputs to MAME
 OUR_INPUTS = {
 	("src/mame/igs/pgm2.cpp", "pgm2"): """
@@ -86,6 +89,7 @@ OUR_INPUTS = {
 }
 # Boards with a part that has inputs like a cabinet, as a sound board that the coin slots are on: which of its lists goes with which of theirs
 SOUND_BOARDS = {
+	"src/mame/atari/atarisac.cpp": {"src/mame/atari/cyberbal.cpp": {"cyberbal": "sac_ioports"}},
 	"src/mame/namco/funcube_touchscreen.cpp": {"src/mame/namco/funcube.cpp": {"funcube": "funcube_touchscreen"}},
 	"src/mame/atari/atarijsa.cpp": {
 		"src/mame/atari/vindictr.cpp": {"vindictr": "jsa_i_ioports"},
@@ -99,6 +103,9 @@ SOUND_BOARDS = {
 		"src/mame/atari/skullxbo.cpp": {"skullxbo": "jsa_ii_ioports"},
 		"src/mame/atari/atarig1.cpp": {"hydra": "jsa_ii_ioports", "pitfight": "jsa_ii_ioports", "pitfightp2": "jsa_ii_ioports"},
 		"src/mame/atari/marblmd2.cpp": {"marblmd2": "jsa_iii_ioports_swapped_coins"},
+		"src/mame/atari/cyberbal.cpp": {"cyberbal2p": "jsa_ii_ioports"},
+		"src/mame/atari/atarig42.cpp": {"roadriot": "jsa_iii_ioports", "dangerex": "jsa_iii_ioports", "guardian": "jsa_iii_ioports"},
+		"src/mame/atari/atarigx2.cpp": {"spclords": "jsa_iii_ioports", "motofren": "jsa_iii_ioports", "rrreveng": "jsa_iii_ioports"},
 	},
 	"src/mame/shared/gottlieb_a.cpp": {
 		"src/mame/gottlieb/gottlieb.cpp": {
@@ -152,12 +159,12 @@ PANEL = {"GAMBLE_PAYOUT": "Payout", "GAMBLE_KEYIN": "Key In", "GAMBLE_KEYOUT": "
 PANEL.update({"POKER_HOLD%d" % n: "Hold %d" % n for n in range(1, 6)})
 PANEL.update({"SLOT_STOP%d" % n: "Stop Reel %d" % n for n in range(1, 6)})
 STAYS = 0xFFFF  # a button that stays in (sets.h ARC_STAYS)
-CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "DOOR": "Door", "MEMORY_RESET": "Memory Reset"}
+CLERK = {"GAMBLE_BOOK": "Bookkeeping", "GAMBLE_SERVICE": "Service", "GAMBLE_DOOR": "Door", "DOOR": "Door", "MEMORY_RESET": "Memory Reset", "KEYPAD": "Keypad"}
 # Controls of no kind that MAME has are switches inside the cabinet, at rest here. In these files, those that have names are the player's buttons.
 OTHERS_ARE_BUTTONS = ("src/mame/atlus/cave.cpp", "src/mame/exidy/circus.cpp")
 
 # (A screen seen in a mirror is its board's to turn over.)
-ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
+ROTATIONS = {"0": 0, "ROT0": 0, "ROT90": 3, "ROT180": 2, "ROT270": 1, "ORIENTATION_FLIP_Y": 0, "ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_Y ^ ORIENTATION_FLIP_X": 0, "ORIENTATION_FLIP_X ^ ROT270": 1,
 	"ROT0 | ORIENTATION_FLIP_X": 0, "ROT270 | ORIENTATION_FLIP_X": 1, "ORIENTATION_SWAP_XY": 3, "ROT90 ^ ORIENTATION_FLIP_Y": 3}
 
 # A port that only chooses which switches MAME shows: nothing on the board reads it.
@@ -260,7 +267,7 @@ def macros_of(text, known={}):
 	while grew:
 		grew = False
 		for name, body in plain.items():
-			if name not in found and ("PORT_" in body or "ROM_" in body or re.fullmatch(r'\s*"\w+"\s*', body) or any(w in found or w in known for w in re.findall(r"\w+", body))):
+			if name not in found and ("PORT_" in body or "ROM_" in body or re.fullmatch(r'\s*(?:"\w+"|IPT_\w+)\s*', body) or any(w in found or w in known for w in re.findall(r"\w+", body))):
 				found[name], grew = (None, body), True
 	return found
 
@@ -795,6 +802,7 @@ def read(source):
 					turn = "ROT0"
 				if (path, machine) in NOT_OURS:
 					continue
+				inputs = DEVICE_INPUTS.get((path, machine), inputs)
 				if (path, inputs) not in cabinets:  # (a file's names for them are its own)
 					cabinets[path, inputs] = len(cabinet_rows)
 					cabinet_rows.append(cabinet(inputs, blocks, constants, path in OTHERS_ARE_BUTTONS))

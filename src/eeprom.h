@@ -20,7 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum EepromKind { EEPROM_BYTES, EEPROM_WORDS, EEPROM_ER5911, EEPROM_56_BYTES, EEPROM_66_BYTES, EEPROM_66_WORDS };  // the 93C46 as either, then the others
+enum EepromKind { EEPROM_BYTES, EEPROM_WORDS, EEPROM_ER5911, EEPROM_56_BYTES, EEPROM_66_BYTES, EEPROM_66_WORDS, EEPROM_56_WORDS };  // the 93C46 as either, then the others
 
 struct Eeprom {
 	uint32_t in;          // the bits taken since the start bit
