@@ -172,6 +172,10 @@ src/classic/ccastles.c:
 src/classic/centiped.c:
   src/mame/atari/centiped.cpp                   Copyright Nicola Salmoria
   src/mame/atari/centiped_v.cpp                 Copyright Nicola Salmoria
+src/classic/cinemat.c:
+  src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
+  src/mame/cinematronics/cinemat_v.cpp          Copyright Aaron Giles
+  src/mame/cinematronics/cinemat_a.cpp          Copyright Aaron Giles
 src/classic/circus.c:
   src/mame/exidy/circus.cpp                     Copyright Mike Coates
   src/mame/exidy/circus_a.cpp                   Copyright Mike Coates
@@ -542,6 +546,8 @@ src/cpu8088.c:
   src/devices/cpu/i86/i86.cpp                   Copyright Carl
 src/cpuarm2.c and src/cpuarm2.h:
   src/devices/cpu/arm/arm.cpp                   Copyright Bryan McPhail, Phil Stroffolino
+src/cpuccpu.c and src/cpuccpu.h:
+  src/devices/cpu/ccpu/ccpu.cpp                 Copyright Aaron Giles
 src/cpukonami.c and src/cpukonami.h:
   src/devices/cpu/m6809/konami.cpp              Copyright Nathan Woods
 src/cpush3.h:
@@ -1915,6 +1921,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
   src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
