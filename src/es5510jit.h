@@ -13,7 +13,10 @@
 
 #include "es5510.h"
 
-#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && !defined(__APPLE__)
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && (!defined(__APPLE__) || TARGET_OS_OSX)
 #define ES5510_JIT 1
 #else
 #define ES5510_JIT 0
