@@ -37,20 +37,25 @@ BOARDS = {
 		"machines": {"helifire": [":videoram", ":colorram"]},
 	},
 	"cyberbal": {
-		"size": "1344x240", "view": "screens", "sizes": {"cyberbal2p": "672x240"},
+		"size": "1344x240", "view": {"cyberbal": "screens", "cyberbalt": "screens"}, "sizes": {"cyberbal2p": "672x240"},
 		"watch": [("RAM", 0x10000), ("colors", 0x1000), ("other monitor's colors", 0x1000)],
 		"places": [0xFF0000, 0xFEC000, 0xFE8000],
 		"machines": {"cyberbal2p": [0xFF0000, 0xFCA000, None]},
 	},
 	"atarig42": {
 		"size": "336x240",
-		"watch": [("RAM", 0x8000), ("maps", 0x8000), ("maps 2", 0x8000), ("colors", 0x1000)],
-		"places": [0xFF8000, 0xFF0000, None, 0xFC0000],
+		"watch": [("RAM", 0x8000), ("maps", 0x8000), ("colors", 0x1000)],
+		"places": [0xFF8000, 0xFF0000, 0xFC0000],
 	},
 	"atarigx2": {
 		"size": "336x240",
 		"watch": [("RAM", 0x8000), ("maps", 0x8000), ("maps 2", 0x8000), ("colors", 0x1000)],
 		"places": [0xFF8000, 0xD70000, 0xD78000, 0xD40000],
+	},
+	"atarigt": {
+		"size": "336x240",
+		"watch": [("RAM", 0x80000), ("maps", 0x10000), ("colors", 0x80000)],
+		"places": [0xF80000, 0xD70000, ":colorram"],
 	},
 	"sprint2": {
 		"size": "512x224",
@@ -87,6 +92,13 @@ BOARDS = {
 		"size": "256x240",
 		"watch": [("RAM", 0x400), ("letters", 0x100), ("object", 0x400), ("colors", 0x10)],
 		"places": [0, ":videoram", ":spriteram", ":paletteram"],
+	},
+	"tx1": {
+		"size": "768x240", "view": {"tx1": "Triple Side-by-Side (Gapless)", "buggyboy": "Triple Side-by-Side (Gapless)"}, "sizes": {"buggybjr": "256x240"},
+		"watch": [("RAM", 0x6000), ("letters", 0x2000), ("road", 0x1000), ("objects", 0x300), ("other math RAM", 0x800), ("other sound RAM", 0x800)],
+		"places": [None, ":vram", ":rcram", ":objram", ":math_ram", ":soundbrd:z80_ram"],
+		"machines": {"buggyboy": [(":nvram", 0x4000), ":vram", ":rcram", ":objram", ":math_ram", ":soundbrd:z80_ram"],
+			"buggybjr": [(":nvram", 0x4000), (":vram", 0x1000), ":rcram", ":objram", ":math_ram", ":soundbrd:z80_ram"]},
 	},
 	"esripsys": {
 		"size": "512x384",

@@ -513,6 +513,8 @@ src/classic/tceptor.c:
   src/mame/namco/tceptor.cpp                    Copyright BUT
   src/mame/namco/tceptor_v.cpp                  Copyright BUT
   src/devices/machine/adc0808.cpp               Copyright Dirk Best
+src/classic/tomcat.c and src/classic/tomcat.h:
+  src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
 src/classic/toobin.c:
   src/mame/atari/toobin.cpp                     Copyright Aaron Giles
 src/classic/toypop.c:
@@ -1967,6 +1969,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/videopin.cpp                   Copyright Sebastien Monassa
   src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
   src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
+  src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

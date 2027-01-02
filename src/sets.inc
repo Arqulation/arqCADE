@@ -87926,6 +87926,9 @@ const struct ArcRom arcRoms[] = {
 	{0xc3f61f88, 0x009ede96, 0x00a000, 0x001000, 0x001000, ARC_ROM_LOAD, 1, 0, 0},
 	{0xef6e9f9e, 0x473ea446, 0x00b000, 0x001000, 0x001000, ARC_ROM_LOAD, 1, 0, 0},
 	{0x00000000, 0x00000000, 0x00f000, 0x001000, 0x000000, ARC_ROM_RELOAD, 1, 0, 0},
+	{0x5535a1ff, 0xefb9a969, 0x000001, 0x008000, 0x008000, ARC_ROM_LOAD, 1, 1, 0},
+	{0x021a01d2, 0x692ddbc7, 0x000000, 0x008000, 0x008000, ARC_ROM_LOAD, 1, 1, 0},
+	{0x82fc3eb2, 0xe0b25366, 0x000000, 0x000100, 0x000100, ARC_ROM_LOAD, 1, 0, 0},
 };
 
 const struct ArcRegion arcRegions[] = {
@@ -133954,6 +133957,8 @@ const struct ArcRegion arcRegions[] = {
 	{0x000100, 87910, 2, 888, 0, 0, 0},
 	{0x000100, 87912, 2, 889, 0, 0, 0},
 	{0x000200, 87914, 2, 72, 0, 0, 0},
+	{0x010000, 87923, 2, 0, 0, 0, 0},
+	{0x000100, 87925, 1, 818, 0, 0, 0},
 };
 
 const char* const arcStrings[] = {
@@ -217611,6 +217616,14 @@ const struct ArcField arcFields[] = {
 	{0x00e0, 0x0000, 8059, 19999, 8, ARC_FIELD_DIP, 0, 0},
 	{0x000f, 0x0000, 0, 0, 0, ARC_FIELD_TRACK, 0, 0},
 	{0x00f0, 0x0000, 0, 0, 0, ARC_FIELD_TRACK, 0, 1},
+	{0x0001, 0x0000, 8070, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0002, 0x0002, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0004, 0x0004, 0, 0, 0, ARC_FIELD_BUTTON, 0, 5},
+	{0x0008, 0x0008, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0010, 0x0010, 0, 0, 0, ARC_FIELD_BUTTON, 0, 2},
+	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_BUTTON, 0, 1},
+	{0x0040, 0x0040, 0, 0, 0, ARC_FIELD_BUTTON, 0, 4},
+	{0x0080, 0x0080, 0, 0, 0, ARC_FIELD_BUTTON, 0, 3},
 };
 
 const struct ArcPort arcPorts[] = {
@@ -234608,6 +234621,9 @@ const struct ArcPort arcPorts[] = {
 	{348, 53199, 5},
 	{352, 53204, 4},
 	{979, 53208, 2},
+	{1, 53210, 8},
+	{1787, 4508, 1},
+	{1786, 2779, 1},
 };
 
 const struct ArcInputList arcInputs[] = {
@@ -237802,6 +237818,7 @@ const struct ArcInputList arcInputs[] = {
 	{16979, 4},
 	{16983, 6},
 	{16989, 5},
+	{16994, 3},
 };
 
 const struct ArcSet arcSets[] = {
@@ -245326,7 +245343,7 @@ const struct ArcSet arcSets[] = {
 	{"starwars", "Star Wars (Atari, set 1)", "Atari", "starwars", "starwars", "", 43229, -1, 1983, 2957, ARC_BOARD_STARWARS, 5, 0, 0},
 	{"starwars1", "Star Wars (Atari, set 2)", "Atari", "starwars", "starwars", "", 43234, 7518, 1983, 2957, ARC_BOARD_STARWARS, 5, 0, 0},
 	{"starwarso", "Star Wars (Atari, set 3)", "Atari", "starwars", "starwars", "", 43239, 7518, 1983, 2957, ARC_BOARD_STARWARS, 5, 0, 0},
-	{"tomcatsw", "TomCat (Star Wars hardware, prototype)", "Atari", "starwars", "starwars", "tomcat", 43244, -1, 1983, 2957, ARC_BOARD_STARWARS, 5, 0, 0},
+	{"tomcatsw", "TomCat (Star Wars hardware, prototype)", "Atari", "starwars", "starwars", "", 43244, 8156, 1983, 2957, ARC_BOARD_STARWARS, 5, 0, 0},
 	{"esb", "The Empire Strikes Back", "Atari Games", "esb", "esb", "", 43249, -1, 1985, 2958, ARC_BOARD_STARWARS, 5, 0, 0},
 	{"missile", "Missile Command (rev 3, A035467-02/04 PCBs)", "Atari", "missile", "", "", 43254, -1, 1980, 2959, ARC_BOARD_MISSILE, 2, 0, 0},
 	{"missilea", "Missile Command (rev 3, A035467-01/03 PCBs)", "Atari", "missile", "", "", 43256, 7523, 1980, 2959, ARC_BOARD_MISSILE, 2, 0, 0},
@@ -245961,6 +245978,7 @@ const struct ArcSet arcSets[] = {
 	{"skyraid", "Sky Raider", "Atari", "skyraid", "", "", 46008, -1, 1978, 3189, ARC_BOARD_SKYRAID, 7, 0, 0},
 	{"liberatr", "Liberator (version 2)", "Atari", "liberatr", "", "", 46015, -1, 1982, 3190, ARC_BOARD_LIBERATR, 5, 0, 0},
 	{"liberatrp", "Liberator (prototype)", "Atari", "liberatp", "", "", 46020, 8154, 1982, 3190, ARC_BOARD_LIBERATR, 5, 0, 0},
+	{"tomcat", "TomCat (prototype)", "Atari", "tomcat", "", "", 46025, -1, 1985, 3191, ARC_BOARD_TOMCAT, 2, 0, 0},
 };
 
-const int arcSetCount = 8156;
+const int arcSetCount = 8157;
