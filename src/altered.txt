@@ -4313,7 +4313,7 @@ fantzn2xps2 | Fantasy Zone II - The Tears of Opa-Opa (System 16C, PS2 data file)
 		load 0x000000 0x40000 fz2_s16c.p00 b7d16c1d group=2 swap
 		load 0x040000 0x40000 fz2_s16c.p01 2c47487c group=2 swap
 	region sprites 0x180000
-		load 0x000000 0x200000 fz2_s16c.spr 14d06fee group=2 swap
+		load 0x000000 0x180000 fz2_s16c.spr 14d06fee group=2 swap size=0x200000
 	region soundcpu 0x50000
 		load 0x000000 0x40000 fz2_s16c.snd 0ed30ec1 size=0x30000
 	without tiles
@@ -4329,7 +4329,7 @@ fantznps2 | Fantasy Zone (System 16B, PS2 data file) | Sega | 2008 | fantzone | 
 	region maincpu 0x80000
 		load 0x000000 0x40000 fz1_s16b.p00 e8c4041a group=2 swap
 	region sprites 0x180000 ff
-		load 0x000000 0x200000 fz1_s16b_ta.obj 51fd438f
+		load 0x000000 0x180000 fz1_s16b_ta.obj 51fd438f size=0x200000
 	region soundcpu 0x50000
 		load 0x000000 0x10000 fz1_s16b.snd a00701fb size=0x20000
 		continue 0x000000 0x10000
@@ -4340,7 +4340,7 @@ fantznta | Fantasy Zone Time Attack (System 16B, PS2 data file) | Sega | 2008 | 
 	region maincpu 0x80000
 		load 0x000000 0x40000 fz1_s16b_ta.p00 bad0537a group=2 swap
 	region sprites 0x180000 ff
-		load 0x000000 0x200000 fz1_s16b_ta.obj 51fd438f
+		load 0x000000 0x180000 fz1_s16b_ta.obj 51fd438f size=0x200000
 	region soundcpu 0x50000
 		load 0x000000 0x10000 fz1_s16b.snd a00701fb size=0x20000
 		continue 0x000000 0x10000
