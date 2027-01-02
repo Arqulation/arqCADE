@@ -857,6 +857,8 @@ src/es5510jit-internal.h:
   src/devices/cpu/es5510/es5510.cpp             Copyright Christian Brunschen
 src/es8712.c and src/es8712.h:
   src/devices/sound/es8712.cpp                  Copyright Quench, David Graves, R. Belmont
+src/esrip.c and src/esrip.h:
+  src/devices/cpu/esrip/esrip.cpp               Copyright Philip Bennett
 src/gae1.c and src/gae1.h:
   src/devices/sound/gaelco.cpp                  Copyright Manuel Abadia, David Haywood
 src/h8.inc:
@@ -1421,6 +1423,10 @@ src/misc/epos.c and src/misc/epos.h:
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
 src/misc/esd16.c and src/misc/esd16.h:
   src/mame/misc/esd16.cpp                       Copyright Luca Elia, David Haywood
+src/misc/esripsys.c and src/misc/esripsys.h:
+  src/mame/misc/esripsys.cpp                    Copyright Philip Bennett
+  src/mame/misc/esripsys_v.cpp                  Copyright Philip Bennett
+  src/devices/cpu/esrip/esrip.h                 Copyright Philip Bennett
 src/misc/ettrivia.c and src/misc/ettrivia.h:
   src/mame/misc/ettrivia.cpp                    Copyright Pierpaolo Prazzoli
 src/misc/fantland.c and src/misc/fantland.h:
@@ -2331,6 +2337,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/gaelco/xorworld.cpp                  Copyright Manuel Abadia
   src/mame/gaelco/xorworld_ms.cpp               Copyright 
   src/mame/gaelco/mastboyo.cpp                  Copyright David Haywood
+  src/mame/misc/esripsys.cpp                    Copyright Philip Bennett
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert
