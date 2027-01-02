@@ -14,7 +14,10 @@
 
 #include "e132.h"
 
-#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && !defined(__APPLE__)
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && (!defined(__APPLE__) || TARGET_OS_OSX)
 #define E132_JIT 1
 #else
 #define E132_JIT 0

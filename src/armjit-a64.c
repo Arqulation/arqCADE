@@ -19,6 +19,7 @@
 #else
 #include "../arqulators/emit/a64emit.h"
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3,
@@ -218,7 +219,9 @@ bool armBackendInit(struct Jit* j) {
 		return false;
 	}
 	struct A64 e = { .p = CODE(j->code), .end = CODE(j->code + STUB_ROOM) };
+	codeMemWrite();
 	stubs(j, &e);
+	codeMemRun();
 	if (e.full) {
 		return false;
 	}
@@ -785,6 +788,7 @@ static void body(struct Ctx* x, const struct Op* o) {
 }
 
 bool armBackendCompile(struct Jit* j, struct Block* b, unsigned count) {
+	codeMemWrite();
 	struct Ctx x = { .j = j, .b = b, .e = { .p = CODE(j->hot), .end = CODE(j->hotEnd) }, .c = { .p = CODE(j->cold), .end = CODE(j->coldEnd) } };
 	struct A64* const e = &x.e;
 	struct A64* const c = &x.c;
@@ -848,6 +852,7 @@ bool armBackendCompile(struct Jit* j, struct Block* b, unsigned count) {
 		goLink(&x, e, keyBehind(&b->ops[count - 1].in));
 	}
 	if (e->full || c->full || x.failed) {
+		codeMemRun();
 		return false;
 	}
 	uint8_t* const hot = j->hot;
@@ -859,6 +864,7 @@ bool armBackendCompile(struct Jit* j, struct Block* b, unsigned count) {
 	for (unsigned n = 0; n < b->outs; n++) {
 		armBackendLink(b->out[n].site, b->out[n].stub);
 	}
+	codeMemRun();
 	return true;
 }
 

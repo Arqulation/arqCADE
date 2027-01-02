@@ -86,7 +86,12 @@ set_target_properties(arq_cade_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET
 if(ANDROID)
 	set_target_properties(arq_cade_libretro PROPERTIES OUTPUT_NAME arq_cade_libretro_android)
 endif()
-target_link_options(arq_cade_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
+if(APPLE)
+	# Apple's linker has no version script; it exports by name and refuses undefined names by itself
+	target_link_options(arq_cade_libretro PRIVATE -Wl,-exported_symbol,_retro_*)
+else()
+	target_link_options(arq_cade_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
+endif()
 
 # arq_cade, the standalone app: Arqulators' (arqulators/app) with the core linked in, named by app.cmake.
 option(ARQ_CADE_APP "Build arq_cade, the standalone SDL2 app" OFF)

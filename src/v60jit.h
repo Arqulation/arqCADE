@@ -18,7 +18,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && !defined(__APPLE__)
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#if (defined(__aarch64__) || defined(__x86_64__)) && !defined(_WIN32) && (!defined(__APPLE__) || TARGET_OS_OSX)
 #define V60_JIT 1
 #else
 #define V60_JIT 0

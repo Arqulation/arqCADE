@@ -18,6 +18,7 @@
 #else
 #include "../arqulators/emit/a64emit.h"
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3,      // (w3 has the host's address that is stored to, from locate on)
@@ -308,7 +309,9 @@ bool m20BackendInit(struct Jit* j) {
 	slots = slots ? slots : A64Slots, A64Slots = slots;
 #endif
 	struct A64 e = { .p = CODE(j->code), .end = CODE(j->code + STUBS) };
+	codeMemWrite();
 	stubs(j, &e);
+	codeMemRun();
 	if (e.full) {
 		return false;
 	}
@@ -1203,6 +1206,7 @@ static void locateTop(struct Ctx* x) {
 }
 
 bool m20BackendCompile(struct Jit* j, struct Block* b, const struct M20Inst* in, unsigned count) {
+	codeMemWrite();
 	struct Ctx x = { .j = j, .b = b, .reach = j->host.reach,
 		.e = { .p = CODE(j->hot), .end = CODE(j->hotEnd) }, .c = { .p = CODE(j->cold), .end = CODE(j->coldEnd) } };
 	struct A64* const e = &x.e;
@@ -1394,6 +1398,7 @@ bool m20BackendCompile(struct Jit* j, struct Block* b, const struct M20Inst* in,
 		goLink(&x, e, next(&in[count - 1]));
 	}
 	if (e->full || c->full || x.failed) {
+		codeMemRun();
 		return false;
 	}
 	uint8_t* const hot = j->hot;
@@ -1405,6 +1410,7 @@ bool m20BackendCompile(struct Jit* j, struct Block* b, const struct M20Inst* in,
 	for (unsigned n = 0; n < b->outs; n++) {
 		m20BackendLink(b->out[n].site, b->out[n].stub);
 	}
+	codeMemRun();
 	return true;
 }
 

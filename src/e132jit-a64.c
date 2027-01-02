@@ -22,6 +22,7 @@ enum { F_N = 7, F_Z = 6, F_C = 0, F_V = 11 };
 #include "../arqulators/emit/a64emit.h"
 enum { F_N = 31, F_Z = 30, F_C = 29, F_V = 28 };
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3,
@@ -345,7 +346,9 @@ bool e132BackendInit(struct Jit* j) {
 		return false;
 	}
 	struct A64 e = { .p = CODE(j->code), .end = CODE(j->code + STUB_ROOM) };
+	codeMemWrite();
 	stubs(j, &e);
+	codeMemRun();
 	if (e.full) {
 		return false;
 	}
@@ -1356,6 +1359,7 @@ static void delayed(struct Ctx* x, const struct Inst* i) {
 }
 
 bool e132BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, unsigned count, const struct Inst* slots, unsigned most) {
+	codeMemWrite();
 	struct Ctx x = { .j = j, .b = b, .in = in, .slots = slots, .count = count,
 		.e = { .p = CODE(j->hot), .end = CODE(j->hotEnd) }, .c = { .p = CODE(j->cold), .end = CODE(j->coldEnd) } };
 	struct A64* const e = &x.e;
@@ -1458,6 +1462,7 @@ bool e132BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, u
 		delayed(&x, &in[x.at]);
 	}
 	if (e->full || x.c.full || x.failed) {
+		codeMemRun();
 		return false;
 	}
 	uint8_t* const hot = j->hot;
@@ -1469,6 +1474,7 @@ bool e132BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, u
 	for (unsigned n = 0; n < b->outs; n++) {
 		e132BackendLink(b->out[n].site, b->out[n].stub);
 	}
+	codeMemRun();
 	return true;
 }
 

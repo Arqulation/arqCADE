@@ -21,6 +21,7 @@
 #else
 #include "../arqulators/emit/a64emit.h"
 #endif
+#include "../arqulators/emit/codemem.h"
 
 enum {
 	W0, W1, W2, W3,
@@ -311,7 +312,9 @@ bool sh3BackendInit(struct Jit* j) {
 		return false;
 	}
 	struct A64 e = { .p = CODE(j->code), .end = CODE(j->code + STUB_ROOM) };
+	codeMemWrite();
 	stubs(j, &e);
+	codeMemRun();
 	if (e.full) {
 		return false;
 	}
@@ -918,6 +921,7 @@ static void slotAndGo(struct Ctx* x, const struct Inst* i, uint32_t target) {
 }
 
 bool sh3BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, unsigned count, const struct Inst* slots, uint32_t check) {
+	codeMemWrite();
 	struct Ctx x = { .j = j, .b = b, .in = in, .slots = slots, .count = count, .check = check, .fresh = -1,
 		.e = { .p = CODE(j->hot), .end = CODE(j->hotEnd) }, .c = { .p = CODE(j->cold), .end = CODE(j->coldEnd) } };
 	struct A64* const e = &x.e;
@@ -1003,6 +1007,7 @@ bool sh3BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, un
 		slotAndGo(&x, later[n].i, later[n].i->to);
 	}
 	if (e->full || x.c.full || x.failed) {
+		codeMemRun();
 		return false;
 	}
 	uint8_t* const hot = j->hot;
@@ -1014,6 +1019,7 @@ bool sh3BackendCompile(struct Jit* j, struct Block* b, const struct Inst* in, un
 	for (unsigned n = 0; n < b->outs; n++) {
 		sh3BackendLink(b->out[n].site, b->out[n].stub);
 	}
+	codeMemRun();
 	return true;
 }
 
