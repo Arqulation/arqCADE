@@ -803,8 +803,13 @@ static void twoDraw(void) {
 	unsigned const width = (unsigned) p->width, now = two.second;
 	p->from = 0, p->to = HEIGHT;
 	konamiPictureUnmark(p);
-	k053936Draw(&two.turned, &hw.turned, p, false, 1);
-	for (unsigned y = 0; y < HEIGHT && hw.kind->twice; y++) {
+	// (Nothing of it is seen while the programs have it switched off: gxmix.c)
+	uint8_t const sources = gx.chooser.registers[K055555_SOURCES] & (hw.kind->third ? K055555_SOURCE_2 : K055555_SOURCE_1 | K055555_SOURCE_2);
+	bool const isShown = arcMameLike || sources;
+	if (isShown) {
+		k053936Draw(&two.turned, &hw.turned, p, false, 1);
+	}
+	for (unsigned y = 0; y < HEIGHT && hw.kind->twice && isShown; y++) {
 		uint16_t* const dots = p->dots + y * width;
 		uint8_t* const marks = p->marks + y * width;
 		for (unsigned x = width; x-- > 0;) {
