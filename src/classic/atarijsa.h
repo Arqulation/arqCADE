@@ -22,9 +22,16 @@
 #include "../ym2151.h"
 
 enum { ATARI_JSA_CRYSTAL = 3579545 };
+// SAC has a 68000 for samples beside it instead of a chip, which is the board's own here (struct AtariSac).
 // BADLANDS has it on the main board, without samples and levels, and with its interrupts from the picture; IIIS has a second MSM6295, on the right
-enum AtariJsaKind { ATARI_GAUNTLET, ATARI_SYSTEM1, ATARI_JSA_I, ATARI_JSA_II, ATARI_BADLANDS, ATARI_JSA_III, ATARI_JSA_IIIS };
+enum AtariJsaKind { ATARI_GAUNTLET, ATARI_SYSTEM1, ATARI_JSA_I, ATARI_JSA_II, ATARI_BADLANDS, ATARI_JSA_III, ATARI_JSA_IIIS, ATARI_SAC };
 enum AtariJsaSides { ATARI_JSA_STEREO, ATARI_JSA_CROSSED, ATARI_JSA_ONE };        // how its two outputs are wired; ONE: both on one speaker
+struct AtariSac {                             // SAC's: what its 6502 does to the 68000
+	void (*put)(int64_t at, uint8_t data);
+	uint8_t (*take)(void);
+	uint8_t (*waits)(void);                   // bit 7: what it put wasn't taken yet; bit 6: there is something for it
+	void (*hold)(int64_t at, bool held);
+};
 struct AtariJsaWiring {
 	enum AtariJsaKind kind;
 	enum AtariJsaSides sides;
@@ -35,6 +42,7 @@ struct AtariJsaWiring {
 	// It answers, which the main processor gets once it has come to this time (atariJsaAnswered); and the main processor's interrupt line for that
 	void (*answers)(int64_t at, uint8_t data);
 	void (*asks)(bool on);
+	const struct AtariSac* sac;
 };
 struct AtariJsaPace {
 	int64_t second;                           // the units it has
@@ -78,6 +86,7 @@ void atariJsaAsk(void);                       // GAUNTLET's and BADLANDS' 6502 i
 void atariJsaReset(int64_t now);
 void atariJsaRestart(void);                   // the whole cabinet starts anew, at a frame's start
 void atariJsaAnswered(uint8_t data);
+uint8_t atariJsaPort(void);                   // its coins and states, which some main boards see as well
 uint8_t atariJsaAnswer(void);                 // the main processor reads it, whenever it does
 void atariJsaMix(int32_t* sums, unsigned n, int64_t frame);  // at the frame's end: adds its sound, and
 void atariJsaFrame(int64_t frame);            // goes on to the next one

@@ -15,6 +15,7 @@ enum LaterWhat { LATER_COMMAND, LATER_ANSWER, LATER_RESET, LATER_HOLD, LATER_SOU
 
 struct AtariGen atari;
 struct Arc68kBus atariBus[ATARI_MAINS];
+struct Arc68020Bus atariTwentyBus;
 
 static const struct AtariMachine* const machines[] = {
 	&vindictrMachine, &klaxMachine, &klaxBootleg, &blstroidMachine, &xybotsMachine, &toobinMachine, &epromMachine, &epromKlax, &epromGuts,
@@ -22,6 +23,7 @@ static const struct AtariMachine* const machines[] = {
 	&hydraMachine, &hydrapMachine, &pfslap111, &pfslap112, &pfslap113, &pfslap114, &pitfightbMachine,
 	&gauntletMachine, &gauntletTwo, &gauntletSecond, &vindctr2Machine,
 	&marbleMachine, &peterpakMachine, &indytempMachine, &roadrunnMachine, &roadb109Machine, &roadb110Machine, &reliefs1Machine,
+	&cyberbalMachine, &cyberbal2pMachine, &cyberbaltMachine,
 };
 static struct {
 	const struct AtariMachine* m;
@@ -51,7 +53,7 @@ static int64_t paced(int64_t clock) {
 }
 
 int64_t atariNow(void) {
-	int64_t const at = running < 0 ? eventAt : paced(arc68kNow()) * hw.pace.main - atari.early[running];
+	int64_t const at = running < 0 ? eventAt : paced(hw.m->isTwenty ? arc68020Now() : arc68kNow()) * hw.pace.main - atari.early[running];
 	return at < 0 ? 0 : at;
 }
 int64_t atariFrame(void) {
@@ -90,14 +92,23 @@ int64_t atariNext(int line, int dot) {
 
 static void asksSet(unsigned n) {
 	unsigned const asks = atari.asks[n];
-	arc68kIrq(&atari.main[n], !asks ? 0 : hw.m->levelsAdd ? (int) asks >> 1 : 31 - __builtin_clz(asks));
+	int const level = !asks ? 0 : hw.m->levelsAdd ? (int) asks >> 1 : 31 - __builtin_clz(asks);
+	if (hw.m->isTwenty) {
+		atari.twenty.irq = level;
+	} else {
+		arc68kIrq(&atari.main[n], level);
+	}
 }
 void atariAsk(unsigned n, unsigned level, bool on) {
 	atari.asks[n] = (uint8_t) (on ? atari.asks[n] | 1u << level : atari.asks[n] & ~(1u << level));
 	asksSet(n);
 }
 void atariStop(void) {
-	arc68kStop();
+	if (hw.m->isTwenty) {
+		arc68020Stop();
+	} else {
+		arc68kStop();
+	}
 }
 void atariHaltToBlank(void) {
 	int const dots = hw.m->lineDots, ends = dots * 9 / 10, dot = atariDot(), wait = ends - dot + (dot >= ends ? dots : 0);
@@ -106,7 +117,7 @@ void atariHaltToBlank(void) {
 }
 void atariHold(unsigned n, bool held) {
 	laterAdd(&atari.later, atariNow(), LATER_HOLD, (uint8_t) (n << 1 | held));
-	arc68kStop();
+	atariStop();
 }
 void atariKick(void) {
 	atari.dog = hw.m->dog ? hw.m->dog : WATCHDOG;
@@ -187,7 +198,7 @@ void atariKeptUnlock(void) {
 static void talk(int64_t at, enum LaterWhat what, uint8_t data) {
 	laterAdd(&atari.later, at, what, data);
 	if (running >= 0) {
-		arc68kStop();
+		atariStop();
 	}
 }
 void atariSoundCommand(uint16_t data, uint16_t mask) {
@@ -232,7 +243,18 @@ static void show(int top, int bottom) {
 	if (arcPictureSkipped) {
 		return;
 	}
+	if (hw.m->paint) {
+		hw.m->paint(top, bottom);
+		return;
+	}
 	colorsMake();
+	if (arcOutput.width != canvas.width) {        // one of two monitors
+		int const first = arcScreens == ARC_SCREENS_SECOND ? arcOutput.width : 0;
+		for (int i = top * arcOutput.width; i < bottom * arcOutput.width; i++) {
+			arcPicture[i] = colors[canvas.dots[first + i + i / arcOutput.width * (canvas.width - arcOutput.width)] & (ATARI_COLORS - 1)];
+		}
+		return;
+	}
 	for (int i = top * canvas.width; i < bottom * canvas.width; i++) {
 		arcPicture[i] = colors[canvas.dots[i] & (ATARI_COLORS - 1)];
 	}
@@ -402,6 +424,12 @@ static void run(unsigned n, int64_t until) {
 static void run0(int64_t until) {
 	run(0, until);
 }
+static void runTwenty(int64_t until) {
+	running = 0;
+	arc68020Run(&atari.twenty, &atariTwentyBus, (until * arcCpuPercent + 99) / 100);
+	atari.at[0] = paced(atari.twenty.clock);
+	running = -1;
+}
 static void run1(int64_t until) {
 	run(1, until);
 }
@@ -412,6 +440,10 @@ static void reset(void) {
 	if (hw.guard) {
 		slapsticReset(&atari.guard, &hw.guard->w);
 		guardSet();
+	}
+	if (hw.m->isTwenty) {
+		atari.twenty.held = 0;
+		arc68020Reset(&atari.twenty, &atariTwentyBus);
 	}
 	for (unsigned n = 0; n < hw.m->mains; n++) {
 		atari.main[n].held = 0;
@@ -433,6 +465,13 @@ static struct AtariJsaPace soundPace(void) {
 }
 
 static void stateLoaded(void) {
+	if (hw.m->isTwenty) {
+		arc68020Loaded(&atari.twenty);
+		atari.twenty.held &= 1;
+		atari.at[0] = paced(atari.twenty.clock);
+		atari.early[0] = atari.early[0] < 0 || atari.early[0] >= hw.pace.main ? 0 : atari.early[0];
+		asksSet(0);
+	}
 	for (unsigned n = 0; n < hw.m->mains; n++) {
 		arc68kLoaded(&atari.main[n]);
 		atari.main[n].held &= 1;
@@ -476,7 +515,7 @@ bool atariWords(uint16_t* to, const char* tag, uint32_t bytes) {
 
 static bool load(char* problem, size_t size) {
 	memset(&hw, 0, sizeof(hw));
-	memset(atariBus, 0, sizeof(atariBus));
+	memset(atariBus, 0, sizeof(atariBus)), memset(&atariTwentyBus, 0, sizeof(atariTwentyBus));
 	for (unsigned i = 0; i < sizeof(machines) / sizeof(machines[0]); i++) {
 		if (!strcmp(machines[i]->name, arcGame.set->machine)) {
 			hw.m = machines[i];
@@ -494,7 +533,7 @@ static bool load(char* problem, size_t size) {
 	}
 	arcOutput.width = hw.m->width, arcOutput.height = hw.m->height;
 	arcOutput.frameRate = hw.m->dots / (hw.m->lineDots * hw.m->lines), arcOutput.soundRate = arcOutput.frameRate * ATARI_SAMPLES;
-	arcOutput.aspect = 4.0 / 3.0;
+	arcOutput.aspect = hw.m->isPair ? 8.0 / 3.0 : 4.0 / 3.0, arcOutput.screens = hw.m->isPair ? 2 : 1;
 	canvas = (struct ArcCanvas) { dots[0], hw.m->width, hw.m->height, 0, 0, hw.m->width, hw.m->height };
 	objects = canvas, objects.dots = dots[1];
 	arcStatePart(&atari, sizeof(atari), stateLoaded);
@@ -528,6 +567,9 @@ static void power(void) {
 		slapsticReset(&atari.guard, &hw.guard->w);
 		guardSet();
 	}
+	if (hw.m->isTwenty) {
+		arc68020Power(&atari.twenty, &atariTwentyBus);
+	}
 	for (unsigned n = 0; n < hw.m->mains; n++) {
 		arc68kPower(&atari.main[n], &atariBus[n]);
 	}
@@ -554,6 +596,9 @@ static void frame(void) {
 	unsigned const turns = arcMameLike && hw.m->perfect ? hw.m->perfect : hw.m->turns ? hw.m->turns : QUANTUM;
 	hw.turns = (struct Turns) { .longest = hw.pace.second / turns, .fine = fineTurn(), .fineUntil = &atari.fineUntil,
 		.next = next, .happen = happen };
+	if (hw.m->isTwenty) {
+		hw.turns.cpus[hw.turns.count++] = (struct TurnsCpu) { runTwenty, &atari.at[0], hw.pace.main, &atari.twenty.held, (int32_t) atari.early[0] };
+	}
 	for (unsigned n = 0; n < hw.m->mains; n++) {
 		hw.turns.cpus[hw.turns.count++] = (struct TurnsCpu) { n ? run1 : run0, &atari.at[n], hw.pace.main, &atari.main[n].held, (int32_t) atari.early[n] };
 	}
@@ -582,6 +627,12 @@ static void frame(void) {
 	}
 	arcSoundFinish(sums, ATARI_SAMPLES);
 
+	if (hw.m->isTwenty) {
+		int64_t const all = hw.frame + atari.early[0];
+		arc68020Frame(&atari.twenty, all / hw.pace.main * arcCpuPercent / 100);
+		atari.at[0] = paced(atari.twenty.clock);
+		atari.early[0] = all % hw.pace.main;
+	}
 	for (unsigned n = 0; n < hw.m->mains; n++) {
 		int64_t const all = hw.frame + atari.early[n];
 		arc68kFrame(&atari.main[n], all / hw.pace.main * arcCpuPercent / 100);
@@ -594,6 +645,11 @@ static void frame(void) {
 }
 
 static void mode(void) {
+	if (hw.m && hw.m->isPair) {
+		bool const both = arcScreens == ARC_SCREENS_ALL || arcMameLike;
+		arcOutput.width = both ? hw.m->width : hw.m->width / 2;
+		arcOutput.aspect = both ? 8.0 / 3.0 : 4.0 / 3.0;
+	}
 }
 
 const struct ArcBoard atariGenBoard = { "Atari's 68000 boards", load, unload, power, frame, mode };

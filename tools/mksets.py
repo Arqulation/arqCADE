@@ -85,6 +85,7 @@ OUR_INPUTS = {
 }
 # Boards with a part that has inputs like a cabinet, as a sound board that the coin slots are on: which of its lists goes with which of theirs
 SOUND_BOARDS = {
+	"src/mame/atari/atarisac.cpp": {"src/mame/atari/cyberbal.cpp": {"cyberbal": "sac_ioports"}},
 	"src/mame/namco/funcube_touchscreen.cpp": {"src/mame/namco/funcube.cpp": {"funcube": "funcube_touchscreen"}},
 	"src/mame/atari/atarijsa.cpp": {
 		"src/mame/atari/vindictr.cpp": {"vindictr": "jsa_i_ioports"},
@@ -98,6 +99,9 @@ SOUND_BOARDS = {
 		"src/mame/atari/skullxbo.cpp": {"skullxbo": "jsa_ii_ioports"},
 		"src/mame/atari/atarig1.cpp": {"hydra": "jsa_ii_ioports", "pitfight": "jsa_ii_ioports", "pitfightp2": "jsa_ii_ioports"},
 		"src/mame/atari/marblmd2.cpp": {"marblmd2": "jsa_iii_ioports_swapped_coins"},
+		"src/mame/atari/cyberbal.cpp": {"cyberbal2p": "jsa_ii_ioports"},
+		"src/mame/atari/atarig42.cpp": {"roadriot": "jsa_iii_ioports", "dangerex": "jsa_iii_ioports", "guardian": "jsa_iii_ioports"},
+		"src/mame/atari/atarigx2.cpp": {"spclords": "jsa_iii_ioports", "motofren": "jsa_iii_ioports", "rrreveng": "jsa_iii_ioports"},
 	},
 	"src/mame/shared/gottlieb_a.cpp": {
 		"src/mame/gottlieb/gottlieb.cpp": {

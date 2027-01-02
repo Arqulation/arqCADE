@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
  *
- * After MAME's atari/atarijsa.cpp, atariscom.cpp, badlands.cpp, gauntlet.cpp and atarisy1.cpp (BSD-3-Clause). */
+ * After MAME's atari/atarijsa.cpp, atariscom.cpp, atarisac.cpp, badlands.cpp, gauntlet.cpp and atarisy1.cpp (BSD-3-Clause). */
 
 #include "atarijsa.h"
 
@@ -79,7 +79,7 @@ static int32_t share(unsigned level, int32_t most) {  // (System 1 has no levels
 
 static void notesTo(int64_t clock) {
 	made.count = 0;
-	(isFirst() || hw.w->kind == ATARI_JSA_IIIS ? ym2151To : ym2151ToOne)(&j->fm, clock, &made);
+	(isFirst() || hw.w->kind >= ATARI_JSA_IIIS ? ym2151To : ym2151ToOne)(&j->fm, clock, &made);
 	pass(&notes, isOlder() ? share(j->mix, 7) : whole() / 7 * (j->mix >> 1 & 7));
 }
 
@@ -299,6 +299,44 @@ static void write(uint16_t at, uint8_t data) {
 	}
 }
 
+// SAC's: the same at other addresses, and its 68000's latches
+static uint8_t sacRead(uint16_t at) {
+	if (at < 0x2800) {
+		return read(at);
+	}
+	switch (at & 0x406) {
+	case 2: return read(0x2806);
+	case 0x400: return read(0x2802);
+	case 0x402:
+		return (uint8_t) ((*hw.switches & 0x0F) | (j->answerWaits ? 0x20 : 0) | (j->commandWaits ? 0 : 0x40) | (hw.w->tested() && !arcMameLike ? 0x80 : 0));
+	case 0x404: return hw.w->sac->take();
+	case 0x406: return (uint8_t) (0xFF ^ hw.w->sac->waits() ^ (j->control & 8 ? 0 : 0x20));
+	default: return 0;
+	}
+}
+static void sacWrite(uint16_t at, uint8_t data) {
+	if (at < 0x2800) {
+		write(at, data);
+		return;
+	}
+	switch (at & 0x406) {
+	case 0:
+		hw.w->sac->put(unitsNow(), data);
+		arc6502Stop();
+		break;
+	case 2: write(0x2806, data); break;
+	case 4: write(0x2A02, data); break;
+	case 6:
+		if ((j->control ^ data) & 8) {
+			hw.w->sac->hold(unitsNow(), !(data & 8));
+			arc6502Stop();
+		}
+		controlWrite(unitsNow(), data);
+		break;
+	default: break;
+	}
+}
+
 static void fmWrite(uint16_t at, uint8_t data) {
 	if (!j->fmStands) {
 		notesTo(clocks(unitsNow()));
@@ -501,6 +539,11 @@ uint8_t atariJsaAnswer(void) {
 	return j->answer;
 }
 
+uint8_t atariJsaPort(void) {
+	bool const tested = hw.w->tested && hw.w->tested();
+	return (uint8_t) ((*hw.switches & 0x0F) | (j->answerWaits ? 0x20 : 0) | (j->commandWaits ? 0 : 0x40) | (tested ? 0x90 : 0));
+}
+
 // --- Turns ---
 
 void atariJsaRun(int64_t until) {
@@ -550,7 +593,7 @@ void atariJsaRestart(void) {
 		j->okiBank[n] = 0;
 	}
 	j->okiHigh = 1, j->mix = 0xFF, j->whole = WHOLE, j->isHeard = 0;
-	j->bank = 0;
+	j->bank = 0, j->control = hw.w->kind == ATARI_SAC ? 0 : j->control;
 	bankSet();
 	j->commandWaits = 0, j->timedAsks = 0;
 	j->timed = TIMED;
@@ -624,10 +667,10 @@ static bool samplesLoad(unsigned n, const struct ArcMemory* rom) {
 }
 
 bool atariJsaLoad(struct AtariJsa* board, const struct AtariJsaWiring* w, char* problem, size_t size) {
-	static const char* const ports[] = { "COIN", "1820", "JSAI", "JSAII", "AUDIO", "JSAIII", "JSAIII" };
+	static const char* const ports[] = { "COIN", "1820", "JSAI", "JSAII", "AUDIO", "JSAIII", "JSAIII", "SAC" };
 	j = board;
 	hw.w = w;
-	const struct ArcMemory* const rom = arcMemory(w->kind < ATARI_JSA_I || w->kind == ATARI_BADLANDS ? "audiocpu" : "jsa:cpu");
+	const struct ArcMemory* const rom = arcMemory(w->kind < ATARI_JSA_I || w->kind == ATARI_BADLANDS ? "audiocpu" : w->kind == ATARI_SAC ? "sac:cpu" : "jsa:cpu");
 	if (!rom || rom->size < 0x10000) {
 		snprintf(problem, size, "the sound board's program isn't there");
 		return false;
@@ -646,8 +689,8 @@ bool atariJsaLoad(struct AtariJsa* board, const struct AtariJsaWiring* w, char* 
 
 	memset(&bus, 0, sizeof(bus));
 	bus.kind = ARC_6502;
-	bus.readOther = !isOlder() ? read : w->kind == ATARI_GAUNTLET ? gauntletRead : systemRead;
-	bus.writeOther = !isOlder() ? write : w->kind == ATARI_GAUNTLET ? gauntletWrite : systemWrite;
+	bus.readOther = w->kind == ATARI_SAC ? sacRead : !isOlder() ? read : w->kind == ATARI_GAUNTLET ? gauntletRead : systemRead;
+	bus.writeOther = w->kind == ATARI_SAC ? sacWrite : !isOlder() ? write : w->kind == ATARI_GAUNTLET ? gauntletWrite : systemWrite;
 	if (isOlder()) {
 		arc6502Map(&bus, 0x0000, 0x0FFF, j->ram, j->ram);
 		arc6502Map(&bus, 0x2000, 0x2FFF, j->ram, j->ram);

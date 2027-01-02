@@ -17,7 +17,7 @@
 #define ARQ_CADE_VERSION "0.1"
 
 enum {
-	ARC_WIDTH_MAX = 1040,  // of a board whose picture is made of dots
+	ARC_WIDTH_MAX = 1344,  // of a board whose picture is made of dots
 	ARC_HEIGHT_MAX = 512,
 	ARC_VECTOR_LINES = 1440, ARC_PICTURE = ARC_VECTOR_LINES * 4 / 3 * ARC_VECTOR_LINES,  // of one whose picture is made of lines
 	ARC_SOUND_MAX = 4096,  // pairs of samples in a frame

@@ -120,6 +120,7 @@ src/classic/atarigen.c and src/classic/atarigen.h:
 src/classic/atarijsa.c and src/classic/atarijsa.h:
   src/mame/atari/atarijsa.cpp                   Copyright Aaron Giles
   src/mame/atari/atariscom.cpp                  Copyright Aaron Giles
+  src/mame/atari/atarisac.cpp                   Copyright Aaron Giles
   src/mame/atari/badlands.cpp                   Copyright Aaron Giles
   src/mame/atari/gauntlet.cpp                   Copyright Aaron Giles
   src/mame/atari/atarisy1.cpp                   Copyright Aaron Giles
@@ -187,6 +188,9 @@ src/classic/cosmic.c:
   src/mame/universal/cosmic_v.cpp               Copyright Nicola Salmoria, Lee Taylor
 src/classic/cus4x.c:
   src/mame/namco/namco_cus4xtmap.cpp            Copyright Manuel Abadia, Nicola Salmoria
+src/classic/cyberbal.c:
+  src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarisac.cpp                   Copyright Aaron Giles
 src/classic/dkong.c:
   src/mame/nintendo/dkong.cpp                   Copyright Couriersud
   src/mame/nintendo/dkong_a.cpp                 Copyright Couriersud
@@ -1970,6 +1974,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
   src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
   src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
+  src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
