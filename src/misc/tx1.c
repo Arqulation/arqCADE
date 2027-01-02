@@ -44,7 +44,8 @@ static struct {
 	uint8_t levels[2], outs[2], quiet[2];                  // quiet: a chip is heard at half its level
 	uint8_t upper;                                         // a bit for each of the timer's counters that gets its upper half next
 	uint8_t pedals, wheel, asked;
-	uint8_t spare[6];
+	uint8_t foot[2];                                       // where the pedals have got to
+	uint8_t spare[4];
 } board;
 static struct {
 	bool later, junior;
@@ -191,7 +192,7 @@ static uint8_t soundRead(uint16_t a) {
 		}
 		return a >> 12 == 11 ? board.soundRam[a & (SOUND_RAM - 1)] : 0;
 	} else if (a == 0x6000 || a == 0x6001) {
-		unsigned const v = a & 1 ? (*hw.pedal[1] & 15) << 4 : (*hw.pedal[0] & 15) << 4 | (*hw.wheel & 15);
+		unsigned const v = a & 1 ? (board.foot[1] & 15) << 4 : (board.foot[0] & 15) << 4 | (*hw.wheel & 15);
 		return hw.junior ? (uint8_t) v : mirrored(v);
 	} else if (!hw.junior && (a & 0xFFFC) == 0x6800) {
 		return arcPpiRead(&board.ppi, a & 3, (a & 3) == 0 ? (uint8_t) *hw.port[0] : (a & 3) == 2 ? (uint8_t) *hw.port[2] : 0xFF);
@@ -206,7 +207,7 @@ static void soundWrite(uint16_t a, uint8_t data) {
 	} else if (a == asks) {
 		board.sound.irq = 1;
 	} else if (!hw.later && a >> 12 == 7) {
-		board.pedals = (uint8_t) ((*hw.pedal[1] & 15) << 4 | (*hw.pedal[0] & 15)), board.wheel = *hw.wheel & 15;
+		board.pedals = (uint8_t) ((board.foot[1] & 15) << 4 | (board.foot[0] & 15)), board.wheel = *hw.wheel & 15;
 	} else if (!hw.later && a >> 12 == 11) {
 		board.soundRam[a & (SOUND_RAM - 1)] = data;
 	} else if (!hw.junior && (a & 0xFFFC) == (hw.later ? 0x6800 : 0x5000)) {
@@ -351,8 +352,19 @@ static void clocksSet(void) {
 	arcClockRate(&board.engineClock, ENGINE_HERTZ, TICKS);
 }
 
+// The boards count how far a pedal has moved, in four bits: one that is down at once would have gone back a step for them. (MAME's moves by
+// itself only if it is a key.)
+static void feetMove(void) {
+	enum { STEP = 2 };
+	for (unsigned i = 0; i < 2; i++) {
+		int const to = (int) (*hw.pedal[i] & 31), at = board.foot[i];
+		board.foot[i] = (uint8_t) (arcMameLike || (to - at <= STEP && at - to <= STEP) ? to : to > at ? at + STEP : at - STEP);
+	}
+}
+
 static void frame(void) {
 	static int32_t sums[2 * ARC_SOUND_MAX];
+	feetMove();
 	int64_t at = 0;
 	clocksSet();
 	int64_t const asks = (int64_t) (((hw.later ? LATER_LINES : TX_LINES) - 1) * DOTS + ASKS_DOT) * DOT;
