@@ -31,7 +31,7 @@ static struct {
 	struct Picture* pictures;
 	uint32_t count;
 	uint16_t sums[SUMS];
-	struct Part picture, color, x, y, size, flipX, order;
+	struct Part picture, color, x, y, size, flipX, order, priority, effect;
 } hw;
 static uint16_t runs[KINDS][256];
 
@@ -127,7 +127,7 @@ bool atariRleLoad(struct AtariRle* own, const struct AtariRleWiring* w, const ch
 		pictureMake(i, size);
 	}
 	hw.picture = part(w->picture), hw.color = part(w->color), hw.x = part(w->x), hw.y = part(w->y), hw.size = part(w->size);
-	hw.flipX = part(w->flipX), hw.order = part(w->order);
+	hw.flipX = part(w->flipX), hw.order = part(w->order), hw.priority = part(w->priority), hw.effect = part(w->effect);
 	return true;
 }
 void atariRleUnload(void) {
@@ -138,7 +138,7 @@ void atariRleUnload(void) {
 
 // --- Drawing ---
 
-static void pictureDraw(const struct Picture* p, unsigned color, bool flip, int x, int y, int size) {
+static void pictureDraw(uint16_t* dots, const struct Picture* p, unsigned color, bool flip, int x, int y, int size) {
 	int64_t const wide = (((int64_t) size * p->width << (16 - OWN_SIZE)) + 0x7FFF) >> 16, high = (((int64_t) size * p->height << (16 - OWN_SIZE)) + 0x7FFF) >> 16;
 	int const width = wide ? (int) wide : 1, height = high ? (int) high : 1, left = hw.w->left, right = hw.w->right;
 	int const across = (int) (((int64_t) p->width << 16) / width), down = (int) (((int64_t) p->height << 16) / height);
@@ -147,7 +147,6 @@ static void pictureDraw(const struct Picture* p, unsigned color, bool flip, int 
 		return;
 	}
 	int64_t from = down / 2 + (y < 0 ? -(int64_t) y * down : 0);
-	uint16_t* const dots = r->dots[r->control & SECOND ? 0 : 1];
 	const uint16_t* row = p->rows;
 	int now = 0;
 	for (int atY = y < 0 ? 0 : y; atY <= lastY; atY++, from += down) {
@@ -191,7 +190,8 @@ static void allDraw(void) {
 			int const own = (int) ((int64_t) size * p->x >> OWN_SIZE);
 			int const x = place(object, hw.x) + hw.w->left - (flip ? (int) ((int64_t) size * p->width >> OWN_SIZE) - own : own);
 			int const y = place(object, hw.y) - (int) ((int64_t) size * p->y >> OWN_SIZE);
-			pictureDraw(p, hw.w->colors + (take(object, hw.color) << 4), flip, x, y, size);
+			unsigned const color = hw.w->colors + (take(object, hw.color) << 4) + (take(object, hw.priority) << ATARI_PRIORITY), hidden = r->control & SECOND ? 0 : 1;
+			pictureDraw(hw.w->effects && take(object, hw.effect) ? hw.w->effects[hidden] : r->dots[hidden], p, color, flip, x, y, size);
 		}
 	}
 }
@@ -203,6 +203,9 @@ static void clearTo(int line) {              // the picture that is seen, up to 
 	uint16_t* const dots = r->dots[r->control & SECOND ? 1 : 0];
 	for (int y = r->erased; y < line && r->control & CLEARS; y++) {
 		memset(dots + y * ATARI_RLE_WIDTH + hw.w->left, 0, (size_t) (hw.w->right - hw.w->left + 1) * sizeof(dots[0]));
+		if (hw.w->effects) {
+			memset(hw.w->effects[r->control & SECOND ? 1 : 0] + y * ATARI_RLE_WIDTH, 0, ATARI_RLE_WIDTH * sizeof(dots[0]));
+		}
 	}
 }
 
@@ -239,6 +242,10 @@ void atariRleBlank(void) {
 
 const uint16_t* atariRleDots(void) {
 	return r->dots[r->control & SECOND ? 1 : 0];
+}
+
+const uint16_t* atariRleEffects(void) {
+	return hw.w->effects[r->control & SECOND ? 1 : 0];
 }
 
 void atariRlePower(void) {

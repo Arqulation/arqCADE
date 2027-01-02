@@ -22,7 +22,9 @@ struct AtariRleWiring {
 	// The bits of an object's eight words: which picture, its colors, its place, its size (1000 is its own), whether it is turned round, and when it is
 	// drawn: 1 first, FF last, 0 not at all
 	uint16_t picture[ATARI_RLE_WORDS], color[ATARI_RLE_WORDS], x[ATARI_RLE_WORDS], y[ATARI_RLE_WORDS], size[ATARI_RLE_WORDS], flipX[ATARI_RLE_WORDS];
-	uint16_t order[ATARI_RLE_WORDS];
+	uint16_t order[ATARI_RLE_WORDS], priority[ATARI_RLE_WORDS];  // (the priority goes above the color's 12 bits)
+	uint16_t effect[ATARI_RLE_WORDS];        // it is drawn into another picture, in `effects`
+	uint16_t (*effects)[ATARI_RLE_DOTS];     // two of them, part of the machine's state; or NULL
 };
 
 struct AtariRle {                            // part of a machine's state
@@ -39,5 +41,6 @@ void atariRleCommand(enum AtariRleCommand command);
 void atariRleControl(uint8_t data);
 void atariRleBlank(void);                    // the picture ends
 const uint16_t* atariRleDots(void);          // the picture that is seen
+const uint16_t* atariRleEffects(void);
 
 #endif

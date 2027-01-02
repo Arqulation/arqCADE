@@ -108,6 +108,10 @@ src/classic/astrocde.c:
 src/classic/atarig1.c:
   src/mame/atari/atarig1.cpp                    Copyright Aaron Giles
   src/mame/atari/atarig1_v.cpp                  Copyright Aaron Giles
+src/classic/atarig42.c:
+  src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
+  src/mame/atari/asic65.cpp                     Copyright Aaron Giles
 src/classic/atarigen.c and src/classic/atarigen.h:
   src/mame/atari/atarigen.cpp                   Copyright Aaron Giles
   src/mame/atari/atariscom.cpp                  Copyright Aaron Giles
@@ -155,6 +159,8 @@ src/classic/atarivector.c:
 src/classic/atarivectorcircuits.c and src/classic/atarivectorcircuits.h:
   src/mame/atari/bwidow_a.cpp                   Copyright Couriersud
   src/mame/atari/bzone_a.cpp                    Copyright Couriersud
+src/classic/atarixga.c and src/classic/atarixga.h:
+  src/mame/atari/atarixga.cpp                   Copyright Morten Shearman Kirkegaard, Samuel Neves, Peter Wilhelmsen
 src/classic/atetris.c:
   src/mame/atari/atetris.cpp                    Copyright Zsolt Vasvari, Aaron Giles
 src/classic/avgdvg.c and src/classic/avgdvg.h:
@@ -1975,6 +1981,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
   src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
   src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

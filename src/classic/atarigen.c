@@ -23,6 +23,7 @@ static const struct AtariMachine* const machines[] = {
 	&hydraMachine, &hydrapMachine, &pfslap111, &pfslap112, &pfslap113, &pfslap114, &pitfightbMachine,
 	&gauntletMachine, &gauntletTwo, &gauntletSecond, &vindctr2Machine,
 	&marbleMachine, &peterpakMachine, &indytempMachine, &roadrunnMachine, &roadb109Machine, &roadb110Machine, &reliefs1Machine,
+	&g42x200, &g42x400, &gx2x200, &gx2x400,
 	&cyberbalMachine, &cyberbal2pMachine, &cyberbaltMachine,
 };
 static struct {
