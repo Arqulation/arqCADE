@@ -900,7 +900,7 @@ static void power(void) {
 	psgPower(&board.psg);
 	arcDacPower(&board.dac);
 	arcStreamSet(&tones, (double) PSG_HERTZ / PSG_PART / PSG_CLOCKS / PSG_STEPS, arcOutput.soundRate, 0.25);
-	arcStreamSet(&speaker, (double) BASE_HERTZ / DAC_TICKS, arcOutput.soundRate, 2 * 0.0625);
+	arcStreamSet(&speaker, (double) BASE_HERTZ / DAC_TICKS, arcOutput.soundRate, 4 * 0.0625);
 	eepromPower(&kept.chip.chip, hw.kind == LAST_BOARD ? EEPROM_56_WORDS : EEPROM_WORDS);
 	board.stick[0] = board.stick[1] = 512;
 	board.analog = 0xFF, board.irqLine = FIRST_IRQ, board.late = arcMameLike;

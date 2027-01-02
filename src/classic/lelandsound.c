@@ -18,7 +18,7 @@ enum {
 	RAM = LELAND_SOUND_RAM, VOICES = 8, PITS = 3, FINE = 6, EXTERNAL = 3,      // (voice 3 is the one that reads by itself)
 	STEPS_SAMPLE = 160,                                                       // the converters' sample, in the 80186's cycles
 	PART = 0x80, PARTS = 6,                                                   // what its six selects cover each
-	LOUDEST = 12,                                                             // of all converters together, in fifths
+	LOUDEST = 24,                                                             // of all converters together, in fifths
 };
 
 static struct {
@@ -55,7 +55,7 @@ uint8_t* const lelandSoundRam = sound.ram;
 static void levelSet(void) {
 	int64_t sum = 0;                               // in 1/(255 x 256) of a fifth
 	for (unsigned i = 0; i < VOICES; i++) {
-		sum += (int64_t) sound.volume[i] * (2 * sound.level[i] - 256);
+		sum += (int64_t) sound.volume[i] * 2 * (2 * sound.level[i] - 256);  // (a volume goes up to twice the supply)
 	}
 	if (hw.kind != LELAND_REDLINE) {
 		sum += 5 * 255 * 256 * ((int64_t) (2 * sound.fine) - 1024) / 1024;
