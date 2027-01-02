@@ -492,6 +492,10 @@ src/classic/skykid.c:
   src/mame/namco/skykid.cpp                     Copyright Manuel Abadia
   src/mame/namco/pacland.cpp                    Copyright Ernesto Corvi
   src/mame/namco/baraduke.cpp                   Copyright Manuel Abadia
+src/classic/skyraid.c:
+  src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
+src/classic/skyraidcircuits.c and src/classic/skyraidcircuits.h:
+  src/mame/atari/skyraid_a.cpp                  Copyright Derrick Renaud
 src/classic/spacefb.c:
   src/mame/nintendo/spacefb.cpp                 Copyright Chris Hardy
 src/classic/sprint2.c:
@@ -1959,6 +1963,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/firetrk.cpp                    Copyright Phil Stroffolino
   src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
   src/mame/atari/videopin.cpp                   Copyright Sebastien Monassa
+  src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

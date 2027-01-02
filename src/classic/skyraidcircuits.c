@@ -1,0 +1,130 @@
+/* Copyright (c) Derrick Renaud
+ * Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: BSD-3-Clause AND GPL-2.0-or-later
+ *
+ * After MAME's atari/skyraid_a.cpp (BSD-3-Clause). */
+
+// The sound circuit of skyraid: noise through shift registers whose clocks sweep, for the planes and the missiles, and an explosion.
+
+#include "skyraidcircuits.h"
+#include "../discrete/node.h"
+
+#include <string.h>
+
+// A capacitor that an open collector empties while a missile flies: inputs are the switch, the three resistors and the capacitor.
+#define MISSILE_HIGH (5.0 + 0.7)  // where a diode holds it
+struct Missile { double level; };
+struct MissileSet { double to[2], part[2]; };
+
+static void missileReset(struct ArcNode* n) {
+	struct MissileSet* const s = n->set;
+	s->to[0] = 0.0;
+	s->to[1] = MISSILE_HIGH - MISSILE_HIGH * RES_VOLTAGE_DIVIDER(IN(1) + IN(2), IN(3));
+	s->part[0] = rcCharge(IN(2) * IN(4));
+	s->part[1] = rcCharge(RES_2_PARALLEL(IN(1) + IN(2), IN(3)) * IN(4));
+	memset(n->state, 0, sizeof(struct Missile));
+	SET(0, MISSILE_HIGH);
+}
+
+static void missileStep(struct ArcNode* n) {
+	const struct MissileSet* const s = n->set;
+	struct Missile* const m = n->state;
+	unsigned const on = IN(0) != 0;
+	m->level += (s->to[on] - m->level) * s->part[on];
+	SET(0, MISSILE_HIGH - m->level);
+}
+
+static const struct ArcNodeKind arcNode_missile = { .step = missileStep, .reset = missileReset, .outputs = 1, .state = sizeof(struct Missile),
+	.set = sizeof(struct MissileSet) };
+
+#define SKYRAID_NOISE NODE_10
+#define SKYRAID_EXPLOSION_SND NODE_11
+#define SKYRAID_JET_A_SND NODE_12
+#define SKYRAID_JET_B_SND NODE_13
+#define SKYRAID_MSL_A_SND NODE_14
+#define SKYRAID_MSL_B_SND NODE_15
+#define SKYRAID_PLANE_SND NODE_16
+
+#define SKYRAID_R12 RES_K(1)
+#define SKYRAID_R13 RES_K(10)
+#define SKYRAID_R14 RES_K(100)
+#define SKYRAID_R16 RES_K(10)
+#define SKYRAID_R18 RES_K(10)
+#define SKYRAID_R19 RES_K(10)
+#define SKYRAID_R20 RES_K(47)
+#define SKYRAID_R24 RES_M(10)
+#define SKYRAID_R25 RES_M(3.9)
+#define SKYRAID_R27 RES_M(1.5)
+#define SKYRAID_R28 RES_M(1.5)
+#define SKYRAID_R29 RES_M(4.7)
+#define SKYRAID_R30 RES_M(1)
+#define SKYRAID_R31 RES_M(1)
+#define SKYRAID_R32 RES_M(4.7)
+#define SKYRAID_R84 RES_K(22)
+#define SKYRAID_R85 RES_K(100)
+#define SKYRAID_R86 820
+#define SKYRAID_R110 RES_K(330)
+#define SKYRAID_R118 RES_K(470)
+#define SKYRAID_R119 RES_K(10)
+#define SKYRAID_R120 RES_K(220)
+#define SKYRAID_R121 RES_K(1)
+#define SKYRAID_R122 RES_K(150)
+
+#define SKYRAID_C44 CAP_U(4.7)
+#define SKYRAID_C45 CAP_U(.0047)
+#define SKYRAID_C46 CAP_U(.001)
+#define SKYRAID_C48 CAP_U(.0047)
+#define SKYRAID_C49 CAP_U(.1)
+#define SKYRAID_C50 CAP_U(.001)
+#define SKYRAID_C51 CAP_U(.01)
+#define SKYRAID_C68 CAP_U(10)
+#define SKYRAID_C85 CAP_U(.068)
+#define SKYRAID_C86 CAP_U(.1)
+#define SKYRAID_C93 CAP_U(.1)
+
+static const discrete_lfsr_desc skyraid_lfsr = { DISC_CLK_IS_FREQ, 16, 0, 0, 14, DISC_LFSR_XNOR, DISC_LFSR_OR, DISC_LFSR_REPLACE, 0x000001,
+		DISC_LFSR_FLAG_RESET_TYPE_H, 15 };
+static const discrete_op_amp_filt_info skyraid_explosion_filter = { SKYRAID_R85, 0, SKYRAID_R86, 0, SKYRAID_R110, SKYRAID_C85, SKYRAID_C86, 0, 0, 12,
+		-5 };
+static const discrete_dac_r1_ladder skyraid_plane_dac = { 2, { SKYRAID_R28, SKYRAID_R27 }, 0, 0, 0, 0 };
+static const discrete_mixer_desc skyraid_mixer = { DISC_MIXER_IS_RESISTOR, { SKYRAID_R120, SKYRAID_R32, SKYRAID_R29, SKYRAID_R30, SKYRAID_R31,
+		RES_2_PARALLEL(SKYRAID_R28, SKYRAID_R27) }, { 0, 0, 0, 0, 0, SKYRAID_PLANE_ON__IC_E8 }, { 0 }, 0, 0, 0, 0, 0, 1 };
+
+DISCRETE_SOUND_START(skyraid)
+	DISCRETE_INPUTX_LOGIC(SKYRAID_PLANE_SWEEP_EN, DEFAULT_TTL_V_LOGIC_1 * RES_VOLTAGE_DIVIDER(SKYRAID_R25, SKYRAID_R24), 0, 0)
+	DISCRETE_INPUT_LOGIC(SKYRAID_MISSILE_EN)
+	DISCRETE_INPUT_LOGIC(SKYRAID_EXPLOSION_EN)
+	DISCRETE_INPUTX_LOGIC(SKYRAID_PLANE_ON__IC_E8, 270, 0, 0)
+	DISCRETE_INPUT_LOGIC(SKYRAID_ATTRACT_EN)
+	DISCRETE_LFSR_NOISE(SKYRAID_NOISE, 1, SKYRAID_ATTRACT_EN, 1.49 / ((SKYRAID_R20 + 2 * SKYRAID_R19) * SKYRAID_C51), 1, 0, 0.5, &skyraid_lfsr)
+	DISCRETE_LOGIC_NOR(NODE_20, SKYRAID_EXPLOSION_EN, SKYRAID_NOISE)
+	DISCRETE_RC_CIRCUIT_1(NODE_21, SKYRAID_EXPLOSION_EN, NODE_20, RES_2_PARALLEL(SKYRAID_R84, SKYRAID_R85 + SKYRAID_R86), SKYRAID_C68)
+	DISCRETE_OP_AMP_FILTER(NODE_22, 1, NODE_21, 0, DISC_OP_AMP_FILTER_IS_BAND_PASS_1M, &skyraid_explosion_filter)
+	DISCRETE_GAIN(NODE_23, NODE_22, SKYRAID_R119 / SKYRAID_R121 + 1)
+	DISCRETE_CLAMP(SKYRAID_EXPLOSION_SND, NODE_23, -5, 12.0 - 1.5)
+	DISCRETE_RCFILTER(NODE_30, SKYRAID_PLANE_SWEEP_EN, RES_2_PARALLEL(SKYRAID_R25, SKYRAID_R24), SKYRAID_C49)
+	DISCRETE_566(NODE_31, NODE_30, SKYRAID_R18, SKYRAID_C48, 5, -5, 5, DISC_566_OUT_COUNT_R)
+	DISCRETE_LOGIC_SHIFT(NODE_32, SKYRAID_NOISE, 1, NODE_31, 16, DISC_LOGIC_SHIFT__RESET_L | DISC_LOGIC_SHIFT__LEFT | DISC_CLK_BY_COUNT)
+	DISCRETE_TRANSFORM4(NODE_33, NODE_32, 1, 1 << 14, 2, "01&02/3&|")
+	DISCRETE_DAC_R1(SKYRAID_PLANE_SND, NODE_33, DEFAULT_TTL_V_LOGIC_1, &skyraid_plane_dac)
+	DISCRETE_BIT_DECODE(SKYRAID_JET_A_SND, NODE_32, 0, DEFAULT_TTL_V_LOGIC_1)
+	DISCRETE_BIT_DECODE(SKYRAID_JET_B_SND, NODE_32, 15, DEFAULT_TTL_V_LOGIC_1)
+	DISCRETE_CUSTOM5(NODE_40, missile, SKYRAID_MISSILE_EN, SKYRAID_R12, SKYRAID_R14, SKYRAID_R13, SKYRAID_C44, NULL)
+	DISCRETE_566(NODE_41, NODE_40, SKYRAID_R16, SKYRAID_C45, 5, -5, MISSILE_HIGH, DISC_566_OUT_COUNT_R)
+	DISCRETE_LOGIC_SHIFT(NODE_42, SKYRAID_NOISE, 1, NODE_41, 16, DISC_LOGIC_SHIFT__RESET_L | DISC_LOGIC_SHIFT__LEFT | DISC_CLK_BY_COUNT)
+	DISCRETE_BIT_DECODE(SKYRAID_MSL_A_SND, NODE_42, 0, DEFAULT_TTL_V_LOGIC_1)
+	DISCRETE_BIT_DECODE(SKYRAID_MSL_B_SND, NODE_42, 15, DEFAULT_TTL_V_LOGIC_1)
+	DISCRETE_LOGIC_INVERT(NODE_91, SKYRAID_ATTRACT_EN)
+	DISCRETE_MIXER6(NODE_92, NODE_91, SKYRAID_EXPLOSION_SND, SKYRAID_JET_A_SND, SKYRAID_JET_B_SND, SKYRAID_MSL_A_SND, SKYRAID_MSL_B_SND,
+		SKYRAID_PLANE_SND, &skyraid_mixer)
+	DISCRETE_CRFILTER(NODE_93, NODE_92, SKYRAID_R122 + RES_6_PARALLEL(SKYRAID_R120, SKYRAID_R32, SKYRAID_R29, SKYRAID_R30, SKYRAID_R31,
+		RES_2_PARALLEL(SKYRAID_R27, SKYRAID_R28)), SKYRAID_C93)
+	DISCRETE_GAIN(NODE_94, NODE_93, - SKYRAID_R118 / (SKYRAID_R122 + RES_5_PARALLEL(SKYRAID_R120, SKYRAID_R32, SKYRAID_R29, SKYRAID_R30, SKYRAID_R31)))
+	DISCRETE_CLAMP(NODE_95, NODE_94, -5, 12.0 - 1.5)
+	DISCRETE_OUTPUT(NODE_95, 32700.0/8)
+DISCRETE_SOUND_END
+
+const struct ArcNodeEntry* skyraidCircuit(void) {
+	return skyraid;
+}
