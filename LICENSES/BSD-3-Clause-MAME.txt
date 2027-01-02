@@ -542,6 +542,8 @@ src/classic/toobin.c:
   src/mame/atari/toobin.cpp                     Copyright Aaron Giles
 src/classic/toypop.c:
   src/mame/namco/toypop.cpp                     Copyright Angelo Salese
+src/classic/tunhunt.c:
+  src/mame/atari/tunhunt.cpp                    Copyright Phil Stroffolino
 src/classic/turns.c:
   src/emu/schedule.cpp                          Copyright Aaron Giles
 src/classic/videopin.c:
@@ -2015,6 +2017,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
   src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
   src/mame/bally/balsente.cpp                   Copyright Aaron Giles
+  src/mame/atari/tunhunt.cpp                    Copyright Phil Stroffolino
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

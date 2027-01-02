@@ -89306,6 +89306,25 @@ const struct ArcRom arcRoms[] = {
 	{0x00000000, 0xcbc28de0, 0x000000, 0x000104, 0x000104, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
 	{0x00000000, 0xf34f0124, 0x000104, 0x000104, 0x000104, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
 	{0x00000000, 0xeab38848, 0x000208, 0x000104, 0x000104, ARC_ROM_LOAD, 1, 0, ARC_ROM_NODUMP},
+	{0x2601a3a4, 0x2d99132e, 0x005000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x29bbf3df, 0xabbff71e, 0x005800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x1a6a60a4, 0x384f3dab, 0x006000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x4d6c920e, 0x9599edcd, 0x006800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xe17badf0, 0x343c57aa, 0x007000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xc3ae8519, 0xa3457c86, 0x007800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xd6fd45a9, 0xbce0eeb9, 0x000000, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, 0},
+	{0x830e6c34, 0x9a8e19d7, 0x000000, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, 0},
+	{0x5bef8b5a, 0x091f2d71, 0x000200, 0x000200, 0x000200, ARC_ROM_LOAD, 1, 0, 0},
+	{0x66f1f5eb, 0x8418d00b, 0x000000, 0x000020, 0x000020, ARC_ROM_LOAD, 1, 0, 0},
+	{0x662444b2, 0x33771a9e, 0x000020, 0x000020, 0x000020, ARC_ROM_LOAD, 1, 0, 0},
+	{0x00e224a0, 0x0615e6dd, 0x000040, 0x000100, 0x000100, ARC_ROM_LOAD, 1, 0, 0},
+	{0x6547c208, 0xdc94e53b, 0x000140, 0x000400, 0x000400, ARC_ROM_LOAD, 1, 0, 0},
+	{0x2601a3a4, 0x2d99132e, 0x005000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x29bbf3df, 0xabbff71e, 0x005800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x360c0f47, 0x0a18a13a, 0x006000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0x4d6c920e, 0x9599edcd, 0x006800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xe17badf0, 0x343c57aa, 0x007000, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
+	{0xc3ae8519, 0xa3457c86, 0x007800, 0x000800, 0x000800, ARC_ROM_LOAD, 1, 0, 0},
 };
 
 const struct ArcRegion arcRegions[] = {
@@ -135847,6 +135866,14 @@ const struct ArcRegion arcRegions[] = {
 	{0x010000, 89276, 2, 3, 0, 0, 0},
 	{0x010000, 89278, 4, 73, 0, 0, 0},
 	{0x00030c, 89300, 3, 437, 0, 0, 0},
+	{0x010000, 89303, 6, 0, 0, 0, 0},
+	{0x000400, 89309, 1, 68, 0, 0, 0},
+	{0x000400, 89310, 2, 70, 0, 0, 0},
+	{0x000540, 89312, 4, 72, 0, 0, 0},
+	{0x010000, 89316, 6, 0, 0, 0, 0},
+	{0x000400, 89309, 1, 68, 0, 0, 0},
+	{0x000400, 89310, 2, 70, 0, 0, 0},
+	{0x000540, 89312, 4, 72, 0, 0, 0},
 };
 
 const char* const arcStrings[] = {
@@ -144954,7 +144981,11 @@ const char* const arcStrings[] = {
 	"Bee In Game",
 	"Minimum Game Time",
 	"Keep High Scores",
-	"Reset High Scores"
+	"Reset High Scores",
+	"Coin 1 Multiplier",
+	"30K, 100K",
+	"60K, 100K",
+	"90K, 100K"
 };
 
 const struct ArcSetting arcSettings[] = {
@@ -166614,6 +166645,26 @@ const struct ArcSetting arcSettings[] = {
 	{0x01, 1431},
 	{0x02, 2191},
 	{0x03, 2192},
+	{0x00, 5},
+	{0x04, 8},
+	{0x08, 9},
+	{0x0c, 10},
+	{0x00, 107},
+	{0x60, 274},
+	{0x40, 17},
+	{0x20, 19},
+	{0x00, 477},
+	{0x80, 2907},
+	{0x800, 2676},
+	{0x880, 3001},
+	{0x00, 107},
+	{0x1000, 9106},
+	{0x100, 9107},
+	{0x1100, 9108},
+	{0x00, 6},
+	{0x200, 37},
+	{0x400, 8},
+	{0x600, 9},
 };
 
 const struct ArcField arcFields[] = {
@@ -220570,6 +220621,24 @@ const struct ArcField arcFields[] = {
 	{0x0080, 0x0000, 484, 0, 0, ARC_FIELD_DEVICE, 0, 0},
 	{0x001c, 0x001c, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
 	{0x0020, 0x0020, 0, 0, 0, ARC_FIELD_BUTTON, 0, 5},
+	{0x0001, 0x0000, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x0002, 0x0000, 0, 0, 0, ARC_FIELD_BUTTON, 0, 1},
+	{0x0004, 0x0000, 0, 0, 0, ARC_FIELD_TEST, 0, 0},
+	{0x0008, 0x0000, 0, 0, 0, ARC_FIELD_COIN, 0, 1},
+	{0x0010, 0x0000, 0, 0, 0, ARC_FIELD_COIN, 1, 2},
+	{0x0020, 0x0000, 0, 0, 0, ARC_FIELD_BUTTON, 0, 2},
+	{0x0040, 0x0000, 0, 0, 0, ARC_FIELD_START, 0, 1},
+	{0x0080, 0x0080, 484, 0, 0, ARC_FIELD_DEVICE, 0, 0},
+	{0x0003, 0x0002, 120, 20104, 4, ARC_FIELD_DIP, 0, 0},
+	{0x000c, 0x0000, 8987, 21656, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0010, 0x0000, 9105, 2184, 2, ARC_FIELD_DIP, 0, 0},
+	{0x0060, 0x0000, 8191, 21660, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0880, 0x0000, 479, 21664, 4, ARC_FIELD_DIP, 0, 0},
+	{0x1100, 0x0100, 53, 21668, 4, ARC_FIELD_DIP, 0, 0},
+	{0x0600, 0x0200, 38, 21672, 4, ARC_FIELD_DIP, 0, 0},
+	{0x2000, 0x0000, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x4000, 0x0000, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
+	{0x8000, 0x0000, 0, 0, 0, ARC_FIELD_FIXED, 0, 0},
 };
 
 const struct ArcPort arcPorts[] = {
@@ -237867,6 +237936,10 @@ const struct ArcPort arcPorts[] = {
 	{1938, 2779, 1},
 	{1969, 3420, 1},
 	{2312, 3420, 1},
+	{1, 53953, 8},
+	{2, 4508, 1},
+	{108, 4507, 1},
+	{625, 53961, 10},
 };
 
 const struct ArcInputList arcInputs[] = {
@@ -241100,6 +241173,7 @@ const struct ArcInputList arcInputs[] = {
 	{17270, 8},
 	{17278, 8},
 	{17286, 8},
+	{17294, 4},
 };
 
 const struct ArcSet arcSets[] = {
@@ -249342,6 +249416,8 @@ const struct ArcSet arcSets[] = {
 	{"rescraida", "Rescue Raider (stand-alone)", "Bally Midway", "rescraid", "rescraid", "", 46527, 8234, 1987, 3228, ARC_BOARD_BALSENTE, 3, 0, 0},
 	{"triviaes4", "Trivial Pursuit (Volumen IV, Spanish, Maibesa hardware)", "Bally/Sente (Maibesa license)", "triviamb", "triviaes2", "", 46530, -1, 1988, 3221, ARC_BOARD_BALSENTE, 4, 0, ARC_SET_NOT_WORKING},
 	{"triviaes5", "Trivial Pursuit (Volumen V, Spanish, Maibesa hardware)", "Bally/Sente (Maibesa license)", "triviamb", "triviaes2", "", 46534, -1, 0, 3221, ARC_BOARD_BALSENTE, 4, 0, ARC_SET_NOT_WORKING},
+	{"tunhunt", "Tunnel Hunt", "Atari", "tunhunt", "", "", 46538, -1, 1979, 3230, ARC_BOARD_TUNHUNT, 4, 3, 0},
+	{"tunhuntc", "Tunnel Hunt (Centuri)", "Atari (Centuri license)", "tunhunt", "", "", 46542, 8239, 1981, 3230, ARC_BOARD_TUNHUNT, 4, 3, 0},
 };
 
-const int arcSetCount = 8239;
+const int arcSetCount = 8241;
