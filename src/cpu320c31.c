@@ -25,26 +25,88 @@ typedef struct Cpu320c31 C;
 typedef const struct Cpu320c31Bus B;
 static int64_t runUntil;
 
+// --- Going round ---
+
+// A program that has nothing to do goes through its list of tasks again and again. Once everything is as it was before at the top of such a loop, its
+// registers and what it has written since, it goes on like that until the run ends, and whole rounds are skipped. Not part of a state: each run begins anew.
+enum { ROUND_WRITES = 8, ROUND_MOST = 1 << 12 };
+static struct {
+	int64_t clock;
+	uint32_t top, r[32];
+	int32_t exponent[8];
+	uint32_t count, next;                      // how often it has been at the top, and when it is looked at again
+	bool isOn;                                 // nothing from outside was read or written since
+	uint8_t writes, slow;
+	struct { uint32_t* at; uint32_t was; } write[ROUND_WRITES];
+} rounds;
+
+static inline void roundWrite(uint32_t* at, uint32_t data) {
+	if (!rounds.isOn || *at == data) {
+		return;
+	}
+	for (unsigned i = 0; i < rounds.writes; i++) {
+		if (rounds.write[i].at == at) {
+			return;
+		}
+	}
+	if (rounds.writes == ROUND_WRITES) {
+		rounds.isOn = false;
+		return;
+	}
+	rounds.write[rounds.writes].at = at, rounds.write[rounds.writes++].was = *at;
+}
+
+static void roundTop(C* c) {                   // it has jumped back to there
+	if (rounds.top != c->pc) {
+		rounds.top = c->pc, rounds.count = 0, rounds.next = 2, rounds.isOn = false;
+		return;
+	}
+	rounds.count++;
+	if (rounds.isOn && rounds.slow == c->slow && !memcmp(rounds.r, c->r, sizeof(rounds.r)) && !memcmp(rounds.exponent, c->exponent, sizeof(rounds.exponent))) {
+		bool same = true;
+		for (unsigned i = 0; i < rounds.writes && same; i++) {
+			same = *rounds.write[i].at == rounds.write[i].was;
+		}
+		if (same && runUntil > c->clock) {
+			int64_t const turn = c->clock - rounds.clock;
+			c->clock += (runUntil - c->clock) / turn * turn;
+			rounds.isOn = false, rounds.next = UINT32_MAX;
+			return;
+		}
+	}
+	if (rounds.count == rounds.next && rounds.next < ROUND_MOST) {
+		rounds.next *= 2, rounds.isOn = true, rounds.writes = 0, rounds.slow = c->slow, rounds.clock = c->clock;
+		memcpy(rounds.r, c->r, sizeof(rounds.r)), memcpy(rounds.exponent, c->exponent, sizeof(rounds.exponent));
+	}
+}
+
 // --- Memory ---
 
 static uint32_t load(C* c, B* b, uint32_t a) {
 	a &= 0xFFFFFF;
 	const uint32_t* const page = b->read[a >> 16];
-	return page ? page[a & 0xFFFF] : a - 0x809800 < C31_RAM ? c->ram[a - 0x809800] : b->readOther(a);
+	if (page || a - 0x809800 < C31_RAM) {
+		return page ? page[a & 0xFFFF] : c->ram[a - 0x809800];
+	}
+	rounds.isOn = false;
+	return b->readOther(a);
 }
 static void store(C* c, B* b, uint32_t a, uint32_t data) {
 	a &= 0xFFFFFF;
 	uint32_t* const page = b->write[a >> 16];
 	if (page) {
 		if (a >= b->lost) {
+			roundWrite(&page[a & 0xFFFF], data);
 			page[a & 0xFFFF] = data;
 		}
 		if (a == b->waits) {
 			c->clock += 100;
 		}
 	} else if (a - 0x809800 < C31_RAM) {
+		roundWrite(&c->ram[a - 0x809800], data);
 		c->ram[a - 0x809800] = data;
 	} else {
+		rounds.isOn = false;
 		b->writeOther(a, data);
 	}
 }
@@ -705,7 +767,12 @@ static void jump(C* c, B* b, uint32_t op) {
 	uint32_t const from = c->pc;
 	if (what < 0x0C) {
 		switch (what >> 1) {
-		case 0: c->pc = op & 0xFFFFFF, c->clock += 3; break;
+		case 0:
+			c->pc = op & 0xFFFFFF, c->clock += 3;
+			if (c->pc < from && !c->delayed) {
+				roundTop(c);
+			}
+			break;
 		case 1: delayed(c, b, true, op & 0xFFFFFF); break;
 		case 2:
 			store(c, b, ++c->r[SP], from);
@@ -735,6 +802,9 @@ static void jump(C* c, B* b, uint32_t op) {
 			delayed(c, b, goes, isNear ? near + 2 : c->r[op & 31]);
 		} else if (goes) {
 			c->pc = isNear ? near : c->r[op & 31], c->clock += 3;
+			if (c->pc < from && !c->delayed) {
+				roundTop(c);
+			}
 		}
 		break;
 	}
@@ -868,6 +938,7 @@ void cpu320c31Run(struct Cpu320c31* c, const struct Cpu320c31Bus* b, int64_t unt
 		return;
 	}
 	runUntil = until;
+	rounds.top = UINT32_MAX, rounds.isOn = false;
 	look(c, b);
 	while (c->clock < runUntil) {
 		if (c->idle) {
