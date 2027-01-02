@@ -46,12 +46,15 @@ struct GxChips {
 	uint8_t forced;                           // maps, a bit each, for which MAME takes the first mix whatever the registers say
 	bool flat;                                // all sprites are equally deep
 	bool first;                               // the source SUB1 is there: its dots are in the picture, where that is marked
+	bool second;                              // or the source SUB2 is, in the same way
+	bool either;                              // SUB1 is there when SUB1 or SUB2 is switched on
 	bool firstMixes;                          // MAME knows how to mix it
 	bool runs;                                // the color behind it all comes from the 055555: one, or one for each line or column
 	uint16_t runsLeft, runsTop;               // the picture's first column and line, as it counts them
 	bool thirdBySecond;                       // map C lies 20 behind map B, whatever its own number (MAME, for le2)
 	bool shadowsAbove;                        // no sprite's shadow lies lower than a map that the registers let none fall on
 	bool fewer;                               // MAME leaves out sprites that it can't draw right: those with a word of 0800 or 1000 and more
+	bool always;                              // MAME mixes whatever the 054338 says, has SUB1 on, and every shadow equally dark (its rushingheroes_hack)
 	bool shareIsFront;                        // MAME's way around with the 054338's shares
 };
 

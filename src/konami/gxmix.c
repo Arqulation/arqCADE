@@ -205,12 +205,12 @@ static void mapDraw(struct GxMix* m, const struct GxChips* c, const struct Konam
 	}
 }
 
-// SUB1 has been drawn into the picture's own dots.
-static void firstDraw(const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors) {
+// SUB1 or SUB2 has been drawn into the picture's own dots.
+static void extraDraw(const struct GxChips* c, const struct KonamiPicture* p, const uint32_t* colors, unsigned layer) {
 	const uint8_t* const r = c->chooser->registers;
-	unsigned const code = r[K055555_OTHER_BLENDS] == NOTHING_ELSE ? 0 : r[K055555_OTHER_BLENDS] >> 2 & 3;
+	unsigned const code = r[K055555_OTHER_BLENDS] == NOTHING_ELSE ? 0 : r[K055555_OTHER_BLENDS] >> (layer == FIRST ? 2 : 4) & 3;
 	unsigned const level = mameLevel(c, code) & FULL;
-	struct Share const mix = !arcMameLike ? share(c, code) : level < FULL && c->firstMixes ? mameShare(level) : whole;
+	struct Share const mix = !arcMameLike ? share(c, code) : level < FULL && layer == FIRST && c->firstMixes ? mameShare(level) : whole;
 	if (arcMameLike && !level) {
 		return;
 	}
@@ -313,7 +313,7 @@ static void layersAdd(const struct GxChips* c) {
 		}
 	}
 	for (unsigned i = 0; i < LAYERS; i++) {
-		if (layer[i] < MAPS || (layer[i] == FIRST && c->first)) {
+		if (layer[i] < MAPS || (layer[i] == FIRST && c->first) || (layer[i] == SECOND && c->second)) {
 			itemAdd((uint32_t) number[i] << 24, LAYERS - i, layer[i], 0, SOLID, 0);
 		}
 	}
@@ -372,6 +372,9 @@ static void shadowsFind(struct GxMix* m, const struct GxChips* c, struct K054338
 		}
 	}
 	shadows[SHADOWS] = (struct K054338Shadow) { .add = { BLACKER, BLACKER, BLACKER } };
+	for (unsigned i = 0; i < SHADOWS && c->always; i++) {
+		shadows[i] = shadows[SHADOWS];
+	}
 }
 
 // The color behind everything: the 054338's, or from the colors, where the 055555 says: one for all, for each line, or for each column
@@ -396,7 +399,7 @@ void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture*
 	size_t const first = (size_t) p->from * (size_t) p->width, count = (size_t) (p->to - p->from) * (size_t) p->width;
 	tableCount = 0;
 	behindAll(m, c, p, colors);
-	if (!r[K055555_SOURCES] || !(c->mixer->registers[K054338_CONTROL] & K054338_ON) || first + count > sizeof(deep)) {
+	if (!r[K055555_SOURCES] || (!c->always && !(c->mixer->registers[K054338_CONTROL] & K054338_ON)) || first + count > sizeof(deep)) {
 		return;
 	}
 	memset(deep + first, 0xFF, count), memset(fell + first, 0xFF, count), memset(fellFrom + first, 0xFF, count);
@@ -415,18 +418,23 @@ void gxMix(struct GxMix* m, const struct GxChips* c, const struct KonamiPicture*
 	unsigned const asked = m->kind, others = r[K055555_OTHER_BRIGHT] & r[K055555_OTHER_BRIGHT_ALWAYS];
 	const uint32_t* forSprites = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others & 3));
 	const uint32_t* forFirst = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others >> 2 & 3));
+	const uint32_t* forSecond = brightColors(c, colors, arcMameLike ? m->bright : brightOf(c, others >> 4 & 3));
 	for (unsigned i = 0; i < itemCount; i++) {
 		const struct Item* const item = &items[i];
 		if (item->layer < 0) {
 			spriteDraw(c, p, forSprites, item, &seen[item->sprite], shadows);
+		} else if (item->layer == SECOND) {
+			if (r[K055555_SOURCES] & K055555_SOURCE_2) {
+				extraDraw(c, p, forSecond, SECOND);
+			}
 		} else if (item->layer == FIRST) {
-			if (r[K055555_SOURCES] & K055555_SOURCE_1) {
-				firstDraw(c, p, forFirst);
+			if (c->either ? r[K055555_SOURCES] & (K055555_SOURCE_1 | K055555_SOURCE_2) : c->always || r[K055555_SOURCES] & K055555_SOURCE_1) {
+				extraDraw(c, p, forFirst, FIRST);
 			}
 		} else if (r[K055555_SOURCES] >> item->layer & 1) {
 			m->bright = (uint8_t) brightOf(c, r[K055555_BRIGHT] >> 2 * item->layer & 3);
 			const uint32_t* const shown = brightColors(c, colors, m->bright);
-			forSprites = arcMameLike ? shown : forSprites, forFirst = arcMameLike ? shown : forFirst;
+			forSprites = arcMameLike ? shown : forSprites, forFirst = arcMameLike ? shown : forFirst, forSecond = arcMameLike ? shown : forSecond;
 			mapDraw(m, c, p, shown, (unsigned) item->layer, asked);
 		}
 	}

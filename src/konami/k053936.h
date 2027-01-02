@@ -22,13 +22,14 @@ struct K053936 {                                     // part of a board's state
 struct K053936Cell {
 	const uint8_t* dots;                             // of a tile
 	uint32_t color;                                  // its first
-	uint8_t turnX;                                   // 15 (of a small one 7) for one that is turned left to right
+	uint8_t turnX;                                   // 15 (of a small one 7) for one that is turned left to right; of a large one also 0xF0 for upside down
 };
 struct K053936Wiring {
 	unsigned columns, rows;                          // of the map, in tiles: powers of two
 	int right, down;                                 // how far the board's timing moves it
 	bool small;                                      // tiles of 8 x 8 dots, not of 16 x 16
 	bool endless;                                    // beyond the map's edges is the map again
+	bool spills;                                     // or each time around downwards is a dot to the right, and to the right is nothing (MAME, for GX)
 	bool noWindow;                                   // the picture's part that the registers name is all of it
 	uint8_t clear;                                   // the number of the dots that aren't drawn
 	bool clips;                                      // only the map's dots within these are seen, which the board says

@@ -14,6 +14,7 @@
 #include "../k054539.h"
 #include "../tms57002.h"
 #include "gxmix.h"
+#include "k053936.h"
 #include "k053252.h"
 #include "k055673.h"
 
@@ -25,10 +26,12 @@ enum { RATE = 48000, MAIN_HERTZ = 24000000, SIDE_HERTZ = 8000000, ADPCM_HERTZ = 
 enum { LINE = 512, LINES = 264, FRAME = LINE * LINES, BLANK = 240, TOP = 16, LEFT = 24, WIDTH = 288, HEIGHT = 224, SLICE = 2 * LINE };
 enum { WORK = 0x20000, SIDE_RAM = 0x10000, LIST = 0x2000, COLORS = 8192, BANKS = 8, EFFECTS = 0x40000, STEPS = 250, LEVELS = 8, SLOW_FRAMES = 12 * DOTS / FRAME + 1 };
 enum { ROM_AT = 0x200000, ROM_END = 0x800000, WORK_AT = 0xC00000, BIOS = 0x20000, SIDE_ROM = 0x40000, SETTINGS = 128 };
-enum { DMA_SLOW = (342 + 42) * 8, DMA_FAST = (256 + 32) * 8 };  // (dots: how long the sprites' list takes)
+enum { DMA_SLOW = (342 + 42) * 8, DMA_FAST = (256 + 32) * 8, DMA_SOON = 64 * 8 };
+// (dots: how long the sprites' list takes. The last is for the fourth type, whose programs count on an early end: by MAME, not measured.)
 // The board's registers
-enum { ON_BLANK = 0x01, ON_LIST = 0x04, ON_ESC = 0x10, ON = 0x80, SYNC_BLANK = 0x20, SYNC_LINE = 0x40 };
+enum { ON_BLANK = 0x01, ON_LINE = 0x02, ON_LIST = 0x04, ON_ESC = 0x10, ON = 0x80, SYNC_BLANK = 0x20, SYNC_LINE = 0x40 };
 enum { NOT_ESC = 0x08, NOT_LIST = 0x80, LIST_BUSY = 0x02, READY = 0xFC };
+enum { TWO_LIST = 2 * K053247_SPRITES * K053247_WORDS, TWO_MAP = 0x4000, TWO_SIDE = 128, TWO_COLORS = 0x1800, TWO_WIDEST = 576 };  // (boards with two screens)
 enum { RUNS = 0x40, ROMS = 0x10, FROM_SPRITE = 0x08, NO_TOP = 0x04, FAST = 0x01 };
 enum { BEHIND_RUNS = 0x20 };
 #define NOTHING 0xFFFFFFFFu
@@ -38,7 +41,7 @@ enum Esc { ESC_NONE, ESC_SALAMANDER, ESC_GATHER, ESC_COPY };
 struct Kind {
 	const char* name;                        // a set's, or MAME's for the machine
 	uint8_t tileBits, spriteBits;
-	int8_t right;                            // the sprites' place from side to side
+	int16_t right;                           // the sprites' place from side to side
 	int8_t mapsRight;                        // and the maps'
 	enum Esc esc;
 	uint32_t from;                           // where in the work RAM the ESC finds its objects,
@@ -52,10 +55,16 @@ struct Kind {
 	uint16_t left, width;                    // the picture, where it is a wide one
 	float loud[2];                           // the second chip's voices 0 to 3 and 4 to 7, where not 1 (from the fourth on for the first game)
 	bool copies;                             // it has a chip that copies memory
+	bool two;                                // two screens, which the board draws by turns, and a map that turns
+	int8_t up;                               // the sprites' place up and down, where not the usual
+	bool third;                              // one of the third type: the map that turns is in a ROM, and colors have 15 bits
+	bool twice;                              // each dot of the map that turns is two wide
+	int8_t maps[K056832_LAYERS], mapsDown;   // the maps' place for those with two screens,
+	int8_t turnedRight, turnedDown;          // and that of the map that turns
 };
 
 static struct {                              // a part of the state
-	uint16_t ram[WORK / 2], sideRam[SIDE_RAM / 2], list[LIST], drawn[K053247_SPRITES * K053247_WORDS];
+	uint16_t ram[WORK / 2], sideRam[SIDE_RAM / 2], list[LIST], drawn[TWO_LIST];
 	uint16_t colors[2 * COLORS];             // (red, then green and blue)
 	struct Arc68020 cpu;
 	struct Arc68k side;
@@ -79,6 +88,16 @@ static struct {                              // a part of the state
 	uint32_t copy[8];                        // the copying chip's registers
 	int32_t frames;                          // since it was switched on, as far as anybody asks
 } gx;
+static struct {                              // what only those with two screens have, another part of the state
+	uint16_t colors[2][2 * COLORS], map[TWO_MAP];
+	struct K053936 turned;
+	uint16_t param;                          // of the chip in the ESC's place
+	uint8_t second;                          // the screen that is drawn next
+	uint8_t lists;                           // which half of the sprites' list is seen,
+	uint8_t mapBank;                         // and which of the maps in the ROM
+	uint8_t spare[3];
+	uint32_t shown[2 * TWO_WIDEST * HEIGHT]; // what each screen shows until its next turn, the second behind the first
+} two;
 static struct Eeprom settings;
 static uint8_t effectsRam[EFFECTS];
 
@@ -95,6 +114,9 @@ static struct {
 	struct K054539Wiring adpcm[2];
 	struct GxChips chips;
 	struct KonamiPicture picture;
+	const uint8_t* map;                      // the turning map, where it is in a ROM
+	struct ArcTiles ground;                  // the turning map's tiles
+	struct K053936Wiring turned;
 } hw;
 static struct Arc68020Bus bus;
 static struct Arc68kBus sideBus;
@@ -281,6 +303,45 @@ static void escDone(void) {
 	}
 }
 
+// What the other chip does on the boards with two screens. (MAME knows the commands by what the programs wait for.)
+static void twoDo(uint32_t command) {
+	enum { CHECK_A = 0xA56, CHECK_B = 0xD96, CHECK_C = 0xD14, LISTS = 0xD97, WORDS_1 = 0xB16, WORDS_2 = 0x3A4F, COPY_1 = 0x515, COPY_2 = 0x115D };
+	enum { SECOND = 0x62, HALF = TWO_LIST / 2, INPUTS = 0x507, PLAYERS = 4, APART = 0x20 };
+	static uint16_t const places[PLAYERS] = { 0, 1, 4, 5 };
+	switch (command) {
+	case CHECK_A: case CHECK_B: case CHECK_C: memcpy(&gx.ram[0x1400 / 2], &gx.ram[0x1000 / 2], 0x400); break;
+	case LISTS: {                                // a screen's sprites, from the last to the first, and the players' inputs
+		bool const second = two.param == SECOND;
+		const uint16_t* from = &gx.ram[(second ? 0x19FF0 : 0x09FF0) / 2];
+		uint16_t* to = &gx.list[second ? HALF : 0];
+		for (unsigned i = 0; i < K053247_SPRITES; i++, from -= K053247_WORDS, to += K053247_WORDS) {
+			memcpy(to, from, K053247_WORDS * sizeof(*to));
+		}
+		for (unsigned i = 0; i < PLAYERS; i++) {
+			unsigned const at = 0x1CC0 + places[i], down = ~(unsigned) byteAt(WORK_AT + INPUTS + APART * i) & 0xFF;
+			for (unsigned half = 0; half < 2; half++) {
+				uint16_t* const word = &gx.ram[(at + 0x10000 * half) / 2];
+				*word = (uint16_t) (at & 1 ? (*word & 0xFF00) | down : (*word & 0xFF) | down << 8);
+			}
+		}
+		break;
+	}
+	case WORDS_1:
+		for (unsigned i = 0; i < 0x100; i++) {
+			gx.list[i] = gx.ram[0x1000 / 2 + 2 * i];
+		}
+		break;
+	case WORDS_2:
+		for (unsigned i = 0; i < 0x400; i++) {
+			gx.list[HALF + i] = gx.ram[0x18400 / 2 + 2 * i];
+		}
+		break;
+	case COPY_1: memcpy(&gx.ram[0x1C00 / 2], &gx.ram[0x1800 / 2], 0x400); break;
+	case COPY_2: memcpy(&gx.ram[0x18C00 / 2], &gx.ram[0x18800 / 2], 0x400); break;
+	default: break;
+	}
+}
+
 // The other chip gets a command, and does it as its clock falls
 static void askWrite(unsigned n, uint32_t data) {
 	enum { CHECK = 0xD1C, INPUTS = 0x57A, CLOCK = 0x200 };
@@ -289,9 +350,14 @@ static void askWrite(unsigned n, uint32_t data) {
 		gx.asked = data >> 16;
 		return;
 	}
+	if (hw.kind->two && !(data & 0xFF00)) {
+		two.param = (uint16_t) data;
+	}
 	uint32_t const clock = data >> 16 & CLOCK;
 	if (!clock && gx.askClock && gx.asked != NOTHING) {
-		if (gx.asked == CHECK) {
+		if (hw.kind->two) {
+			twoDo(gx.asked);
+		} else if (gx.asked == CHECK) {
 			memmove(&gx.ram[0x1400 / 2], &gx.ram[0x1000 / 2], 0x400);
 		}
 		for (unsigned i = 0; i < sizeof(parts) / sizeof(parts[0]) && gx.asked == INPUTS; i++) {
@@ -456,7 +522,23 @@ static uint16_t gunAt(unsigned player, unsigned down) {
 	return (uint16_t) (!down ? at * 290 / 0xFF + 20 : y >= 0xDF ? 0 : y);  // (the lowest line counts as outside, which loads it)
 }
 
+static uint16_t* twoWord(uint32_t address) {   // the memories of a board with two screens, NULL for what isn't one
+	unsigned const at = address & 0x7FFF;
+	switch (address >> 15) {
+	case 0xE00000 >> 15: return at < 2 * K053936_REGISTERS ? &two.turned.registers[at / 2] : NULL;
+	case 0xE60000 >> 15: return at < sizeof(two.turned.lines) ? &two.turned.lines[at / 2] : NULL;
+	case 0xE80000 >> 15: return &two.colors[0][at / 2];
+	case 0xEA0000 >> 15: return &two.colors[1][at / 2];
+	case 0xF00000 >> 15: return &two.map[at / 2];
+	default: return NULL;
+	}
+}
+
 static uint16_t readHalf(uint32_t address, uint16_t mask) {
+	if (hw.kind->two && address >= 0xE00000) {
+		const uint16_t* const word = twoWord(address);
+		return word ? *word : (address & ~3u) == 0xEC0000 && !two.second ? 0xFFFF : 0;  // (the last: which screen's turn it is)
+	}
 	unsigned const n = (address & 0x1FFF) / 2;
 	uint32_t wide;
 	switch (address >> 12) {
@@ -509,6 +591,15 @@ static void controlWrite(uint8_t data) {
 }
 
 static void writeHalf(uint32_t address, uint16_t data, uint16_t mask) {
+	if (hw.kind->two && address >= 0xE00000) {
+		uint16_t* const word = twoWord(address);
+		if (word) {
+			mixInto(word, data, mask);
+		} else if (address == 0xE40000 && (mask & 0xFF00)) {
+			two.lists = data >> 8 & 1, two.mapBank = data >> 12 & 1;
+		}
+		return;
+	}
 	unsigned const n = (address & 0x1FFF) / 2, low = address & 0xFFF;
 	uint8_t const high = (uint8_t) (data >> 8);
 	bool const upper = mask & 0xFF00;
@@ -629,7 +720,7 @@ static void writeOther(uint32_t address, uint32_t data, uint32_t mask) {
 		copyWrite(address >> 2 & 7, data, mask);
 		return;
 	}
-	if (hw.kind->asksCopies && (address & ~7u) == 0xCC0000) {
+	if ((hw.kind->asksCopies || (hw.kind->two && !hw.kind->third)) && (address & ~7u) == 0xCC0000) {
 		askWrite(address >> 2 & 1, data);
 		return;
 	}
@@ -674,16 +765,72 @@ static void sprite(struct GxSprite* s) {
 	s->color = hw.kind->plain ? s->word & 31u : ((word & kept) | ((unsigned) (r[K055555_COLORS_SPRITES] & 7) << 10 & ~kept)) >> shift;
 }
 
-static void draw(void) {
+static void ground(unsigned column, unsigned row, struct K053936Cell* c) {
+	enum { CODE = 0x1FFF, COLOR = 0x2000, TURN_X = 0x8000, TURN_Y = 0x4000, TILE = 256 };
+	unsigned const word = two.map[row * TWO_SIDE + column];
+	c->dots = &hw.ground.dots[(size_t) ((word & CODE) % hw.ground.count) * TILE];
+	c->color = TWO_COLORS + (word & COLOR ? TILE : 0);
+	c->turnX = (uint8_t) ((word & TURN_X ? 0x0F : 0) | (word & TURN_Y ? 0xF0 : 0));
+}
+
+static void groundRom(unsigned column, unsigned row, struct K053936Cell* c) {
+	enum { SIDE = 256, BANK = 2 * SIDE * SIDE, CODE = 0x0FFF, TURN_X = 0x2000, TURN_Y = 0x1000, TILE = 256, COLORS_AT = 0x1000 };
+	const uint8_t* const at = hw.map + two.mapBank * BANK + 2 * (row * SIDE + column);
+	unsigned const word = at[0] | at[1] << 8;
+	c->dots = &hw.ground.dots[(size_t) ((word & CODE) % hw.ground.count) * TILE];
+	c->color = COLORS_AT + (word >> 14) * TILE;
+	c->turnX = (uint8_t) ((word & TURN_X ? 0x0F : 0) | (word & TURN_Y ? 0xF0 : 0));
+}
+
+static void drawWith(const uint16_t* words, const uint16_t* list) {
 	struct KonamiPicture* const p = &hw.picture;
 	static uint32_t colors[COLORS];
 	p->from = 0, p->to = HEIGHT;
-	for (unsigned i = 0; i < COLORS; i++) {
-		colors[i] = (gx.colors[2 * i] & 0xFFu) << 16 | gx.colors[2 * i + 1];
+	for (unsigned i = 0; i < COLORS && !hw.kind->third; i++) {
+		colors[i] = (words[2 * i] & 0xFFu) << 16 | words[2 * i + 1];
 	}
-	hw.sprites.list = arcMameLike ? gx.list : gx.drawn;
+	if (hw.kind->third) {
+		konamiColorsBgr(words, COLORS, colors);
+	}
+	hw.sprites.list = list;
 	hw.chips.runs = gx.behind & BEHIND_RUNS;
 	gxMix(&gx.mix, &hw.chips, p, colors);
+}
+
+// Each of two screens is drawn every other time, and shows that until its next turn.
+static void twoDraw(void) {
+	struct KonamiPicture* const p = &hw.picture;
+	unsigned const width = (unsigned) p->width, now = two.second;
+	p->from = 0, p->to = HEIGHT;
+	konamiPictureUnmark(p);
+	k053936Draw(&two.turned, &hw.turned, p, false, 1);
+	for (unsigned y = 0; y < HEIGHT && hw.kind->twice; y++) {
+		uint16_t* const dots = p->dots + y * width;
+		uint8_t* const marks = p->marks + y * width;
+		for (unsigned x = width; x-- > 0;) {
+			dots[x] = dots[x / 2], marks[x] = marks[x / 2];
+		}
+	}
+	drawWith(two.colors[now], (arcMameLike ? gx.list : gx.drawn) + (two.lists ? TWO_LIST / 2 : 0));
+	memcpy(two.shown + now * width * HEIGHT, arcPicture, width * HEIGHT * sizeof(arcPicture[0]));
+	two.second = !now;
+}
+
+static void twoShow(void) {
+	size_t const width = (size_t) hw.picture.width;
+	bool const one = arcMameLike || arcScreens != ARC_SCREENS_ALL;  // (MAME's script looks at the first screen)
+	unsigned const first = !arcMameLike && arcScreens == ARC_SCREENS_SECOND;
+	arcOutput.width = (int) (one ? width : 2 * width), arcOutput.aspect = (one ? 1 : 2) * 4.0 / 3.0;
+	uint32_t* to = arcPicture;
+	for (size_t y = 0; y < HEIGHT; y++) {
+		for (unsigned n = first; n < (one ? first + 1 : 2); n++, to += width) {
+			memcpy(to, two.shown + (n * HEIGHT + y) * width, width * sizeof(*to));
+		}
+	}
+}
+
+static void draw(void) {
+	drawWith(gx.colors, arcMameLike ? gx.list : gx.drawn);
 }
 
 // --- The machine ---
@@ -710,13 +857,13 @@ static void loaded(void) {
 	k054539Loaded(&gx.adpcm[0]), k054539Loaded(&gx.adpcm[1]);
 	tms57002Loaded(&gx.effects);
 	eepromLoaded(&settings);
-	gx.half &= 1;
+	gx.half &= 1, two.second &= 1, two.lists &= 1;
 	gx.clock.rest %= DOTS, gx.sideClock.rest %= DOTS, gx.adpcmClock.rest %= DOTS, gx.samples.rest %= DOTS;
 	clocksSet();
 }
 
 static void blank(void) {
-	if (gx.sync & SYNC_BLANK) {
+	if (hw.kind->two || gx.sync & SYNC_BLANK) {  // (a board with two screens has a timing of its own)
 		gx.sync &= (uint8_t) ~SYNC_BLANK;
 		if ((gx.wanted & (ON | ON_BLANK)) == (ON | ON_BLANK) || (gx.sync & ON_BLANK)) {
 			gx.sync &= (uint8_t) ~ON_BLANK;
@@ -727,7 +874,18 @@ static void blank(void) {
 	if (k053246Takes(&gx.sprites)) {
 		memcpy(gx.drawn, gx.list, sizeof(gx.drawn));
 	}
-	gx.listEnds = gx.control & FAST ? DMA_FAST : DMA_SLOW;
+	gx.listEnds = hw.kind->two && !hw.kind->third ? DMA_SOON : gx.control & FAST ? DMA_FAST : DMA_SLOW;
+}
+
+// The interrupt that the program can have for any line
+static void lineBegins(void) {
+	if (gx.sync & SYNC_LINE) {
+		gx.sync &= (uint8_t) ~SYNC_LINE;
+		if ((gx.wanted & (ON | ON_LINE)) == (ON | ON_LINE) || (gx.sync & ON_LINE)) {
+			gx.sync &= (uint8_t) ~ON_LINE;
+			ask(2, true);
+		}
+	}
 }
 
 static void listDone(void) {
@@ -744,7 +902,14 @@ static void frame(void) {
 	sideAt = 0, gx.frames += gx.frames < SLOW_FRAMES;
 	blank();
 	for (uint32_t at = 0; at < FRAME;) {
+		if (hw.kind->two && at >= (LINES - BLANK) * LINE && at % LINE == 0) {
+			lineBegins();
+		}
+		if (hw.kind->two && at == (LINES - BLANK + TOP) * LINE) {  // the blank is over, and the other screen's turn comes
+			twoDraw();                           // (also in a frame whose picture is skipped, or that screen would stand still)
+		}
 		uint32_t next = at + SLICE < FRAME ? at + SLICE : FRAME;
+		next = hw.kind->two && at / LINE * LINE + LINE < next ? at / LINE * LINE + LINE : next;
 		next = gx.listEnds > (int32_t) at && gx.listEnds < (int32_t) next ? (uint32_t) gx.listEnds : next;
 		arc68020Run(&gx.cpu, &bus, arcCycles(&gx.clock, next));
 		sideTo(next);
@@ -753,7 +918,9 @@ static void frame(void) {
 			listDone();
 		}
 	}
-	if (!arcPictureSkipped) {
+	if (hw.kind->two) {
+		twoShow();
+	} else if (!arcPictureSkipped) {
 		draw();
 	}
 	unsigned const n = (unsigned) arcClockFrame(&gx.samples, FRAME);
@@ -770,7 +937,7 @@ static void frame(void) {
 }
 
 static void power(void) {
-	memset(&gx, 0, sizeof(gx));
+	memset(&gx, 0, sizeof(gx)), memset(&two, 0, sizeof(two));
 	memset(effectsRam, 0, sizeof(effectsRam));
 	clocksSet();
 	gx.ready = READY, gx.listEnds = -1, gx.asked = NOTHING;
@@ -829,12 +996,26 @@ static const struct Kind kinds[] = {            // the first that fits; a set's 
 		.loud = { 0.8f, 2 } },
 	{ .name = "winspike", .tileBits = 8, .spriteBits = 8, .right = -53, .mixAt = 6, .asksCopies = true, .left = 39, .width = 384 },
 	{ .name = "le2", .tileBits = 8, .spriteBits = 8, .right = -46, .thirdBySecond = true, .plain = true, .guns = true },
+	{ .name = "gxtype4", .tileBits = 8, .spriteBits = 6, .right = -79, .up = -24, .two = true, .width = 384, .maps = { -27, -25, -24, -22 },
+		.turnedRight = -36, .turnedDown = 2 },
+	{ .name = "gxtype4_vsn", .tileBits = 8, .spriteBits = 6, .right = -132, .up = -23, .two = true, .twice = true, .width = 576, .maps = { -52, -48, -48, -48 },
+		.turnedRight = -30, .turnedDown = 1 },
+	{ .name = "gxtype4sd2", .tileBits = 8, .spriteBits = 6, .right = -81, .up = -23, .two = true, .width = 384, .maps = { -29, -27, -26, -24 }, .mapsDown = -1,
+		.turnedRight = -36, .turnedDown = 0 },
+	{ .name = "gxtype3", .tileBits = 6, .spriteBits = 6, .right = -132, .up = -23, .two = true, .third = true, .twice = true, .width = 576,
+		.maps = { -52, -48, -48, -48 }, .turnedRight = -30, .turnedDown = 1 },
 	{ .name = "tokkae", .tileBits = 6, .spriteBits = 5, .right = -46, .shadowsAbove = true },
 };
 
 static void unload(void) {
-	k056832Free(&hw.tiles), k053247Free(&hw.sprites);
+	k056832Free(&hw.tiles), k053247Free(&hw.sprites), arcTilesFree(&hw.ground);
 	konamiPictureFree(&hw.picture);
+}
+
+static void mode(void) {
+	if (hw.kind->two) {
+		twoShow();
+	}
 }
 
 static bool load(char* problem, size_t size) {
@@ -867,13 +1048,43 @@ static bool load(char* problem, size_t size) {
 		return false;
 	}
 	for (unsigned i = 0; i < K056832_LAYERS; i++) {
-		hw.tiles.right[i] = rights[i] + hw.kind->mapsRight;
+		hw.tiles.right[i] = hw.kind->two ? hw.kind->maps[i] : rights[i] + hw.kind->mapsRight;
+		hw.tiles.down[i] = hw.kind->mapsDown;
 	}
 	hw.tiles.cell = tile;
-	hw.sprites.right = hw.kind->right, hw.sprites.up = -23, hw.sprites.early = true, hw.sprites.ignored = -1;
+	hw.sprites.right = hw.kind->right, hw.sprites.up = hw.kind->up ? hw.kind->up : -23, hw.sprites.early = true, hw.sprites.ignored = -1;
 	hw.chips = (struct GxChips) { .maps = &gx.tiles, .mapsWiring = &hw.tiles, .sprites = &gx.sprites, .spritesWiring = &hw.sprites, .chooser = &gx.chooser,
 		.mixer = &gx.mixer, .sprite = sprite, .colors = COLORS, .bits = hw.kind->spriteBits, .firstMixes = true, .runsLeft = (uint16_t) pictureLeft, .runsTop = TOP, .shadowsAbove = hw.kind->shadowsAbove, .fewer = hw.kind->fewer,
 		.thirdBySecond = hw.kind->thirdBySecond };
+	if (hw.kind->two) {
+		const struct ArcMemory* const dots = arcMemory("gfx3");
+		struct ArcLayout layout = { .width = 16, .height = 16, .planes = 8, .step = 2048, .plane = { 0, 1, 2, 3, 4, 5, 6, 7 } };
+		for (unsigned i = 0; i < 16; i++) {
+			layout.x[i] = 8 * i, layout.y[i] = 128 * i;
+		}
+		layout.count = dots ? (uint32_t) (dots->size * 8 / layout.step) : 0;
+		if (!layout.count || !arcTilesLoad(&hw.ground, dots, &layout)) {
+			unload();
+			snprintf(problem, size, "This set (%s) lacks some of its ROMs", arcGame.set->name);
+			return false;
+		}
+		hw.turned = (struct K053936Wiring) { .columns = TWO_SIDE, .rows = TWO_SIDE, .right = hw.kind->turnedRight, .down = hw.kind->turnedDown, .noWindow = true,
+			.endless = true, .spills = arcMameLike && !hw.kind->third, .cell = ground };
+		// The fourth type's turning map lies where SUB1 would, and the programs switch it on with SUB2's bit. (In MAME it is always on.)
+		hw.chips.first = hw.chips.always = !hw.kind->third, hw.chips.second = hw.kind->third, hw.chips.either = hw.chips.first && !arcMameLike;
+		if (hw.kind->third) {
+			enum { MAPS = 0x40000, SIDE = 256 };
+			const struct ArcMemory* const map = arcMemory("gfx4");
+			if (!map || map->size < MAPS) {
+				unload();
+				snprintf(problem, size, "This set (%s) lacks some of its ROMs", arcGame.set->name);
+				return false;
+			}
+			hw.map = map->data;
+			hw.turned.columns = hw.turned.rows = SIDE, hw.turned.cell = groundRom;
+		}
+		hw.tiles.shares = hw.kind->twice;
+	}
 	k054539Rom(&hw.adpcm[0], samples->data, (uint32_t) samples->size), k054539Rom(&hw.adpcm[1], samples->data, (uint32_t) samples->size);
 
 	for (unsigned i = 0; i < 8 && hw.kind->loud[1] != 0; i++) {  // (as MAME, by ear)
@@ -905,22 +1116,23 @@ static bool load(char* problem, size_t size) {
 	}
 	arcKept = (struct ArcKept) { settings.data, sizeof(settings.data) };
 	arcWork = (struct ArcWork) { ARC_BIG(gx.ram), WORK, WORK_AT };
-	arcOutput.width = width, arcOutput.height = HEIGHT;
+	arcOutput.width = width, arcOutput.height = HEIGHT, arcOutput.screens = hw.kind->two ? 2 : 0;
 	arcOutput.frameRate = (double) DOTS / FRAME, arcOutput.soundRate = RATE, arcOutput.aspect = 4.0 / 3.0;
+	mode();
 	arcWatched[0] = (struct ArcWork) { (uint8_t*) gx.ram, WORK, WORK_AT };
 	arcWatched[1] = (struct ArcWork) { (uint8_t*) gx.list, 0x1000, 0 };
-	arcWatched[2] = (struct ArcWork) { (uint8_t*) gx.colors, sizeof(gx.colors), 0 };
+	arcWatched[2] = (struct ArcWork) { (uint8_t*) (hw.kind->two ? two.colors[0] : gx.colors), sizeof(gx.colors), 0 };
 	arcWatched[3] = (struct ArcWork) { (uint8_t*) gx.tiles.ram, 2 * K056832_PAGES * K056832_PAGE, 0 };
 	arcStatePart(&settings, offsetof(struct Eeprom, data), NULL);
 	arcStatePart(effectsRam, sizeof(effectsRam), NULL);
 	for (unsigned i = 0; i < 3; i++) {
 		arcStreamPart(&streams[i]);
 	}
+	if (hw.kind->two) {
+		arcStatePart(&two, offsetof(__typeof__(two), shown) + 2 * (size_t) width * HEIGHT * sizeof(two.shown[0]), NULL);
+	}
 	arcStatePart(&gx, sizeof(gx), loaded);
 	return true;
-}
-
-static void mode(void) {
 }
 
 const struct ArcBoard konamigxBoard = { "Konami's System GX", load, unload, power, frame, mode };

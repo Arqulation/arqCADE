@@ -31,7 +31,7 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 	uint32_t color = 0;
 	uint8_t turnX = 0;
 	uint8_t const clear = w->clear;
-	bool const endless = w->endless, clips = w->clips;
+	bool const endless = w->endless, clips = w->clips, spills = w->spills;
 	unsigned const fromX = w->fromX, toX = w->toX, fromY = w->fromY, toY = w->toY, columns = w->columns;
 	uint32_t const stepX = a->stepX, stepY = a->stepY;
 	unsigned last = UINT32_MAX;
@@ -42,8 +42,15 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 	for (int i = from, count; i < to; i += count, x += (uint32_t) count * stepX, y += (uint32_t) count * stepY) {
 		unsigned mapX = x >> FRACTION, mapY = y >> FRACTION;
 		// Where the map is neither turned nor resized: eight dots at once
-		bool const eight = stepX == 1u << FRACTION && !stepY && !clips && !(mapX & 7) && i + 8 <= to;
+		if (spills) {
+			enum { PLANE = 0x1FFF };
+			mapX = (mapX & PLANE) + (mapY & PLANE) / height;
+		}
+		bool const eight = stepX == 1u << FRACTION && !stepY && !clips && !spills && !(mapX & 7) && i + 8 <= to;
 		count = eight ? 8 : 1;
+		if (spills && mapX >= width) {
+			continue;
+		}
 		if (endless) {
 			mapX &= width - 1, mapY &= height - 1;
 		} else if (mapX >= width || mapY >= height) {
@@ -59,9 +66,9 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 			tileDots = cell.dots, color = cell.color, turnX = cell.turnX;
 			last = place;
 		}
-		const uint8_t* const at = tileDots + mapY % tile * tile + (mapX % tile ^ turnX);
+		const uint8_t* const at = tileDots + ((mapY % tile * tile + mapX % tile) ^ turnX);
 		if (eight) {
-			Dots const d = dotsTurned(at - (turnX ? 7 : 0), turnX != 0), seen = solid ? ~(Dots) { 0 } : (Dots) (d != clear);
+			Dots const d = dotsTurned(at - (turnX & 7), turnX & 7), seen = solid ? ~(Dots) { 0 } : (Dots) (d != clear);
 			Eight m;
 			memcpy(&m, marks + i, sizeof(m));
 			m |= __builtin_convertvector(seen & mark, Eight);
@@ -90,6 +97,9 @@ void k053936Draw(const struct K053936* k, const struct K053936Wiring* w, struct 
 		int const windowTop = r[TOP] + w->down - 2 - p->top, windowBottom = r[BOTTOM] + w->down - 2 - p->top;
 		left = windowLeft > left ? windowLeft : left, right = windowRight < right ? windowRight : right;
 		top = windowTop > top ? windowTop : top, bottom = windowBottom < bottom ? windowBottom : bottom;
+	}
+	if (w->spills && top < 1) {
+		top = 1;                                     // (MAME leaves the first line of the picture out there)
 	}
 	for (int line = top; line < bottom; line++) {
 		int const y = p->top + line - w->down, x = p->left - w->right;

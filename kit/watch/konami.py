@@ -296,8 +296,10 @@ BOARDS = {
 	},
 	"konamigx": {
 		"size": "288x224",
+		"sizes": {"gxtype3": "576x224", "gxtype4": "384x224", "gxtype4_vsn": "576x224", "gxtype4sd2": "384x224"},
 		"watch": [("work RAM", 0x20000), ("sprites", 0x1000), ("colors", 0x8000), ("tile RAM", 0x20000)],
 		"places": [":workram", ":k055673#m_ram", ":palette", PAGES],
+		"machines": {m: [":workram", ":k055673#m_ram", ":paletteram", PAGES] for m in ("gxtype3", "gxtype4", "gxtype4_vsn", "gxtype4sd2")},
 	},
 	"marineb": {
 		"size": "256x224",
