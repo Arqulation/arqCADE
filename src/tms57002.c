@@ -498,7 +498,7 @@ static void run(struct Tms57002* p, uint8_t* memory, uint32_t size, unsigned ste
 
 enum Kind {
 	DONE, SMHD, SMHC, SLMH, SLML, SRBD, DIS, DOMH,
-	MPY, MAC, MPYU, MACU, ZMAC, LMHD, LMHC, WRE, RDE,
+	MPY, MAC, MPYU, MACU, ZMAC, LMHD, LMHC, WRE, RDE, SFML, SFMR,
 	MAC_MAC, MPY_MAC, MAC_SMHD  // (two in one: the second stays in the list)
 };
 struct Planned {
@@ -590,11 +590,13 @@ static void planMake(const struct Tms57002* p, unsigned steps) {
 		case 0x30: then.kind = ZMAC; break;
 		case 0x31: then.kind = LMHD; atD(&at, &s); break;
 		case 0x33: then.kind = LMHC; atC(&at, &s); break;
+		case 0x34: then.kind = SFML; isNext = true; break;
+		case 0x35: then.kind = SFMR; isNext = true; break;
 		case 0x38: atD(&at, &s); then.kind = WRE; break;
 		case 0x39: then.kind = RDE; break;
 		default: goto end;
 		}
-		if (isNext) {
+		if (isNext && then.kind != SFML && then.kind != SFMR) {
 			atD(&at, &s), atC(&at, &s);
 		}
 		if (calculation == 0x38 || calculation == 0x39) {
@@ -717,7 +719,7 @@ static void planRead(struct Tms57002* p, const struct Planned* o, uint8_t* memor
 // Each step jumps to the next one by itself, which lets the processor guess where it goes from where it is.
 static void planRun(struct Tms57002* p, uint8_t* memory, uint32_t size) {
 	static const void* const steps[] = { &&done, &&smhd, &&smhc, &&slmh, &&slml, &&srbd, &&dis, &&domh, &&mpy, &&mac, &&mpyu, &&macu, &&zmac, &&lmhd, &&lmhc,
-		&&wre, &&rde, &&macMac, &&mpyMac, &&macSmhd };
+		&&wre, &&rde, &&sfml, &&sfmr, &&macMac, &&mpyMac, &&macSmhd };
 	int64_t macc = p->macc, saved = p->maccWrite;
 	uint32_t creg = p->creg;
 	const struct Planned* o = plan.list;
@@ -781,6 +783,14 @@ lmhd:
 	NEXT;
 lmhc:
 	macc = left((int32_t) coefficient(p, o), 16);
+	NEXT;
+sfml:
+	saved = macc;
+	macc = (macc & SIGN) | (left(macc, 1) & (SIGN - 1));
+	NEXT;
+sfmr:
+	saved = macc;
+	macc = (macc & SIGN) | (macc >> 1 & (SIGN - 1));
 	NEXT;
 wre:
 	planWrite(p, o, memory, size);
