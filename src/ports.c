@@ -13,6 +13,7 @@ enum { PORTS = 48, SWITCHES = 48, PUSHED = 12000, ROLL = 10 };  // ROLL: a track
 static const struct ArcInputList* list;
 static uint32_t values[PORTS];
 static const uint32_t open_ = 0xFFFFFFFF;
+static uint64_t asked;                   // the ports that the board has asked for, a bit each
 static struct {
 	const struct ArcField* field;
 	int port;
@@ -45,10 +46,24 @@ static const struct ArcPort* port(int n) {
 const uint32_t* arcPort(const char* tag) {
 	for (int i = 0; list && i < list->count && i < PORTS; i++) {
 		if (!strcmp(arcStrings[port(i)->tag], tag)) {
+			asked |= (uint64_t) 1 << i;
 			return &values[i];
 		}
 	}
 	return &open_;
+}
+
+const char* arcPortUnread(int n) {
+	for (int i = 0; list && i < list->count && i < PORTS; i++) {
+		bool wired = false;
+		for (int k = 0; k < port(i)->count; k++) {
+			wired |= arcFields[port(i)->first + k].kind != ARC_FIELD_FIXED;
+		}
+		if (wired && !(asked >> i & 1) && !n--) {
+			return arcStrings[port(i)->tag];
+		}
+	}
+	return NULL;
 }
 
 unsigned arcPortLines(const char* tag, struct ArcPortLine* lines, unsigned most) {
@@ -93,6 +108,7 @@ static void aimFirst(const struct ArcField* f) {
 
 void arcPortsLoad(const struct ArcInputList* l) {
 	list = l;
+	asked = 0;
 	hands = ARC_HANDS_OWN;
 	switchCount = 0;
 	memset(turns, 0, sizeof(turns));

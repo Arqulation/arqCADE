@@ -673,9 +673,9 @@ static bool load(char* problem, size_t size) {
 		snprintf(problem, size, "This set lacks a ROM that arqCADE needs");
 		return false;
 	}
-	static const char* const tags[PORTS] = { "DSW0", "DSW1", "IN0", "IN1", "IN2" };
+	static const char* const tags[2][PORTS] = { { "DSW0", "DSW1", "IN0", "IN1", "IN2" }, { "DSW1", "DSW2", "P1", "P2", "" } };  // (the second the copies' of 1996)
 	for (unsigned i = 0; i < PORTS; i++) {
-		hw.port[i] = arcPort(tags[i]);
+		hw.port[i] = arcPort(tags[m->board == LATE][i]);
 	}
 	if (!strcmp(set->init, "dland")) {
 		unscramble(tiles);

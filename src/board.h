@@ -216,6 +216,8 @@ void arcSoundFinish(const int32_t* sums, unsigned n);  // clipped into arcSound
 // Where this frame's value of a port is kept, or a place that always reads as ones for a tag the cabinet
 // hasn't. Good until the game is unloaded.
 const uint32_t* arcPort(const char* tag);
+// The name of the (n + 1)th port with something on it that the board hasn't asked for since the game was loaded; NULL where there is none. (For tests)
+const char* arcPortUnread(int n);
 // The bits of a port that the board itself answers, for one whose sets have them in many places: how many, and `lines` filled with `most` at most.
 struct ArcPortLine {
 	const char* name;  // of what answers it in MAME's list, as "coin_status_r"

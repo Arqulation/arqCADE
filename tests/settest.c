@@ -393,6 +393,10 @@ static void every(int part, int of, char** names, int count) {
 		}
 		if (arcLoad(path, "", NULL, problem, sizeof(problem))) {
 			CHECK(arcGame.set == &arcSets[i]);
+			const char* unread;
+			for (int k = 0; (unread = arcPortUnread(k)); k++) {
+				printf("%s: nobody reads %s (%s)\n", arcSets[i].name, unread, arcSets[i].machine);
+			}
 			CHECK(!disc || arcSets[i].board != ARC_BOARD_CPS3 || installed());
 			size_t const size = arcStateSize();
 			uint8_t* const state = malloc(size);
