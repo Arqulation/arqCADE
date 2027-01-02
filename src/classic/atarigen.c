@@ -523,7 +523,10 @@ bool atariWords(uint16_t* to, const char* tag, uint32_t bytes) {
 	return true;
 }
 
+const char* atariChip;
+
 static bool load(char* problem, size_t size) {
+	atariChip = NULL;
 	memset(&hw, 0, sizeof(hw));
 	memset(atariBus, 0, sizeof(atariBus)), memset(&atariTwentyBus, 0, sizeof(atariTwentyBus));
 	for (unsigned i = 0; i < sizeof(machines) / sizeof(machines[0]); i++) {
@@ -548,6 +551,9 @@ static bool load(char* problem, size_t size) {
 	objects = canvas, objects.dots = dots[1];
 	arcStatePart(&atari, sizeof(atari), stateLoaded);
 	if ((hw.m->sound && !atariJsaLoad(&atari.sound, hw.m->sound, problem, size)) || !hw.m->load()) {
+		if (atariChip) {
+			snprintf(problem, size, "the program of the sound board is missing: %s.zip belongs beside the game's zip", atariChip);
+		}
 		unload();
 		return false;
 	}

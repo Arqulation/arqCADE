@@ -34,6 +34,7 @@ struct CageWiring {
 
 // The processor's own program is in tms320c31.zip, beside the game's. The state's part is the board's to make.
 bool cageLoad(struct Cage* c, const struct CageWiring* w);
+extern const char* const cageChip;                         // the file with its processor's own program, which it can't do without
 void cageUnload(void);
 void cagePower(struct Cage* c);
 void cageRun(struct Cage* c, int64_t until);               // in its instructions

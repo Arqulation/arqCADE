@@ -359,9 +359,14 @@ static bool loadAny(bool isSmall, uint32_t waits) {
 	hw.rom = calloc(PROGRAM / 2, sizeof(uint16_t));
 	struct CageWiring const sound = { .waits = waits, .asks = cageAsks };
 	if (!hw.rom || !atariWords(hw.rom, "maincpu", PROGRAM) || !atariSixLoad(&hw.tiles) || !atariPackedLoad(&hw.letters, "chars") ||
-		!atariRleLoad(&board.objects, &objectWords, "rle", atari.video + LIST) || !cageLoad(&board.cage, &sound)) {
+		!atariRleLoad(&board.objects, &objectWords, "rle", atari.video + LIST) ) {
 		return false;
 	}
+	atariChip = cageChip;
+	if (!cageLoad(&board.cage, &sound)) {
+		return false;
+	}
+	atariChip = NULL;
 	for (unsigned i = 0; i < 16 * 16; i++) {
 		letterPens[i / 16][i % 16] = (uint16_t) i;
 	}

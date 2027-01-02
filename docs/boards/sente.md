@@ -1,6 +1,6 @@
 # Bally's and Sente's board
 
-The driver is `src/classic/balsente`, with the sound board `sente6vb`: a 6809 and six CEM3394s (`src/cem3394`), a synthesizer's voice each.
+The driver is `src/classic/balsente`, with the sound board `sente6vb`: a 6809 and six CEM3394s (`src/cem3394`), a synthesizer's voice each. The 6809's program has to be there as `sente6vb.zip`.
 
 ## Guesses that a real board, or a video of one, would settle
 

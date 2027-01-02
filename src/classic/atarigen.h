@@ -90,6 +90,7 @@ extern struct AtariGen {
 } atari;
 extern struct Arc68kBus atariBus[ATARI_MAINS];
 extern struct Arc68020Bus atariTwentyBus;
+extern const char* atariChip;                   // a file with a chip's own program that a board can't do without, while it looks for it
 
 // The time of the access or the event under way, from the frame's start (which is the picture's end), and where the picture is then
 int64_t atariNow(void);

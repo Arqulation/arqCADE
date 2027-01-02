@@ -78,7 +78,8 @@ static void chipZips(const char* where) {
 	static const struct { const char* zip; uint32_t crc, size; } chips[] = {
 		{ "namco50", 0xA0ACBAF7, 0x800 }, { "namco51", 0xC2F57EF8, 0x400 }, { "namco52", 0x3257D11E, 0x400 }, { "namco53", 0xB326FECB, 0x400 },
 		{ "namco54", 0xEE7357E0, 0x400 }, { "namcoc65", 0xA342A97E, 0x2000 }, { "namcoc68", 0xCA64550A, 0x8000 }, { "votrsc01", 0x528D1C57, 0x200 },
-		{ "votrsc01a", 0xFC416227, 0x200 }, { "t5182", 0xD354C8FC, 0x2000 },
+		{ "votrsc01a", 0xFC416227, 0x200 }, { "t5182", 0xD354C8FC, 0x2000 }, { "sente6vb", 0x4DD0A525, 0x2000 },
+		{ "tms320c31", 0xBDDC2763, 0x4000 },
 	};
 	for (size_t i = 0; i < sizeof(chips) / sizeof(chips[0]); i++) {
 		uint8_t* const data = calloc(1, chips[i].size);

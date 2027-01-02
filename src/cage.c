@@ -212,13 +212,15 @@ void cageRun(struct Cage* c, int64_t until) {
 
 // --- Outside ---
 
+const char* const cageChip = "tms320c31";
+
 bool cageLoad(struct Cage* c, const struct CageWiring* w) {
 	const struct ArcMemory *const first = arcMemory("cage:boot"), *const rest = arcMemory("cage");
 	if (!first || first->size < 0x200000 || !rest || rest->size < 0x1000000) {
 		return false;
 	}
 	cageUnload();
-	boot = (uint32_t*) (void*) arcChipFile("tms320c31", 0xBDDC2763, BOOT * 4);
+	boot = (uint32_t*) (void*) arcChipFile(cageChip, 0xBDDC2763, BOOT * 4);
 	if (!boot) {
 		return false;
 	}
