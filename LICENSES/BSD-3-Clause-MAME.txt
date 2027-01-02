@@ -359,6 +359,9 @@ src/classic/mw8080.c:
   src/mame/midw8080/mw8080bw_v.cpp              Copyright Nicola Salmoria, Tormod Tjaberg, Mirko Buffoni, Lee Taylor, Valerio Verrando, Zsolt Vasvari
 src/classic/mw8080circuits.c and src/classic/mw8080circuits.h:
   src/mame/midw8080/mw8080bw_a.cpp              Copyright Nicola Salmoria, Tormod Tjaberg, Mirko Buffoni, Lee Taylor, Valerio Verrando, Zsolt Vasvari, Derrick Renaud
+src/classic/n8080.c:
+  src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
+  src/mame/nintendo/n8080_a.cpp                 Copyright Pierpaolo Prazzoli
 src/classic/namcocustom.c and src/classic/namcocustom.h:
   src/mame/namco/namco06.cpp                    Copyright Mike Harris, Aaron Giles
   src/mame/namco/namco50.cpp                    Copyright Aaron Giles
@@ -1911,6 +1914,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/namco/namcona1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/namconb1.cpp                   Copyright Phil Stroffolino
   src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
+  src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
