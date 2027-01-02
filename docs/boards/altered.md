@@ -17,10 +17,13 @@ There is nothing to compare them with. Each one that was run has been seen to lo
 - **`dinoplus`** has stages with a black ground: its program makes those colors black.
 - **`sinistarsm`, `sinistarcsm`** are black until the test button is pressed once: they leave out the routine that makes the letters, and with it the text that asks for the button.
 
+## Those that need a button first
+
+- **`nbamhtx`, `umk3te`** start with "errors detected, any button to continue" the first time, because their settings memory is empty: press a button once. With `wwfmanac` they play (looked at up to the first fight, and in `nbamhtx` up to entering a name).
+
 ## Those that don't go on
 
 - **`kovplusq`** stops when its first stage starts, as its settings are at first: its program then branches to the middle of an instruction.
 - **`kov2pfwll`** stops at the first stage with a line of its program's own about its list of objects. `kov2pfwlys`, a later one of the same, goes on.
 - **`kovp12dw`** stands still when its first stage starts. Why isn't known.
 - **`ottopz`** uses its stack before it is set, where the board has no RAM.
-- **`nbamhtx`, `umk3te`, `wwfmanac`** open the board's test menu with the presses of the check, as the sets that they are like do. Nobody has seen them further here.
