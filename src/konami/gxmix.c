@@ -214,7 +214,15 @@ static void extraDraw(const struct GxChips* c, const struct KonamiPicture* p, co
 	if (arcMameLike && !level) {
 		return;
 	}
-	for (size_t at = (size_t) p->from * (size_t) p->width; at < (size_t) p->to * (size_t) p->width; at++) {
+	size_t const end = (size_t) p->to * (size_t) p->width;
+	if (!mix.back) {
+		unsigned const last = c->colors - 1;
+		for (size_t at = (size_t) p->from * (size_t) p->width; at < end; at++) {
+			arcPicture[at] = p->marks[at] ? colors[p->dots[at] & last] : arcPicture[at];
+		}
+		return;
+	}
+	for (size_t at = (size_t) p->from * (size_t) p->width; at < end; at++) {
 		if (p->marks[at]) {
 			arcPicture[at] = mixed(&mix, colors[p->dots[at] & (c->colors - 1)], arcPicture[at]);
 		}

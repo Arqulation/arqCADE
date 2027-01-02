@@ -35,6 +35,7 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 	unsigned const fromX = w->fromX, toX = w->toX, fromY = w->fromY, toY = w->toY, columns = w->columns;
 	uint32_t const stepX = a->stepX, stepY = a->stepY;
 	unsigned last = UINT32_MAX;
+	bool const isLevel = !stepY && stepX && stepX < (uint32_t) tile << FRACTION && !clips && !spills;
 	unsigned const width = w->columns * tile, height = w->rows * tile;
 	uint32_t x = a->x + (uint32_t) from * a->stepX, y = a->y + (uint32_t) from * a->stepY;
 	uint16_t* const dots = p->dots + (size_t) line * (size_t) p->width;
@@ -74,6 +75,19 @@ static inline __attribute__((always_inline)) void walkTiles(const struct K053936
 			m |= __builtin_convertvector(seen & mark, Eight);
 			memcpy(marks + i, &m, sizeof(m));
 			dotsStore(dots + i, dotsPick(seen, d + (uint16_t) color, dotsLoad(dots + i)));
+		} else if (isLevel) {  // resized only: all that the line takes from this tile
+			uint32_t const side = (uint32_t) tile << FRACTION;
+			uint32_t at = x & (side - 1);
+			uint32_t const all = (side - at + stepX - 1) / stepX;
+			unsigned const turned = turnX & (tile - 1);
+			const uint8_t* const row = tileDots + ((mapY % tile * tile) ^ (turnX & ~(tile - 1)));
+			count = all < (uint32_t) (to - i) ? (int) all : to - i;
+			for (int n = i; n < i + count; n++, at += stepX) {
+				uint8_t const dot = row[(at >> FRACTION) ^ turned];
+				bool const isSeen = solid || dot != clear;
+				dots[n] = isSeen ? (uint16_t) (color + dot) : dots[n];
+				marks[n] |= isSeen ? mark : 0;
+			}
 		} else if (*at != clear || solid) {
 			dots[i] = (uint16_t) (color + *at), marks[i] |= mark;
 		}
