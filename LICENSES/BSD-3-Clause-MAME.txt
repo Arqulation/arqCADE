@@ -1982,6 +1982,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/tomcat.cpp                     Copyright Mariusz Wojcieszek
   src/mame/atari/cyberbal.cpp                   Copyright Aaron Giles
   src/mame/atari/atarig42.cpp                   Copyright Aaron Giles
+  src/mame/atari/atarigx2.cpp                   Copyright Aaron Giles
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
