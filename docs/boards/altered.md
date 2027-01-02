@@ -22,6 +22,5 @@ There is nothing to compare them with. Each one that was run has been seen to lo
 - **`kovplusq`** stops when its first stage starts, as its settings are at first: its program then branches to the middle of an instruction.
 - **`kov2pfwll`** stops at the first stage with a line of its program's own about its list of objects. `kov2pfwlys`, a later one of the same, goes on.
 - **`kovp12dw`** stands still when its first stage starts. Why isn't known.
-- **`kovfyzq4in1`** stays in its menu.
 - **`ottopz`** uses its stack before it is set, where the board has no RAM.
 - **`nbamhtx`, `umk3te`, `wwfmanac`** open the board's test menu with the presses of the check, as the sets that they are like do. Nobody has seen them further here.

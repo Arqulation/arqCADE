@@ -18,3 +18,14 @@ One board, or a maker's few, to a driver. In `src/misc`: `alinvade`, `bloodbrom`
 ## On purpose not as MAME has it
 
 - **`mugsmash`**: the front map moves with the picture that its registers were written for. MAME sets its scroll when the back map's registers are written, so it is a picture late.
+- **`galastrm`** is 11 dB louder: its volume chip is counted once, as `src/taito/en.c` explains.
+- **`lazercmd`** sounds the same but up to 5 dB louder: four outputs of nearly full loudness are added, which MAME's output clips.
+
+## Where the pictures part from MAME's
+
+Each of these shows the same pictures as MAME for a while, and then goes its own way since something takes a little longer or shorter there. Which of the two is nearer to the board isn't known.
+
+- **`bbonk`** (after 1,440 pictures in play), **`galastrm`** (1,445), **`cyclwarrb`** (1,355), **`cyclwarr`** (768): a picture more or less, and the program's chance numbers follow.
+- **`mjzb`** (870): its tiles are shuffled by the time that has gone by.
+- **`apache3`** (540): MAME needs two or three pictures for each one of the title, ours needs one.
+- **`roundup5`, `icescape`**: from early on. MAME marks both, and `apache3`, as not working.
