@@ -31,6 +31,7 @@ struct Pgm2Module {              // part of a board's state
 	uint8_t got[10], answer[9];
 };
 const struct Pgm2ModuleKey* pgm2ModuleKey(const char* init);  // or NULL
+void pgm2ModuleSums(struct Pgm2ModuleKey* k, const uint8_t* rom, uint32_t size);  // those of a ROM that is as an open module shows it
 void pgm2ModulePower(struct Pgm2Module* m);
 void pgm2ModuleLines(struct Pgm2Module* m, const struct Pgm2ModuleKey* k, bool data, bool clock);
 void pgm2ModuleWrite(struct Pgm2Module* m, const struct Pgm2ModuleKey* k, uint16_t data);

@@ -233,7 +233,12 @@ bool igs027Decrypt(const char* name, uint8_t* data, uint32_t size, bool arm) {
 	if (!key || size < key->size) {
 		return false;
 	}
-	for (uint32_t i = 0; i < (size > 0x500000 && !arm ? size : key->size) / 2; i++) {  // (a longer program has it over all)
+	// (A longer program has it over all, and so has a longer ROM of the chip's.)
+	bool longer = size > 0x500000 && !arm;
+	for (uint32_t i = key->size; arm && i < size; i++) {
+		longer |= data[i] != 0;
+	}
+	for (uint32_t i = 0; i < (longer ? size : key->size) / 2; i++) {
 		unsigned turned = 0;
 		for (unsigned bit = 0; bit < 8; bit++) {
 			unsigned const which = key->rule[bit];

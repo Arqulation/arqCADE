@@ -71,6 +71,7 @@ static struct {
 	struct Pgm2Rom pictures;
 	struct Ymz770Rom samples;
 	const struct Pgm2ModuleKey* moduleKey;
+	struct Pgm2ModuleKey plainKey;  // one with the sums of such a set
 	const uint8_t* deciphered;    // what the cartridge's RAM has once the processor deciphers it, where the set's files were read behind the cipher
 	const uint8_t* rom;           // the program as it is on the cartridge
 	uint32_t romSize;
@@ -87,7 +88,8 @@ static struct ArcStream voices;
 
 // Puts what the processor sees in the ROM's place: the ROM, or what the module and the cipher make of it.
 static void romMap(void) {
-	bool const open = board.module.open && !hw.pictures.plain, ciphered = board.deciphers && !hw.pictures.plain;
+	// (A set that was read from behind the module: then it is the closed module that makes something else of it, by the same rule.)
+	bool const open = hw.moduleKey && (bool) board.module.open != hw.pictures.plain, ciphered = board.deciphers && !hw.pictures.plain;
 	bool const raw = !open && !ciphered, same = hw.made && hw.madeOpen == open && hw.madePlain == ciphered
 		&& (!ciphered || !memcmp(hw.madeKey, board.key, sizeof(board.key)));
 	uint8_t* const plain = hw.plain + hw.ramSize;
@@ -369,6 +371,11 @@ static bool load(char* problem, size_t size) {
 	hw.rom = rom->data;
 	hw.moduleKey = pgm2ModuleKey(arcGame.set->init);
 	hw.pictures = (struct Pgm2Rom) { tiles->data, backs->data, masks->data, colors->data, tiles->size, backs->size, masks->size, colors->size, tiles->size > TEXT_ROM };
+	if (hw.moduleKey && hw.pictures.plain) {
+		hw.plainKey = *hw.moduleKey;
+		pgm2ModuleSums(&hw.plainKey, hw.rom, hw.romSize);
+		hw.moduleKey = &hw.plainKey;
+	}
 	hw.deciphered = behind && behind->size == hw.ramSize ? behind->data : NULL;
 	pgm2RomDecode(&hw.pictures);
 	hw.samples = (struct Ymz770Rom) { samples->data, samples->size, true };

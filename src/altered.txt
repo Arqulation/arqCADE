@@ -2,7 +2,8 @@
 # checksums and places. tools/mksets.py puts them behind MAME's in src/sets.inc; tools/altered.py writes the lines for a set.
 #
 # A set's first line: its name | title | maker | year | parent (0 for none) | the set that it is like | and where it isn't like it:
-# machine=, init=, inputs= (the set whose cabinet it has), turn=, named= (the set as which its board knows it), flags=
+# machine=, board= (ours, where the machine is another's), init=, inputs= (the set whose cabinet it has), turn=, named= (the set as which its board knows it), flags=
+# flags=ODD_WORDS: its program reads or writes words at odd addresses, which only an emulator lets a 68000 do
 # A space in a file's name is %20. It has the memories of the set that it is like, but for what the lines below it say:
 #	NAME CRC for OLD…		this file where the other set has the file OLD (or REGION:OLD, in that memory only), of the same size
 #	region TAG SIZE [ff] [invert]	a memory anew, filled with what follows:
@@ -1511,11 +1512,11 @@ kovsgqyzc | San Guo Qun Ying Zhuan - Zheng Zong Plus (bootleg of Knights of Valo
 	pgm_sgqyzc.rom 09774a3e for pgm_sgqyz.rom
 kovsgqyzd | San Guo Qun Ying Zhuan - Zheng Zong Plus (bootleg of Knights of Valour Plus, set 5) | ANX | 1999 | kovplus | kovsgqyz
 	pgm_sgqyzd.rom a019e6d2 for pgm_sgqyz.rom
-kov2pfwll | San Guo Zhan Ji 2 - Feng Wu Long Yin (ver. 205S, Hack of San Guo Zhan Ji 2 - Qun Xiong Zheng Ba) | Hack | 2021 | kov2p | kov2p
+kov2pfwll | San Guo Zhan Ji 2 - Feng Wu Long Yin (ver. 205S, Hack of San Guo Zhan Ji 2 - Qun Xiong Zheng Ba) | Hack | 2021 | kov2p | kov2p | init=kov2pfwll flags=ODD_WORDS
 	kov2pfwll_16m.u23 672f2d48 for v200_16m.u23
 	kov2pfwll_32m.u8 92de1852 for v205_32m.u8
 	kov2pfwll_t1200.u21 279a2f9e for pgm_t1200.u21
-kov2pfwlys | San Guo Zhan Ji 2 - Feng Wu Long Yin (ver. S0709, Hack of San Guo Zhan Ji 2 - Qun Xiong Zheng Ba) | Hack | 2021 | kov2p | kov2p
+kov2pfwlys | San Guo Zhan Ji 2 - Feng Wu Long Yin (ver. S0709, Hack of San Guo Zhan Ji 2 - Qun Xiong Zheng Ba) | Hack | 2021 | kov2p | kov2p | flags=ODD_WORDS
 	kov2pfwlys_igs027a_china.bin 06214503 for kov2p_igs027a_china.bin
 	fwlys_16m.u23 5a090a75 for v200_16m.u23
 	fwlys_32m.u8 05bb05bd for v205_32m.u8
@@ -2804,19 +2805,19 @@ captcmcr | Captain Commando (CR7 Elite, Hack) | hack | 2024 | captcomm | captcom
 		load 0x080000 0x80000 cccr_22d.7f a17480c6 group=2 swap
 		load 0x100000 0x100000 cccr_24d.9e 51ae41e9 skip=1
 		load 0x100001 0x100000 cccr_28d.9f e1d19a06 skip=1
-captcmzs | Captain Commando (God of War, Hack) | hack | 2024 | captcomm | captcommr1
+captcmzs | Captain Commando (God of War, Hack) | hack | 2024 | captcomm | captcommr1 | flags=ODD_WORDS
 	region maincpu 0x400000
 		load 0x000000 0x80000 cczs_23d.8f 5babbeab group=2 swap
 		load 0x080000 0x80000 cczs_22d.7f 1aab3d44 group=2 swap
 		load 0x100000 0x100000 cczs_24d.9e 657992eb skip=1
 		load 0x100001 0x100000 cczs_28d.9f 2bf4f2ca skip=1
-captcmmy | Captain Commando (Incubus, Hack) | hack | 2025 | captcomm | captcommr1
+captcmmy | Captain Commando (Incubus, Hack) | hack | 2025 | captcomm | captcommr1 | flags=ODD_WORDS
 	region maincpu 0x400000
 		load 0x000000 0x80000 ccmy_23d.8f ab253cdf group=2 swap
 		load 0x080000 0x80000 ccmy_22d.7f e610b61c group=2 swap
 		load 0x100000 0x100000 ccmy_24d.9e 4888be04 skip=1
 		load 0x100001 0x100000 ccmy_28d.9f 7dd07357 skip=1
-captcmwx | Captain Commando (Infinite Bullets, Hack) | hack | 2023 | captcomm | captcommr1
+captcmwx | Captain Commando (Infinite Bullets, Hack) | hack | 2023 | captcomm | captcommr1 | flags=ODD_WORDS
 	region maincpu 0x400000
 		load 0x000000 0x80000 ccwx_23d.8f 765eb006 group=2 swap
 		load 0x080000 0x80000 ccwx_22d.7f f679c6a7 group=2 swap
@@ -2886,7 +2887,7 @@ captcmdw | Captain Commando (Warriors, Hack) | hack | 2023 | captcomm | captcomm
 		load 0x080000 0x80000 ccdw_22d.7f 8f6397b0 group=2 swap
 		load 0x100000 0x100000 ccdw_24d.9e ba97b5f6 skip=1
 		load 0x100001 0x100000 ccdw_28d.9f 980e37cf skip=1
-daimakaib | Daimakaimura (bootleg) | Capcom | 1988 | ghouls | daimakai | machine=daimakaib
+daimakaib | Daimakaimura (bootleg) | Capcom | 1988 | ghouls | daimakai | machine=daimakaib board=CPSCOPY
 	region maincpu 0x400000
 		load 0x000000 0x80000 dmjb2.bin 7d5f9f84 skip=1
 		load 0x000001 0x80000 dmjb1.bin 9b945cc4 skip=1
@@ -3414,13 +3415,13 @@ sf2cejabl | Street Fighter II': Champion Edition (bootleg, Japan 920322, set 1) 
 		load 0x100001 0x20000 9.u195 cd1d5666 skip=1
 		load 0x000000 0x80000 sfu7-1.040 866a9b31 skip=1
 		load 0x000001 0x80000 sfu7-3.040 f3a45593 skip=1
-sf2hfjb | Street Fighter II' Turbo: Hyper Fighting (bootleg, set 1) | Capcom | 1992 | sf2hf | sf2hfj | machine=sf2hfjb
+sf2hfjb | Street Fighter II' Turbo: Hyper Fighting (bootleg, set 1) | Capcom | 1992 | sf2hf | sf2hfj | machine=sf2hfjb board=CPSCOPY
 	region maincpu 0x400000
 		load 0x000000 0x80000 222-040.13 ec6f5cb3 skip=1
 		load 0x000001 0x80000 196-040.13 0e9ac52b skip=1
 		load 0x100000 0x20000 221-010.13 8226c11c skip=1
 		load 0x100001 0x20000 195-010.13 924c6ce2 skip=1
-sf2hfjb2 | Street Fighter II' Turbo: Hyper Fighting (bootleg, set 2) | Capcom | 1992 | sf2hf | sf2hfj | machine=sf2hfjb
+sf2hfjb2 | Street Fighter II' Turbo: Hyper Fighting (bootleg, set 2) | Capcom | 1992 | sf2hf | sf2hfj | machine=sf2hfjb board=CPSCOPY
 	region maincpu 0x400000
 		load 0x000000 0x80000 sf12-1.040 ec6f5cb3 skip=1
 		load 0x000001 0x80000 sf12-3.040 0e9ac52b skip=1
@@ -4135,8 +4136,14 @@ wofsjsa | San Jian Sheng (Chinese bootleg of Sangokushi II, set 2) | bootleg | 1
 		continue 0x200002 0x80000
 		continue 0x200006 0x80000
 	region maincpu 0x400000
-		load 0x000000 0x80000 cx2.040 c01a6d2f skip=1
-		load 0x000001 0x80000 cx1.040 fd95e677 skip=1
+		load 0x000000 0x20000 cx2.040 c01a6d2f skip=1 size=0x80000
+		continue 0x080000 0x20000
+		continue 0x040000 0x20000
+		continue 0x0c0000 0x20000
+		load 0x000001 0x20000 cx1.040 fd95e677 skip=1 size=0x80000
+		continue 0x080001 0x20000
+		continue 0x040001 0x20000
+		continue 0x0c0001 0x20000
 	region audiocpu 0x20000
 		load 0x000000 0x8000 9 86fe8a97 size=0x20000
 		continue 0x010000 0x8000
@@ -4878,7 +4885,7 @@ kov2pshpd | Knights of Valour 2 Plus - Xie Feng Tian Chi (Hack) | Hack | 2019-12
 		load 0x0800000 0x800000 kov2pshpd_m1200.u3 30eb3c86
 	region prot 0x4000
 		load 0 0x4000 kov2pshpd_igs027a_china.bin 40a75c7e
-kovplusq | Knights of Valour Plus - New Biography of Heroes (V120) | Hack | 2021 | kovplus | kovplus
+kovplusq | Knights of Valour Plus - New Biography of Heroes (V120) | Hack | 2021 | kovplus | kovplus | flags=ODD_WORDS
 	drop pgm_p0603_v119.u1 pgm_t0600.u11 pgm_a0600.u2 pgm_a0601.u4 pgm_a0602.u6 pgm_a0603.u9 pgm_b0600.u5 pgm_b0601.u7 pgm_m0600.u3
 	larger maincpu 0x700000
 		load 0x0100000 0x600000 qyxz_p0603_119.u1 9e4c21bb swap group=2
@@ -5199,7 +5206,7 @@ kovshszl | Knights of Valour Superheroes / Sangoku Senki Superheroes - The Road 
 		load 0x0400000 0x400000 pgm_m0600.u4 3ada4fd6
 	region prot 0x4000
 		load 0 0x4000 kovsh_v100_china.asic 0f09a5c1
-kovshxsh | Sangoku Senki Super Heroes - Evil & Darkness Plus (Hack) | hack | 2021 | kovsh | kovsh
+kovshxsh | Sangoku Senki Super Heroes - Evil & Darkness Plus (Hack) | hack | 2021 | kovsh | kovsh | flags=ODD_WORDS
 	drop pgm_p0605_v104.u1 kovsh-v0104-u1.bin pgm_t0600.u11 pgm_a0600.u1 pgm_a0601.u3 pgm_a0602.u5 pgm_a0613.u7 pgm_a0604_v200.u9 pgm_b0600.u6 pgm_b0601.u8 pgm_b0602_v200.u10 pgm_m0600.u4
 	larger maincpu 0x600000
 		load 0x0100000 0x400000 xs_p0604_v103.u1 4a20baa5 swap group=2
@@ -5505,7 +5512,7 @@ aquario | Clockwork Aquario (prototype) | Sega / Westone | 2021 | 0 | ddcrew2d
 		load 0x80000 0x80000 c6.bin 39f11291 
 		load 0x100000 0x80000 c5.bin 6a380dca 
 		load 0x180000 0x80000 c4.bin 1bd081f8 
-afterwar | After the War | Dinamic / Inder | 1991 | 0 | megaphx
+afterwar | After the War | Dinamic / Inder | 1991 | 0 | megaphx | machine=hamboy
 	region boot 0x40000
 		load 0x1 0x20000 aw.u32 b99703d4 skip=1
 		load 0x0 0x20000 aw.u21 f11e7449 skip=1

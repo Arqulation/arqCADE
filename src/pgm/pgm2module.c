@@ -88,6 +88,18 @@ uint16_t pgm2ModuleSum(struct Pgm2Module* m, const struct Pgm2ModuleKey* k, unsi
 	return (uint16_t) ((k->sum[at] ^ k->key[at]) | (k->sum[at + 1] ^ k->key[at + 1]) << 8);
 }
 
+// Each is what the bytes of a quarter of the ROM add up to, in the order in which the program in the processor asks for them.
+void pgm2ModuleSums(struct Pgm2ModuleKey* k, const uint8_t* rom, uint32_t size) {
+	static const uint8_t places[4] = { 2, 6, 0, 4 };
+	for (unsigned quarter = 0; quarter < 4; quarter++) {
+		unsigned sum = 0;
+		for (uint32_t i = 0; i < size / 4; i++) {
+			sum += rom[quarter * (size / 4) + i];
+		}
+		k->sum[places[quarter]] = (uint8_t) sum, k->sum[places[quarter] + 1] = (uint8_t) (sum >> 8);
+	}
+}
+
 void pgm2ModuleOpen(const struct Pgm2ModuleKey* k, const uint8_t* from, uint8_t* to, uint32_t size) {
 	for (uint32_t i = 0; i + 1 < size; i += 2) {
 		uint32_t const at = (i ^ k->address * 2) & (size - 1);

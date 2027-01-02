@@ -24,6 +24,7 @@ OURS = [
 	("kodda", "CPS_B_21_DEF", "mapper_KD29B", [0x36, 0, 0x34, 0]), ("kodh", "CPS_B_21_DEF", "mapper_KD29B", [0x36, 0, 0x34, 0]),
 	("dinoh", "CPS_B_21_DEF", "mapper_CD63B", [0x36, 0, 0, 0]), ("dinot", "CPS_B_21_DEF", "mapper_CD63B", [0x36, 0, 0, 0]),
 	("dinopic5", "CPS_B_21_QS2", "mapper_CD63B", [0, 0, 0, 0]), ("punisherb", "CPS_B_21_QS3", "mapper_PS63B", [0, 0, 0, 0]),
+	("wofsgzb", "CPS_B_21_DEF", "mapper_apart", [0x36, 0, 0, 0]),
 	("cps1demo", "CPS_B_04", "mapper_S224B", [0, 0, 0, 0x80]),  # (it asks for its colors once, before it has any: made for a board that copies them at every frame)
 ]
 LAYERS = {"SPRITES": "OBJ", "SCROLL1": "SCROLL1", "SCROLL2": "SCROLL2", "SCROLL3": "SCROLL3", "STARS": "STARS"}
@@ -55,6 +56,10 @@ def main():
 				rows.append(("|".join("CPSVIDEO_" + LAYERS[w] for w in re.findall(r"GFXTYPE_(\w+)", uses)), bank, first, last))
 		tables[m.group(1)] = rows
 	games = []
+	# A copy that has the sprites' tiles in its first 4 MB and the layers' in ROMs of their own behind them, both counted from 0
+	banks["mapper_apart"] = [0x8000, 0x8000, 0x8000, 0]
+	layers = "|".join("CPSVIDEO_SCROLL%d" % n for n in (1, 2, 3))
+	tables["mapper_apart"] = [("CPSVIDEO_OBJ", 0, 0, 0x7FFF), ("CPSVIDEO_OBJ", 1, 0x8000, 0xFFFF), (layers, 2, 0, 0x7FFF)]
 	table = text[text.index("cps1_config_table[]"):]
 	for m in re.finditer(r"\{\s*\"(\w+)\"\s*,\s*(\w+)\s*,\s*(mapper_\w+)\s*([^}]*)\}", table[:table.index("End of table") if "End of table" in table else None]):
 		games.append((m.group(1), m.group(2), m.group(3), (numbers(m.group(4)) + [0, 0, 0, 0])[:4]))

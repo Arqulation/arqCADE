@@ -105,7 +105,7 @@ static const struct Machine {
 	{ "wofabl", 12, 2, false, 0x20, { 0x38, 0x3A, 0x3C, 0x3E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 0, true, READS_A | READS_B, CPS1_LIKE, SGYXZ, NULL,
 		{ { 0x880000, 0x880001, IN1 }, { 0x880006, 0x880007, LATCH }, { 0x880008, 0x880009, IN0 }, { 0x88000A, 0x88000F, SWITCHES_ONLY },
 			{ 0x890000, 0x890001, LATCH_2 }, { 0x800030, 0x800031, COINS }, { 0xF1C004, 0xF1C005, COINS_34 }, { 0x88007E, 0x88007F, GUARD_50 }, { 0x880E7E, 0x880E7F, GUARD_50 } } },
-	{ "sf2hfjb", 12, 2, true, 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, { 12, 14, 16 }, CAPCOM, 0, 0, 0, false, 0, CPS1_LIKE, SF2HFJB, NULL,
+	{ "sf2hfjb", 12, 2, true, 0x30, { 0x28, 0x2A, 0x2C, 0x2E }, { 12, 14, 16 }, CAPCOM, 0x8000, 0xFF00, 0, false, 0, CPS1_LIKE, SF2HFJB, NULL,
 		{ { 0x800000, 0x800007, IN1 }, { 0x800018, 0x80001F, SWITCHES_TWICE }, { 0x800030, 0x800037, COINS }, { 0x800180, 0x800187, LATCH },
 			{ 0x800188, 0x80018F, LATCH_2 } } },
 	{ "daimakaib", 10, 2, false, 0x26, { 0x28, 0x2A, 0x2C, 0x2E }, { 0x40, 0x40, 0x40 }, BY_END, 0x0800, 0x8000, 2, true, 0, CPS1_LIKE, DAIMAKAIB, &usual,
@@ -495,7 +495,7 @@ static void registersWrite(uint32_t at, uint16_t data, uint16_t mask) {
 		cpsVideoWriteB(&video, n, data, mask);
 		return;
 	}
-	if (hw.machine->quirk == SF2HFJB) {                      // (these two are where no other board has them, and the objects are always in one place)
+	if (hw.machine->quirk == SF2HFJB) {                      // (these two are where no other board has them)
 		n = n == 0x28 ? A_ROWS : n == 0x24 ? A_ROWS_START : n;
 	}
 	cpsVideoWriteA(&video, n, data, mask);
@@ -883,7 +883,9 @@ static bool load(char* problem, size_t size) {
 		hw.config.range[0].uses = CPSVIDEO_SCROLL1 | CPSVIDEO_SCROLL2 | CPSVIDEO_SCROLL3;
 		hw.config.range[0].end = 0x1FFFF;
 	}
-	hw.config.objects = m->quirk == SF2HFJB ? 0x9100 : hw.config.objects;
+	if (m->quirk == SF2HFJB) {                               // (the layers' register and the colors' have changed places)
+		hw.config.palette = 0x26;
+	}
 	if (m->kind != CPS_A) {
 		hw.config.layers = m->layers;
 		for (unsigned i = 0; i < 4; i++) {                   // (MAME takes the first register for none)

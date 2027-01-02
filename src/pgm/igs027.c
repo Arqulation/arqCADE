@@ -33,6 +33,7 @@ struct Cartridge {
 	enum Igs027Game game;    // and for the chips without a dumped ROM
 	uint32_t orders;         // where the 68000 has them
 	bool shares;             // and whether it reads the RAM at 4F0000
+	uint16_t sumBranch;      // where the ROM inside goes on only if the sum of the one beside it is right, for a set with another sum: it always goes on
 };
 static const struct Cartridge cartridges[] = {
 	{ .init = "photoy2k", .key = "photoy2k" },
@@ -49,6 +50,7 @@ static const struct Cartridge cartridges[] = {
 	{ .init = "kovlsqh2", .numbers = IGS027_LSQH, .wires = WIRES_KOVLSQH2, .latch = 0x600000 },
 	{ .init = "kov2", .key = "kov2", .regionAt = 0x190 },
 	{ .init = "kov2p", .key = "kov2p", .regionAt = 0x1B0 },
+	{ .init = "kov2pfwll", .key = "kov2p", .regionAt = 0x1B0, .sumBranch = 0x26C },
 	{ .init = "martmast", .key = "mm", .regionAt = 0x170 },
 	{ .init = "dw2001", .key = "mm" },
 	{ .init = "dwpc101j", .key = "mm" },
@@ -615,6 +617,9 @@ bool igs027Load(enum Igs027 kind, uint32_t hertz, uint32_t ticks, uint8_t* progr
 			innerOther();
 		}
 		memcpy(hw.innerRegion, hw.inner + c->regionAt, 2);
+	}
+	if (c->sumBranch) {
+		hw.inner[c->sumBranch + 3] = 0xEA;  // (BEQ becomes B)
 	}
 	if (!strcmp(c->init, "dwpc")) {
 		hw.inner[0x3C8] = 0x01;  // (only the Japanese ROM is known; this lets it run the Chinese program)

@@ -671,7 +671,7 @@ def altered_sets(text):
 			if len(words) not in (6, 7):
 				sys.exit("mksets: %s: not a set's first line: %s" % (ALTERED, line))
 			more = dict(w.split("=", 1) for w in words[6].split()) if len(words) == 7 else {}
-			if set(more) - {"machine", "init", "inputs", "turn", "named", "flags"}:
+			if set(more) - {"machine", "board", "init", "inputs", "turn", "named", "flags"}:
 				sys.exit("mksets: %s: something it doesn't know: %s" % (ALTERED, line))
 			out.append((dict(zip(("name", "title", "maker", "year", "parent", "like"), words)) | {"more": more}, []))
 		else:
@@ -756,7 +756,7 @@ def main():
 		index[name] = len(sets)
 		likes.append((len(sets), more.get("named", first["like"])))
 		sets.append(like | dict(name=name, title=first["title"].replace("\\", "\\\\").replace('"', '\\"'), maker=first["maker"].replace('"', '\\"'), parent=first["parent"],
-			machine=more.get("machine", like["machine"]), init=more.get("init", like["init"]), turn=int(more.get("turn", like["turn"])),
+			machine=more.get("machine", like["machine"]), board=more.get("board", like["board"]), init=more.get("init", like["init"]), turn=int(more.get("turn", like["turn"])),
 			first=regions.add(rows), regions=len(rows), year=int(re.sub(r"\D", "0", first["year"][:4]) or 0),
 			inputs=sets[index[more["inputs"]]]["inputs"] if "inputs" in more else like["inputs"], flags="|".join(marks)))
 	written(sets, regions, cabinet_rows, [(at, index[name] if name in index else sys.exit("mksets: %s: no set %s" % (ALTERED, name))) for at, name in likes])
