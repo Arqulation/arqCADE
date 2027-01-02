@@ -57,6 +57,7 @@ enum {
 	ARC_SET_IMPERFECT = 2,    // MAME lists its picture as imperfect
 	ARC_SET_FOUR_WAYS = 4,    // its cabinet's sticks know one direction at a time
 	ARC_SET_NOT_MAMES = 8,    // MAME doesn't have it: it is from src/altered.txt
+	ARC_SET_ODD_WORDS = 16,   // and it was written on an emulator, for its 68000 reads and writes words at odd addresses
 };
 
 struct ArcSet {

@@ -49,6 +49,34 @@ static int64_t stepped_;                                         // when turnEnd
 static int64_t end_;                                             // the run's end
 enum { BUS = 4, LONGEST = 256, PUTS = sizeof(self->put) / sizeof(self->put[0]) };  // the cycles of an access, and more than any instruction takes
 
+// A 68000 makes a word at an odd address an address error. Some sets were only ever run on emulators that don't, and that read the PC's memory there, in
+// which the two bytes of each word are the other way round: so the word is the upper byte of the one that the address is in, and above it the lower
+// byte of the next. While such an instruction runs its accesses find no pages, as odd_ has to see them.
+static uint8_t* const nothing[ARC_68K_PAGES];
+static struct {
+	const uint8_t* const* read;
+	uint8_t* const* write;
+	uint32_t at;        // the even address below
+	int64_t when;       // a long's other half comes four cycles later
+} odd_;
+
+static void oddStarts(uint32_t address) {
+	if (data_ != (const uint8_t* const*) nothing) {
+		odd_.read = data_, data_ = (const uint8_t* const*) nothing;
+	}
+	if (write_ != nothing) {
+		odd_.write = write_, write_ = nothing;
+	}
+	odd_.at = address & 0xFFFFFE, odd_.when = clock_;
+}
+
+// The pages are back. Whether this access is the odd one, or its second half.
+static bool oddEnds(uint32_t address) {
+	data_ = data_ == (const uint8_t* const*) nothing ? odd_.read : data_;
+	write_ = write_ == nothing ? odd_.write : write_;
+	return ((address - odd_.at) & 0xFFFFFC) == 0 && (clock_ == odd_.when || clock_ == odd_.when + 4);
+}
+
 // The page of an address that is taken from the bus because a count is in it, or NULL
 static const uint8_t* watched(uint32_t address) {
 	const uint8_t* page = NULL;
@@ -59,7 +87,13 @@ static const uint8_t* watched(uint32_t address) {
 	return page;
 }
 
+static uint16_t oddRead(unsigned upper, unsigned lower, uint32_t address);
+static void oddWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data);
+
 static __attribute__((noinline)) uint16_t otherRead(unsigned upper, unsigned lower, uint32_t address) {
+	if (data_ == (const uint8_t* const*) nothing) {
+		return oddRead(upper, lower, address);
+	}
 	const uint8_t* const page = watch.n ? watched(address) : NULL;
 	if (page) {
 		uint16_t data;
@@ -119,6 +153,10 @@ static inline void pageWrite(uint8_t* page, unsigned upper, unsigned lower, uint
 }
 
 static void otherWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data) {
+	if (write_ == nothing) {
+		oddWrite(upper, lower, address, data);
+		return;
+	}
 	turn.busy |= write_ == none || !bus->still || !bus->still(address & ~1u, true);
 	if (write_ == none) {
 		if (clock_ - BUS >= end_ && self->puts < PUTS) {
@@ -146,6 +184,29 @@ static inline void busWrite(unsigned upper, unsigned lower, uint32_t address, ui
 	}
 }
 
+static uint16_t oddRead(unsigned upper, unsigned lower, uint32_t address) {
+	if (!oddEnds(address)) {
+		return busRead(upper, lower, address);
+	}
+	uint16_t const first = busRead(1, 1, address), data = (uint16_t) (first >> 8 | busRead(1, 1, (address + 2) & 0xFFFFFE) << 8);
+	if (clock_ == odd_.when) {
+		oddStarts(odd_.at);
+	}
+	return data;
+}
+
+static void oddWrite(unsigned upper, unsigned lower, uint32_t address, uint16_t data) {
+	if (!oddEnds(address)) {
+		busWrite(upper, lower, address, data);
+		return;
+	}
+	busWrite(1, 0, address, (uint16_t) (data << 8));
+	busWrite(0, 1, (address + 2) & 0xFFFFFE, data >> 8);
+	if (clock_ == odd_.when) {
+		oddStarts(odd_.at);
+	}
+}
+
 // An autovectored interrupt's acknowledge is a 6800 bus cycle (Motorola's M68000 User's Manual, 5.1.4 and
 // appendix B): the 68000 waits for its E clock, which is low for 6 of its cycles and high for 4, to fall, then
 // takes a whole period of it. (In MAME it falls when the cycles since the start can be divided by 10, and what follows
@@ -169,7 +230,14 @@ static inline void acknowledge(int level) {
 #define M68K_WRITE(upper, lower, address, data) busWrite((upper), (lower), (address) & 0xFFFFFF, (data))
 #define M68K_FETCH(address) programRead(address)
 #define M68K_LOCKABLE 1
-#define M68K_ADDRESS_ERROR() longjmp(fault, 1)
+#define M68K_ADDRESS_ERROR() do { \
+		if (!program && arcGame.set && arcGame.set->flags & ARC_SET_ODD_WORDS) { \
+			cpu.r.fault = false; \
+			oddStarts(address); \
+			return; \
+		} \
+		longjmp(fault, 1); \
+	} while (0)
 #define M68K_SPLIT
 #define M68K_IACK(level) acknowledge((int) (level))
 #define M68K_FRAME(vector) do { if (bus->isTen) { m_push(Word, (vector) << 2); } } while (0)
