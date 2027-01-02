@@ -135,6 +135,36 @@ static inline Dots tableDots(const Table* t, uint64_t eight) {
 }
 #endif
 
+// A tile's rows that are seen from side to side, in pens that follow each other: what to do is the same for all of them. Gives the row that it came to:
+// one that has dots with bits that a board has added is left to the slower way.
+static inline int rowsDraw(const uint8_t* line, int next, uint16_t* to, int wide, int width, int rows, bool flip, enum Pens kind, uint16_t start, uint16_t clear,
+		uint64_t beyond) {
+	uint64_t const allClear = clear * UINT64_C(0x0101010101010101);
+	int j = 0;
+	for (; j < rows; j++, line += next, to += wide) {
+		if (beyond) {
+			uint64_t bits = 0, eight;
+			for (int i = 0; i < width; i += 8) {
+				memcpy(&eight, line + i, sizeof(eight));
+				bits |= eight;
+			}
+			if (bits & beyond) {
+				break;
+			}
+		}
+		for (int i = 0; i < width; i += 8) {
+			uint64_t eight;
+			memcpy(&eight, flip ? line + width - 8 - i : line + i, sizeof(eight));
+			if (kind != SLOPE && eight == allClear) {
+				continue;
+			}
+			Dots const dots = dotsBytes(flip ? __builtin_bswap64(eight) : eight), now = dots + start;
+			dotsStore(to + i, kind == SLOPE ? now : dotsPick((Dots) (dots != clear), now, dotsLoad(to + i)));
+		}
+	}
+	return j;
+}
+
 void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const uint16_t* pens, bool flipX, bool flipY, int x, int y) {
 	int const width = t->width, height = t->height;
 	int const left = x < c->left ? c->left - x : 0, right = x + width > c->right ? c->right - x : width;
@@ -149,7 +179,20 @@ void arcDraw(struct ArcCanvas* c, const struct ArcTiles* t, uint32_t tile, const
 	uint16_t const start = (uint16_t) (pens[1] - 1), clear = kind == SLOPE_LAST ? (uint16_t) ((1u << t->planes) - 1) : 0;
 	uint64_t const allClear = kind == SLOPE_LAST ? UINT64_C(0x0101010101010101) * clear : 0;
 	Table const table = kind == ANY && looksUp ? tableOf(pens, t->planes) : tableOf(pens, 0);
-	for (int j = top; j < bottom; j++) {
+	int first = top;
+	if (kind != ANY && !left && right == width && !(width & 7)) {
+		const uint8_t* const line = from + (flipY ? height - 1 - top : top) * width;
+		uint16_t* const to = c->dots + (y + top) * c->width + x;
+		int const next = flipY ? -width : width, rows = bottom - top;
+		if (kind == SLOPE) {
+			first += width == 8 ? rowsDraw(line, next, to, c->width, 8, rows, flipX, SLOPE, start, 0, beyond)
+				: rowsDraw(line, next, to, c->width, width, rows, flipX, SLOPE, start, 0, beyond);
+		} else {
+			first += width == 8 ? rowsDraw(line, next, to, c->width, 8, rows, flipX, SLOPE_CLEAR, start, clear, beyond)
+				: rowsDraw(line, next, to, c->width, width, rows, flipX, SLOPE_CLEAR, start, clear, beyond);
+		}
+	}
+	for (int j = first; j < bottom; j++) {
 		const uint8_t* const line = from + (flipY ? height - 1 - j : j) * width;
 		uint16_t* const to = c->dots + (y + j) * c->width + x;
 		int i = left;
