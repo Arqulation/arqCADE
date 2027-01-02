@@ -588,7 +588,7 @@ src/cpu80186.c:
   src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8080.c:
   src/devices/cpu/i8085/i8085.cpp               Copyright Juergen Buchmueller, Roberto Fresca, Grull Osgo
-src/cpu8086.inc:
+src/cpu8086.c and src/cpu8086.inc:
   src/devices/cpu/i86/i86.cpp                   Copyright Carl
   src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8088.c:
@@ -1530,6 +1530,18 @@ src/misc/thief.c and src/misc/thief.h:
   src/devices/video/tms9927.cpp                 Copyright Aaron Giles
 src/misc/timelimt.c and src/misc/timelimt.h:
   src/mame/misc/timelimt.cpp                    Copyright Ernesto Corvi
+src/misc/tx1.c and src/misc/tx1.h:
+  src/mame/tatsumi/tx1.cpp                      Copyright Philip Bennett
+  src/mame/tatsumi/tx1_a.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
+src/misc/tx1math.c:
+  src/mame/tatsumi/tx1_m.cpp                    Copyright Philip Bennett
+src/misc/tx1parts.h:
+  src/mame/tatsumi/tx1.h                        Copyright Philip Bennett
+  src/mame/tatsumi/tx1_m.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
+src/misc/tx1road.c:
+  src/mame/tatsumi/tx1_v.cpp                    Copyright Philip Bennett
 src/misc/usgames.c and src/misc/usgames.h:
   src/mame/misc/usgames.cpp                     Copyright David Haywood, Nicola Salmoria
 src/misc/vampire.c and src/misc/vampire.h:
@@ -2338,6 +2350,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/gaelco/xorworld_ms.cpp               Copyright 
   src/mame/gaelco/mastboyo.cpp                  Copyright David Haywood
   src/mame/misc/esripsys.cpp                    Copyright Philip Bennett
+  src/mame/tatsumi/tx1.cpp                      Copyright Philip Bennett
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert
