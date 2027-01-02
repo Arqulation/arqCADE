@@ -27,11 +27,17 @@ src/dataeast/decocass.c:
   src/mame/dataeast/decocass_tape.cpp           Copyright Juergen Buchmueller, David Haywood
 src/irem/bagman.c:
   src/mame/valadon/bagman_m.cpp                 Copyright Jarek Burczynski
+src/irem/m62blit.c:
+  src/mame/irem/m62_bkungfu.cpp                 Copyright Jonas Jago
 src/irem/tankbust.c:
   src/mame/valadon/tankbust.cpp                 Copyright Jarek Burczynski
 src/irem/tubep.c:
   src/mame/nichibutsu/tubep.cpp                 Copyright Jarek Burczynski
   src/mame/nichibutsu/tubep_v.cpp               Copyright Jarek Burczynski
+src/misc/lazercmd.c and src/misc/lazercmd.h:
+  src/mame/meadows/lazercmd.cpp                 Copyright Juergen Buchmueller
+src/misc/shougi.c and src/misc/shougi.h:
+  src/mame/alpha/shougi.cpp                     Copyright Jarek Burczynski, Tomasz Slanina
 src/misc/wallc.c and src/misc/wallc.h:
   src/mame/midcoin/wallc.cpp                    Copyright Jarek Burczynski
 src/msm5232.c and src/msm5232.h:
@@ -40,9 +46,12 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/galaxian/dambustr.cpp                Copyright Norbert Kehrer
   src/mame/nintendo/mmagic.cpp                  Copyright Dirk Best
   src/mame/dataeast/decocass.cpp                Copyright Juergen Buchmueller, David Haywood
+  src/mame/irem/m62_bkungfu.cpp                 Copyright Jonas Jago
   src/mame/valadon/tankbust.cpp                 Copyright Jarek Burczynski
   src/mame/nichibutsu/tubep.cpp                 Copyright Jarek Burczynski
   src/mame/midcoin/wallc.cpp                    Copyright Jarek Burczynski
+  src/mame/alpha/shougi.cpp                     Copyright Jarek Burczynski, Tomasz Slanina
+  src/mame/meadows/lazercmd.cpp                 Copyright Juergen Buchmueller
   src/mame/taito/taito_b.cpp                    Copyright Jarek Burczynski
   src/mame/taito/rastan.cpp                     Copyright Jarek Burczynski
   src/mame/taito/opwolf.cpp                     Copyright David Graves, Jarek Burczynski, Stephane Humbert

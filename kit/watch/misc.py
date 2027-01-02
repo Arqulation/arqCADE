@@ -84,6 +84,61 @@ BOARDS = {
 		"size": "320x240", "watch": [("work RAM", 0x10000), ("front", 0x1000), ("back", 0x1000), ("objects", 0x800), ("colors", 0x600)],
 		"places": [0x120000, ":fgvideoram", ":bgvideoram", 0x160000, 0x140000],
 	},
+	"mugsmash": {
+		"size": "320x240", "watch": [("work RAM", 0x10000), ("front", 0x1000), ("back", 0x1000), ("objects", 0x4000), ("colors", 0x600)],
+		"places": [0x1C0000, 0x80000, 0x82000, 0x200000, 0x100000],
+	},
+	"bloodbrom": {
+		"size": "256x224",
+		"watch": [("work RAM and maps", 0x10000), ("front", 0x800), ("objects", 0x800), ("colors", 0x800), ("sound RAM", 0x800), ("more of it", 0x800)],
+		"places": [0x80000, 0x18D000, 0x101000, 0x100000, ":audiocpu@C000", ":audiocpu@D000"],
+	},
+	"shougi": {
+		"size": "256x256", "watch": [("work RAM", 0x400), ("shared RAM", 0x400), ("picture", 0x8000)], "places": [0x4000, ":sharedram", ":videoram"],
+	},
+	"lazercmd": {
+		"size": "256x230", "sizes": {"medlanes": "256x240"}, "watch": [("work RAM and map", 0x300)], "places": [0x1C00],
+	},
+	"tiamc1": {
+		"size": "256x256", "watch": [("work RAM", 0x2000)], "places": [0xE000], "machines": {"kot": [(0xC000, 0x1000)]},
+	},
+	"alinvade": {
+		"size": "128x128", "watch": [("work RAM", 0x200), ("picture", 0x800), ("more RAM", 0x200)], "places": [0x0000, 0x0400, 0x0C00],
+	},
+	"efg8080": {
+		"size": "256x224", "watch": [("work RAM", 0x100), ("characters", 0x400)], "places": [0xFF00, 0xE000],
+	},
+	"flipjack": {
+		"size": "256x192", "watch": [("work RAM", 0x2000), ("more RAM", 0x800), ("looks", 0x2000), ("codes", 0x2000), ("bits", 0x2000), ("sound RAM", 0x800)],
+		"places": [0x4000, 0x6000, ":cram", ":vram", ":fb_ram", ":audiocpu@2000"],
+	},
+	"tattack": {
+		"size": "200x232", "watch": [("work RAM", 0x400), ("letters", 0x400), ("looks", 0x400)], "places": [":ram", ":videoram", ":colorram"],
+	},
+	"kontest": {
+		"size": "256x224", "watch": [("work RAM and letters", 0x2000)], "places": [":ram"],
+	},
+	"laserbat": {
+		"size": "736x247", "watch": [("work RAM", 0x400), ("map", 0x400), ("sweeps", 0x200)], "places": [0x1C00, ":#m_bg_ram", ":#m_eff_ram"],
+	},
+	"cchasm": {
+		"size": "640x480", "watch": [("work RAM", 0x5000), ("sound RAM", 0x400), ("more sound RAM", 0x400)],
+		"places": [":ram", ":audiocpu@4000", ":audiocpu@5000"],
+	},
+	"cyclwarr": {
+		"size": "320x240",
+		"watch": [("master's RAM", 0x10000), ("slave's RAM", 0x10000), ("objects", 0x4000), ("sound RAM", 0x1FF0), ("maps 2 and 3", 0x10000), ("maps 0 and 1", 0x10000),
+			("colors", 0x4000)],
+		"places": [0, ":sub@0000", ":spriteram", ":audiocpu@E000", ":cw_videoram1", ":cw_videoram0", ":palette"],
+	},
+	"apache3": {
+		"size": "320x240", "watch": [("work RAM", 0x4000), ("shared RAM", 0x4000), ("objects", 0x4000), ("sound RAM", 0x1FF0), ("letters", 0x2000)],
+		"places": [0, ":sharedram", ":spriteram", ":audiocpu@0000", ":videoram"],
+	},
+	"roundup5": {
+		"size": "320x240", "watch": [("work RAM", 0x8000), ("shared RAM", 0x4000), ("objects", 0x4000), ("sound RAM", 0x1FF0), ("letters", 0x4000)],
+		"places": [0, ":sharedram", ":spriteram", ":audiocpu@E000", ":videoram"],
+	},
 	"amspdwy": {
 		"size": "256x224", "watch": [("work RAM", 0x800), ("map", 0x400), ("colors", 0x400), ("objects", 0x100)], "places": [0xE000, 0x9000, 0x9800, 0xC000],
 	},

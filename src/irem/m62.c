@@ -12,6 +12,7 @@
 #include "m62.h"
 #include "../tiles.h"
 #include "m52sound.h"
+#include "m62blit.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +20,7 @@
 enum { LINES = 284, BLANK = 256, HEIGHT = 256, WIDEST = 384 };
 enum { WORK = 0x1000, MAP = 0x2000, TEXT = 0x1000, SPRITES = 0x200 };
 enum { SPRITE_COLORS = 512, TEXT_COLORS = 768, COLORS = 1024 };  // where they begin; the map's are the first
-enum Kind { KUNGFUM, BATTROAD, LDRUN, LDRUN2, LDRUN3, LDRUN4, LOTLOT, KIDNIKI, SPELUNKR, SPELUNK2, YOUJYUDN, HORIZON };
+enum Kind { KUNGFUM, BATTROAD, LDRUN, LDRUN2, LDRUN3, LDRUN4, LOTLOT, KIDNIKI, SPELUNKR, SPELUNK2, YOUJYUDN, HORIZON, BKUNGFU };
 enum Port { SYSTEM, PLAYER1, PLAYER2, SWITCHES1, SWITCHES2, PORTS };
 enum { FLIP = 1 };
 
@@ -44,6 +45,7 @@ static const struct Machine {
 	{ "spelunk2", SPELUNK2, false, 16, false, 0xA000, 0xC800, 0x9000, 0x1000 },
 	{ "youjyudn", YOUJYUDN, true, 8, false, 0xD000, 0xC800, 0x8000, 0x4000 },
 	{ "horizon", HORIZON, true, 8, false, 0xD000, 0, 0, 0 },
+	{ "bkungfu", BKUNGFU, true, 13, false, 0xC800, 0, 0, 0 },  // (the map is a microcontroller's, and this the RAM by which it is told)
 };
 
 static struct {
@@ -59,10 +61,11 @@ static struct {
 	uint8_t late;
 	uint8_t spare[2];
 } board;
+static struct Blit blit;             // bkungfu's map, and who writes it
 static struct {
 	const struct Machine* machine;
 	const uint32_t* port[PORTS];
-	const uint8_t *program, *heights;
+	const uint8_t *program, *heights, *texts;
 	uint32_t programSize;
 	struct ArcTiles tiles, bodies, letters;
 	uint32_t dots;                   // a second: a tick is one
@@ -109,6 +112,11 @@ static struct ArcCell mapCell(unsigned column, unsigned row) {
 		bool const before = row < 6 || (other & 31) >> 1 >= hw.machine->front;  // (whole tiles, with their dot 0)
 		return (struct ArcCell) { board.map[place] | (other & 0xC0) << 2, layer.before && !before ? nobody : hw.all[other & 31], other & 0x20, false };
 	}
+	if (is(BKUNGFU)) {
+		const uint8_t* const at = blit.map + (row * 256 + column) * 2;
+		bool const before = row < 6 || (at[1] & 31) >> 1 >= hw.machine->front;
+		return (struct ArcCell) { at[0] | (at[1] & 0xE0u) << 3 | (unsigned) board.tileBank << 11, layer.before && !before ? nobody : hw.all[at[1] & 31], false, false };
+	}
 	const uint8_t* const at = board.map + (place * 2 & (MAP - 1));
 	unsigned const other = at[1];
 	unsigned color = other & 31, more = (other & 0xC0) << 2;
@@ -152,11 +160,12 @@ static struct ArcCell lotlotCell(unsigned column, unsigned row) {
 static void drawMap(struct ArcCanvas* c, bool turned, bool before) {
 	layer.before = before;
 	unsigned const rows = is(SPELUNKR) || is(SPELUNK2) ? 64 : is(YOUJYUDN) ? 16 : 32;
-	if (is(HORIZON) || is(KUNGFUM)) {  // (rows that scroll each by itself; or all but the first six)
+	if (is(HORIZON) || is(KUNGFUM) || is(BKUNGFU)) {  // (rows that scroll each by itself; or all but the first six)
+		unsigned const columns = is(BKUNGFU) ? 256 : 64;
 		for (unsigned row = 0; row < 32; row++) {
-			unsigned const across = is(KUNGFUM) ? row < 6 ? 0 : board.across : board.text[row * 2] | (unsigned) board.text[row * 2 + 1] << 8;
+			unsigned const across = !is(HORIZON) ? row < 6 ? 0 : board.across : board.text[row * 2] | (unsigned) board.text[row * 2 + 1] << 8;
 			c->top = turned ? HEIGHT - 8 - (int) row * 8 : (int) row * 8, c->bottom = c->top + 8;
-			arcMap(c, &hw.tiles, 64, 32, (across + hw.left) & 511, 0, turned, turned, mapCell);
+			arcMap(c, &hw.tiles, columns, 32, (across + hw.left) & (columns * 8 - 1), 0, turned, turned, mapCell);
 		}
 		c->top = 0, c->bottom = HEIGHT;
 		return;
@@ -266,6 +275,9 @@ static void bankTo(unsigned bank) {
 }
 
 static uint8_t readOther(uint16_t address) {
+	if (is(BKUNGFU)) {
+		return address >= 0xC800 && address <= 0xCFFF ? blitRead(&blit, address, (int64_t) arcTicks(&board.clock, arcZ80Now()), hw.dots) : 0;
+	}
 	return is(LDRUN3) ? address == 0xC800 ? 5 : address == 0xCC00 || address == 0xCFFF ? 7 : 0 : 0;  // (a PAL that the program asks now and then)
 }
 
@@ -284,6 +296,11 @@ static void writeOther(uint16_t address, uint8_t data) {
 			low(&board.across, data);
 		} else if (address == 0xB000) {
 			high(&board.across, data);
+		}
+		break;
+	case BKUNGFU:
+		if (address >= 0xC800 && address <= 0xCFFF) {
+			blitWrite(&blit, hw.texts, address, data, (int64_t) arcTicks(&board.clock, arcZ80Now()), hw.dots);
 		}
 		break;
 	case LDRUN4:
@@ -387,6 +404,13 @@ static void portOut(uint16_t port, uint8_t data) {
 		case 0x83: high(&board.textDown, data); break;
 		case 0x84: board.tileBank = data & 1; break;
 		case 0x85: bankTo(data & 15); break;
+		}
+		break;
+	case BKUNGFU:
+		switch (port) {
+		case 0x80: low(&board.across, data); break;
+		case 0x81: high(&board.across, data); break;
+		case 0x83: board.tileBank = data & 1; break;
 		}
 		break;
 	case YOUJYUDN:
@@ -534,6 +558,7 @@ static void stateLoaded(void) {
 	board.clock.rest %= board.clock.base;
 	arcZ80Loaded(&board.cpu);
 	board.across &= 0xFFFF, board.down &= 0xFFFF, board.textDown &= 0xFFFF;
+	blit.start = blit.drawn >= 0x10000 || blit.start > hw.dots || blit.start < -(int64_t) hw.dots ? BLIT_IDLE : blit.start;
 	board.bank[0] &= 15, board.bank[1] &= 3, board.tileBank &= 1, board.colorBank &= 3, board.late &= 1;
 	bankSet();
 }
@@ -545,20 +570,20 @@ static void unload(void) {
 
 static bool load(char* problem, size_t size) {
 	static const char* const tags[PORTS] = { "SYSTEM", "P1", "P2", "DSW1", "DSW2" };
-	const struct ArcMemory *const program = arcMemory("maincpu"), *const heights = arcMemory("spr_height_prom");
+	const struct ArcMemory *const program = arcMemory("maincpu"), *const heights = arcMemory("spr_height_prom"), *const texts = arcMemory("blitterdat");
 	memset(&hw, 0, sizeof(hw));
 	for (unsigned i = 0; i < sizeof(machines) / sizeof(machines[0]); i++) {
 		hw.machine = strcmp(arcGame.set->machine, machines[i].name) ? hw.machine : &machines[i];
 	}
 	hw.dots = hw.machine && hw.machine->narrow ? 18432000 / 3 : 24000000 / 3;
-	if (!hw.machine || !program || program->size < 0xC000 || !heights || heights->size < 32 || !colorsLoad() || !tilesLoad()
+	if (!hw.machine || !program || program->size < 0xC000 || !heights || heights->size < 32 || (is(BKUNGFU) && (!texts || texts->size < 0x10000)) || !colorsLoad() || !tilesLoad()
 			|| !m52SoundLoad(M52SOUND_M62, arcMemory("irem_audio:iremsound"), hw.dots)) {
 		unload();
 		snprintf(problem, size, "arqCADE has no board for this set (%s) yet", arcGame.set->machine);
 		return false;
 	}
 	const struct Machine* const m = hw.machine;
-	hw.program = program->data, hw.programSize = program->size, hw.heights = heights->data;
+	hw.program = program->data, hw.programSize = program->size, hw.heights = heights->data, hw.texts = texts ? texts->data : NULL;
 	hw.line = m->narrow ? 384 : 512, hw.left = m->narrow ? 128 : 64;
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(tags[i]);
@@ -566,14 +591,18 @@ static bool load(char* problem, size_t size) {
 
 	memset(&bus, 0, sizeof(bus));
 	bus.readOther = readOther, bus.writeOther = writeOther, bus.in = portIn, bus.out = portOut, bus.acknowledge = taken;
-	arcZ80Map(&bus, 0x0000, is(LDRUN3) || is(HORIZON) ? 0xBFFF : 0x7FFF, hw.program, NULL);
-	arcZ80Map(&bus, m->map, (uint16_t) (m->map + (is(SPELUNKR) || is(SPELUNK2) ? 0x1FFF : is(YOUJYUDN) ? 0x7FF : 0xFFF)), board.map, board.map);
+	arcZ80Map(&bus, 0x0000, is(LDRUN3) || is(HORIZON) || is(BKUNGFU) ? 0xBFFF : 0x7FFF, hw.program, NULL);
+	if (is(BKUNGFU)) {
+		arcZ80Map(&bus, 0xC000, 0xC1FF, board.sprites, board.sprites);
+	} else {
+		arcZ80Map(&bus, m->map, (uint16_t) (m->map + (is(SPELUNKR) || is(SPELUNK2) ? 0x1FFF : is(YOUJYUDN) ? 0x7FF : 0xFFF)), board.map, board.map);
+		arcZ80Map(&bus, 0xC000, is(HORIZON) ? 0xC1FF : 0xC0FF, is(HORIZON) ? board.sprites : NULL, board.sprites);
+	}
 	if (m->text) {
 		arcZ80Map(&bus, m->text, (uint16_t) (m->text + (m->text == 0xC800 ? 0x7FF : 0xFFF)), board.text, board.text);
 	} else if (is(HORIZON)) {
 		arcZ80Map(&bus, 0xC800, 0xC8FF, board.text, board.text);
 	}
-	arcZ80Map(&bus, 0xC000, is(HORIZON) ? 0xC1FF : 0xC0FF, is(HORIZON) ? board.sprites : NULL, board.sprites);
 	arcZ80Map(&bus, 0xE000, 0xEFFF, board.work, board.work);
 	bankSet();
 
@@ -581,11 +610,14 @@ static bool load(char* problem, size_t size) {
 	arcOutput.frameRate = (double) hw.dots / (hw.line * LINES);
 	arcOutput.aspect = 4.0 / 3.0;
 	arcWork = arcWatched[0] = (struct ArcWork) { board.work, WORK, 0xE000 };
-	arcWatched[1] = (struct ArcWork) { board.map, MAP, m->map };
+	arcWatched[1] = (struct ArcWork) { is(BKUNGFU) ? blit.map : board.map, MAP, m->map };
 	arcWatched[2] = (struct ArcWork) { board.text, TEXT, m->text };
 	arcWatched[3] = (struct ArcWork) { board.sprites, SPRITES, 0xC000 };
 	arcWatched[4] = (struct ArcWork) { (uint8_t*) &board.across, 4, 0 };
 	arcWatched[5] = (struct ArcWork) { (uint8_t*) &board.down, 4, 0 };
+	if (is(BKUNGFU)) {
+		arcStatePart(&blit, sizeof(blit), NULL);
+	}
 	arcStatePart(&board, sizeof(board), stateLoaded);
 	return true;
 }
@@ -596,6 +628,7 @@ static void power(void) {
 	memset(&board, 0, sizeof(board));
 	clockSet();
 	arcZ80Power(&board.cpu);
+	blitPower(&blit);
 	board.cpu.vector = 0xFF, board.cpu.event = INT64_MAX;
 	board.late = arcMameLike;        // (MAME's screens start at a blank that nobody is told of)
 	m52SoundPower();
@@ -609,6 +642,8 @@ static void frame(void) {
 	board.cpu.irq |= !board.late;
 	board.late = 0;
 	arcZ80Run(&board.cpu, &bus, arcCycles(&board.clock, length));
+	blitTo(&blit, length, hw.dots);
+	blit.start -= blit.start == BLIT_IDLE ? 0 : (int64_t) length;
 	draw();
 	m52SoundFrame(length);
 	arcZ80Frame(&board.cpu, arcClockFrame(&board.clock, length));

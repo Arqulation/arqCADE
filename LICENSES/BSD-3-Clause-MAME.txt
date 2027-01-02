@@ -547,6 +547,9 @@ src/cpush3.h:
 src/cput11.c and src/cput11.h:
   src/devices/cpu/t11/t11.cpp                   Copyright Aaron Giles
   src/devices/cpu/t11/t11ops.hxx                Copyright Aaron Giles
+src/cpuxa.c and src/cpuxa.h:
+  src/devices/cpu/xa/xa.cpp                     Copyright David Haywood
+  src/devices/cpu/xa/xa_ops.cpp                 Copyright David Haywood
 src/cvsd.c:
   src/devices/sound/hc55516.cpp                 Copyright Aaron Giles, Jonathan Gevaryahu
 src/dataeast/actfancr.c:
@@ -1322,6 +1325,8 @@ src/mc3417.c and src/mc3417.h:
   src/devices/sound/hc55516.cpp                 Copyright Aaron Giles, Jonathan Gevaryahu
 src/mc68681.c and src/mc68681.h:
   src/devices/machine/mc68681.cpp               Copyright Mariusz Wojcieszek, R. Belmont, Joseph Zatarski
+src/misc/alinvade.c and src/misc/alinvade.h:
+  src/mame/misc/alinvade.cpp                    Copyright David Haywood, Mariusz Wojcieszek
 src/misc/amspdwy.c and src/misc/amspdwy.h:
   src/mame/misc/amspdwy.cpp                     Copyright Luca Elia
 src/misc/aquarium.c and src/misc/aquarium.h:
@@ -1339,8 +1344,12 @@ src/misc/beaminv.c and src/misc/beaminv.h:
   src/mame/misc/dorachan.cpp                    Copyright Tomasz Slanina
 src/misc/blackt96.c and src/misc/blackt96.h:
   src/mame/dgrm/blackt96.cpp                    Copyright David Haywood
+src/misc/bloodbrom.c and src/misc/bloodbrom.h:
+  src/mame/seibu/bloodbro_ms.cpp                Copyright 
 src/misc/carjmbre.c and src/misc/carjmbre.h:
   src/mame/omori/carjmbre.cpp                   Copyright hap
+src/misc/cchasm.c and src/misc/cchasm.h:
+  src/mame/cinematronics/cchasm.cpp             Copyright Mathis Rosenhauer
 src/misc/cvs.c and src/misc/cvs.h:
   src/mame/misc/cvs.cpp                         Copyright Mike Coates, Couriersud
 src/misc/dday.c and src/misc/dday.h:
@@ -1359,6 +1368,8 @@ src/misc/edevices.c and src/misc/edevices.h:
   src/mame/edevices/mwarr.cpp                   Copyright Pierpaolo Prazzoli
 src/misc/efdt.c and src/misc/efdt.h:
   src/mame/misc/efdt.cpp                        Copyright ElSemi, Roberto Fresca
+src/misc/efg8080.c and src/misc/efg8080.h:
+  src/mame/misc/efg8080.cpp                     Copyright hap
 src/misc/epos.c and src/misc/epos.h:
   src/mame/misc/epos.cpp                        Copyright Zsolt Vasvari
 src/misc/esd16.c and src/misc/esd16.h:
@@ -1369,6 +1380,8 @@ src/misc/fantland.c and src/misc/fantland.h:
   src/mame/edevices/fantland.cpp                Copyright Luca Elia
 src/misc/fenraya.c and src/misc/fenraya.h:
   src/mame/misc/4enraya.cpp                     Copyright Tomasz Slanina, Roberto Fresca
+src/misc/flipjack.c and src/misc/flipjack.h:
+  src/mame/misc/flipjack.cpp                    Copyright Angelo Salese, hap, AJR
 src/misc/flower.c and src/misc/flower.h:
   src/mame/misc/flower.cpp                      Copyright Angelo Salese
   src/mame/misc/flower_a.cpp                    Copyright Angelo Salese
@@ -1401,8 +1414,14 @@ src/misc/indervid.c and src/misc/indervid.h:
 src/misc/kickgoal.c and src/misc/kickgoal.h:
   src/mame/tch/kickgoal.cpp                     Copyright David Haywood
   src/mame/tch/topdrive.cpp                     Copyright David Haywood
+src/misc/kontest.c and src/misc/kontest.h:
+  src/mame/konami/kontest.cpp                   Copyright Angelo Salese
 src/misc/ladyfrog.c and src/misc/ladyfrog.h:
   src/mame/misc/ladyfrog.cpp                    Copyright Tomasz Slanina
+src/misc/laserbat.c and src/misc/laserbat.h:
+  src/mame/zaccaria/laserbat.cpp                Copyright Vas Crabb
+  src/mame/zaccaria/zaccaria_a.cpp              Copyright Vas Crabb
+  src/devices/sound/tms3615.cpp                 Copyright Juergen Buchmueller
 src/misc/littlerb.c and src/misc/littlerb.h:
   src/mame/tch/littlerb.cpp                     Copyright Pierpaolo Prazzoli, David Haywood
 src/misc/lockon.c and src/misc/lockon.h:
@@ -1423,6 +1442,8 @@ src/misc/mosaic.c and src/misc/mosaic.h:
   src/mame/misc/mosaic.cpp                      Copyright Nicola Salmoria
 src/misc/mrflea.c and src/misc/mrflea.h:
   src/mame/pacific/mrflea.cpp                   Copyright Phil Stroffolino
+src/misc/mugsmash.c and src/misc/mugsmash.h:
+  src/mame/edevices/mugsmash.cpp                Copyright David Haywood
 src/misc/musclem.c and src/misc/musclem.h:
   src/mame/misc/musclem.cpp                     Copyright Phil Bennett
 src/misc/news.c and src/misc/news.h:
@@ -1459,13 +1480,24 @@ src/misc/sstrangr.c and src/misc/sstrangr.h:
   src/mame/yachiyo/sstrangr.cpp                 Copyright Zsolt Vasvari
 src/misc/stuntair.c and src/misc/stuntair.h:
   src/mame/misc/stuntair.cpp                    Copyright David Haywood
+src/misc/tatsumi.c and src/misc/tatsumi.h:
+  src/mame/tatsumi/cyclwarr.cpp                 Copyright Bryan McPhail, Angelo Salese
+  src/mame/tatsumi/apache3.cpp                  Copyright Bryan McPhail, Angelo Salese
+  src/mame/tatsumi/roundup5.cpp                 Copyright Bryan McPhail, Angelo Salese
+  src/mame/tatsumi/tatsumi.cpp                  Copyright Bryan McPhail, Angelo Salese
+src/misc/tattack.c and src/misc/tattack.h:
+  src/mame/misc/tattack.cpp                     Copyright Tomasz Slanina, Angelo Salese
 src/misc/taxidriv.c and src/misc/taxidriv.h:
   src/mame/misc/taxidriv.cpp                    Copyright Nicola Salmoria
 src/misc/thief.c and src/misc/thief.h:
   src/mame/pacific/thief.cpp                    Copyright Victor Trucco, Mike Balfour, Phil Stroffolino
   src/devices/video/tms9927.cpp                 Copyright Aaron Giles
+src/misc/tiamc1.c and src/misc/tiamc1.h:
+  src/mame/ussr/tiamc1.cpp                      Copyright Eugene Sandulenko
 src/misc/timelimt.c and src/misc/timelimt.h:
   src/mame/misc/timelimt.cpp                    Copyright Ernesto Corvi
+src/misc/tzbx15.c and src/misc/tzbx15.h:
+  src/mame/tatsumi/tzbx15_sprites.cpp           Copyright Bryan McPhail, Angelo Salese
 src/misc/usgames.c and src/misc/usgames.h:
   src/mame/misc/usgames.cpp                     Copyright David Haywood, Nicola Salmoria
 src/misc/vampire.c and src/misc/vampire.h:
@@ -1555,6 +1587,10 @@ src/pgm/igs027sim.c and src/pgm/igs027sim.h:
 src/pgm/igs036.c and src/pgm/igs036.h:
   src/mame/igs/igs036crypt.cpp                  Copyright Andreas Naive, David Haywood
   src/devices/machine/atmel_arm_aic.cpp         Copyright David Haywood, MetalliC
+src/pgm/igsfear.c and src/pgm/igsfear.h:
+  src/mame/igs/igs_fear.cpp                     Copyright David Haywood, XingXing
+  src/mame/igs/igs027a.cpp                      Copyright XingXing, Vas Crabb
+  src/mame/igs/xamcu.cpp                        Copyright XingXing, Vas Crabb
 src/pgm/iqblock.c and src/pgm/iqblock.h:
   src/mame/igs/iqblock.cpp                      Copyright Nicola Salmoria, Ernesto Corvi
 src/pgm/k9f1g08.c and src/pgm/k9f1g08.h:
@@ -2259,6 +2295,19 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/gaelco/xorworld.cpp                  Copyright Manuel Abadia
   src/mame/gaelco/xorworld_ms.cpp               Copyright 
   src/mame/gaelco/mastboyo.cpp                  Copyright David Haywood
+  src/mame/edevices/mugsmash.cpp                Copyright David Haywood
+  src/mame/seibu/bloodbro_ms.cpp                Copyright 
+  src/mame/ussr/tiamc1.cpp                      Copyright Eugene Sandulenko
+  src/mame/misc/alinvade.cpp                    Copyright David Haywood, Mariusz Wojcieszek
+  src/mame/misc/flipjack.cpp                    Copyright Angelo Salese, hap, AJR
+  src/mame/misc/tattack.cpp                     Copyright Tomasz Slanina, Angelo Salese
+  src/mame/konami/kontest.cpp                   Copyright Angelo Salese
+  src/mame/zaccaria/laserbat.cpp                Copyright Vas Crabb
+  src/mame/cinematronics/cchasm.cpp             Copyright Mathis Rosenhauer
+  src/mame/tatsumi/cyclwarr.cpp                 Copyright Bryan McPhail, Angelo Salese
+  src/mame/tatsumi/apache3.cpp                  Copyright Bryan McPhail, Angelo Salese
+  src/mame/tatsumi/roundup5.cpp                 Copyright Bryan McPhail, Angelo Salese
+  src/mame/misc/efg8080.cpp                     Copyright hap
   src/mame/atlus/cave.cpp                       Copyright Luca Elia
   src/mame/igs/pgm.cpp                          Copyright David Haywood, ElSemi
   src/mame/igs/igs011.cpp                       Copyright Luca Elia, Olivier Galibert
@@ -2266,6 +2315,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/igs/iqblock.cpp                      Copyright Nicola Salmoria, Ernesto Corvi
   src/mame/cave/cv1k.cpp                        Copyright David Haywood, Luca Elia, MetalliC
   src/mame/igs/pgm2.cpp                         Copyright David Haywood, Xing Xing, Andreas Naive
+  src/mame/igs/igs_fear.cpp                     Copyright David Haywood, XingXing
   src/mame/atlus/ohmygod.cpp                    Copyright Nicola Salmoria
   src/mame/atlus/patapata.cpp                   Copyright David Haywood
   src/mame/metro/metro.cpp                      Copyright Luca Elia, David Haywood
@@ -2322,6 +2372,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/taito/gunbustr.cpp                   Copyright Bryan McPhail, David Graves
   src/mame/taito/groundfx.cpp                   Copyright Bryan McPhail, David Graves
   src/mame/taito/undrfire.cpp                   Copyright Bryan McPhail, David Graves
+  src/mame/taito/galastrm.cpp                   Copyright Hau
   src/mame/taito/arkanoid.cpp                   Copyright Brad Oliver, Stephane Humbert
   src/mame/taito/flstory.cpp                    Copyright Nicola Salmoria
   src/mame/taito/nycaptor.cpp                   Copyright Tomasz Slanina
@@ -2475,6 +2526,9 @@ src/taito/f3.c:
 src/taito/flstory.c:
   src/mame/taito/flstory.cpp                    Copyright Nicola Salmoria
   src/mame/taito/nycaptor.cpp                   Copyright Tomasz Slanina
+src/taito/galastrm.c:
+  src/mame/taito/galastrm.cpp                   Copyright Hau
+  src/devices/video/poly.h                      Copyright Ville Linde, Aaron Giles
 src/taito/gladiatr.c:
   src/mame/taito/gladiatr.cpp                   Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria, Vas Crabb
   src/mame/taito/gladiatr_v.cpp                 Copyright Victor Trucco, Steve Ellenoff, Phil Stroffolino, Tatsuyuki Satoh, Tomasz Slanina, Nicola Salmoria
