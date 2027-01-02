@@ -182,6 +182,9 @@ src/classic/circus.c:
   src/mame/exidy/circus_v.cpp                   Copyright Mike Coates
 src/classic/cloak.c:
   src/mame/atari/cloak.cpp                      Copyright Dan Boris, Mirko Buffoni
+src/classic/cosmic.c:
+  src/mame/universal/cosmic.cpp                 Copyright Nicola Salmoria, Lee Taylor
+  src/mame/universal/cosmic_v.cpp               Copyright Nicola Salmoria, Lee Taylor
 src/classic/cus4x.c:
   src/mame/namco/namco_cus4xtmap.cpp            Copyright Manuel Abadia, Nicola Salmoria
 src/classic/dkong.c:
@@ -1922,6 +1925,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/namco/funcube.cpp                    Copyright Luca Elia, David Haywood
   src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
   src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
+  src/mame/universal/cosmic.cpp                 Copyright Nicola Salmoria, Lee Taylor
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
