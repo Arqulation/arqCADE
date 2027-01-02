@@ -41,8 +41,8 @@ static struct {
 } hw;
 static struct Arc68kBus dacBus;
 static struct ArcStream samples;
-static uint16_t dots[2][WIDTH * HEIGHT];       // a monitor's own
-static uint16_t letterPens[8][16];
+static uint16_t dots[WIDTH * HEIGHT];          // a monitor's objects
+static uint16_t letterPens[2][8][16];          // for each monitor
 static const uint16_t* seen;                   // the memory of the monitor that is drawn
 
 // --- The sound board's 68000 ---
@@ -251,14 +251,14 @@ static void line(int line) {                   // beside the letters there are v
 	}
 }
 
-static unsigned banked;
+static unsigned screen, banked;
 static struct ArcCell tile(unsigned column, unsigned row) {
 	uint16_t const data = seen[MAP + row * COLUMNS + column];
-	return (struct ArcCell) { data & 0x1FFF, atariPens + (banked << 8 | (data >> 11 & 0x0F) << 4), data >> 15, false };
+	return (struct ArcCell) { data & 0x1FFF, atariPens + screen * COLORS + (banked << 8 | (data >> 11 & 0x0F) << 4), data >> 15, false };
 }
 static struct ArcCell letter(unsigned column, unsigned row) {
 	uint16_t const data = seen[TEXT + row * COLUMNS + column];
-	return (struct ArcCell) { data & 0xFFF, letterPens[data >> 12 & 7], data >> 15, false };
+	return (struct ArcCell) { data & 0xFFF, letterPens[screen][data >> 12 & 7], data >> 15, false };
 }
 
 static const struct AtariMoWiring objectsWiring = {
@@ -269,23 +269,21 @@ static const struct AtariMoWiring objectsWiring = {
 
 static void draw(struct ArcCanvas* c, struct ArcCanvas* o) {
 	for (unsigned n = 0; n <= hw.isPair; n++) {
-		struct ArcCanvas one = { dots[0], WIDTH, HEIGHT, 0, c->top, WIDTH, c->bottom }, objects = one;
-		objects.dots = dots[1];
+		struct ArcCanvas one = { c->dots + n * WIDTH, c->width, HEIGHT, 0, c->top, WIDTH, c->bottom };  // (its half of the picture)
+		struct ArcCanvas objects = { dots, WIDTH, HEIGHT, 0, c->top, WIDTH, c->bottom };
 		(void) o;
-		seen = memory(n), banked = board.bank[n];
+		screen = n, seen = memory(n), banked = board.bank[n];
 		struct AtariMoView const view = { .list = seen + LIST, .bands = &board.first[n], .x = hw.isPair ? 4 : 5 };
 		atariMoDraw(&hw.objects, &view, &objects);
 		arcMap(&one, &hw.tiles, COLUMNS, ROWS, board.x[n], board.y[n], false, false, tile);
-		for (int i = c->top * WIDTH; i < c->bottom * WIDTH; i++) {
-			one.dots[i] = objects.dots[i] != ATARI_NO_OBJECT ? objects.dots[i] & ATARI_COLOR : one.dots[i];
-		}
-		arcMap(&one, &hw.letters, COLUMNS, TEXT_ROWS, 0, 0, false, false, letter);
 		for (int y = c->top; y < c->bottom; y++) {
-			uint16_t* const to = c->dots + y * c->width + n * WIDTH;
+			uint16_t* restrict const to = one.dots + y * one.width;
+			const uint16_t* restrict const over = dots + y * WIDTH;
 			for (unsigned x = 0; x < WIDTH; x++) {
-				to[x] = (uint16_t) (one.dots[(unsigned) y * WIDTH + x] + n * COLORS);
+				to[x] = over[x] != ATARI_NO_OBJECT ? (uint16_t) ((over[x] & ATARI_COLOR) + n * COLORS) : to[x];
 			}
 		}
+		arcMap(&one, &hw.letters, COLUMNS, TEXT_ROWS, 0, 0, false, false, letter);
 	}
 }
 
@@ -345,7 +343,8 @@ static bool load(void) {
 	}
 	atariMoLoad(&hw.objects, &objectsWiring, &hw.sprites);
 	for (unsigned i = 0; i < 0x80; i++) {
-		letterPens[i / 16][i % 16] = i % 16 ? (uint16_t) (LETTERS + i) : ARC_CLEAR;
+		letterPens[0][i / 16][i % 16] = i % 16 ? (uint16_t) (LETTERS + i) : ARC_CLEAR;
+		letterPens[1][i / 16][i % 16] = i % 16 ? (uint16_t) (COLORS + LETTERS + i) : ARC_CLEAR;
 	}
 	hw.in[0] = arcPort("IN0"), hw.in[1] = arcPort("IN1"), hw.in[2] = arcPort("IN2");
 

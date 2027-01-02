@@ -265,7 +265,16 @@ static void show(int top, int bottom) {
 		}
 		return;
 	}
-	for (int i = top * canvas.width; i < bottom * canvas.width; i++) {
+	int i = top * canvas.width;
+	for (; i + 4 <= bottom * canvas.width; i += 4) {       // (four numbers in one read)
+		uint64_t four;
+		memcpy(&four, canvas.dots + i, sizeof(four));
+		four &= (ATARI_COLORS - 1) * UINT64_C(0x0001000100010001);
+		uint32_t* const to = arcPicture + i;
+		unsigned const last = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ ? 0 : 3;
+		to[last] = colors[four & 0xFFFF], to[last ^ 1] = colors[four >> 16 & 0xFFFF], to[last ^ 2] = colors[four >> 32 & 0xFFFF], to[last ^ 3] = colors[four >> 48];
+	}
+	for (; i < bottom * canvas.width; i++) {
 		arcPicture[i] = colors[canvas.dots[i] & (ATARI_COLORS - 1)];
 	}
 }
