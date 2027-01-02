@@ -221,7 +221,7 @@ static void volumeMoves(int64_t at) {
 }
 
 static void levelSet(void) {
-	int16_t const level = (int16_t) (board.level * board.volume * (INT16_MAX / 255.0));
+	int16_t const level = (int16_t) ((board.level / 128.0 - 1) * board.volume * INT16_MAX);  // (this one goes below the middle too)
 	arcDacLevels(&board.dac, level, level);
 }
 
