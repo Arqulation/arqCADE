@@ -308,6 +308,13 @@ src/classic/klax.c:
   src/mame/atari/klax.cpp                       Copyright Aaron Giles
 src/classic/konamifilter.c:
   src/mame/galaxian/galaxian.cpp                Copyright Aaron Giles, Couriersud, Stephane Humbert, Robbbert
+src/classic/leland.c:
+  src/mame/cinematronics/leland.cpp             Copyright Aaron Giles, Paul Leaman
+  src/mame/cinematronics/leland_m.cpp           Copyright Aaron Giles, Paul Leaman
+  src/mame/cinematronics/leland_v.cpp           Copyright Aaron Giles
+  src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
+src/classic/lelandsound.c:
+  src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
 src/classic/mappy.c:
   src/mame/namco/mappy.cpp                      Copyright Nicola Salmoria
   src/mame/namco/mappy_v.cpp                    Copyright Nicola Salmoria
@@ -543,8 +550,13 @@ src/cpu6805.c and src/cpu6805.h:
   src/devices/cpu/m6805/m6805.cpp               Copyright Aaron Giles, Vas Crabb
   src/devices/cpu/m6805/m68705.cpp              Copyright Vas Crabb
   src/devices/cpu/m6805/6805ops.hxx             Copyright Aaron Giles, Vas Crabb
+src/cpu80186.c:
+  src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8080.c:
   src/devices/cpu/i8085/i8085.cpp               Copyright Juergen Buchmueller, Roberto Fresca, Grull Osgo
+src/cpu8086.inc:
+  src/devices/cpu/i86/i86.cpp                   Copyright Carl
+  src/devices/cpu/i86/i186.cpp                  Copyright Carl
 src/cpu8088.c:
   src/devices/cpu/i86/i86.cpp                   Copyright Carl
 src/cpuarm2.c and src/cpuarm2.h:
@@ -1926,6 +1938,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/nintendo/n8080.cpp                   Copyright Pierpaolo Prazzoli
   src/mame/cinematronics/cinemat.cpp            Copyright Aaron Giles
   src/mame/universal/cosmic.cpp                 Copyright Nicola Salmoria, Lee Taylor
+  src/mame/cinematronics/leland.cpp             Copyright Aaron Giles, Paul Leaman
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail

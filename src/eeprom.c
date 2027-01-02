@@ -13,7 +13,7 @@ static const struct {
 	uint8_t head;        // bits of an instruction up to its last one of address
 	uint8_t cells;       // bits of address that count
 	uint8_t data;        // bits of a cell
-} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 }, { 2 + 9, 8, 8 }, { 2 + 9, 9, 8 }, { 2 + 8, 8, 16 } };
+} kinds[] = { { 2 + 7, 7, 8 }, { 2 + 6, 6, 16 }, { 2 + 9, 7, 8 }, { 2 + 9, 8, 8 }, { 2 + 9, 9, 8 }, { 2 + 8, 8, 16 }, { 2 + 8, 7, 16 } };
 _Static_assert(offsetof(struct Eeprom66, more) == offsetof(struct Eeprom, data) + 128, "a 93C66's data is in one piece");
 
 void eepromPower(struct Eeprom* e, enum EepromKind kind) {
@@ -145,7 +145,7 @@ void eepromLoaded(struct Eeprom* e) {
 	e->busy = e->busy < 0 || e->busy > 100000 ? 0 : e->busy;
 	e->bits &= 31, e->over &= 1;
 	e->outBits = e->outBits > 16 ? 16 : e->outBits;
-	e->kind = e->kind > EEPROM_66_WORDS ? EEPROM_BYTES : e->kind;
+	e->kind = e->kind > EEPROM_56_WORDS ? EEPROM_BYTES : e->kind;
 	e->address &= (uint16_t) ((1u << kinds[e->kind].cells) - 1);
 	e->line = e->line != 0;
 }
