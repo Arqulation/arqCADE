@@ -159,10 +159,10 @@ static void piaOut(unsigned port, uint8_t data, uint8_t drives) {
 	unsigned const control = port == PORT_B ? data & drives : driven();
 	uint8_t const wires = port == PORT_B ? piaPins(&board.pia, PORT_A) : data;
 	if (control & 0x02) {
-		psgTake(0, !(control & 0x01), wires);
+		psgTake(0, control & 0x01, wires);
 	}
 	if (control & 0x08) {
-		psgTake(1, !(control & 0x04), wires);
+		psgTake(1, control & 0x04, wires);
 	}
 }
 

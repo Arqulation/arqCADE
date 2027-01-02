@@ -100,7 +100,7 @@ static int64_t fmNow(void) {
 
 static void fmLook(int64_t now) {
 	bool const asks = ym2151Irq(&board.fm, now);
-	int64_t const next = ym2151Next(&board.fm);
+	int64_t const next = asks ? INT64_MAX : ym2151Next(&board.fm);  // (once it asks it does until a write to it)
 	board.v20.irq = board.z80.irq = asks;
 	board.z80.event = next, board.v20.event = next > INT64_MAX / 4 ? INT64_MAX : 2 * next;
 }

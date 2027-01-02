@@ -53,7 +53,7 @@ static uint8_t readOther(uint16_t at) {
 
 static void writeOther(uint16_t at, uint8_t data) {
 	if (at == 0x2000) {
-		arcDiscreteWrite(arcTicks(&board.clock, board.cpu.clock), NODE_01, (unsigned) (data ^ NOTES) << 2);
+		arcDiscreteWrite(arcTicks(&board.clock, board.cpu.clock), NODE_01, (uint8_t) ((data ^ NOTES) << 2));
 	} else if (at == 0xE400) {
 		board.quiet = data != LOUD;
 	} else if (at == 0xE800) {
@@ -125,7 +125,7 @@ static bool load(char* problem, size_t size) {
 	if (!arcDiscreteLoad(alinvadeCircuit, BASE_HERTZ, NULL, problem, size)) {
 		return false;
 	}
-	hw.sound = arcDiscreteOutput(0, RATE, 1.0);
+	hw.sound = arcDiscreteOutput(0, RATE, 1.4);
 	arcWork = arcWatched[0] = (struct ArcWork) { board.ram, sizeof(board.ram), 0x0000 };
 	arcWatched[1] = (struct ArcWork) { board.video, VIDEO, 0x0400 };
 	arcWatched[2] = (struct ArcWork) { board.more, sizeof(board.more), 0x0C00 };
