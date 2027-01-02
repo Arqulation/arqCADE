@@ -60,6 +60,7 @@ static struct {
 } hw;
 static struct Arc6809Bus gameBus, listerBus, voiceBus;
 static struct EsripBus ripBus;
+static struct EsripWait ripWait;
 static struct ArcStream heard, spoken;
 static struct Tms5220Wiring const words = { .kind = TI_5220 };
 
@@ -85,6 +86,11 @@ static uint8_t ripStatus(int64_t now) {
 	unsigned const row = rowOf(now * RIP_CYCLE);
 	return (uint8_t) ((row < HEIGHT) | (dark(now) || (board.late && row >= HEIGHT) ? 0 : 2) | draws(row) << 2 | (board.which ^ 1u) << 4 | (row & 1) << 5
 		| (board.listerSays & 0x80));
+}
+
+static int64_t ripSteady(int64_t now) {                    // the next edge of a line's picture, in its cycles
+	int64_t const ticks = now * RIP_CYCLE, at = ticks % LINE;
+	return (ticks - at + (at < DARK ? DARK : LINE) + RIP_CYCLE - 1) / RIP_CYCLE;
 }
 
 static void dotSet(unsigned line, uint32_t at, unsigned color, unsigned none, unsigned rank, unsigned light) {
@@ -126,11 +132,17 @@ static unsigned figureDraw(const struct Esrip* e) {
 static void lineShow(unsigned row) {                       // the one before this row is through
 	unsigned const line = row & 1;
 	if (!arcPictureSkipped) {
+		static uint8_t of[COLORS];                         // the palette that the pens are made of
+		static uint32_t pens[256];
 		uint32_t* const to = arcPicture + (row - 1) * WIDTH;
-		for (unsigned x = 0; x < WIDTH; x++) {
-			const uint8_t* const color = board.palette + board.colorsOf[line][x];
-			unsigned const light = board.lightOf[line][x];
-			to[x] = (color[0] & 15) * light << 16 | (color[0x100] & 15) * light << 8 | (color[0x200] & 15) * light;
+		if (memcmp(of, board.palette, COLORS)) {
+			memcpy(of, board.palette, COLORS);
+			for (unsigned i = 0; i < 256; i++) {
+				pens[i] = (uint32_t) (of[i] & 15) << 16 | (uint32_t) (of[0x100 + i] & 15) << 8 | (of[0x200 + i] & 15);
+			}
+		}
+		for (unsigned x = 0; x < WIDTH; x++) {             // (15 times 15 stays within its eight bits)
+			to[x] = pens[board.colorsOf[line][x]] * board.lightOf[line][x];
 		}
 	}
 	memset(board.colorsOf[line], 0xFF, WIDTH);
@@ -222,6 +234,9 @@ static void gameWrite(uint16_t at, uint8_t data) {
 		gameMap();
 		board.lister.firq = !(data & 0x10);
 		nmiSet(0, &board.lister, !(data & 0x80));
+		if ((data >> 6 & 1) == board.rip.held) {
+			esripSettle(&board.rip, &ripBus);
+		}
 		if (data & 0x40 && board.rip.held) {
 			esripReset(&board.rip);
 		}
@@ -253,9 +268,13 @@ static uint8_t listerRead(uint16_t at) {
 
 static void listerWrite(uint16_t at, uint8_t data) {
 	if (at == 0x6000) {
+		if ((data ^ board.listerSays) & 0x80) {            // (the bit that the drawing one sees)
+			esripSettle(&board.rip, &ripBus);
+		}
 		board.listerSays = data;
 	} else if (at == 0x8000) {
 		esripRun(&board.rip, &ripBus, ticksOf(&board.clock, &board.lister) / RIP_CYCLE);
+		esripSettle(&board.rip, &ripBus);
 		board.which ^= 1, board.passed = 1;
 		listsMap();
 	}
@@ -350,6 +369,7 @@ static void stateLoaded(void) {
 	clocksSet();
 	arc6809Loaded(&board.game), arc6809Loaded(&board.lister), arc6809Loaded(&board.voice);
 	esripLoaded(&board.rip);
+	memset(&ripWait, 0, sizeof(ripWait));
 	ptm6840Loaded(&board.timer);
 	tms5220Loaded(&board.speech, &words);
 	arcDacLoaded(&board.dac, DAC_CYCLES);
@@ -411,7 +431,7 @@ static bool load(char* problem, size_t size) {
 	voiceBus.readOther = voiceRead, voiceBus.writeOther = voiceWrite;
 	arc6809Map(&voiceBus, 0x0000, 0x0FFF, board.ram, board.ram);
 	arc6809Map(&voiceBus, 0xE000, 0xFFFF, hw.soundProgram + 0xE000, NULL);
-	ripBus = (struct EsripBus) { .program = part[4]->data, .scales = part[8]->data, .status = ripStatus, .dark = dark, .draw = figureDraw };
+	ripBus = (struct EsripBus) { .program = part[4]->data, .scales = part[8]->data, .status = ripStatus, .dark = dark, .draw = figureDraw, .steady = ripSteady, .wait = &ripWait };
 
 	arcOutput.width = WIDTH, arcOutput.height = HEIGHT;
 	arcOutput.frameRate = (double) BASE_HERTZ / FRAME;
@@ -446,6 +466,7 @@ static void power(void) {
 	arc6809Power(&board.lister, &listerBus);
 	arc6809Power(&board.voice, &voiceBus);
 	esripPower(&board.rip);
+	memset(&ripWait, 0, sizeof(ripWait));
 	ptm6840Reset(&board.timer);
 	tms5220Power(&board.speech);
 	arcDacPower(&board.dac);
@@ -509,6 +530,7 @@ static void frame(void) {
 	arcSoundFinish(sums, SAMPLES);
 	int64_t const cycles = arcClockFrame(&board.clock, FRAME), sound = arcClockFrame(&board.soundClock, FRAME);
 	board.game.clock -= cycles, board.lister.clock -= cycles, board.voice.clock -= sound;
+	esripSettle(&board.rip, &ripBus);
 	board.rip.clock -= FRAME / RIP_CYCLE;
 	ptm6840Frame(&board.timer, sound);
 	arcDacFrame(&board.dac, sound);

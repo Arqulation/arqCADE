@@ -32,6 +32,13 @@ struct Esrip {                       // part of a board's state
 	uint8_t spare[4];
 	uint16_t memory[ESRIP_MEMORY];
 };
+struct EsripWait {                   // where it goes round waiting for something; not part of a state
+	int64_t clock, edge, owed;       // when it was at the loop's top, until when nothing that it sees changes, and how far it should have run
+	int64_t turn;                    // the cycles of one turn, once two were alike
+	bool isKnown, changes;           // changes: something happened since that the small part of its state doesn't show
+	uint8_t top;
+	struct Esrip was;
+};
 struct EsripBus {
 	const uint8_t* program;          // 8 bytes to a word
 	const uint8_t* scales;           // which lines of a figure are left out
@@ -39,11 +46,15 @@ struct EsripBus {
 	uint8_t (*status)(int64_t now);  // what it sees of the board
 	bool (*dark)(int64_t now);       // the beam is beside the picture
 	unsigned (*draw)(const struct Esrip* e);  // gives the cycles that it takes
+	int64_t (*steady)(int64_t now);  // until when status and dark stay as they are at this time, if nobody else changes anything
+	struct EsripWait* wait;
 };
 
 void esripPower(struct Esrip* e);
 void esripReset(struct Esrip* e);
 void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until);
+// Runs what esripRun left aside because it was only waiting. To be called before anything changes that it sees, and before its clock is set back.
+void esripSettle(struct Esrip* e, const struct EsripBus* b);
 void esripLoaded(struct Esrip* e);
 
 #endif

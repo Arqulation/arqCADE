@@ -7,6 +7,7 @@
 
 #include "esrip.h"
 
+#include <stddef.h>
 #include <string.h>
 
 enum { Z = 1, C = 2, N = 4, V = 8, LINK = 0x10, FLAG_1 = 0x20, FLAG_2 = 0x40, FLAG_3 = 0x80 };
@@ -254,12 +255,28 @@ static uint64_t wordAt(const struct EsripBus* b, unsigned at) {
 		| (uint64_t) from[5] << 16 | (uint64_t) from[6] << 8 | from[7];
 }
 
-void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until) {
-	if (e->held) {
-		e->clock = until > e->clock ? until : e->clock;
-		return;
+// At the top of a loop: once it is there as it was the last time, every turn is the same until something changes outside, and is skipped. Gives whether
+// less than a turn is left, which may wait.
+enum { SMALL = offsetof(struct Esrip, memory) - offsetof(struct Esrip, word) };
+
+static bool turnsSkip(struct Esrip* e, struct EsripWait* w, int64_t turn, int64_t until) {
+	int64_t const end = until < w->edge ? until : w->edge;
+	if (end > e->clock) {
+		e->clock += (end - e->clock) / turn * turn;
 	}
-	for (; e->clock < until; e->clock++) {
+	w->clock = e->clock;
+	return until <= w->edge && until - e->clock < turn;
+}
+
+static void topReached(struct Esrip* e, const struct EsripBus* b) {
+	struct EsripWait* const w = b->wait;
+	memcpy(&w->was.word, &e->word, SMALL);
+	w->top = e->pc, w->clock = e->clock, w->edge = b->steady(e->clock), w->isKnown = true, w->changes = false;
+}
+
+static void run(struct Esrip* e, const struct EsripBus* b, int64_t until, bool mayWait) {
+	struct EsripWait* const w = b->wait;
+	while (e->clock < until) {
 		uint64_t const word = e->word;
 		unsigned const code = (unsigned) (word >> 48), to = (unsigned) (word >> 40) & 0xFF, moves = (unsigned) (word >> 32) & 0xFF, from = (unsigned) (word >> 16) & 0xFF;
 		uint16_t across = 0, down;                            // the buses X and Y
@@ -288,9 +305,11 @@ void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until) {
 		uint16_t const own = !(from & 0x40) ? e->memory[e->place] : moves & 0x20 ? 0 : to & 2 ? across : down;
 		if (!(from & 8) && !(moves & 0x48)) {
 			uint8_t* const at = b->list + 2 * (e->list & 0x7FF);
+			w->changes |= at[0] != across >> 8 || at[1] != (across & 0xFF);
 			at[0] = (uint8_t) (across >> 8), at[1] = (uint8_t) across;
 		}
 		if (!(from & 0x80) && !(moves & 0x20)) {
+			w->changes |= e->memory[e->place] != own;
 			e->memory[e->place] = own;
 		}
 
@@ -302,6 +321,7 @@ void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until) {
 			e->color = latches & 1 ? (uint8_t) (across >> 12) : e->color;
 			e->right = latches & 2 ? across & 0xFFF : e->right;
 			e->left = latches & 4 ? across & 0xFFF : e->left;
+			w->changes |= (latches & 0x88) != 0;              // (what it says of itself is seen at any time)
 			if (latches & 8) {
 				e->attribute = across;
 				e->draws = (uint16_t) b->draw(e);
@@ -318,8 +338,51 @@ void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until) {
 		}
 		e->list = !(from & 2) ? down & 0xFFF : (uint16_t) ((e->list + (from >> 2 & 1)) & 0xFFF);
 		e->place = !(from & 0x10) ? down & 0x1FFF : (uint16_t) ((e->place + (from >> 5 & 1)) & 0x1FFF);
+		bool const goesBack = next <= e->pc;
 		e->pc = next;
+		e->clock++;
+		if (goesBack) {
+			if (w->isKnown && !w->changes && w->top == next && w->clock < e->clock && !memcmp(&w->was.word, &e->word, SMALL)) {
+				w->turn = e->clock - w->clock;
+				if (turnsSkip(e, w, w->turn, until) && mayWait) {
+					w->owed = until;
+					return;
+				}
+				if (w->edge <= e->clock) {
+					w->isKnown = false;
+				}
+			} else {
+				topReached(e, b);
+				w->turn = 0;
+			}
+		}
 	}
+}
+
+void esripRun(struct Esrip* e, const struct EsripBus* b, int64_t until) {
+	struct EsripWait* const w = b->wait;
+	if (e->held) {
+		e->clock = until > e->clock ? until : e->clock;
+		return;
+	}
+	if (w->owed && until <= w->owed) {
+		return;
+	}
+	if (w->owed) {                                            // (it is at the loop's top)
+		if (turnsSkip(e, w, w->turn, until)) {
+			w->owed = until;
+			return;
+		}
+	}
+	w->owed = 0;
+	run(e, b, until, true);
+}
+
+void esripSettle(struct Esrip* e, const struct EsripBus* b) {
+	if (b->wait->owed && !e->held) {
+		run(e, b, b->wait->owed, false);
+	}
+	b->wait->owed = 0, b->wait->isKnown = false;
 }
 
 void esripReset(struct Esrip* e) {
