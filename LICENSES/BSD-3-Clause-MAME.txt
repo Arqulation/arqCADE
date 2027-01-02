@@ -323,6 +323,8 @@ src/classic/leland.c:
   src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
 src/classic/lelandsound.c:
   src/mame/cinematronics/leland_a.cpp           Copyright Aaron Giles, Paul Leaman
+src/classic/liberatr.c:
+  src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
 src/classic/mappy.c:
   src/mame/namco/mappy.cpp                      Copyright Nicola Salmoria
   src/mame/namco/mappy_v.cpp                    Copyright Nicola Salmoria
@@ -1964,6 +1966,7 @@ src/sets.c and src/sets.h and src/sets.inc (made from its lists by tools/mksets.
   src/mame/atari/dragrace.cpp                   Copyright Stefan Jokisch
   src/mame/atari/videopin.cpp                   Copyright Sebastien Monassa
   src/mame/atari/skyraid.cpp                    Copyright Stefan Jokisch
+  src/mame/atari/liberatr.cpp                   Copyright Stefan Jokisch
   src/mame/dataeast/dec0.cpp                    Copyright Bryan McPhail
   src/mame/dataeast/actfancr.cpp                Copyright Bryan McPhail
   src/mame/dataeast/stadhero.cpp                Copyright Bryan McPhail
