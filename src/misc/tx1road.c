@@ -12,6 +12,10 @@
 
 #include <string.h>
 
+#ifdef __aarch64__
+#include <arm_neon.h>
+#endif
+
 enum { WIDE = TX1_WIDTH * TX1_SCREENS, KEPT = 4096, OBJECTS = 0x300 / 2, FRACTION = 16 };
 
 static uint64_t spread[256];     // a byte's bits, the highest in the lowest byte
@@ -20,7 +24,9 @@ static struct Kept { uint32_t key; uint8_t dot[16]; } kept[KEPT];
 static struct Glint { uint8_t x, what; } glints[TX1_HEIGHT][TX1_WIDTH];  // where the water may sparkle
 static uint16_t glintCount[TX1_HEIGHT];
 static uint8_t letters[WIDE * TX1_HEIGHT], road[WIDE * TX1_HEIGHT], shapes[WIDE * TX1_HEIGHT];
-static uint8_t letterPen[256], isLetter[256];
+static uint8_t letterPens[WIDE * TX1_HEIGHT];
+static struct LetterColor { uint64_t none, one, two, both; } letterColors[64];  // the pen of a clear dot, and what the two bits of another one change of it
+static uint64_t roadDots[256], dirtDots[2][2][256];  // dirtDots: by the line's place in the distance, and turned
 
 static inline bool bit(uint32_t v, unsigned n) {
 	return v >> n & 1;
@@ -59,22 +65,18 @@ static uint8_t txDot(unsigned key, unsigned dots) {
 	return (uint8_t) (bank << 6 | wall << 5 | !(own && side) << 4 | d3 << 3 | low);
 }
 
-static void txStrips(const struct Tx1Look* look, unsigned line, uint16_t at, unsigned screen, unsigned shift, uint8_t* to) {
+static void txStrips(const struct Tx1Look* look, unsigned line, uint16_t at, unsigned screen, unsigned shift, uint8_t* to) {  // to: with 8 more on both sides
 	const uint8_t* const proms = look->proms + 0x1100;
-	int const fine = at & 7;
 	unsigned column = (at >> 3 & 0x7Fu) | (at & 0xFC00 ? 0x80u : 0) | ((at & 0xFC00) == 0xFC00 ? 0x100u : 0);
+	to += 8 - (at & 7);
 	for (int x = 0; x < TX1_WIDTH + 8; x += 8, column++) {
 		unsigned const part = ((column >> 5) + screen) & 15;
 		uint8_t const strip = part & 12 || part == 3 ? 0 : look->roadRom[part * 0x2000 + (line << 5 | (column & 31))];
 		uint64_t const dots = spread[proms[strip]] | spread[proms[0x200 + strip]] << 1 | spread[proms[0x400 + strip]] << 2;
-		uint8_t eight[8];
-		memcpy(eight, &dots, 8);
-		for (int i = 0; i < 8; i++) {
-			int const place = x + i - fine;
-			if (place >= 0 && place < TX1_WIDTH) {
-				to[place] |= (uint8_t) (eight[i] << shift);
-			}
-		}
+		uint64_t there;
+		memcpy(&there, to + x, 8);
+		there |= dots << shift;
+		memcpy(to + x, &there, 8);
 	}
 }
 
@@ -100,9 +102,9 @@ static void txLine(struct Tx1Video* v, const struct Tx1Look* look, int y, unsign
 		| (bit(far, 2) ? FAR2 : 0u) | (v2 || !changes ? v->colors & 7u : v->colors >> 8 & 7u) * COLOR;
 	int const ends[4] = { 255 - (walls >> 8), 255 - (walls & 0xFF), 255 - (edges >> 8), 255 - (edges & 0xFF) };
 	for (unsigned s = 0; s < TX1_SCREENS; s++) {
-		uint8_t dots[TX1_WIDTH] = { 0 }, *const out = to + s * TX1_WIDTH;
-		txStrips(look, line, at[(0x80 + page + line) ^ 0x7FF], s, 0, dots);
-		txStrips(look, line, at[((v->flags & 4 ? 0u : 0x80u) + page + line) ^ 0x7FF], s, 3, dots);
+		uint8_t both[TX1_WIDTH + 16] = { 0 }, *const dots = both + 8, *const out = to + s * TX1_WIDTH;
+		txStrips(look, line, at[(0x80 + page + line) ^ 0x7FF], s, 0, both);
+		txStrips(look, line, at[((v->flags & 4 ? 0u : 0x80u) + page + line) ^ 0x7FF], s, 3, both);
 		int const leans = leansUntil(v, s);
 		for (int x = 0; x < TX1_WIDTH;) {
 			int until = leans > x && leans < TX1_WIDTH ? leans : TX1_WIDTH;
@@ -178,19 +180,15 @@ static uint8_t mirrored(unsigned v) {
 }
 
 static void strip(const struct Tx1Look* look, unsigned screen, unsigned at, unsigned line, uint8_t far, struct Strip* to) {
-	const uint8_t *const rom = look->roadRom, *const proms = rom + 0x4000;
+	const uint8_t* const rom = look->roadRom;
 	unsigned const place = (at & 0x780) + 128 + 256 * screen;
 	bool const flip = !(place & 0x200), shown = !(place & 0x400) && !((place ^ at) & 0x800);
 	uint64_t dots = 0;
 	to->turned = !(shown ? flip : bit(at, 14));
 	if (shown) {
 		unsigned const column = ((place & 0x180) | (at & 0x78)) ^ (flip ? 0x1F8 : 0);
-		unsigned const tar = (flip ? 0x80u : 0) | (rom[0x2000 | column << 4 | line] & 0x7F), dirt = 0x100u | rom[column << 4 | line];
-		dots = spread[proms[tar]] | spread[proms[0x200 + tar]] << 1 | spread[proms[0x400 + tar]] << 2;
-		if (far & 16) {
-			uint8_t const d = (uint8_t) (proms[dirt] & (proms[0x200 + dirt] ^ (far & 32 ? 0xFF : 0)));
-			dots |= spread[flip ? mirrored(d) : d] << 3;
-		}
+		unsigned const tar = (flip ? 0x80u : 0) | (rom[0x2000 | column << 4 | line] & 0x7F), dirt = rom[column << 4 | line];
+		dots = roadDots[tar] | (far & 16 ? dirtDots[far >> 5 & 1][flip][dirt] : 0);
 	}
 	memcpy(to->dots, &dots, 8);
 }
@@ -236,31 +234,47 @@ static void laterLine(const struct Tx1Video* v, const struct Tx1Look* look, unsi
 		uint8_t* const out = to + i * TX1_WIDTH;
 		int const leans = leansUntil(v, s);
 		unsigned at = start;
-		for (int x = 0; x < TX1_WIDTH;) {
-			struct Strip now;
-			int const from = x - (int) (at & 7), stop = from + 8 < TX1_WIDTH ? from + 8 : TX1_WIDTH;
-			strip(look, s, at, line, far, &now);
-			at = (at + (unsigned) (from + 8 - x)) & 0x7FFF;
-			while (x < stop) {
-				int until = leans > x && leans < stop ? leans : stop;
-				for (unsigned e = 0; e < 4; e++) {
-					until = w[e].end > x && w[e].end < until ? w[e].end : until;
+		struct Strip now = { .turned = false };
+		int from = -8;                                     // where that one begins
+		for (int x = 0; x < TX1_WIDTH;) {                  // from one wall's edge to the next
+			int until = leans > x && leans < TX1_WIDTH ? leans : TX1_WIDTH;
+			for (unsigned e = 0; e < 4; e++) {
+				until = w[e].end > x && w[e].end < until ? w[e].end : until;
+			}
+			bool const open = (!v1 && !v2) || (v2 && v7) || (v2 && past(&w[0], s, x) && within(&w[3], s, x));
+			bool wall;
+			if (look->junior) {
+				wall = !tunnel ? !open : (v4 && !v6 && w[2].b && (x >= w[2].end || w[2].a)) || (v1 && (!v4 || !v3) && !t1 && !t0)
+					|| (v3 && !v5 && ((x < w[1].end && !w[1].a) || !w[1].b));
+			} else {
+				bool const two = within(&w[2], s, x);
+				bool const one = !tunnel || (v5 && v6) || (!v3 && v6) || (!v4 && v5) || (!v3 && !v4) || (past(&w[1], s, x) && (!v4 || v6 || two))
+					|| ((v5 || !v3) && two);
+				wall = !(one && ((v3 && v4) || t0 || t1 || !v1 || !tunnel) && open);
+			}
+			uint32_t const here = key | ((x < leans) != (v->turned != 0) ? K_LEANS : 0u) | (open ? K_OPEN : 0u) | (wall ? K_WALL : 0u);
+			uint8_t made[2][16];
+			bool isMade[2] = { false, false };
+			while (x < until) {
+				if (x == from + 8) {
+					from = x - (int) (at & 7);
+					strip(look, s, at, line, far, &now);
+					at = (at + (unsigned) (from + 8 - x)) & 0x7FFF;
 				}
-				bool const open = (!v1 && !v2) || (v2 && v7) || (v2 && past(&w[0], s, x) && within(&w[3], s, x));
-				bool wall;
-				if (look->junior) {
-					wall = !tunnel ? !open : (v4 && !v6 && w[2].b && (x >= w[2].end || w[2].a)) || (v1 && (!v4 || !v3) && !t1 && !t0)
-						|| (v3 && !v5 && ((x < w[1].end && !w[1].a) || !w[1].b));
-				} else {
-					bool const two = within(&w[2], s, x);
-					bool const one = !tunnel || (v5 && v6) || (!v3 && v6) || (!v4 && v5) || (!v3 && !v4) || (past(&w[1], s, x) && (!v4 || v6 || two))
-						|| ((v5 || !v3) && two);
-					wall = !(one && ((v3 && v4) || t0 || t1 || !v1 || !tunnel) && open);
+				if (!isMade[now.turned]) {
+					memcpy(made[now.turned], laterDots(look, here | (now.turned ? K_TURNED : 0u)), 16);
+					isMade[now.turned] = true;
 				}
-				const uint8_t* const made = laterDots(look, key | ((x < leans) != (v->turned != 0) ? K_LEANS : 0u) | (now.turned ? K_TURNED : 0u)
-					| (open ? K_OPEN : 0u) | (wall ? K_WALL : 0u));
-				for (; x < until; x++) {
-					out[x] = made[now.dots[x - from]];
+				const uint8_t* const pens = made[now.turned];
+				int const stop = from + 8 < until ? from + 8 : until;
+#ifdef __aarch64__
+				if (stop - x == 8) {
+					vst1_u8(out + x, vqtbl1_u8(vld1q_u8(pens), vld1_u8(now.dots)));
+					x = stop;
+				}
+#endif
+				for (; x < stop; x++) {
+					out[x] = pens[now.dots[x - from]];
 				}
 			}
 		}
@@ -305,14 +319,17 @@ static void lettersDraw(const struct Tx1Video* v, const struct Tx1Look* look) {
 			x = scroll & (columns * 8 - 1);
 		}
 		const uint16_t* const row = look->text + (from >> 3) * columns;
-		uint8_t whole[WIDE + 8];
+		uint8_t whole[WIDE + 8], pens[WIDE + 8];
 		for (unsigned i = 0; i <= width / 8; i++) {
 			uint16_t const word = row[((x >> 3) + i) & (columns - 1)];
 			unsigned const tile = ((word & 0x3FFu) | (word & 0x8000u) >> 5) << 3 | (from & 7);
-			uint64_t const eight = spread[look->letters[0x4000 + tile]] | spread[look->letters[tile]] << 1 | (uint64_t) ((word & 0xFC00u) >> 8) * 0x0101010101010101u;
-			memcpy(whole + i * 8, &eight, 8);
+			uint64_t const one = spread[look->letters[0x4000 + tile]], two = spread[look->letters[tile]], ones = one * 255, twos = two * 255;
+			uint64_t const eight = one | two << 1 | (uint64_t) ((word & 0xFC00u) >> 8) * 0x0101010101010101u;
+			const struct LetterColor* const c = &letterColors[word >> 10];
+			uint64_t const pen = c->none ^ (c->one & ones) ^ (c->two & twos) ^ (c->both & ones & twos);
+			memcpy(whole + i * 8, &eight, 8), memcpy(pens + i * 8, &pen, 8);
 		}
-		memcpy(letters + y * width, whole + (x & 7), width);
+		memcpy(letters + y * width, whole + (x & 7), width), memcpy(letterPens + y * width, pens + (x & 7), width);
 	}
 }
 
@@ -380,21 +397,35 @@ static void shapesDraw(const struct Tx1Look* look) {
 
 // --- All of it ---
 
+typedef uint8_t Sixteen __attribute__((vector_size(16)));
+
+static inline Sixteen sixteen(const uint8_t* at) {
+	Sixteen v;
+	memcpy(&v, at, sizeof(v));
+	return v;
+}
+
+static inline Sixteen either(Sixteen where, Sixteen one, Sixteen other) {
+	return (one & where) | (other & ~where);
+}
+
 static void mixed(const struct Tx1Video* v, const struct Tx1Look* look, uint8_t* to) {
 	unsigned const width = (unsigned) look->screens * TX1_WIDTH;
+	Sixteen const none = { 0 }, open = none + (uint8_t) (v->sky & 0x80 ? 0xFF : 0);
 	for (unsigned y = 0; y < TX1_HEIGHT; y++, to += width) {
-		const uint8_t *const l = letters + y * width, *const r = road + y * width, *const o = shapes + y * width;
-		uint8_t const sky = 0x80 | (((v->sky & 0x7F) + y) >> 2 & 0x3F);
-		bool const open = v->sky & 0x80;
-		for (unsigned x = 0; x < width; x++) {             // letters, an object, the road, and what is behind it
-			uint8_t const letter = letterPen[l[x]];
+		const uint8_t *const l = letters + y * width, *const p = letterPens + y * width, *const r = road + y * width, *const o = shapes + y * width;
+		Sixteen const sky = none + (uint8_t) (0x80 | (((v->sky & 0x7F) + y) >> 2 & 0x3F));
+		for (unsigned x = 0; x < width; x += 16) {         // letters, an object, the road, and what is behind it
+			Sixteen const text = sixteen(l + x), pen = sixteen(p + x), lane = sixteen(r + x), shape = sixteen(o + x), clear = (Sixteen) ((text & 3) == 0);
+			Sixteen const isLetter = (Sixteen) (text >= 0x80) & ~clear, isShape = (Sixteen) ((shape & 0x40) != 0);
+			Sixteen under;
 			if (look->later) {
-				uint8_t const under = r[x] & 0x40 ? 0x40 | (r[x] & 0x3F) : open && !(l[x] & 3) ? sky : letter;
-				to[x] = isLetter[l[x]] ? letter : o[x] & 0x40 ? o[x] & 0x3F : under;
+				under = either((Sixteen) ((lane & 0x40) != 0), 0x40 | (lane & 0x3F), either(open & clear, sky, pen));
 			} else {
-				uint8_t const under = (r[x] & 0x60) == 0x40 ? letter : 0xC0 | (r[x] & 0x3F);
-				to[x] = isLetter[l[x]] ? letter : o[x] & 0x40 ? 0x80 | (o[x] & 0x3F) : under;
+				under = either((Sixteen) ((lane & 0x60) == 0x40), pen, 0xC0 | (lane & 0x3F));
 			}
+			Sixteen const dots = either(isLetter, pen, either(isShape, (shape & 0x3F) | (uint8_t) (look->later ? 0 : 0x80), under));
+			memcpy(to + x, &dots, sizeof(dots));
 		}
 	}
 }
@@ -403,7 +434,7 @@ void tx1Draw(struct Tx1Video* v, const struct Tx1Look* look, uint8_t* to) {
 	unsigned const width = (unsigned) look->screens * TX1_WIDTH;
 	unsigned passed = 0;
 	if (!v->drawn) {                                       // (MAME's first picture of three screens comes before its parts are drawn)
-		memset(letters, 0, sizeof(letters)), memset(road, 0, sizeof(road)), memset(shapes, 0, sizeof(shapes));
+		memset(letters, 0, sizeof(letters)), memset(letterPens, (uint8_t) letterColors[0].none, sizeof(letterPens)), memset(road, 0, sizeof(road)), memset(shapes, 0, sizeof(shapes));
 		if (to) {
 			mixed(v, look, to);
 		}
@@ -471,8 +502,22 @@ void tx1VideoLoad(const struct Tx1Look* look) {
 			eight[n] = i >> (7 - n) & 1;
 		}
 		memcpy(&spread[i], eight, 8);
-		isLetter[i] = i & 0x80 && i & 3;
-		letterPen[i] = (uint8_t) (look->later ? 0xC0 + (i >> 2 & 0x30) + pens[i] : 0x40 | (i >> 2 & 0x30) | (pens[i] & 15));
+	}
+	for (unsigned i = 0; i < 64; i++) {
+		uint64_t pen[4];
+		for (unsigned n = 0; n < 4; n++) {
+			unsigned const at = i << 2 | n;
+			pen[n] = (uint8_t) (look->later ? 0xC0 + (at >> 2 & 0x30) + pens[at] : 0x40 | (at >> 2 & 0x30) | (pens[at] & 15)) * UINT64_C(0x0101010101010101);
+		}
+		letterColors[i] = (struct LetterColor) { pen[0], pen[0] ^ pen[1], pen[0] ^ pen[2], pen[0] ^ pen[1] ^ pen[2] ^ pen[3] };
+	}
+	for (unsigned i = 0; i < 256 && look->later; i++) {
+		const uint8_t* const proms = look->roadRom + 0x4000;
+		roadDots[i] = spread[proms[i]] | spread[proms[0x200 + i]] << 1 | spread[proms[0x400 + i]] << 2;
+		for (unsigned far = 0; far < 2; far++) {
+			uint8_t const d = (uint8_t) (proms[0x100 + i] & (proms[0x300 + i] ^ (far ? 0xFF : 0)));
+			dirtDots[far][0][i] = spread[d] << 3, dirtDots[far][1][i] = spread[mirrored(d)] << 3;
+		}
 	}
 	memset(kept, 0, sizeof(kept));
 	for (unsigned i = 0; i < 4096 && !look->later; i++) {
