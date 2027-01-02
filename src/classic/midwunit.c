@@ -250,7 +250,7 @@ static void memoryWrite(uint32_t at, uint16_t data) {
 	case 0x01B00000 >> 19:
 		if (at < 0x01B00020) {
 			midTVideo.control = data;
-			midTVideo.bank = data >> 8 & 3, midTVideo.upper = data >> 11 & 1;
+			midTVideo.bank = data >> 8 & 3, midTVideo.upper = !(data >> 11 & 1);
 		}
 		break;
 	default: break;
@@ -296,7 +296,7 @@ static void frame(int64_t units) {
 }
 
 static bool load(char* problem, size_t size) {
-	static const char* const tags[4] = { "IN0", "IN1", "IN2", "DSW" };
+	static const char* const tags[4] = { "IN0", "IN1", "DSW", "IN2" };
 	static const struct DcsWiring dcs = { DCS_8K, MID_SECOND, 1.0, NULL };
 	const char* const init = arcGame.set->init;
 	const struct ArcMemory* const pic = arcMemory("serial_security:pic");
