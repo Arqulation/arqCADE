@@ -79,6 +79,7 @@ static struct {
 static struct {
 	const struct Machine* machine;
 	const uint32_t* port[PORTS];
+	const uint32_t* second;  // the second slot's switches, where a board has them: two each are among the first and the second player's
 	struct ArcTiles tiles, bodies, large, back;
 	uint32_t colors[PENS];
 	uint16_t pens[32][8], largePens[8][8], backPens[16][4];
@@ -333,6 +334,11 @@ static void secondEvent(int64_t now) {
 	board.second.event = board.nmiNext;
 }
 
+static uint8_t playersRead(unsigned n) {
+	uint8_t const port = (uint8_t) *hw.port[n];
+	return hw.second && n < 2 ? (uint8_t) ((port & ~3) | (*hw.second >> 2 * n & 3)) : port;
+}
+
 // --- The first Z80's bus ---
 
 static uint8_t readOther(uint16_t address) {
@@ -340,7 +346,7 @@ static uint8_t readOther(uint16_t address) {
 		return (uint8_t) *hw.port[address & 0x20 ? SYSTEM_2 : SYSTEM_1];
 	}
 	bool const mirrors = swims() || is(SHIP);
-	return address < 0xA000 || address >= 0xC000 || (!mirrors && address & 0x7FF) ? 0 : (uint8_t) *hw.port[address >> 11 & 3];
+	return address < 0xA000 || address >= 0xC000 || (!mirrors && address & 0x7FF) ? 0 : playersRead(address >> 11 & 3);
 }
 
 static void banked(void) {
@@ -690,6 +696,7 @@ static bool load(char* problem, size_t size) {
 	for (unsigned i = 0; i < PORTS; i++) {
 		hw.port[i] = arcPort(tags[swims() ? 3 : is(SHIP) ? 2 : is(PUZZLE) ? 1 : 0][i]);
 	}
+	hw.second = is(SHIP) && arcPort("DSW2") != arcPort("") ? arcPort("DSW2") : NULL;  // (no port has an empty name)
 	hw.samples = m->samples ? samples->data : NULL;
 	hw.wiring = (struct PsgWiring) { .steps = m->steps, .out = m->samples ? toldWhere : NULL };
 	firstMap(program);

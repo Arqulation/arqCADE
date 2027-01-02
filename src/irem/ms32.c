@@ -69,7 +69,7 @@ static struct {
 	bool twin, inverted;                                 // the interrupts of the blank and of every second picture change places
 	struct Wires side[SIDES];
 	const uint32_t* port[3];                             // INPUTS or P1, P2, DSW
-	const uint32_t* key[8];
+	const uint32_t* key[9];
 	const struct ArcMemory* sound;
 	uint8_t area[ARC_V70_PAGES];                         // enum What, and from 0x80 on the second side's
 	int wait;                                            // cycles that the V70 loses after this instruction
@@ -450,7 +450,7 @@ static uint32_t keysRead(unsigned player) {              // a row of keys: MAME 
 	uint32_t row = 0x3F;
 	if (hw.twin) {
 		unsigned const n = (board.keys >> 13 & 1) << 1 | (board.keys >> 7 & 1);
-		row = *hw.key[4 * player + n];
+		row = *hw.key[5 * player + n];  // (a panel has five rows; the game doesn't ask for the fifth, a betting one's)
 	} else {
 		for (unsigned i = 0; i < 5; i++) {
 			row &= board.keys >> i & 1 ? *hw.key[i] : 0x3F;
@@ -768,7 +768,7 @@ static bool load(char* problem, size_t size) {
 	}
 	hw.port[0] = arcPort(hw.twin ? "P1" : "INPUTS"), hw.port[1] = arcPort("P2"), hw.port[2] = arcPort("DSW");
 	bool const mahjong = arcPort("KEY0") != arcPort("");  // (no port has an empty name: it gives what stands for one that isn't there)
-	for (unsigned i = 0; mahjong && i < (hw.twin ? 8 : 5); i++) {
+	for (unsigned i = 0; mahjong && i < (hw.twin ? 9 : 5); i++) {
 		char tag[8];
 		snprintf(tag, sizeof(tag), "KEY%u", i);
 		hw.key[i] = arcPort(tag);
